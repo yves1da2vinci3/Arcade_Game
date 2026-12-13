@@ -241,7 +241,7 @@ export const KITS: Record<CharacterId, Kit> = {
       move('avant', 'Coup de pied avant', 'snapKick', 'L', 'kick', { dur: 0.58, dmg: 8, range: 1.85, kb: 1.6, lunge: 0.1, sta: 4, cd: 0.32, h: 1.15, label: ['PIED', 'AVANT'] }),
       move('circulaire', 'Circulaire', 'roundKick', 'R', 'kick', { dur: 0.58, dmg: 11, range: 1.95, kb: 2, lunge: 0.15, sta: 6, cd: 0.42, h: 1.2 }),
       move('haut', 'Circulaire haut', 'highKick', 'R', 'kick', { dur: 0.72, dmg: 14, range: 2.05, kb: 3, lunge: 0.2, sta: 8, cd: 0.45, h: 1.7 }),
-      move('retourne', 'Retourné', 'backKick', 'R', 'kick', { dur: 0.72, dmg: 15, range: 2.05, kb: 4, lunge: 0.2, sta: 8, cd: 0.45, h: 1.15 }),
+      move('retourne', 'Retourné', 'backKick', 'R', 'kick', { dur: 0.72, dmg: 15, range: 2.05, kb: 4, lunge: 0.2, sta: 8, cd: 0.45, h: 1.7 }),
       move('lateral', 'Latéral', 'sideKick', 'L', 'kick', { dur: 0.72, dmg: 14, range: 2.2, kb: 7.5, lunge: 0.3, sta: 12, cd: 2.5, h: 1.2, word: 'DEHORS !', color: T1 }),
       move('marteau', 'Marteau', 'axeKick', 'R', 'kick', { dur: 0.72, dmg: 20, range: 1.85, kb: 2.5, lunge: 0.25, sta: 16, cd: 3.5, heavy: true, h: 1.65, guardBreak: true, word: 'MARTEAU !', color: T2 }),
       move('comete', 'Pas de Comète', 'tornado', 'R', 'kick', {
