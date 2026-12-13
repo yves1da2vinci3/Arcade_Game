@@ -1,0 +1,204 @@
+/** Effets sonores synthétisés. Chaque recette joue à l'instant `t` sur la sortie `o`. */
+import type { CharacterId } from '../game/characters'
+import type { StrikeId } from '../game/config'
+import { audio, midi, noise, sfxOut, tone, type Out } from './engine'
+
+type Recipe = (o: Out, t: number) => void
+
+function bellAt(o: Out, t: number, base: number, decay: number, peak = 0.35) {
+  const partials: [number, number][] = [
+    [1, 1],
+    [2.4, 0.55],
+    [3.9, 0.35],
+    [5.6, 0.22],
+  ]
+  for (const [ratio, amp] of partials) tone(o, t, { type: 'sine', freq: base * ratio, peak: peak * amp, attack: 0.002, decay: decay / Math.sqrt(ratio) })
+}
+
+function crowdRoar(o: Out, t: number, dur: number, peak = 0.35) {
+  noise(o, t, { filter: 'bandpass', freq: 750, q: 0.6, peak, attack: dur * 0.25, decay: dur })
+  noise(o, t, { filter: 'bandpass', freq: 1700, q: 0.9, peak: peak * 0.5, attack: dur * 0.3, decay: dur * 0.9 })
+}
+
+const SPECIAL: Record<CharacterId, Recipe> = {
+  // Coup de Tonnerre : grondement + craquements électriques
+  titan: (o, t) => {
+    noise(o, t, { filter: 'lowpass', freq: 380, peak: 0.6, attack: 0.02, decay: 1.1 })
+    for (const dt of [0.02, 0.07, 0.15, 0.24]) noise(o, t + dt, { filter: 'highpass', freq: 3500, peak: 0.28, decay: 0.05 })
+  },
+  // Pas de Comète : traînée ascendante scintillante
+  nova: (o, t) => {
+    tone(o, t, { type: 'triangle', freq: 500, to: 2800, glide: 0.25, peak: 0.22, decay: 0.32 })
+    for (let i = 0; i < 4; i++) tone(o, t + 0.05 + i * 0.05, { type: 'sine', freq: midi(91 + i * 3), peak: 0.08, decay: 0.2 })
+  },
+  // Rafale Éclair : zaps en cascade
+  flash: (o, t) => {
+    for (let i = 0; i < 3; i++) tone(o, t + i * 0.045, { type: 'square', freq: 2100 - i * 300, to: 260, glide: 0.08, peak: 0.1, decay: 0.09 })
+    noise(o, t, { filter: 'highpass', freq: 5000, peak: 0.2, decay: 0.12 })
+  },
+  // Morsure du Cobra : sifflement + claquement
+  kobra: (o, t) => {
+    noise(o, t, { filter: 'highpass', freq: 5200, peak: 0.24, attack: 0.03, decay: 0.32 })
+    tone(o, t, { type: 'sine', freq: 950, to: 180, glide: 0.06, peak: 0.35, decay: 0.07 })
+  },
+}
+
+export const RECIPES = {
+  jab: ((o, t) => {
+    noise(o, t, { filter: 'bandpass', freq: 2300, q: 0.8, peak: 0.5, decay: 0.05 })
+    tone(o, t, { freq: 170, to: 55, peak: 0.9, decay: 0.14 })
+    noise(o, t, { filter: 'lowpass', freq: 650, peak: 0.35, decay: 0.08 })
+  }) as Recipe,
+  heavy: ((o, t) => {
+    tone(o, t, { freq: 130, to: 32, peak: 1, decay: 0.45 })
+    noise(o, t, { filter: 'lowpass', freq: 1000, to: 200, peak: 0.7, decay: 0.3 })
+    noise(o, t, { filter: 'bandpass', freq: 3200, peak: 0.4, decay: 0.07 })
+  }) as Recipe,
+  block: ((o, t) => {
+    for (const [f, p] of [
+      [520, 0.18],
+      [790, 0.14],
+      [1340, 0.1],
+      [2110, 0.06],
+    ])
+      tone(o, t, { type: 'triangle', freq: f, peak: p, decay: 0.28 })
+    noise(o, t, { filter: 'highpass', freq: 3000, peak: 0.3, decay: 0.03 })
+  }) as Recipe,
+  swing: ((o, t) => noise(o, t, { filter: 'bandpass', freq: 600, to: 2600, q: 2, peak: 0.16, attack: 0.03, decay: 0.1 })) as Recipe,
+  // Coups spéciaux portés : un « crack » sec propre à chaque coup, joué par-dessus l'impact lourd
+  strike_frontKick: ((o, t) => {
+    tone(o, t, { freq: 95, to: 40, peak: 0.9, decay: 0.3 })
+    noise(o, t, { filter: 'bandpass', freq: 900, q: 1.2, peak: 0.5, decay: 0.12 })
+  }) as Recipe,
+  strike_highKick: ((o, t) => {
+    noise(o, t, { filter: 'highpass', freq: 2600, peak: 0.55, decay: 0.06 })
+    tone(o, t, { type: 'triangle', freq: 420, to: 90, peak: 0.45, decay: 0.2 })
+    noise(o, t + 0.05, { filter: 'lowpass', freq: 500, peak: 0.4, decay: 0.35 })
+  }) as Recipe,
+  strike_elbow: ((o, t) => {
+    noise(o, t, { filter: 'bandpass', freq: 1800, q: 3, peak: 0.6, decay: 0.05 })
+    tone(o, t, { type: 'square', freq: 220, to: 70, peak: 0.25, decay: 0.12 })
+  }) as Recipe,
+  strike_superman: ((o, t) => {
+    tone(o, t, { freq: 70, to: 26, peak: 1, decay: 0.7 })
+    noise(o, t, { filter: 'lowpass', freq: 1600, to: 120, peak: 0.6, decay: 0.55 })
+    noise(o, t, { filter: 'highpass', freq: 3500, peak: 0.35, decay: 0.12 })
+  }) as Recipe,
+  swingHeavy: ((o, t) => noise(o, t, { filter: 'bandpass', freq: 400, to: 2200, q: 1.6, peak: 0.3, attack: 0.06, decay: 0.2 })) as Recipe,
+  dash: ((o, t) => noise(o, t, { filter: 'bandpass', freq: 1500, to: 300, q: 1.4, peak: 0.3, attack: 0.02, decay: 0.22 })) as Recipe,
+  stun: ((o, t) => {
+    for (let i = 0; i < 4; i++) tone(o, t + i * 0.13, { type: 'sine', freq: 1500 - i * 120, to: 950 - i * 80, glide: 0.1, peak: 0.12, decay: 0.11 })
+  }) as Recipe,
+  ko: ((o, t) => {
+    tone(o, t, { freq: 72, to: 26, peak: 1, decay: 1.3 })
+    noise(o, t, { filter: 'lowpass', freq: 320, peak: 0.6, decay: 0.8 })
+    for (let k = 0; k < 3; k++) bellAt(o, t + 0.25 + k * 0.3, 640, 1.2, 0.3)
+    crowdRoar(o, t + 0.1, 2.2, 0.4)
+  }) as Recipe,
+  bell: ((o, t) => {
+    for (let k = 0; k < 2; k++) bellAt(o, t + k * 0.32, 640, 1.5)
+  }) as Recipe,
+  fight: ((o, t) => {
+    for (const n of [57, 64, 69, 72]) tone(o, t, { type: 'sawtooth', freq: midi(n), peak: 0.07, attack: 0.005, decay: 0.6 })
+    tone(o, t, { freq: 150, to: 45, peak: 0.9, decay: 0.25 })
+    noise(o, t, { filter: 'highpass', freq: 6000, peak: 0.22, decay: 0.9 })
+    crowdRoar(o, t, 1.6, 0.3)
+  }) as Recipe,
+  bonusSpawn: ((o, t) => {
+    ;[84, 88, 91, 96, 100].forEach((n, i) => tone(o, t + i * 0.055, { type: 'sine', freq: midi(n), peak: 0.13, decay: 0.3 }))
+    noise(o, t, { filter: 'highpass', freq: 7000, peak: 0.1, attack: 0.1, decay: 0.4 })
+  }) as Recipe,
+  bonusPick: ((o, t) => {
+    ;[72, 76, 79, 84].forEach((n, i) => tone(o, t + i * 0.065, { type: 'square', freq: midi(n), peak: 0.1, decay: 0.16 }))
+  }) as Recipe,
+  beep: ((o, t) => tone(o, t, { type: 'square', freq: 880, peak: 0.14, decay: 0.12 })) as Recipe,
+  beepHigh: ((o, t) => tone(o, t, { type: 'square', freq: 1320, peak: 0.16, decay: 0.22 })) as Recipe,
+  gong: ((o, t) => {
+    for (const [r, p] of [
+      [1, 0.4],
+      [1.47, 0.22],
+      [2.1, 0.16],
+      [2.93, 0.1],
+    ])
+      tone(o, t, { freq: 110 * r, to: 108 * r, glide: 2.5, peak: p, attack: 0.01, decay: 2.8 })
+    noise(o, t, { filter: 'lowpass', freq: 500, peak: 0.3, decay: 0.4 })
+  }) as Recipe,
+  click: ((o, t) => tone(o, t, { freq: 1300, to: 600, peak: 0.14, decay: 0.045 })) as Recipe,
+  hover: ((o, t) => tone(o, t, { type: 'triangle', freq: 980, peak: 0.09, decay: 0.06 })) as Recipe,
+  lock: ((o, t) => {
+    tone(o, t, { type: 'square', freq: midi(76), peak: 0.12, decay: 0.12 })
+    tone(o, t + 0.08, { type: 'square', freq: midi(83), peak: 0.12, decay: 0.25 })
+    noise(o, t + 0.08, { filter: 'highpass', freq: 6500, peak: 0.08, decay: 0.3 })
+  }) as Recipe,
+  cheer: ((o, t) => crowdRoar(o, t, 1.2, 0.25)) as Recipe,
+  ...Object.fromEntries(Object.entries(SPECIAL).map(([k, fn]) => [`special_${k}`, fn])),
+} as Record<string, Recipe>
+
+function play(name: keyof typeof RECIPES | string, delay = 0) {
+  const o = sfxOut()
+  const r = RECIPES[name]
+  if (o && r) r(o, o.ctx.currentTime + 0.005 + delay)
+}
+
+export const sfx = {
+  jab: () => play('jab'),
+  uppercut: (char: CharacterId) => {
+    play('heavy')
+    play(`special_${char}`)
+  },
+  /** Impact d'un coup spécial (front kick, high kick, coude, superman). */
+  strike: (move: StrikeId) => {
+    play('heavy')
+    play(`strike_${move}`)
+  },
+  block: () => play('block'),
+  swing: (strong: boolean) => play(strong ? 'swingHeavy' : 'swing'),
+  dash: () => play('dash'),
+  stun: () => play('stun'),
+  ko: () => play('ko'),
+  bell: (n = 2) => {
+    for (let k = 0; k < Math.ceil(n / 2); k++) play('bell', k * 0.64)
+  },
+  fight: () => play('fight'),
+  bonusSpawn: () => play('bonusSpawn'),
+  bonusPick: () => play('bonusPick'),
+  beep: (level: 1 | 2 = 1) => play(level === 2 ? 'beepHigh' : 'beep'),
+  gong: () => play('gong'),
+  click: () => play('click'),
+  hover: () => play('hover'),
+  lock: () => play('lock'),
+  cheer: () => play('cheer'),
+}
+
+// ───────────────────────── Ambiance de foule (continue) ─────────────────────────
+
+let crowd: { gain: GainNode; src: AudioBufferSourceNode } | null = null
+
+/** Niveau de la foule (0 = calme, 1 = en délire). Démarre l'ambiance au premier appel. */
+export function setCrowd(level: number) {
+  const ctx = audio.ensure()
+  if (!ctx || ctx.state !== 'running') return
+  if (!crowd) {
+    const src = ctx.createBufferSource()
+    src.buffer = audio.noiseBuffer(ctx)
+    src.loop = true
+    const bp = ctx.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.frequency.value = 650
+    bp.Q.value = 0.45
+    const lp = ctx.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.value = 2400
+    const gain = ctx.createGain()
+    gain.gain.value = 0
+    src.connect(bp).connect(lp).connect(gain).connect(audio.sfx)
+    src.start()
+    crowd = { gain, src }
+  }
+  crowd.gain.gain.setTargetAtTime(0.03 + Math.min(1, level) * 0.11, ctx.currentTime, 0.25)
+}
+
+export function stopCrowd() {
+  if (!crowd || !audio.ctx) return
+  crowd.gain.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.3)
+}

@@ -1,0 +1,157 @@
+/**
+ * Portraits 3D des boxeurs pour les écrans de sélection.
+ * Un seul <Canvas> plein écran (derrière l'UI) dessine toutes les <View> : un seul contexte WebGL.
+ */
+import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
+import { Canvas, useFrame } from '@react-three/fiber'
+import { PerspectiveCamera, View } from '@react-three/drei'
+import * as THREE from 'three'
+import { CHARACTERS, type CharacterId } from '../game/characters'
+import type { FighterState, Side } from '../game/sim'
+import { BoxerModel, animateRig, createBoxerMats, updateBoxerMats, useBoxerRig } from './boxer/BoxerModel'
+
+function makeBackdrop(accent: string) {
+  const c = document.createElement('canvas')
+  c.width = 512
+  c.height = 512
+  const ctx = c.getContext('2d')!
+  const g = ctx.createRadialGradient(256, 200, 10, 256, 256, 380)
+  g.addColorStop(0, accent)
+  g.addColorStop(0.18, 'rgba(120,70,200,0.9)')
+  g.addColorStop(0.55, '#2a1548')
+  g.addColorStop(1, '#120a22')
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, 512, 512)
+  // halos de projecteurs (bokeh)
+  for (let i = 0; i < 26; i++) {
+    const x = Math.random() * 512
+    const y = Math.random() * 300
+    const r = 4 + Math.random() * 16
+    const b = ctx.createRadialGradient(x, y, 0, x, y, r)
+    const col = ['#ff4fd8', '#4fd8ff', '#ffd23a', '#b48cff', accent][i % 5]
+    b.addColorStop(0, col)
+    b.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.globalAlpha = 0.25 + Math.random() * 0.4
+    ctx.fillStyle = b
+    ctx.beginPath()
+    ctx.arc(x, y, r, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  // rayons diagonaux
+  ctx.globalAlpha = 0.12
+  ctx.strokeStyle = '#ffffff'
+  for (let i = 0; i < 5; i++) {
+    ctx.lineWidth = 6 + i * 4
+    ctx.beginPath()
+    ctx.moveTo(60 + i * 90, -20)
+    ctx.lineTo(-80 + i * 90, 540)
+    ctx.stroke()
+  }
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  return t
+}
+
+export type PortraitFraming = 'bust' | 'head' | 'wide'
+
+const FRAMING: Record<PortraitFraming, { pos: [number, number, number]; look: number; fov: number }> = {
+  bust: { pos: [0.25, 1.95, 3.2], look: 1.45, fov: 25 },
+  head: { pos: [0.12, 1.95, 2.3], look: 1.62, fov: 22 },
+  wide: { pos: [0.3, 1.6, 4.4], look: 1.05, fov: 28 },
+}
+
+/** Contenu 3D d'un portrait : fond néon, éclairage studio, boxeur qui sautille et lance des jabs. */
+export function PortraitScene({ charId, framing = 'bust', seed = 0, celebrate = 0 }: { charId: CharacterId; framing?: PortraitFraming; seed?: number; celebrate?: number }) {
+  const character = CHARACTERS[charId]
+  const rig = useBoxerRig()
+  const mats = useMemo(() => createBoxerMats(character.look), [character])
+  const backdrop = useMemo(() => makeBackdrop(character.accent), [character])
+  const model = useRef<THREE.Group>(null)
+  const cam = useRef<THREE.PerspectiveCamera>(null)
+  const f = FRAMING[framing]
+  const st = useRef({ state: 'idle' as FighterState, stateT: 0, side: 'L' as Side, next: 1.2 + seed * 0.7, cheer: 0, swap: 0 })
+
+  // Changement de perso : petit « pop » d'entrée
+  useEffect(() => {
+    st.current.swap = 1
+  }, [charId])
+  // Verrouillage : célébration
+  useEffect(() => {
+    if (celebrate) st.current.cheer = 1.6
+  }, [celebrate])
+
+  useFrame((state, rawDt) => {
+    const dt = Math.min(rawDt, 0.05)
+    const t = state.clock.elapsedTime + seed * 3.1
+    const s = st.current
+    // Cadre plus haut que large : on recule la caméra pour garder la largeur du buste
+    const c = cam.current
+    if (c) {
+      const k = Math.min(1.6, Math.max(1, 0.8 / c.aspect))
+      c.position.set(f.pos[0] * k, f.look + (f.pos[1] - f.look) * k, f.pos[2] * k)
+      c.lookAt(0, f.look, 0)
+    }
+    s.stateT += dt
+    s.cheer = Math.max(0, s.cheer - dt)
+    if (s.state === 'jab' && s.stateT > 0.22) {
+      s.state = 'idle'
+      s.stateT = 0
+    }
+    s.next -= dt
+    if (s.next <= 0) {
+      s.state = 'jab'
+      s.stateT = 0
+      s.side = s.side === 'L' ? 'R' : 'L'
+      s.next = Math.random() < 0.4 ? 0.28 : 2 + Math.random() * 2.5
+    }
+    animateRig(rig, { state: s.state, stateT: s.stateT, side: s.side, guard: false, moving: 0, speedBuff: false, winner: s.cheer > 0, seed }, t, dt)
+    updateBoxerMats(mats, { flash: 0, power: false, charge: 0, speedBuff: false, accent: character.accent, t })
+    if (model.current) {
+      s.swap = Math.max(0, s.swap - dt * 3)
+      const pop = 1 - s.swap
+      model.current.scale.setScalar(0.85 + 0.15 * (1 - Math.pow(1 - pop, 3)))
+      model.current.rotation.y = 0.25 + Math.sin(t * 0.6) * 0.12 - s.swap * 1.2
+    }
+  })
+
+  return (
+    <>
+      <PerspectiveCamera ref={cam} makeDefault position={f.pos} fov={f.fov} near={0.1} far={30} />
+      <mesh position={[0, 1.4, -1.6]}>
+        <planeGeometry args={[6, 6]} />
+        <meshBasicMaterial map={backdrop} toneMapped={false} />
+      </mesh>
+      <ambientLight intensity={0.6} color="#8a6bd8" />
+      <hemisphereLight args={['#c8b4ff', '#1a0f2e', 0.8]} />
+      <directionalLight position={[1.5, 3, 3]} intensity={2.6} color="#fff3e8" />
+      <pointLight position={[-1.6, 1.8, -0.6]} intensity={14} distance={6} color={character.accent} />
+      <pointLight position={[1.6, 1.2, -0.8]} intensity={10} distance={6} color="#ff4fd8" />
+      <group ref={model}>
+        <BoxerModel look={character.look} rig={rig} mats={mats} />
+      </group>
+    </>
+  )
+}
+
+/** Zone DOM où s'affiche un portrait (dessiné par <PortraitCanvas>). */
+export function Portrait({ className, style, ...props }: { className?: string; style?: CSSProperties; charId: CharacterId; framing?: PortraitFraming; seed?: number; celebrate?: number }) {
+  return (
+    <View className={className} style={style}>
+      <PortraitScene {...props} />
+    </View>
+  )
+}
+
+/** Canvas plein écran placé SOUS l'interface : les cartes laissent leur zone portrait transparente. */
+export function PortraitCanvas() {
+  return (
+    <Canvas
+      style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', pointerEvents: 'none', zIndex: 0 }}
+      dpr={[1, 2]}
+      gl={{ antialias: true, alpha: true }}
+      eventSource={document.body}
+    >
+      <View.Port />
+    </Canvas>
+  )
+}

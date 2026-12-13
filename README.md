@@ -1,0 +1,143 @@
+# Arcade Party — Boxe Royale (prototype UI)
+
+Plateforme de party games en local : la TV affiche le jeu, les téléphones servent de manettes.
+Ce prototype couvre l'interface du jeu **Boxe Royale** (voir `docs/cahier_de_charges.md`).
+
+<p align="center">
+  <img src="docs/images/ring.jpg" alt="Mêlée sur le ring" width="900">
+</p>
+
+<p align="center">
+  <img src="docs/images/select.jpg" alt="Choix du boxeur" width="440">
+  <img src="docs/images/entree.jpg" alt="Entrée des boxeurs sur le ring" width="440">
+</p>
+
+<p align="center">
+  <img src="docs/images/manette.jpg" alt="Manette sur le téléphone" width="720">
+</p>
+
+## Lancer
+
+```bash
+npm install
+npm run dev
+```
+
+Ouvrir http://localhost:5173 : le hub liste tous les écrans.
+
+| Route | Écran |
+| --- | --- |
+| `/tv/select?n=4` | TV — « Choisissez votre Boxeur » (20 s), puis tutoriel |
+| `/tv/tutorial?n=4` | TV — tutoriel 5 s, puis bascule sur le combat |
+| `/tv/fight?n=4&c=titan,nova,flash,kobra` | TV — entrée des boxeurs, ring 3D (Three.js), HUD, bonus, K.O. (`n` = 2 à 6 joueurs, `c` = boxeurs, `entree=0` sans cinématique d'entrée) |
+| `/play/select?p=1` | Manette — choix du boxeur (paysage), puis tutoriel |
+| `/play/tutorial?p=1` | Manette — prise en main (paysage), puis bascule sur la manette |
+| `/play/controller?p=1` | Manette — joystick, coups, garde, états (`p` = numéro du joueur) |
+
+Ajouter `&stay` aux routes de tutoriel pour bloquer le compte à rebours.
+Sans `c`, le combat reprend les choix de la dernière sélection (`sessionStorage`), sinon un boxeur par défaut.
+
+## Boxeurs
+
+| Boxeur | Force / Vitesse | Spéciale (uppercut) | Bonus |
+| --- | --- | --- | --- |
+| Titan | 95 / 55 | Coup de Tonnerre | recul des coups ×1,3 |
+| Nova | 70 / 92 | Pas de Comète | esquive rechargée en 1 s |
+| Flash | 65 / 96 | Rafale Éclair | endurance régénérée ×1,35 |
+| Kobra | 82 / 78 | Morsure du Cobra | garde 88 % + contre +30 % juste après un blocage |
+
+Plusieurs joueurs peuvent prendre le même boxeur : l'anneau au sol et l'étiquette gardent la couleur du joueur.
+Les modèles 3D (`src/three/boxer/`) servent à la fois au ring et aux portraits des écrans de sélection.
+
+### Modèles 3D (boxeurs et bonus)
+
+Les quatre boxeurs et les trois bonus utilisent des modèles 3D (`public/models/*.glb`, dans le dépôt), générés par des scripts.
+
+Les fichiers sources (`Titan_new/`, `Nova_lea/`, `Sam/`, `Chole/`, `Gant_or/`, `Canette/`, `Botte_eclair/`) pèsent plusieurs centaines de Mo et ne sont pas dans le dépôt (`.gitignore`). Pour reconstruire un modèle, déposer le dossier source à la racine du projet, puis lancer :
+
+```bash
+npm run build:models   # tout (boxeurs + bonus)
+npm run build:titan
+npm run build:nova
+npm run build:flash
+npm run build:kobra
+npm run build:bonus
+```
+
+**Titan** (`scripts/build-titan.mjs`). Source : `Titan_new/` (archive `Titan_nex_UI.zip`), deux versions du même maillage :
+
+- `base.glb` : riggé (squelette de type Mixamo), sans texture ;
+- `base_basic_pbr.glb` : texturé en PBR, sans squelette.
+
+Le script prend la géométrie et les textures du second, les poids du premier, puis suit le même traitement que Flash (~1,1 Mo).
+
+**Nova** (`scripts/build-nova.mjs`). Source : `Nova_lea/base_basic_pbr.glb`, le personnage seul, texturé en PBR (couleur, normales, rugosité). Le script la simplifie (52 k triangles) en gardant ses textures, réduites. Fichier final : ~1,1 Mo.
+
+**Flash** (`scripts/build-flash.mjs`). Source : `Sam/base_basic_pbr.glb`, même format que Nova, mais déjà riggé (squelette de type Mixamo à 52 os). Le script le simplifie et réduit ses textures comme pour Nova (~1,2 Mo). Il reprend les poids d'origine, regroupés sur les articulations du jeu : ses gants touchent la veste, donc un découpage géométrique des bras ne marcherait pas. Les animations du fichier ne sont pas utilisées.
+
+**Kobra** (`scripts/build-kobra.mjs`). Source : `Chole/base_basic_pbr.glb`, même cas que Nova (texturé, sans squelette), ~1,1 Mo.
+
+Les scripts partagent `scripts/models/common.mjs` ; Titan et Flash passent en plus par `scripts/models/rigged.mjs`, le pipeline des sources déjà riggées. `common.mjs` couvre simplification et textures des modèles PBR, squelette calqué sur le rig procédural, poids, découpe en primitives corps / gants / bottes, export compressé meshopt. Les repères des articulations sont propres à chaque perso et relevés sur ses tranches horizontales.
+
+**Bonus** (`scripts/build-bonus.mjs`). Sources :
+
+- `Gant_or/` : Gant d'Or ;
+- `Canette/` : Boisson Énergisante ;
+- `Botte_eclair/` : Bottes Éclair, avec la texture émissive `texture_emissive.png`.
+
+Chaque objet est simplifié (12 k triangles) et ramené à une taille de 1. Ses textures sont réduites. Sorties : `bonus_gold.glb`, `bonus_drink.glb`, `bonus_boots.glb`, ~300–380 Ko chacun. Ils sont affichés à deux endroits :
+
+- sur le ring (`src/three/PowerUp.tsx`, les formes procédurales servent de repli pendant le chargement) ;
+- en icônes 3D tournantes (`src/components/BonusIcon.tsx`), dans l'encart du combat TV et dans l'étape « bonus » du tutoriel.
+
+Pour les boxeurs, le modèle procédural (primitives) ne sert plus que de repli pendant le chargement. Pour un autre modèle, renseigner `look.model` dans `src/game/characters.ts` : le fichier doit avoir le même squelette et les primitives nommées `body`, `gloveL`, `gloveR`, `boots`.
+
+En développement, `/dev/model?c=nova` affiche toutes les poses. Options :
+
+- `view=front|three|side|back` ;
+- `zoom` (pixels par unité, 95 par défaut) ;
+- `y` (hauteur de caméra) ;
+- `only=0,2` (sous-ensemble de poses) ;
+- `clay=1` (matériau gris) ;
+- `bind=1` (pose de liaison) ;
+- `bonus=1` (les trois modèles de bonus à la place des poses) ;
+- `moves=1` (front kick, high kick, coude, superman punch) avec `p=0..1` pour figer une phase, ou `p=hit` pour figer chaque coup à son impact. Sans `p`, les coups bouclent.
+
+Les coups spéciaux sont des clips de poses clés (`src/three/boxer/moves.ts`) : armé, impact calé sur l'instant où la simulation compte le coup, rétraction. Ils animent aussi les genoux, présents dans le squelette de tous les modèles (os `kneeL` / `kneeR`).
+
+À l'impact, un coup spécial (ou l'uppercut) porté se démarque d'un jab de plusieurs façons :
+
+- court arrêt sur image (`hitStopT` dans la simulation) ;
+- zoom bref de la caméra vers le point touché ;
+- onde de choc à la couleur du coup ;
+- son propre à chaque coup.
+
+Les onomatopées (« BAM ! », « BLOQUÉ », « K.O. ! ») s'affichent sur les cartes des joueurs du HUD (`src/game/hitWords.ts`), pas sur le ring.
+
+Chaque perso a aussi une entrée sur le ring (cinématique de début de match : gros plan et bandeau de présentation) et une danse de victoire, jouée en gros plan après chaque manche gagnée. Ces clips sont dans `src/three/boxer/showClips.ts`. Pour les voir dans la galerie : `/dev/model?show=dance` ou `/dev/model?show=entrance`, avec `p=0..1` pour figer une phase.
+
+## Son
+
+Musique et effets sont synthétisés en direct (WebAudio, aucun fichier) : `src/audio/`.
+Le navigateur bloque le son jusqu'au premier geste : sur la TV, cliquer la pastille « Cliquez pour activer le son ».
+Touche **M** ou la même pastille pour couper / remettre le son (choix mémorisé).
+
+## Tester TV + manette ensemble
+
+Ouvrir `/tv/select?n=4` et `/play/select?p=1` dans **deux fenêtres** du même navigateur
+(pas deux onglets : un onglet caché met le rendu en pause). La manette choisit puis pilote le boxeur J1 ;
+les autres joueurs sont tenus par une IA de démonstration (choix et combat).
+Le bouton « Simuler état » de la manette force Normal / Étourdi / Danger / K.O.
+
+La liaison passe pour l'instant par `BroadcastChannel` (`src/net/bus.ts`).
+Pour jouer avec de vrais téléphones, il faudra remplacer ce transport par un serveur WebSocket ;
+les messages restent les mêmes.
+
+## Structure
+
+- `src/game/` — règles (`config.ts`) et simulation du combat (`sim.ts`), indépendantes de React.
+- `src/game/characters.ts` — les 4 boxeurs : apparence, statistiques, bonus.
+- `src/three/` — scène 3D : ring, boxeurs (`boxer/`), portraits, foule, structure, bonus, effets.
+- `src/audio/` — moteur WebAudio, effets sonores, musique.
+- `src/screens/tv/` — écrans TV (HUD à l'échelle 1920×1080).
+- `src/screens/mobile/` — écrans manette (paysage, multi-touch, vibrations).

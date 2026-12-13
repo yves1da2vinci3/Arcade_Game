@@ -1,0 +1,226 @@
+import { Suspense, useEffect, useMemo, useRef } from 'react'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { Environment, Lightformer, MeshReflectorMaterial } from '@react-three/drei'
+import { Bloom, ChromaticAberration, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
+import { ToneMappingMode, type ChromaticAberrationEffect } from 'postprocessing'
+import * as THREE from 'three'
+import { SimContext, useSim } from '../game/SimContext'
+import type { BoxingSim } from '../game/sim'
+import { RING_ROT } from '../game/config'
+import { Ring, RING } from './Ring'
+import { Boxer } from './Boxer'
+import { Crowd } from './Crowd'
+import { Rig, Venue } from './Stage'
+import { PowerUp } from './PowerUp'
+import { HitFx } from './HitFx'
+import { ringToWorld, spotlightOf } from './spotlight'
+
+interface Fx {
+  shake: number
+  aberr: number
+  /** Coup de zoom vers l'impact d'un coup spécial (1 → 0). */
+  punch: number
+  /** Point d'impact, repère monde. */
+  focus: THREE.Vector3
+}
+
+const CAM_POS = new THREE.Vector3(0, 10.2, 12.4)
+const LOOK_AT = new THREE.Vector3(0, -0.2, 0.6)
+const FLOOR_Y = -RING.height
+
+function SimDriver() {
+  const sim = useSim()
+  useFrame((_, dt) => sim.step(dt), -1)
+  return null
+}
+
+/**
+ * Caméra : légère dérive + tremblements sur les gros coups, petit zoom vers l'impact des coups
+ * spéciaux, gros plan sur le boxeur qui fait son entrée ou qui danse après sa victoire.
+ */
+function CameraRig({ fx }: { fx: Fx }) {
+  const sim = useSim()
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
+  const st = useMemo(() => ({ pos: CAM_POS.clone(), look: LOOK_AT.clone(), target: new THREE.Vector3(), tmp: new THREE.Vector3(), want: new THREE.Vector3(), wantLook: new THREE.Vector3() }), [])
+  useFrame(({ clock }, rawDt) => {
+    const dt = Math.min(rawDt, 0.05)
+    const t = clock.elapsedTime
+    fx.shake = Math.max(0, fx.shake - dt * 2.2)
+    fx.punch = Math.max(0, fx.punch - dt * 3.2)
+    const s = fx.shake * fx.shake
+
+    // Plan large par défaut
+    const wide = st.tmp.set(CAM_POS.x + Math.sin(t * 0.13) * 0.9, CAM_POS.y + Math.sin(t * 0.21) * 0.25, CAM_POS.z + Math.cos(t * 0.11) * 0.4)
+    let wantPos = wide
+    let wantLook = LOOK_AT
+    let lam = 3
+    const spot = spotlightOf(sim)
+    if (spot) {
+      const f = sim.fighters[spot.idx]
+      ringToWorld(f.x, 0, f.z, st.target)
+      const near = spot.kind === 'entrance'
+      // Caméra face au boxeur, côté public (+z monde). Le point visé est décalé à gauche du boxeur :
+      // il apparaît dans le tiers droit, à côté du bandeau de présentation ou du bandeau de victoire.
+      wantPos = st.want.set(st.target.x - 0.7 + Math.sin(t * 0.4) * 0.4, near ? 2.7 : 3.1, st.target.z + (near ? 5.4 : 6.4))
+      wantLook = st.wantLook.set(st.target.x - (near ? 1.05 : 1.3), near ? 1.6 : 1.5, st.target.z)
+      lam = near ? 3.5 : 2.2
+    }
+    st.pos.x = THREE.MathUtils.damp(st.pos.x, wantPos.x, lam, dt)
+    st.pos.y = THREE.MathUtils.damp(st.pos.y, wantPos.y, lam, dt)
+    st.pos.z = THREE.MathUtils.damp(st.pos.z, wantPos.z, lam, dt)
+    st.look.x = THREE.MathUtils.damp(st.look.x, wantLook.x, lam, dt)
+    st.look.y = THREE.MathUtils.damp(st.look.y, wantLook.y, lam, dt)
+    st.look.z = THREE.MathUtils.damp(st.look.z, wantLook.z, lam, dt)
+
+    // Impact : la caméra plonge brièvement vers le point touché
+    const p = fx.punch * fx.punch
+    camera.position.set(
+      st.pos.x + (fx.focus.x - st.pos.x) * p * 0.16 + (Math.random() - 0.5) * s * 0.9,
+      st.pos.y + (fx.focus.y - st.pos.y) * p * 0.16 + (Math.random() - 0.5) * s * 0.6,
+      st.pos.z + (fx.focus.z - st.pos.z) * p * 0.16,
+    )
+    camera.lookAt(st.look.x + (fx.focus.x - st.look.x) * p * 0.3, st.look.y + (fx.focus.y - st.look.y) * p * 0.3, st.look.z + (fx.focus.z - st.look.z) * p * 0.3)
+    const fov = 40 - 5 * p
+    if (Math.abs(camera.fov - fov) > 0.01) {
+      camera.fov = fov
+      camera.updateProjectionMatrix()
+    }
+  })
+  return null
+}
+
+function Effects({ fx }: { fx: Fx }) {
+  const ca = useRef<ChromaticAberrationEffect>(null)
+  const offset = useMemo(() => new THREE.Vector2(0.0004, 0.0004), [])
+  useFrame((_, dt) => {
+    fx.aberr = Math.max(0, fx.aberr - dt * 0.03)
+    const v = 0.0004 + fx.aberr
+    offset.set(v, v * 0.6)
+    if (ca.current) ca.current.offset = offset
+  })
+  return (
+    <EffectComposer multisampling={4}>
+      <Bloom mipmapBlur intensity={1.15} luminanceThreshold={1} luminanceSmoothing={0.2} radius={0.75} />
+      <ChromaticAberration ref={ca} offset={offset} radialModulation={false} modulationOffset={0} />
+      <Vignette offset={0.25} darkness={0.75} />
+      <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+    </EffectComposer>
+  )
+}
+
+function Lights() {
+  return (
+    <>
+      <ambientLight intensity={0.35} color="#7a5ab8" />
+      <hemisphereLight args={['#8f74ff', '#1a0f2e', 0.7]} />
+      <directionalLight
+        position={[3, 13, 6]}
+        intensity={2.2}
+        color="#fff1e6"
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-7}
+        shadow-camera-right={7}
+        shadow-camera-top={7}
+        shadow-camera-bottom={-7}
+        shadow-camera-near={1}
+        shadow-camera-far={30}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.02}
+      />
+      <pointLight position={[-7, 3, -6]} intensity={60} distance={18} color="#ff4fd8" />
+      <pointLight position={[7, 3, -6]} intensity={60} distance={18} color="#3fd0ff" />
+      <pointLight position={[0, 2.5, 7]} intensity={25} distance={12} color="#b48cff" />
+    </>
+  )
+}
+
+function Floor() {
+  return (
+    <mesh rotation-x={-Math.PI / 2} position={[0, FLOOR_Y, 0]} receiveShadow>
+      <planeGeometry args={[60, 60]} />
+      <MeshReflectorMaterial
+        blur={[400, 120]}
+        resolution={512}
+        mixBlur={1}
+        mixStrength={2.2}
+        roughness={0.85}
+        depthScale={0.8}
+        minDepthThreshold={0.4}
+        maxDepthThreshold={1.2}
+        color="#120a1f"
+        metalness={0.55}
+        mirror={0.5}
+      />
+    </mesh>
+  )
+}
+
+function Scene({ fx }: { fx: Fx }) {
+  const sim = useSim()
+  useEffect(
+    () =>
+      sim.on((e) => {
+        if (e.type === 'hit') {
+          fx.shake = Math.max(fx.shake, e.blocked ? 0.15 : e.strong ? 0.75 : e.move ? 0.5 : 0.28)
+          if ((e.strong || e.move) && !e.blocked) {
+            fx.aberr = e.strong ? 0.0035 : 0.0025
+            fx.punch = 1
+            ringToWorld(e.x, 1.3, e.z, fx.focus)
+          }
+        } else if (e.type === 'ko') {
+          fx.shake = 1
+          fx.aberr = 0.007
+        }
+      }),
+    [sim, fx],
+  )
+
+  return (
+    <>
+      <SimDriver />
+      <CameraRig fx={fx} />
+      <Lights />
+      <Environment resolution={256} environmentIntensity={0.45}>
+        <Lightformer form="rect" intensity={3} color="#ff4fd8" position={[-6, 4, -4]} scale={[8, 1.5, 1]} />
+        <Lightformer form="rect" intensity={3} color="#3fd0ff" position={[6, 4, -4]} scale={[8, 1.5, 1]} />
+        <Lightformer form="circle" intensity={4} color="#ffffff" position={[0, 8, 0]} rotation-x={Math.PI / 2} scale={4} />
+        <Lightformer form="rect" intensity={1.5} color="#ff9a3d" position={[0, 2, 8]} scale={[10, 1, 1]} />
+      </Environment>
+
+      <Floor />
+      <Venue />
+      <group rotation-y={RING_ROT}>
+        <Ring />
+        <Rig />
+        <Crowd />
+        <PowerUp />
+        {sim.fighters.map((f) => (
+          <Boxer key={f.idx} idx={f.idx} />
+        ))}
+        <HitFx />
+      </group>
+      <Effects fx={fx} />
+    </>
+  )
+}
+
+export function Arena({ sim }: { sim: BoxingSim }) {
+  const fx = useMemo<Fx>(() => ({ shake: 0, aberr: 0, punch: 0, focus: new THREE.Vector3() }), [])
+  return (
+    <Canvas
+      shadows
+      dpr={[1, 1.75]}
+      camera={{ position: CAM_POS.toArray(), fov: 40, near: 0.1, far: 120 }}
+      gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}
+    >
+      <color attach="background" args={['#0b0614']} />
+      <fog attach="fog" args={['#0b0614', 18, 42]} />
+      <SimContext.Provider value={sim}>
+        <Suspense fallback={null}>
+          <Scene fx={fx} />
+        </Suspense>
+      </SimContext.Provider>
+    </Canvas>
+  )
+}

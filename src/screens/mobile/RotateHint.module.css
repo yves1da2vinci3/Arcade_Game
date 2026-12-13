@@ -1,0 +1,42 @@
+.overlay {
+  display: none;
+}
+
+@media (orientation: portrait) {
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 32px;
+    text-align: center;
+    background: radial-gradient(circle at 50% 40%, #2a1748, #0c0616 70%);
+    font-family: var(--font-display);
+  }
+}
+
+.icon {
+  color: var(--violet);
+  animation: rotate-phone 2.2s ease-in-out infinite;
+}
+
+@keyframes rotate-phone {
+  0%, 20% { transform: rotate(0); }
+  50%, 80% { transform: rotate(-90deg); }
+  100% { transform: rotate(0); }
+}
+
+.title {
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.text {
+  font-family: var(--font-body);
+  font-weight: 700;
+  color: var(--text-dim);
+}

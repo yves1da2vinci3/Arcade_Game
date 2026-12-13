@@ -1,0 +1,603 @@
+.root {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--bg-0);
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.hud {
+  pointer-events: none;
+  font-family: var(--font-display);
+}
+
+/* ───────── Cartes joueurs ───────── */
+.cards {
+  position: absolute;
+  top: 28px;
+  left: 40px;
+  right: 40px;
+  display: flex;
+  gap: 22px;
+}
+
+.card {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  padding: 16px 24px 18px;
+  border-radius: var(--radius-l);
+  border: 3px solid var(--c);
+  background: linear-gradient(180deg, rgba(38, 22, 62, 0.92), rgba(24, 13, 40, 0.92));
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 0 24px color-mix(in srgb, var(--c) 14%, transparent);
+  backdrop-filter: blur(6px);
+  transition: background 0.25s, filter 0.3s, transform 0.3s;
+}
+
+/* Onomatopée du dernier coup, accrochée sous la carte (couleur --fx, inclinaison --tilt) */
+.cardFx {
+  position: absolute;
+  right: 22px;
+  bottom: -26px;
+  z-index: 3;
+  pointer-events: none;
+  font-family: var(--font-display);
+  font-weight: 700;
+  white-space: nowrap;
+  color: #24101a;
+  background: var(--orange);
+  border: 3px solid #1b0f2a;
+  border-radius: 18px;
+  padding: 2px 16px 4px;
+  box-shadow: 0 5px 0 #1b0f2a, 0 0 24px rgba(240, 123, 63, 0.55);
+  transform: rotate(var(--tilt));
+  letter-spacing: 0.02em;
+  opacity: 0;
+}
+
+.cardFx:empty {
+  display: none;
+}
+
+.fxPlay {
+  animation: card-pop 0.8s cubic-bezier(0.2, 1.6, 0.4, 1) forwards;
+}
+
+.fx_jab {
+  font-size: 26px;
+}
+
+.fx_strong {
+  font-size: 36px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--fx) 40%, #fff), var(--fx));
+  box-shadow: 0 5px 0 #1b0f2a, 0 0 32px var(--fx);
+  padding: 3px 20px 5px;
+  animation-duration: 1s;
+}
+
+.fx_block {
+  font-size: 20px;
+  color: #0e2733;
+  background: #9be8ff;
+  box-shadow: 0 4px 0 #1b0f2a, 0 0 18px rgba(108, 207, 240, 0.6);
+}
+
+.fx_ko {
+  font-size: 44px;
+  color: #fff;
+  background: linear-gradient(180deg, #ff4f7a, #b01845);
+  border-width: 4px;
+  padding: 4px 26px 8px;
+  box-shadow: 0 6px 0 #1b0f2a, 0 0 46px rgba(255, 79, 122, 0.8);
+  animation-duration: 1.8s;
+}
+
+@keyframes card-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.3) rotate(var(--tilt));
+  }
+  18% {
+    opacity: 1;
+    transform: translateY(0) scale(1.12) rotate(var(--tilt));
+  }
+  30% {
+    transform: translateY(0) scale(1) rotate(var(--tilt));
+  }
+  75% {
+    opacity: 1;
+    transform: translateY(6px) scale(1) rotate(var(--tilt));
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.9) rotate(var(--tilt));
+  }
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.avatar {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--c);
+  color: #1b0f2a;
+  font-weight: 700;
+  font-size: 19px;
+}
+
+.cardName {
+  flex: 1;
+  min-width: 0;
+  color: var(--c);
+  font-weight: 600;
+  font-size: 25px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.charName {
+  font-size: 19px;
+  color: var(--text-dim);
+  font-weight: 500;
+}
+
+.cardName em {
+  font-style: normal;
+}
+
+.badges {
+  display: flex;
+  gap: 6px;
+}
+
+.buff {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #2a1a00;
+  font-size: 14px;
+  font-weight: 700;
+  animation: pulse-red 0.9s infinite;
+}
+
+.buffSpeed {
+  background: var(--stamina);
+  color: #062330;
+}
+
+.pct {
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: 26px;
+  color: var(--text);
+}
+
+.hpTrack,
+.stTrack {
+  position: relative;
+  border-radius: 999px;
+  background: rgba(10, 4, 20, 0.7);
+  overflow: hidden;
+}
+
+.hpTrack {
+  height: 20px;
+}
+
+.stTrack {
+  height: 8px;
+  margin-top: 8px;
+  width: 92%;
+}
+
+.hpFill,
+.hpTrail,
+.stFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+}
+
+.hpFill {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 80%, #fff), var(--c));
+  box-shadow: 0 0 12px color-mix(in srgb, var(--c) 60%, transparent);
+  transition: width 0.15s ease-out;
+}
+
+.hpTrail {
+  background: #fff;
+  opacity: 0.85;
+  transition: width 0.6s 0.25s ease-in;
+}
+
+.stFill {
+  background: var(--stamina);
+  transition: width 0.12s linear;
+}
+
+.hitShake {
+  animation: shake 0.3s;
+}
+
+.stunned {
+  background: linear-gradient(180deg, #a3213a, #7c1628);
+  border-color: #ff6b81;
+  --c: #ffd6dc;
+  animation: shake 0.5s infinite;
+}
+
+.stunned .hpFill {
+  background: var(--gold);
+}
+
+.stunned .cardName {
+  color: #ffd6dc;
+}
+
+.danger .hpFill {
+  background: var(--danger);
+  animation: pulse-red 0.5s infinite;
+}
+
+.ko {
+  transform: scale(0.97);
+  border-color: color-mix(in srgb, var(--c) 25%, #3a3440);
+  background: rgba(18, 12, 26, 0.92);
+}
+
+/* Contenu grisé, mais pas la bulle « K.O. ! » */
+.ko > :not(.cardFx) {
+  filter: grayscale(0.9) brightness(0.65);
+}
+
+/* ───────── Chrono ───────── */
+/* Chrono central + pastille son */
+.timerRow {
+  position: absolute;
+  top: 178px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.timer {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 28px;
+  border-radius: 999px;
+  border: 2px solid var(--panel-border-hi);
+  background: rgba(16, 9, 28, 0.85);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+.timerLabel,
+.timerRound {
+  font-family: var(--font-body);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 17px;
+  color: var(--text-dim);
+}
+
+.timerValue {
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: 40px;
+  color: var(--stamina);
+  text-shadow: 0 0 18px rgba(91, 192, 235, 0.6);
+}
+
+.timerRound {
+  padding-left: 18px;
+  border-left: 2px solid var(--panel-border);
+}
+
+.urgent {
+  border-color: var(--danger);
+}
+
+.urgent .timerValue {
+  color: #ff5a6e;
+  text-shadow: 0 0 18px rgba(255, 90, 110, 0.8);
+  animation: pulse-red 0.5s infinite;
+}
+
+/* ───────── Bannières ───────── */
+/* ───────── Cinématique d'entrée ───────── */
+.entrance {
+  position: absolute;
+  left: 90px;
+  bottom: 150px;
+  padding: 22px 46px 26px 34px;
+  border-left: 10px solid var(--c);
+  border-radius: 0 var(--radius-l) var(--radius-l) 0;
+  background: linear-gradient(90deg, rgba(16, 9, 28, 0.94), rgba(16, 9, 28, 0.6));
+  box-shadow: 0 0 60px color-mix(in srgb, var(--a) 35%, transparent);
+  animation: entrance-in 0.55s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+
+.entrancePlayer {
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--c);
+  letter-spacing: 0.04em;
+}
+
+.entranceName {
+  font-size: 130px;
+  font-weight: 700;
+  line-height: 0.95;
+  color: #fff;
+  -webkit-text-stroke: 5px #1b0f2a;
+  paint-order: stroke fill;
+  text-shadow: 0 8px 0 #1b0f2a, 0 0 50px var(--a);
+}
+
+.entranceTag {
+  margin-top: 8px;
+  font-size: 30px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.entranceSpecial {
+  margin-top: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 20px;
+  border-radius: 999px;
+  border: 2px solid var(--a);
+  color: var(--a);
+  font-size: 24px;
+  font-weight: 700;
+}
+
+@keyframes entrance-in {
+  from {
+    opacity: 0;
+    transform: translateX(-120px);
+  }
+}
+
+.banner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  animation: banner-in 0.5s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+
+.bannerTitle {
+  font-size: 150px;
+  font-weight: 700;
+  line-height: 1;
+  color: #fff;
+  -webkit-text-stroke: 6px #1b0f2a;
+  paint-order: stroke fill;
+  text-shadow: 0 10px 0 #1b0f2a, 0 0 60px var(--c);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.bannerSub {
+  margin-top: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 44px;
+  font-weight: 600;
+  padding: 8px 32px;
+  border-radius: 999px;
+  background: rgba(16, 9, 28, 0.88);
+  border: 3px solid var(--c);
+  color: var(--c);
+}
+
+.banner_ko .bannerTitle {
+  color: #ff4f7a;
+  font-size: 190px;
+}
+
+.banner_time .bannerTitle {
+  color: var(--stamina);
+}
+
+.banner_win .bannerTitle {
+  color: var(--gold);
+  font-size: 170px;
+}
+
+.banner_win .bannerSub {
+  font-size: 64px;
+}
+
+.titles {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+  margin-top: 30px;
+}
+
+.titleChip {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 22px;
+  border-radius: var(--radius-m);
+  background: rgba(16, 9, 28, 0.9);
+  border: 2px solid var(--c);
+  font-size: 18px;
+  color: var(--text-dim);
+  animation: chip-in 0.6s 0.4s both cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+
+.titleChip strong {
+  font-size: 28px;
+  color: var(--c);
+}
+
+@keyframes banner-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+}
+
+@keyframes chip-in {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.8);
+  }
+}
+
+/* ───────── Toast bonus ───────── */
+.toastIcon {
+  /* Icône 3D du bonus : déborde de la pastille sans l'agrandir */
+  display: block;
+  margin: -28px -6px -28px -22px;
+}
+
+.toast {
+  position: absolute;
+  bottom: 110px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 38px;
+  border-radius: 999px;
+  border: 3px solid var(--c);
+  background: color-mix(in srgb, var(--c) 18%, #1a1206);
+  color: color-mix(in srgb, var(--c) 70%, #fff);
+  font-size: 30px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 0 40px color-mix(in srgb, var(--c) 35%, transparent), 0 10px 26px rgba(0, 0, 0, 0.5);
+  animation: toast-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 40px) scale(0.85);
+  }
+}
+
+/* ───────── Émojis de supporters ───────── */
+.emote {
+  position: absolute;
+  bottom: 90px;
+  font-size: 64px;
+  filter: drop-shadow(0 0 12px var(--c));
+  animation: emote-up 3.2s ease-out forwards;
+}
+
+@keyframes emote-up {
+  0% {
+    opacity: 0;
+    transform: translateY(40px) scale(0.4);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(0) scale(1.2);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-420px) scale(0.9) rotate(18deg);
+  }
+}
+
+/* ───────── Barre du bas ───────── */
+.bottomBar {
+  position: absolute;
+  left: 40px;
+  right: 40px;
+  bottom: 26px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.room,
+.wins {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: rgba(16, 9, 28, 0.85);
+  border: 1px solid var(--panel-border);
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 18px;
+  color: var(--text-dim);
+}
+
+.room strong {
+  font-family: var(--font-mono);
+  font-size: 24px;
+  color: var(--text);
+  letter-spacing: 0.1em;
+}
+
+.roomHint {
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--text-mute);
+}
+
+.winsLabel {
+  margin-right: 4px;
+}
+
+.winPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c) 22%, transparent);
+  border: 1px solid var(--c);
+  color: var(--c);
+  font-size: 16px;
+}
+
+.dots {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.dots i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--c);
+}
+
+.dots .dotOn {
+  background: var(--c);
+  box-shadow: 0 0 8px var(--c);
+}

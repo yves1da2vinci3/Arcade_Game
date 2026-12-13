@@ -1,0 +1,101 @@
+.root {
+  min-height: 100%;
+  padding: 56px clamp(20px, 6vw, 80px);
+  background:
+    radial-gradient(ellipse 60% 50% at 20% 0%, rgba(155, 92, 255, 0.25), transparent 70%),
+    linear-gradient(180deg, #160b26, #0c0616);
+  font-family: var(--font-display);
+}
+
+.kicker {
+  font-family: var(--font-body);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--stamina);
+}
+
+.root h1 {
+  margin: 6px 0 10px;
+  font-size: clamp(40px, 7vw, 72px);
+}
+
+.root p {
+  max-width: 70ch;
+  font-family: var(--font-body);
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.grid {
+  margin-top: 36px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 20px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 26px;
+  border-radius: var(--radius-l);
+  border: 2px solid var(--panel-border);
+  background: var(--panel);
+  text-decoration: none;
+  color: var(--text);
+  transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+}
+
+.card:hover {
+  transform: translateY(-4px);
+  border-color: var(--violet);
+  box-shadow: 0 0 30px rgba(155, 92, 255, 0.3);
+}
+
+.card svg {
+  color: var(--violet);
+}
+
+.card strong {
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.card span {
+  font-family: var(--font-body);
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.card code {
+  margin-top: auto;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-mute);
+}
+
+.players {
+  margin-top: 32px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-body);
+  font-weight: 800;
+  color: var(--text-dim);
+}
+
+.players a {
+  padding: 6px 16px;
+  border-radius: 999px;
+  border: 2px solid var(--c);
+  color: var(--c);
+  text-decoration: none;
+  font-family: var(--font-display);
+  font-weight: 600;
+}
+
+.sep {
+  margin-left: 16px;
+}
