@@ -46,7 +46,13 @@ export const CLIP_AT = {
   knee: [0.42],
   midKick: [0.46],
   flyKnee: [0.55],
-  // Capoeira
+  // Karaté full contact (Kyokushin)
+  tsuki: [0.38],
+  gyakuZuki: [0.42],
+  ashiBarai: [0.45],
+  ushiroMawashi: [0.55],
+  ichigeki: [0.52],
+  // Capoeira (en réserve pour un futur perso, cf. CAPOEIRA_KIT)
   meiaLua: [0.48],
   martelo: [0.45],
   queixada: [0.48],
@@ -338,39 +344,54 @@ export const KITS: Record<CharacterId, Kit> = {
     },
   ),
 
-  // Capoeira : coups de pied circulaires en rotation, balayage, toujours en mouvement.
+  // Karaté full contact (Kyokushin) : les poings vont au corps (jamais au visage), les pieds au corps et à la tête.
   ken: kit(
     [
-      move('meialua', 'Meia-lua', 'meiaLua', 'L', 'kick', { dur: 0.4, dmg: 8, range: 1.85, kb: 1.4, lunge: 0.12, sta: 4, cd: 0.36, h: 1.5, label: ['MEIA', 'LUA'] }),
-      move('martelo', 'Martelo', 'martelo', 'R', 'kick', { dur: 0.4, dmg: 10, range: 1.9, kb: 1.8, lunge: 0.15, sta: 5, cd: 0.4, h: 1.55 }),
-      move('bencao', 'Bênção', 'teep', 'R', 'kick', { dur: 0.4, dmg: 11, range: 1.9, kb: 3.5, lunge: 0.2, sta: 6, cd: 0.4, h: 1.1 }),
-      move('queixada', 'Queixada', 'queixada', 'L', 'kick', { dur: 0.42, dmg: 11, range: 1.9, kb: 2, lunge: 0.15, sta: 6, cd: 0.4, h: 1.55 }),
-      move('rasteira', 'Rasteira', 'rasteira', 'L', 'sweep', { dur: 0.5, dmg: 8, range: 1.75, kb: 0.6, lunge: 0.3, sta: 12, cd: 4, sweep: true, word: 'AU TAPIS !', color: T1 }),
-      move('armada', 'Armada', 'armada', 'R', 'kick', { dur: 0.56, dmg: 18, range: 2, kb: 5, lunge: 0.2, sta: 14, cd: 3.2, heavy: true, h: 1.6, word: 'ARMADA !', color: T2 }),
-      move('compasso', 'Meia-lua de compasso', 'compasso', 'R', 'kick', {
-        dur: 0.8,
+      move('seiken', 'Seiken-zuki', 'tsuki', 'L', 'punch', { dur: 0.26, dmg: 7, range: 1.55, kb: 1, lunge: 0.12, sta: 3, cd: 0.28, h: 1.15, label: ['SEIKEN', 'ZUKI'] }),
+      move('gyaku', 'Gyaku-zuki', 'gyakuZuki', 'R', 'punch', { dur: 0.34, dmg: 11, range: 1.6, kb: 2, lunge: 0.2, sta: 5, cd: 0.38, h: 1.15, label: ['GYAKU', 'ZUKI'] }),
+      move('maegeri', 'Mae-geri', 'snapKick', 'L', 'kick', { dur: 0.36, dmg: 10, range: 1.85, kb: 2.4, lunge: 0.15, sta: 5, cd: 0.38, h: 1.1 }),
+      move('gedan', 'Gedan mawashi', 'lowKick', 'R', 'kick', { dur: 0.38, dmg: 12, range: 1.75, kb: 1.4, lunge: 0.15, sta: 6, cd: 0.4, h: 0.45, slow: 1 }),
+      move('hiza', 'Hiza-geri', 'knee', 'R', 'knee', { dur: 0.4, dmg: 12, range: 1.35, kb: 1.6, lunge: 0.35, sta: 6, cd: 0.4 }),
+      move('jodan', 'Jodan mawashi-geri', 'highKick', 'R', 'kick', { dur: 0.5, dmg: 15, range: 2, kb: 3.5, lunge: 0.2, sta: 8, cd: 0.45, h: 1.7 }),
+      move('ashibarai', 'Ashi-barai', 'ashiBarai', 'L', 'sweep', { dur: 0.42, dmg: 8, range: 1.6, kb: 0.6, lunge: 0.3, sta: 12, cd: 4, sweep: true, word: 'AU SOL !', color: T1, label: ['ASHI', 'BARAI'] }),
+      move('ushiro', 'Ushiro-mawashi-geri', 'ushiroMawashi', 'R', 'kick', {
+        dur: 0.6,
+        dmg: 19,
+        range: 2.05,
+        kb: 5.5,
+        lunge: 0.25,
+        sta: 15,
+        cd: 3.4,
+        heavy: true,
+        h: 1.65,
+        word: 'USHIRO !',
+        color: T2,
+        label: ['USHIRO', 'MAWASHI'],
+      }),
+      move('ichigeki', 'Ichigeki', 'ichigeki', 'R', 'punch', {
+        dur: 0.78,
         dmg: 30,
-        range: 2.15,
-        kb: 8.5,
-        lunge: 0.6,
+        range: 2.1,
+        kb: 9,
+        lunge: 1.1,
         sta: 25,
         cd: SPECIAL_COOLDOWN,
         heavy: true,
-        h: 1.5,
-        word: 'COMPASSO !',
+        h: 1.2,
+        word: 'ICHIGEKI !',
         special: true,
-        label: ['COMPASSO'],
+        label: ['ICHIGEKI'],
       }),
     ],
     {
-      L: 'meialua',
-      R: 'martelo',
-      tech: ['rasteira', 'armada'],
-      special: 'compasso',
+      L: 'seiken',
+      R: 'gyaku',
+      tech: ['ashibarai', 'ushiro'],
+      special: 'ichigeki',
       combos: [
-        { name: 'La Roda', seq: ['L', 'R', 'R'], moves: ['meialua', 'martelo', 'armada'] },
-        { name: 'Malandro', seq: ['R', 'L', 'R'], moves: ['martelo', 'queixada', 'bencao'] },
-        { name: 'Au Tapis', seq: ['L', 'L', 'R'], moves: ['meialua', 'bencao', 'rasteira'] },
+        { name: 'Sanbon', seq: ['L', 'R', 'R'], moves: ['seiken', 'gyaku', 'gedan'] },
+        { name: 'Kumite', seq: ['R', 'L', 'R'], moves: ['gyaku', 'hiza', 'jodan'] },
+        { name: 'Osu', seq: ['L', 'L', 'R'], moves: ['seiken', 'maegeri', 'jodan'] },
       ],
     },
   ),
@@ -399,3 +420,44 @@ export const seqLabel = (seq: Side[]) => seq.map((s) => (s === 'L' ? 'G' : 'D'))
 
 /** Noms des coups de base et des techniques d'un kit (fiche du perso). */
 export const kitNames = (k: Kit): string[] => [k.L, k.R, ...k.tech].map((id) => k.moves[id].name)
+
+/**
+ * Capoeira : coups de pied circulaires, rasteira (balayage) et meia-lua de compasso en spéciale.
+ * En réserve pour un futur perso (c'était le kit de Ken avant son passage au karaté) : clips dans
+ * three/boxer/clips/capoeira.ts, garde `CAPOEIRA_STYLE` (styles.ts), ginga et danse dans showClips.ts.
+ */
+export const CAPOEIRA_KIT: Kit = kit(
+  [
+    move('meialua', 'Meia-lua', 'meiaLua', 'L', 'kick', { dur: 0.4, dmg: 8, range: 1.85, kb: 1.4, lunge: 0.12, sta: 4, cd: 0.36, h: 1.5, label: ['MEIA', 'LUA'] }),
+    move('martelo', 'Martelo', 'martelo', 'R', 'kick', { dur: 0.4, dmg: 10, range: 1.9, kb: 1.8, lunge: 0.15, sta: 5, cd: 0.4, h: 1.55 }),
+    move('bencao', 'Bênção', 'teep', 'R', 'kick', { dur: 0.4, dmg: 11, range: 1.9, kb: 3.5, lunge: 0.2, sta: 6, cd: 0.4, h: 1.1 }),
+    move('queixada', 'Queixada', 'queixada', 'L', 'kick', { dur: 0.42, dmg: 11, range: 1.9, kb: 2, lunge: 0.15, sta: 6, cd: 0.4, h: 1.55 }),
+    move('rasteira', 'Rasteira', 'rasteira', 'L', 'sweep', { dur: 0.5, dmg: 8, range: 1.75, kb: 0.6, lunge: 0.3, sta: 12, cd: 4, sweep: true, word: 'AU TAPIS !', color: T1 }),
+    move('armada', 'Armada', 'armada', 'R', 'kick', { dur: 0.56, dmg: 18, range: 2, kb: 5, lunge: 0.2, sta: 14, cd: 3.2, heavy: true, h: 1.6, word: 'ARMADA !', color: T2 }),
+    move('compasso', 'Meia-lua de compasso', 'compasso', 'R', 'kick', {
+      dur: 0.8,
+      dmg: 30,
+      range: 2.15,
+      kb: 8.5,
+      lunge: 0.6,
+      sta: 25,
+      cd: SPECIAL_COOLDOWN,
+      heavy: true,
+      h: 1.5,
+      word: 'COMPASSO !',
+      special: true,
+      label: ['COMPASSO'],
+    }),
+  ],
+  {
+    L: 'meialua',
+    R: 'martelo',
+    tech: ['rasteira', 'armada'],
+    special: 'compasso',
+    combos: [
+      { name: 'La Roda', seq: ['L', 'R', 'R'], moves: ['meialua', 'martelo', 'armada'] },
+      { name: 'Malandro', seq: ['R', 'L', 'R'], moves: ['martelo', 'queixada', 'bencao'] },
+      { name: 'Au Tapis', seq: ['L', 'L', 'R'], moves: ['meialua', 'bencao', 'rasteira'] },
+    ],
+  },
+)

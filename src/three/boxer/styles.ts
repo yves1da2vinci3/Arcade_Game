@@ -45,6 +45,8 @@ export interface FightStyle {
   bounce: { freq: number; amp: number; sway: number }
   /** Marche : cadence et amplitude du pas. */
   walk: { freq: number; stride: number }
+  /** Esquive propre au style (`esquiva` : capoeira, très bas, une main vers le sol). Par défaut : pas de côté gants levés. */
+  dash?: 'esquiva'
 }
 
 export const STYLES: Record<CharacterId, FightStyle> = {
@@ -113,21 +115,44 @@ export const STYLES: Record<CharacterId, FightStyle> = {
     bounce: { freq: 2.3, amp: 0.014, sway: 0.06 },
     walk: { freq: 9.5, stride: 0.45 },
   },
-  // Capoeira : jamais immobile. À l'arrêt, la ginga (showClips.ts) remplace cette garde ; elle sert
-  // de point de départ aux coups, à la marche et à la garde haute : bas sur les appuis, pieds écartés,
-  // un bras replié devant le visage, l'autre ouvert en balancier.
+  // Karaté full contact (Kyokushin) : debout, presque de face, poings fermés hauts devant le menton,
+  // coudes serrés qui protègent les côtes (les poings frappent au corps, les pieds vont à la tête).
+  // Appuis à largeur d'épaules, petit sautillement sur place.
   ken: {
-    lead: { x: -0.02, y: 0.1, z: 0.34, pole: [0.6, -0.55, 0] },
-    rear: { x: -0.3, y: -0.34, z: 0.2, pole: [0.6, -0.6, -0.4] },
+    // Poing avant devant le menton, à distance de bras plié ; poing arrière contre la joue
+    lead: { x: 0.08, y: 0.06, z: 0.36, pole: [0.15, -1, -0.15] },
+    rear: { x: -0.1, y: 0.06, z: 0.18, pole: [0.15, -1, -0.15] },
     block: { x: 0.07, y: 0.24, z: 0.17, pole: [0.05, -1, 0.3] },
-    legLead: { hx: -0.22, hz: 0.2, knee: 0.5, plant: 1 },
-    legRear: { hx: 0.26, hz: 0.2, knee: 0.5, ank: 0.3, plant: 1 },
-    blade: 0.25,
-    lean: 0.2,
-    chest: 0.04,
-    headX: 0.02,
-    crouch: -0.14,
-    bounce: { freq: 3.7, amp: 0.03, sway: 0.08 },
-    walk: { freq: 10, stride: 0.6 },
+    legLead: { hx: -0.26, hz: 0.06, knee: 0.3, plant: 1 },
+    legRear: { hx: 0.24, hz: 0.08, knee: 0.32, ank: 0.25, plant: 1 },
+    blade: 0.35,
+    lean: 0.06,
+    chest: 0.02,
+    headX: 0.1,
+    crouch: -0.04,
+    bounce: { freq: 5.2, amp: 0.025, sway: 0.02 },
+    walk: { freq: 10.5, stride: 0.55 },
   },
+}
+
+/**
+ * Capoeira : jamais immobile. À l'arrêt, la ginga (showClips.ts) remplace cette garde ; elle sert
+ * de point de départ aux coups, à la marche et à la garde haute : bas sur les appuis, pieds écartés,
+ * un bras replié devant le visage, l'autre ouvert en balancier.
+ * En réserve pour un futur perso (Ken était capoeiriste avant de passer au karaté).
+ */
+export const CAPOEIRA_STYLE: FightStyle = {
+  lead: { x: -0.02, y: 0.1, z: 0.34, pole: [0.6, -0.55, 0] },
+  rear: { x: -0.3, y: -0.34, z: 0.2, pole: [0.6, -0.6, -0.4] },
+  block: { x: 0.07, y: 0.24, z: 0.17, pole: [0.05, -1, 0.3] },
+  legLead: { hx: -0.22, hz: 0.2, knee: 0.5, plant: 1 },
+  legRear: { hx: 0.26, hz: 0.2, knee: 0.5, ank: 0.3, plant: 1 },
+  blade: 0.25,
+  lean: 0.2,
+  chest: 0.04,
+  headX: 0.02,
+  crouch: -0.14,
+  bounce: { freq: 3.7, amp: 0.03, sway: 0.08 },
+  walk: { freq: 10, stride: 0.6 },
+  dash: 'esquiva',
 }

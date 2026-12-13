@@ -267,17 +267,17 @@ for (const char of CHARACTER_IDS) {
   assert(cd[0] === 0 && cd[1] === 0 && Math.abs(cd[2] - 0.5) < 0.02, `recharges de début de manche : ${cd}`)
 }
 
-// ── Balayage de Ken : passe sous la garde, met au tapis, la cible se relève intouchable ──
+// ── Balayage de Ken (ashi-barai) : passe sous la garde, met au tapis, la cible se relève intouchable ──
 {
-  const m = KITS.ken.moves.rasteira
+  const m = KITS.ken.moves.ashibarai
   const s = duel('ken', inReach(m))
   s.sim.setInput(1, 0, 0, true)
   step(s.sim, 0.1)
   s.sim.action(0, 'T1')
   step(s.sim, m.hits[0].at + 0.03)
   const h = hits(s.events)
-  assert(h.length === 1 && !h[0].blocked, 'la rasteira est bloquée par la garde')
-  assert(s.b.state === 'down', 'la rasteira ne met pas au tapis')
+  assert(h.length === 1 && !h[0].blocked, 'l’ashi-barai est bloqué par la garde')
+  assert(s.b.state === 'down', 'l’ashi-barai ne met pas au tapis')
   const hp = s.b.hp
   s.a.cds = [0, 0, 0]
   s.sim.setInput(1, 0, 0, false)

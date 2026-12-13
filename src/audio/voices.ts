@@ -5,7 +5,12 @@
 import type { CharacterId } from '../game/characters'
 import { audio, sfxOut } from './engine'
 
-export type VoiceLine = 'entrance' | 'special' | 'win' | 'ko' | 'rasteira'
+export type VoiceLine = 'entrance' | 'special' | 'win' | 'ko' | 'sweep' | `kiai${number}`
+
+/** Nombre de cris d'effort (kiai1.mp3, kiai2.mp3…) par boxeur. Ceux qui n'en ont pas restent muets. */
+export const KIAI: Partial<Record<CharacterId, number>> = { ken: 4 }
+/** Boxeurs qui ont une réplique quand leur balayage fait tomber. */
+const SWEEP_LINE: Partial<Record<CharacterId, true>> = { ken: true }
 
 const cache = new Map<string, Promise<AudioBuffer | null>>()
 
@@ -35,7 +40,34 @@ function load(char: CharacterId, line: VoiceLine): Promise<AudioBuffer | null> {
 /** Précharge les répliques d'un boxeur (entrée / spéciale / fin). */
 export function preloadVoice(char: CharacterId) {
   for (const line of ['entrance', 'special', 'win', 'ko'] as VoiceLine[]) load(char, line)
-  if (char === 'ken') load(char, 'rasteira')
+  if (SWEEP_LINE[char]) load(char, 'sweep')
+  for (let i = 1; i <= (KIAI[char] ?? 0); i++) load(char, `kiai${i}`)
+}
+
+/** Réplique du balayage qui fait tomber (si le boxeur en a une). */
+export function speakSweep(char: CharacterId) {
+  if (SWEEP_LINE[char]) speak(char, 'sweep')
+}
+
+/** Dernier kiai joué par boxeur (place sur le ring) : variante et instant, pour ne pas répéter ni empiler les cris. */
+const lastKiai = new Map<number, { i: number; at: number }>()
+/** Écart minimal entre deux cris d'un même boxeur (secondes). */
+const KIAI_GAP = 0.6
+
+/**
+ * Cri d'effort (kiai) du boxeur `who` : une variante tirée au hasard, jamais deux fois la même d'affilée,
+ * et pas plus d'un cri toutes les 0,6 s pour un même boxeur.
+ */
+export function speakKiai(char: CharacterId, who: number) {
+  const n = KIAI[char] ?? 0
+  if (!n) return
+  const now = performance.now() / 1000
+  const last = lastKiai.get(who)
+  if (last && now - last.at < KIAI_GAP) return
+  let i = 1 + Math.floor(Math.random() * n)
+  if (n > 1 && last && i === last.i) i = (i % n) + 1
+  lastKiai.set(who, { i, at: now })
+  speak(char, `kiai${i}`, 0.85)
 }
 
 /** Joue une réplique sur le bus sfx. Silencieux si le fichier manque ou si le son est bloqué. */

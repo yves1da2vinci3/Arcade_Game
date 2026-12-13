@@ -525,7 +525,7 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
         break
       }
       case 'dash':
-        if (char === 'ken') {
+        if (st.dash === 'esquiva') {
           // Esquiva de capoeira : très bas sur les appuis (pieds ancrés), buste couché, un bras devant le visage,
           // l'autre vers le sol
           lift = st.crouch - 0.34

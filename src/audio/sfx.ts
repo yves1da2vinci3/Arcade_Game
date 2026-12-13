@@ -41,12 +41,23 @@ const SPECIAL: Record<CharacterId, Recipe> = {
     noise(o, t, { filter: 'highpass', freq: 5200, peak: 0.24, attack: 0.03, decay: 0.32 })
     tone(o, t, { type: 'sine', freq: 950, to: 180, glide: 0.06, peak: 0.35, decay: 0.07 })
   },
-  // Meia-lua de compasso : corde du berimbau (note qui plie) + claquement du talon
+  // Ichigeki : claquement sec du kimono, impact sourd au plexus, puis l'onde qui retombe
   ken: (o, t) => {
-    tone(o, t, { type: 'sawtooth', freq: midi(57), to: midi(59), glide: 0.12, peak: 0.16, decay: 0.45 })
-    tone(o, t + 0.16, { type: 'sawtooth', freq: midi(62), to: midi(64), glide: 0.1, peak: 0.13, decay: 0.4 })
-    noise(o, t, { filter: 'bandpass', freq: 3000, q: 2, peak: 0.3, decay: 0.06 })
+    noise(o, t, { filter: 'highpass', freq: 2600, peak: 0.42, decay: 0.035 })
+    noise(o, t + 0.012, { filter: 'bandpass', freq: 1800, q: 3, peak: 0.22, decay: 0.05 })
+    tone(o, t, { type: 'sine', freq: 120, to: 45, glide: 0.18, peak: 0.55, decay: 0.32 })
+    noise(o, t + 0.03, { filter: 'lowpass', freq: 260, peak: 0.35, attack: 0.01, decay: 0.6 })
   },
+}
+
+/**
+ * Spéciale capoeira (Meia-lua de compasso) : corde du berimbau (note qui plie) + claquement du talon.
+ * En réserve pour un futur perso (ancienne spéciale de Ken) : la brancher dans SPECIAL sous son id.
+ */
+export const CAPOEIRA_SPECIAL: Recipe = (o, t) => {
+  tone(o, t, { type: 'sawtooth', freq: midi(57), to: midi(59), glide: 0.12, peak: 0.16, decay: 0.45 })
+  tone(o, t + 0.16, { type: 'sawtooth', freq: midi(62), to: midi(64), glide: 0.1, peak: 0.13, decay: 0.4 })
+  noise(o, t, { filter: 'bandpass', freq: 3000, q: 2, peak: 0.3, decay: 0.06 })
 }
 
 export const RECIPES = {

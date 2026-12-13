@@ -71,7 +71,7 @@ Plusieurs joueurs peuvent prendre le même boxeur. La couleur du joueur reste ce
 | Nova | Taekwondo | 70 / 92 | Pas de Comète | Esquive rechargée en 1 s |
 | Flash | Kickboxing | 65 / 96 | Rafale Éclair | Endurance régénérée ×1,35 |
 | Kobra | Muay-thaï | 82 / 78 | Morsure du Cobra | Garde 88 %, et +30 % de dégâts juste après un blocage réussi |
-| Ken (Ken Nakamura) | Capoeira | 74 / 88 | Meia-lua de compasso | Esquive rechargée en 1 s |
+| Ken (Ken Nakamura) | Karaté full contact (Kyokushin) | 82 / 80 | Ichigeki | Garde de fer : bloque 85 % des dégâts |
 
 Chaque style a sa garde, ses appuis et son rebond, sur le ring comme dans les portraits du choix des boxeurs. Les gardes sont définies par la position des gants (le visage reste visible au-dessus) ; les pieds sont écartés avant / arrière pour que la garde se lise aussi vue de haut :
 
@@ -81,7 +81,7 @@ Chaque style a sa garde, ses appuis et son rebond, sur le ring comme dans les po
 | Nova | De profil, main avant basse et longue, main arrière devant la poitrine. Rebond haut et élastique | Ses combos |
 | Flash | Garde haute, gants à hauteur des joues, gant avant plus loin. Sautillement rapide | Ses combos |
 | Kobra | Presque de face, gants écartés loin devant le visage, talon avant levé. Balancement d’un côté à l’autre | Ses combos |
-| Ken | Pas de garde fixe : ginga, balancement continu d’une jambe sur l’autre, un bras devant le visage, l’autre en balancier | Ses combos |
+| Ken | Debout, presque de face, poings fermés devant le menton, coudes serrés sur les côtes. Petit sautillement | Ses combos |
 
 Les portraits du choix des boxeurs et du podium sont cadrés en pied. Au podium, le vainqueur danse en boucle, les autres se tiennent debout, détendus.
 
@@ -90,7 +90,7 @@ Les pieds restent ancrés au sol pendant que le bassin bouge (garde, danses).
 **Entrée.** Elle n’a lieu qu’en début de partie. Chaque boxeur entre à son tour ; les suivants n’apparaissent qu’à leur présentation. Elle dure 6 s par boxeur à 2 combattants, 4,8 s jusqu’à 4, 4 s au-delà. Elle se déroule en 3 plans :
 
 1. Arrivée : le boxeur marche depuis l’extérieur du ring jusqu’à sa place, filmé en contre-plongée.
-2. Gros plan sur le visage, en lent travelling. Sa réplique s’écrit en sous-titre (pas de voix).
+2. Gros plan sur le visage, en lent travelling. Sa réplique s’écrit en sous-titre et se fait entendre (voix enregistrée).
 3. Geste signature, puis arrêt sur image : flash, fond désaturé, nom en très grand et style.
 
 Le HUD est masqué et l’image passe en bandes cinéma. Après la dernière entrée, un écran « VS » (2 combattants) ou « Mêlée générale » dure 1,6 s. L’hôte peut tout passer depuis sa manette.
@@ -101,7 +101,7 @@ Le HUD est masqué et l’image passe en bandes cinéma. Après la dernière ent
 | Nova | « Tu me vois ? Plus maintenant. » | Salut taekwondo (garde-à-vous, salut incliné), puis high kick vers la caméra |
 | Flash | « Cligne des yeux. C’est déjà fini. » | Shadow-boxing (jab, jab, direct, crochet, uppercut), puis pointe la caméra du gant |
 | Kobra | « Le cobra ne prévient qu’une fois. » | Wai Kru abrégé : à genoux, trois saluts mains jointes, puis ram muay, genou levé |
-| Ken | « Tu frappes dans le vide. Moi, je danse. » | Ginga, croissant haut, puis esquive basse tenue, une main vers le sol |
+| Ken | « Un coup. Une victoire. Osu ! » | Salut « Osu » (bras croisés devant le visage, rabattus) et inclinaison, puis fente avant, gedan-barai et gyaku-zuki tenu |
 
 **Danse de victoire.** Le vainqueur d’une manche danse 6 s, celui de la partie 11 s. La caméra passe d’un plan large à un plan rapproché, puis tourne autour de lui.
 
@@ -111,7 +111,7 @@ Le HUD est masqué et l’image passe en bandes cinéma. Après la dernière ent
 | Nova | Floss, puis coup de pied retourné et salut |
 | Flash | Ali shuffle, provocation de la tête, puis dab |
 | Kobra | Pas du cheval façon Gangnam (galop, poignets croisés), puis lasso au-dessus de la tête |
-| Ken | Ginga, roue d’un côté, ginga, roue retour, puis salut bras grands ouverts |
+| Ken | Kata court des deux côtés (fente avant, gedan-barai, gyaku-zuki), mae-geri sauté, puis salut « Osu » et inclinaison |
 
 ### 4.2. Commandes
 
@@ -138,12 +138,14 @@ Chaque boxeur a ses propres coups, selon son art martial.
 | Nova | Coup de pied avant | Circulaire | Latéral : repousse très loin | Marteau : brise la garde | Pas de Comète : circulaire puis retourné sauté (2 touches) |
 | Flash | Jab | Low kick : ralentit la cible 1,2 s | Crochet | Superman punch : s’élance de loin | Rafale Éclair : 5 touches rapides |
 | Kobra | Teep : repousse | Coude : corps à corps | Genou : retire 8 d’endurance | Middle kick | Morsure du Cobra : genou sauté |
-| Ken | Meia-lua de frente | Martelo | Rasteira : balayage | Armada : retourné | Meia-lua de compasso : mains au sol, talon en cercle |
+| Ken | Seiken-zuki : poing avant au corps | Gyaku-zuki : poing arrière au corps | Ashi-barai : balayage debout | Ushiro-mawashi-geri : pied retourné, talon à la tête | Ichigeki : grand pas en fente, poing au plexus |
 
 Effets particuliers :
 
 * **Brise-garde** (Marteau) : la garde n’absorbe que la moitié des dégâts et perd 22 d’endurance.
-* **Balayage** (Rasteira) : passe sous la garde. La cible tombe 0,9 s, puis reste intouchable un court instant en se relevant.
+* **Balayage** (Ashi-barai) : passe sous la garde. La cible tombe 0,9 s, puis reste intouchable un court instant en se relevant.
+
+Ken pratique le karaté full contact (Kyokushin) : ses poings vont au corps, jamais au visage ; ses pieds vont au corps et à la tête. Il pousse un kiai (cri d’effort) sur ses techniques et ses coups finaux de combo, et une réplique quand son ashi-barai fait tomber.
 
 #### 4.2.2. Combos
 
@@ -155,7 +157,7 @@ Un combo est une suite de 3 appuis GAUCHE (G) / DROITE (D). Chaque appui joue un
 | Nova | Éventail (G G D) : avant, avant, circulaire haut | La Toupie (G D D) : avant, circulaire, retourné | Expulsion (D D G) : circulaire, circulaire haut, latéral |
 | Flash | Un-Deux-Low (G G D) : jab, direct, low kick | La Feinte (G D G) : jab, low kick, crochet | Coup de Foudre (D G D) : low kick, direct, high kick |
 | Kobra | Double Tranchant (G D D) : teep, coude, coude retourné | L’Étau (D D G) : coude, genou, teep | Le Venin (G G D) : teep, middle kick, genou |
-| Ken | La Roda (G D D) : meia-lua, martelo, armada | Malandro (D G D) : martelo, queixada, bênção | Au Tapis (G G D) : meia-lua, bênção, rasteira |
+| Ken | Sanbon (G D D) : seiken-zuki, gyaku-zuki, gedan mawashi | Kumite (D G D) : gyaku-zuki, hiza-geri, jodan mawashi-geri | Osu (G G D) : seiken-zuki, mae-geri, jodan mawashi-geri |
 
 Règles :
 

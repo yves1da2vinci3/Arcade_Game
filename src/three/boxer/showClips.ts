@@ -256,7 +256,7 @@ const GINGA = {
   }),
 }
 
-/** Ginga en boucle : la garde de Ken, qui ne tient jamais en place. */
+/** Ginga en boucle : la garde du capoeiriste, qui ne tient jamais en place. */
 const GINGA_PERIOD = 1.7
 const GINGA_LOOP: Key[] = loop(
   timed(GINGA_PERIOD, [
@@ -301,8 +301,11 @@ function au(t0: number, dur: number, from: number, to: number, bx0: number, trav
   return keys
 }
 
-/** Ken : ginga sur 4 temps, roue d'un côté, ginga, roue de l'autre, et salut bras ouverts. */
-function kenDance(): { period: number; keys: Key[] } {
+/**
+ * Capoeira : ginga sur 4 temps, roue d'un côté, ginga, roue de l'autre, et salut bras ouverts.
+ * En réserve pour un futur perso (c'était la danse de Ken avant son passage au karaté).
+ */
+export function capoeiraDance(): { period: number; keys: Key[] } {
   const period = 6.2
   const side = 0.7
   const TAU = Math.PI * 2
@@ -322,6 +325,58 @@ function kenDance(): { period: number; keys: Key[] } {
     // Salut : debout, bras grands ouverts, tête haute
     [5.45, { y: 0, tx: -0.1, cx: -0.12, hx: -0.2, legA: F(0, 0.12, 0.2), legB: F(0, 0.12, 0.2), armA: { sx: -1.9, inw: -1.0, ex: -0.3 }, armB: { sx: -1.9, inw: -1.0, ex: -0.3 } }],
     [5.9, { y: -0.02, tx: -0.12, cx: -0.14, hx: -0.22, legA: F(0, 0.14, 0.2), legB: F(0, 0.14, 0.2), armA: { sx: -2.0, inw: -1.05, ex: -0.25 }, armB: { sx: -2.0, inw: -1.05, ex: -0.25 } }],
+  ]
+  return { period, keys: loop(timed(period, keys)) }
+}
+
+// Karaté (Ken) : bras et appuis de base
+/** Fudo-dachi : debout, pieds écartés, poings fermés devant la ceinture. */
+const READY: P = { y: -0.02, legA: F(0, 0.12, 0.12), legB: F(0, 0.12, 0.12), armA: { sx: -0.35, inw: 0.35, ex: -1.0 }, armB: { sx: -0.35, inw: 0.35, ex: -1.0 } }
+/** Hikite : poing tiré à la hanche. */
+const HIKITE: ArmPose = { sx: 0.35, inw: 0.05, ex: -1.9 }
+/** Gedan-barai : avant-bras qui balaie vers le bas, devant la cuisse avant. */
+const GEDAN: ArmPose = { sx: -0.55, inw: 0.15, ex: -0.1 }
+/** Poing tendu au plexus (gyaku-zuki tenu). */
+const ZUKI: ArmPose = { sx: -1.5, inw: 0.18, ex: -0.05 }
+/** Bras croisés devant le visage (salut « Osu »). */
+const CROSS: ArmPose = { sx: -1.9, inw: 0.95, ex: -1.0 }
+/** Fin du salut « Osu » : bras rabattus vers le bas et l'extérieur, poings à hauteur de ceinture. */
+const OSU_DOWN: ArmPose = { sx: -0.25, inw: -0.15, ex: -0.9 }
+/** Zenkutsu-dachi (fente avant), jambe gauche devant (`left`) ou droite devant. */
+const zenkutsu = (left: boolean): P => {
+  const front = F(-0.6, 0.85, 0.08)
+  const back = F(0.55, 0.12, 0.08)
+  return { y: -0.16, legA: left ? back : front, legB: left ? front : back }
+}
+
+/**
+ * Ken (karaté) : kata court des deux côtés (fente avant, gedan-barai, gyaku-zuki), mae-geri sauté avec
+ * kiai, puis salut « Osu » : bras croisés devant le visage, rabattus, et inclinaison.
+ */
+function kenDance(): { period: number; keys: Key[] } {
+  const period = 5.8
+  const keys: [number, P][] = [
+    [0, READY],
+    // Kata, côté gauche : fente gauche + gedan-barai, puis gyaku-zuki droit tenu
+    [0.35, { ...zenkutsu(true), yaw: -0.3, armA: HIKITE, armB: GEDAN }],
+    [0.65, { ...zenkutsu(true), yaw: 0.35, ty: 0.3, tx: 0.12, armA: ZUKI, armB: HIKITE }],
+    [0.95, { ...zenkutsu(true), yaw: 0.35, ty: 0.3, tx: 0.12, armA: ZUKI, armB: HIKITE }],
+    [1.25, READY],
+    // Même chose côté droit
+    [1.6, { ...zenkutsu(false), yaw: 0.3, armA: GEDAN, armB: HIKITE }],
+    [1.9, { ...zenkutsu(false), yaw: -0.35, ty: -0.3, tx: 0.12, armA: HIKITE, armB: ZUKI }],
+    [2.2, { ...zenkutsu(false), yaw: -0.35, ty: -0.3, tx: 0.12, armA: HIKITE, armB: ZUKI }],
+    // Mae-geri sauté : flexion, saut genou gauche armé, jambe droite qui claque devant
+    [2.5, { y: -0.16, tx: 0.15, legA: F(0, 0.6, 0.1), legB: F(0, 0.6, 0.1), armA: ARM_GUARD, armB: ARM_GUARD }],
+    [2.72, { y: 0.24, tx: -0.08, legA: UP(-1.65, 0.08, 0.04, 0.4), legB: UP(-0.6, 1.7), armA: ARM_GUARD, armB: ARM_GUARD }],
+    [2.98, { y: -0.12, tx: 0.08, legA: F(-0.15, 0.55, 0.1), legB: F(0.1, 0.55, 0.1), armA: ARM_GUARD, armB: ARM_GUARD }],
+    // Salut « Osu »
+    [3.3, READY],
+    [3.65, { ...STAND, armA: CROSS, armB: CROSS }],
+    [4.0, { ...STAND, cx: -0.08, hx: -0.08, armA: OSU_DOWN, armB: OSU_DOWN }],
+    [4.5, { ...STAND, tx: 0.45, cx: 0.12, hx: 0.25, armA: OSU_DOWN, armB: OSU_DOWN }],
+    [5.0, { ...STAND, armA: OSU_DOWN, armB: OSU_DOWN }],
+    [5.4, READY],
   ]
   return { period, keys: loop(timed(period, keys)) }
 }
@@ -415,23 +470,43 @@ const ENTRANCES: Record<CharacterId, Key[]> = {
     k(0.9, { y: -0.04, tx: 0.06, hx: 0.18, legA: UP(-1.4, 1.8, 0.08, 0.4), legB: F(0.04, 0.24), armA: { sx: -1.28, inw: 0.3, ex: -1.25, wx: -0.3 }, armB: { sx: -1.05, inw: 0.42, ex: -1.75 } }),
     k(1, GUARD),
   ],
-  // Ken : ginga (bras bas pendant le gros plan, pour laisser voir le visage), croissant haut,
-  // puis esquive basse tenue, une main vers le sol.
+  // Ken (karaté) : salut « Osu » (garde-à-vous, bras croisés devant le visage puis rabattus), inclinaison,
+  // le visage se relève pour la réplique, puis fente avant, gedan-barai et gyaku-zuki tenu avec kiai.
   ken: [
     k(0, GUARD),
-    k(0.1, GINGA.rightBack()),
-    k(0.2, GINGA.parallel()),
-    k(0.3, calm(GINGA.leftBack())),
-    k(0.4, calm(GINGA.parallel())),
-    k(0.5, calm(GINGA.rightBack())),
-    k(0.56, calm(GINGA.parallel())),
-    k(0.63, { y: 0.02, tx: -0.25, legA: UP(-2.05, 0.04, 0.1, 0), legB: F(0, 0.15, -0.05, 0.3), armA: TRAIL, armB: SHIELD }),
-    // Esquiva : très bas sur la jambe pliée, l'autre tendue sur le côté, main au sol, bras devant le visage
-    k(0.74, { y: -0.42, bx: -0.12, tx: 0.3, tz: -0.25, hx: -0.1, hy: 0.15, legA: F(0, 0.3, 0.75), legB: F(-0.1, 1.5, 0.2, 0.4), armA: SHIELD, armB: { sx: -0.35, inw: -0.45, ex: -0.1 } }),
-    k(0.9, { y: -0.44, bx: -0.12, tx: 0.32, tz: -0.26, hx: -0.1, hy: 0.15, legA: F(0, 0.3, 0.75), legB: F(-0.1, 1.5, 0.2, 0.4), armA: SHIELD, armB: { sx: -0.35, inw: -0.45, ex: -0.1 } }),
+    k(0.08, { ...STAND, armA: { sx: 0.05, inw: 0.1, ex: -0.3 }, armB: { sx: 0.05, inw: 0.1, ex: -0.3 } }),
+    k(0.16, { ...STAND, armA: CROSS, armB: CROSS }),
+    k(0.23, { ...STAND, cx: -0.06, armA: OSU_DOWN, armB: OSU_DOWN }),
+    k(0.32, { ...STAND, tx: 0.45, cx: 0.12, hx: 0.25, armA: OSU_DOWN, armB: OSU_DOWN }),
+    // Visage relevé, regard droit sur la caméra pendant la réplique
+    k(0.42, { ...STAND, hx: -0.04, armA: OSU_DOWN, armB: OSU_DOWN }),
+    k(0.54, { ...STAND, hx: -0.06, armA: OSU_DOWN, armB: OSU_DOWN }),
+    k(0.62, { ...zenkutsu(true), yaw: -0.3, armA: HIKITE, armB: GEDAN }),
+    // Signature (arrêt sur image) : gyaku-zuki tenu, kime
+    k(0.7, { ...zenkutsu(true), yaw: 0.35, ty: 0.35, tx: 0.15, hx: 0.06, armA: ZUKI, armB: HIKITE }),
+    k(0.92, { ...zenkutsu(true), yaw: 0.35, ty: 0.35, tx: 0.15, hx: 0.06, armA: ZUKI, armB: HIKITE }),
     k(1, GUARD),
   ],
 }
+
+/**
+ * Entrée capoeira : ginga (bras bas pendant le gros plan, pour laisser voir le visage), croissant haut,
+ * puis esquive basse tenue, une main vers le sol. En réserve pour un futur perso (ancienne entrée de Ken).
+ */
+export const CAPOEIRA_ENTRANCE: Key[] = [
+  k(0, GUARD),
+  k(0.1, GINGA.rightBack()),
+  k(0.2, GINGA.parallel()),
+  k(0.3, calm(GINGA.leftBack())),
+  k(0.4, calm(GINGA.parallel())),
+  k(0.5, calm(GINGA.rightBack())),
+  k(0.56, calm(GINGA.parallel())),
+  k(0.63, { y: 0.02, tx: -0.25, legA: UP(-2.05, 0.04, 0.1, 0), legB: F(0, 0.15, -0.05, 0.3), armA: TRAIL, armB: SHIELD }),
+  // Esquiva : très bas sur la jambe pliée, l'autre tendue sur le côté, main au sol, bras devant le visage
+  k(0.74, { y: -0.42, bx: -0.12, tx: 0.3, tz: -0.25, hx: -0.1, hy: 0.15, legA: F(0, 0.3, 0.75), legB: F(-0.1, 1.5, 0.2, 0.4), armA: SHIELD, armB: { sx: -0.35, inw: -0.45, ex: -0.1 } }),
+  k(0.9, { y: -0.44, bx: -0.12, tx: 0.32, tz: -0.26, hx: -0.1, hy: 0.15, legA: F(0, 0.3, 0.75), legB: F(-0.1, 1.5, 0.2, 0.4), armA: SHIELD, armB: { sx: -0.35, inw: -0.45, ex: -0.1 } }),
+  k(1, GUARD),
+]
 
 // ───────────────────────── Repos (podium) ─────────────────────────
 
@@ -459,9 +534,15 @@ const FLAT_ENTRANCES = Object.fromEntries(Object.entries(ENTRANCES).map(([c, key
 
 const FLAT_GINGA = flattenClip(GINGA_LOOP)
 
-/** Garde animée du style, s'il en a une (ginga de Ken) : pose au temps `t`, sinon null (garde fixe de `styles.ts`). */
+/**
+ * Persos dont la garde est animée à l'arrêt. La ginga (capoeira) est en réserve pour un futur perso :
+ * l'ajouter ici (`id: 'ginga'`) avec `CAPOEIRA_STYLE`, `CAPOEIRA_KIT`, `capoeiraDance` et `CAPOEIRA_ENTRANCE`.
+ */
+const ANIMATED_STANCE: Partial<Record<CharacterId, 'ginga'>> = {}
+
+/** Garde animée du style, s'il en a une (ginga) : pose au temps `t`, sinon null (garde fixe de `styles.ts`). */
 export function evalStance(char: CharacterId, t: number): MovePose | null {
-  if (char !== 'ken') return null
+  if (ANIMATED_STANCE[char] !== 'ginga') return null
   return evalClip(FLAT_GINGA, (((t / GINGA_PERIOD) % 1) + 1) % 1)
 }
 

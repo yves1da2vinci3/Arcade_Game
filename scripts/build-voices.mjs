@@ -22,10 +22,13 @@ const DEFAULT_IDS = {
   nova: 'EXAVITQu4vr4xnSDxMaL', // Bella — claire, jeune
   flash: 'yoZ06aMxZJJ28mfd3POQ', // Sam — rapide, un peu rauque
   kobra: 'AZnzlk1XvdvUeBnXmlld', // Domi — basse, affirmée
-  ken: 'ErXwobaYiN019PkySvjV', // Antoni — plus léger, rythmé
+  ken: 'ErXwobaYiN019PkySvjV', // Antoni — net, posé ; crie bien les kiai
 }
 
-/** Répliques jouées dans le jeu. `rasteira` n'existe que pour Ken. */
+/**
+ * Répliques jouées dans le jeu. `sweep` (balayage qui fait tomber) et `kiai1..n` (cris d'effort sur les
+ * techniques et les fins de combo, cf. KIAI dans src/audio/voices.ts) n'existent que pour Ken.
+ */
 const LINES = {
   titan: {
     entrance: "Un seul coup. C'est tout ce qu'il me faut.",
@@ -51,14 +54,37 @@ const LINES = {
     win: "Je t'avais prévenu.",
     ko: 'Le venin…',
   },
+  // Karaté full contact (Kyokushin)
   ken: {
+    entrance: 'Un coup. Une victoire. Osu !',
+    special: 'Ichigeki !',
+    sweep: 'Au sol !',
+    win: 'Osu. Merci pour le combat.',
+    ko: 'Je me relèverai.',
+    kiai1: 'Kiaï !',
+    kiai2: 'Osu !',
+    kiai3: 'Haaa !',
+    kiai4: 'Seiya !',
+  },
+}
+
+/**
+ * Répliques en réserve, non générées : celles du capoeiriste (Ken avant son passage au karaté),
+ * pour le futur perso qui reprendra la capoeira. Les déplacer dans LINES sous son id, avec sa voix.
+ */
+export const RESERVED = {
+  capoeira: {
     entrance: 'Tu frappes dans le vide. Moi, je danse.',
     special: 'Compasso !',
-    rasteira: 'Au tapis.',
+    sweep: 'Au tapis.',
     win: 'La roda est à moi.',
     ko: "La danse s'arrête.",
   },
 }
+
+/** Réglages de voix : répliques (lecture posée) et cris (kiai : plus instables, plus expressifs). */
+const SPOKEN = { stability: 0.45, similarity_boost: 0.8, style: 0.35, use_speaker_boost: true }
+const SHOUT = { stability: 0.25, similarity_boost: 0.75, style: 0.85, use_speaker_boost: true }
 
 function key() {
   const raw = readFileSync(join(ROOT, '.env'), 'utf8')
@@ -68,7 +94,7 @@ function key() {
   return value
 }
 
-async function speak(apiKey, voiceId, text) {
+async function speak(apiKey, voiceId, text, settings) {
   const res = await fetch(`${API}/text-to-speech/${voiceId}`, {
     method: 'POST',
     headers: {
@@ -79,7 +105,7 @@ async function speak(apiKey, voiceId, text) {
     body: JSON.stringify({
       text,
       model_id: 'eleven_multilingual_v2',
-      voice_settings: { stability: 0.45, similarity_boost: 0.8, style: 0.35, use_speaker_boost: true },
+      voice_settings: settings,
     }),
   })
   if (!res.ok) {
@@ -95,7 +121,7 @@ async function ensureLine(apiKey, voiceId, id, line, text) {
   const file = join(dir, `${line}.mp3`)
   if (existsSync(file)) return
   console.log(id, line, '…')
-  const mp3 = await speak(apiKey, voiceId, text)
+  const mp3 = await speak(apiKey, voiceId, text, line.startsWith('kiai') ? SHOUT : SPOKEN)
   writeFileSync(file, mp3)
   console.log(id, line, mp3.length)
 }

@@ -11,7 +11,7 @@ import { ScaledStage } from '../../components/ScaledStage'
 import { SoundToggle } from '../../components/SoundToggle'
 import { music } from '../../audio/music'
 import { setCrowd, sfx, stopCrowd } from '../../audio/sfx'
-import { preloadVoice, speak } from '../../audio/voices'
+import { preloadVoice, speak, speakKiai, speakSweep } from '../../audio/voices'
 import { EntranceOverlay } from './EntranceOverlay'
 import styles from './TvFight.module.css'
 
@@ -264,9 +264,12 @@ export function TvFight({ room, roster, entrance, onOver }: Props) {
           else if (e.special) {
             sfx.special(e.char)
             speak(e.char, 'special')
-          } else {
-            sfx.hit(e.kind, e.strong, e.combo)
-            if (e.char === 'ken' && e.word === 'AU TAPIS !') speak('ken', 'rasteira')
+          } else sfx.hit(e.kind, e.strong, e.combo)
+          // Voix : réplique du balayage qui fait tomber ; kiai sur les techniques (elles ont une onomatopée)
+          // et les coups lourds ou finaux d'un combo, touchés ou bloqués. La spéciale a déjà sa réplique.
+          if (!e.special) {
+            if (e.kind === 'sweep' && !e.blocked) speakSweep(e.char)
+            else if (e.word || e.strong) speakKiai(e.char, e.attacker)
           }
           hype = Math.min(1, hype + (e.strong ? 0.4 : e.combo >= 2 ? 0.18 : 0.08))
           break

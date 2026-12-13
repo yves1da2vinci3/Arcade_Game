@@ -54,9 +54,11 @@ npm run check:kits   # coups et combos des 5 boxeurs : portée, endurance, recha
 | Nova | Taekwondo | 70 / 92 | Pas de Comète | esquive rechargée en 1 s |
 | Flash | Kickboxing | 65 / 96 | Rafale Éclair | endurance régénérée ×1,35 |
 | Kobra | Muay-thaï | 82 / 78 | Morsure du Cobra | garde 88 % + contre +30 % juste après un blocage |
-| Ken (Ken Nakamura) | Capoeira | 74 / 88 | Meia-lua de compasso | esquive rechargée en 1 s |
+| Ken (Ken Nakamura) | Karaté full contact (Kyokushin) | 82 / 80 | Ichigeki | garde de fer : bloque 85 % des dégâts |
 
-Chaque style a sa garde, ses appuis, son rebond (`src/three/boxer/styles.ts`). Ken n'a pas de garde fixe : il se balance en ginga (`evalStance`, `showClips.ts`).
+Chaque style a sa garde, ses appuis, son rebond (`src/three/boxer/styles.ts`).
+
+**Capoeira en réserve.** Ken était capoeiriste avant de passer au karaté. Tout est gardé pour un futur perso, sans être branché : kit `CAPOEIRA_KIT` (`kits.ts`), clips `clips/capoeira.ts`, garde `CAPOEIRA_STYLE` avec l'esquiva (`styles.ts`), ginga animée (`ANIMATED_STANCE`), danse `capoeiraDance` et entrée `CAPOEIRA_ENTRANCE` (`showClips.ts`), spéciale sonore `CAPOEIRA_SPECIAL` (`sfx.ts`), répliques `RESERVED.capoeira` (`scripts/build-voices.mjs`).
 
 ### Coups et combos
 
@@ -72,7 +74,7 @@ Chaque boxeur a son propre kit de coups (`src/game/kits.ts`), selon son art mart
 | Nova | Coup de pied avant | Circulaire | Latéral (repousse loin) | Marteau (brise la garde) | Éventail G G D · La Toupie G D D · Expulsion D D G |
 | Flash | Jab | Low kick (ralentit) | Crochet | Superman punch | Un-Deux-Low G G D · La Feinte G D G · Coup de Foudre D G D |
 | Kobra | Teep | Coude | Genou (vide l'endurance) | Middle kick | Double Tranchant G D D · L'Étau D D G · Le Venin G G D |
-| Ken | Meia-lua | Martelo | Rasteira (balayage : passe la garde, fait tomber) | Armada | La Roda G D D · Malandro D G D · Au Tapis G G D |
+| Ken | Seiken-zuki | Gyaku-zuki | Ashi-barai (balayage : passe la garde, fait tomber) | Ushiro-mawashi-geri | Sanbon G D D · Kumite D G D · Osu G G D |
 
 Un combo est une suite de 3 appuis GAUCHE / DROITE. Chaque appui joue un coup différent (la suite « D G D » de Titan : direct, crochet, uppercut). Règles (`src/game/sim.ts`) :
 
@@ -165,7 +167,7 @@ Le squelette compte aussi une poitrine (`chest`), des chevilles (`footL` / `foot
 Chaque perso a une entrée sur le ring et une danse de victoire (clips dans `src/three/boxer/showClips.ts`) :
 
 - l'entrée se joue en 3 plans coupés net (`src/three/Arena.tsx`) : arrivée en contre-plongée, gros plan avec la réplique sous-titrée, geste signature avec arrêt sur image. L'habillage (bandes cinéma, sous-titre, nom, écran VS) est dans `src/screens/tv/EntranceOverlay.tsx`. L'hôte peut passer les entrées depuis sa manette ;
-- les danses sont des séquences de 4 à 6 s : running man (Titan), floss (Nova), Ali shuffle et dab (Flash), pas du cheval (Kobra), ginga et roues (Ken).
+- les danses sont des séquences de 4 à 6 s : running man (Titan), floss (Nova), Ali shuffle et dab (Flash), pas du cheval (Kobra), kata, mae-geri sauté et salut « Osu » (Ken).
 
 Pour les voir dans la galerie : `/dev/model?show=dance` ou `/dev/model?show=entrance`, avec `p=0..1` pour figer une phase. `/dev/model?all=0` montre la garde de chaque perso côte à côte (`all=i` : la pose n° i de la liste), et `cam=ring` la montre sous l'angle de la caméra du ring.
 
@@ -173,7 +175,12 @@ Les gardes (`src/three/boxer/styles.ts`) donnent la position de chaque gant (rep
 
 ## Son
 
-Musique et effets sont synthétisés en direct (WebAudio, aucun fichier) : `src/audio/`.
+Musique et effets sont synthétisés en direct (WebAudio) : `src/audio/`.
+
+Les répliques des boxeurs (entrée, spéciale, victoire, K.O.) sont des mp3 dans `public/voices/<perso>/`, générés par ElevenLabs avec `npm run build:voices` (clé `ELEVENLABS_API_KEY` dans `.env`, voix dans `scripts/voice-ids.json`). Le script ne génère que les fichiers manquants : pour refaire une réplique, supprimer son mp3. Ken a en plus :
+
+- 4 kiai (`kiai1` à `kiai4`), joués sur ses techniques et ses coups lourds ou finaux de combo : variante au hasard, jamais deux fois la même d'affilée, un cri au plus toutes les 0,6 s (`KIAI` et `speakKiai`, `src/audio/voices.ts`) ;
+- `sweep`, quand son ashi-barai fait tomber.
 Le navigateur bloque le son jusqu'au premier geste : sur la TV, cliquer la pastille « Cliquez pour activer le son ».
 Touche **M** ou la même pastille pour couper / remettre le son (choix mémorisé).
 

@@ -176,14 +176,15 @@ export const CHARACTERS: Record<CharacterId, Character> = {
     id: 'ken',
     name: 'Ken',
     fullName: 'Ken Nakamura',
-    className: 'Capoeira',
-    tagline: 'Capoeira • Insaisissable',
-    quote: 'Tu frappes dans le vide. Moi, je danse.',
-    special: 'Meia-lua de compasso',
+    className: 'Karaté full contact',
+    tagline: 'Karaté Kyokushin • Un coup, une victoire',
+    quote: 'Un coup. Une victoire. Osu !',
+    special: 'Ichigeki',
     accent: '#ff7a3d',
-    stats: { force: 74, vitesse: 88 },
-    perk: 'Esquive rechargée en 1 s',
-    mods: { ...BASE_MODS, dmg: dmgFromForce(74), speed: speedFromVitesse(88), dashCooldown: 1.0 },
+    stats: { force: 82, vitesse: 80 },
+    // Corps endurci au makiwara et au kumite à mains nues
+    perk: 'Garde de fer : bloque 85 % des dégâts',
+    mods: { ...BASE_MODS, dmg: dmgFromForce(82), speed: speedFromVitesse(80), guardReduction: 0.85 },
     // Repli procédural pendant le chargement : cheveux argentés, blouson de cuir, treillis, mains nues bandées
     look: {
       skin: '#c98f62',
