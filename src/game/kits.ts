@@ -238,14 +238,14 @@ export const KITS: Record<CharacterId, Kit> = {
   // Taekwondo : que des coups de pied, longue portée, elle tient l'adversaire à distance.
   nova: kit(
     [
-      move('avant', 'Coup de pied avant', 'snapKick', 'L', 'kick', { dur: 0.34, dmg: 8, range: 1.85, kb: 1.6, lunge: 0.1, sta: 4, cd: 0.32, h: 1.15, label: ['PIED', 'AVANT'] }),
-      move('circulaire', 'Circulaire', 'roundKick', 'R', 'kick', { dur: 0.42, dmg: 11, range: 1.95, kb: 2, lunge: 0.15, sta: 6, cd: 0.42, h: 1.2 }),
-      move('haut', 'Circulaire haut', 'highKick', 'R', 'kick', { dur: 0.5, dmg: 14, range: 2.05, kb: 3, lunge: 0.2, sta: 8, cd: 0.45, h: 1.7 }),
-      move('retourne', 'Retourné', 'backKick', 'R', 'kick', { dur: 0.52, dmg: 15, range: 2.05, kb: 4, lunge: 0.2, sta: 8, cd: 0.45, h: 1.15 }),
-      move('lateral', 'Latéral', 'sideKick', 'L', 'kick', { dur: 0.44, dmg: 14, range: 2.2, kb: 7.5, lunge: 0.3, sta: 12, cd: 2.5, h: 1.2, word: 'DEHORS !', color: T1 }),
-      move('marteau', 'Marteau', 'axeKick', 'R', 'kick', { dur: 0.6, dmg: 20, range: 1.85, kb: 2.5, lunge: 0.25, sta: 16, cd: 3.5, heavy: true, h: 1.65, guardBreak: true, word: 'MARTEAU !', color: T2 }),
+      move('avant', 'Coup de pied avant', 'snapKick', 'L', 'kick', { dur: 0.4, dmg: 8, range: 1.85, kb: 1.6, lunge: 0.1, sta: 4, cd: 0.32, h: 1.15, label: ['PIED', 'AVANT'] }),
+      move('circulaire', 'Circulaire', 'roundKick', 'R', 'kick', { dur: 0.48, dmg: 11, range: 1.95, kb: 2, lunge: 0.15, sta: 6, cd: 0.42, h: 1.2 }),
+      move('haut', 'Circulaire haut', 'highKick', 'R', 'kick', { dur: 0.58, dmg: 14, range: 2.05, kb: 3, lunge: 0.2, sta: 8, cd: 0.45, h: 1.7 }),
+      move('retourne', 'Retourné', 'backKick', 'R', 'kick', { dur: 0.6, dmg: 15, range: 2.05, kb: 4, lunge: 0.2, sta: 8, cd: 0.45, h: 1.15 }),
+      move('lateral', 'Latéral', 'sideKick', 'L', 'kick', { dur: 0.5, dmg: 14, range: 2.2, kb: 7.5, lunge: 0.3, sta: 12, cd: 2.5, h: 1.2, word: 'DEHORS !', color: T1 }),
+      move('marteau', 'Marteau', 'axeKick', 'R', 'kick', { dur: 0.68, dmg: 20, range: 1.85, kb: 2.5, lunge: 0.25, sta: 16, cd: 3.5, heavy: true, h: 1.65, guardBreak: true, word: 'MARTEAU !', color: T2 }),
       move('comete', 'Pas de Comète', 'tornado', 'R', 'kick', {
-        dur: 0.82,
+        dur: 0.9,
         dmg: [10, 20],
         range: 2.25,
         kb: [1.2, 8.5],
@@ -276,10 +276,10 @@ export const KITS: Record<CharacterId, Kit> = {
   flash: kit(
     [
       move('jab', 'Jab', 'jab', 'L', 'punch', { dur: 0.22, dmg: 6, range: 1.5, kb: 0.9, lunge: 0.1, sta: 2.5, cd: 0.22 }),
-      move('low', 'Low kick', 'lowKick', 'R', 'kick', { dur: 0.36, dmg: 9, range: 1.75, kb: 1.2, lunge: 0.15, sta: 5, cd: 0.36, h: 0.45, slow: 1.2, label: ['LOW', 'KICK'] }),
+      move('low', 'Low kick', 'lowKick', 'R', 'kick', { dur: 0.41, dmg: 9, range: 1.75, kb: 1.2, lunge: 0.15, sta: 5, cd: 0.36, h: 0.45, slow: 1.2, label: ['LOW', 'KICK'] }),
       move('direct', 'Direct', 'cross', 'R', 'punch', { dur: 0.3, dmg: 9, range: 1.6, kb: 1.5, lunge: 0.2, sta: 4, cd: 0.3 }),
       move('crochet', 'Crochet', 'hook', 'L', 'punch', { dur: 0.34, dmg: 14, range: 1.5, kb: 2.6, lunge: 0.2, sta: 9, cd: 2.2, word: 'CROCHET !', color: T1 }),
-      move('high', 'High kick', 'highKick', 'R', 'kick', { dur: 0.5, dmg: 14, range: 2.05, kb: 3.5, lunge: 0.25, sta: 8, cd: 0.45, h: 1.7 }),
+      move('high', 'High kick', 'highKick', 'R', 'kick', { dur: 0.58, dmg: 14, range: 2.05, kb: 3.5, lunge: 0.25, sta: 8, cd: 0.45, h: 1.7 }),
       move('superman', 'Superman punch', 'superman', 'R', 'punch', { dur: 0.62, dmg: 20, range: 2.2, kb: 6, lunge: 1.5, sta: 18, cd: 4, heavy: true, h: 1.55, word: 'SUPER !', color: T2, label: ['SUPER', 'MAN'] }),
       move('rafale', 'Rafale Éclair', 'flurry', 'R', 'punch', {
         dur: 0.9,
@@ -311,13 +311,13 @@ export const KITS: Record<CharacterId, Kit> = {
   // Muay-thaï : coudes, genoux et tibias. Elle repousse au teep puis découpe de près.
   kobra: kit(
     [
-      move('teep', 'Teep', 'teep', 'L', 'kick', { dur: 0.4, dmg: 8, range: 1.9, kb: 3.2, lunge: 0.15, sta: 5, cd: 0.4, h: 1.05 }),
+      move('teep', 'Teep', 'teep', 'L', 'kick', { dur: 0.46, dmg: 8, range: 1.9, kb: 3.2, lunge: 0.15, sta: 5, cd: 0.4, h: 1.05 }),
       move('coude', 'Coude', 'elbow', 'R', 'elbow', { dur: 0.3, dmg: 11, range: 1.3, kb: 1.4, lunge: 0.28, sta: 5, cd: 0.35 }),
       move('retourne', 'Coude retourné', 'spinElbow', 'R', 'elbow', { dur: 0.5, dmg: 16, range: 1.4, kb: 3, lunge: 0.35, sta: 8, cd: 0.45 }),
-      move('genou', 'Genou', 'knee', 'R', 'knee', { dur: 0.4, dmg: 16, range: 1.3, kb: 1.6, lunge: 0.35, sta: 10, cd: 2.5, drain: 8, word: 'GENOU !', color: T1 }),
-      move('middle', 'Middle kick', 'midKick', 'R', 'kick', { dur: 0.48, dmg: 18, range: 1.95, kb: 4, lunge: 0.2, sta: 14, cd: 3.2, heavy: true, h: 1.15, word: 'TCHAK !', color: T2, label: ['MIDDLE', 'KICK'] }),
+      move('genou', 'Genou', 'knee', 'R', 'knee', { dur: 0.45, dmg: 16, range: 1.3, kb: 1.6, lunge: 0.35, sta: 10, cd: 2.5, drain: 8, word: 'GENOU !', color: T1 }),
+      move('middle', 'Middle kick', 'midKick', 'R', 'kick', { dur: 0.55, dmg: 18, range: 1.95, kb: 4, lunge: 0.2, sta: 14, cd: 3.2, heavy: true, h: 1.15, word: 'TCHAK !', color: T2, label: ['MIDDLE', 'KICK'] }),
       move('morsure', 'Morsure du Cobra', 'flyKnee', 'R', 'knee', {
-        dur: 0.72,
+        dur: 0.8,
         dmg: 30,
         range: 2.1,
         kb: 8,
@@ -349,13 +349,13 @@ export const KITS: Record<CharacterId, Kit> = {
     [
       move('seiken', 'Seiken-zuki', 'tsuki', 'L', 'punch', { dur: 0.26, dmg: 7, range: 1.55, kb: 1, lunge: 0.12, sta: 3, cd: 0.28, h: 1.15, label: ['SEIKEN', 'ZUKI'] }),
       move('gyaku', 'Gyaku-zuki', 'gyakuZuki', 'R', 'punch', { dur: 0.34, dmg: 11, range: 1.6, kb: 2, lunge: 0.2, sta: 5, cd: 0.38, h: 1.15, label: ['GYAKU', 'ZUKI'] }),
-      move('maegeri', 'Mae-geri', 'snapKick', 'L', 'kick', { dur: 0.36, dmg: 10, range: 1.85, kb: 2.4, lunge: 0.15, sta: 5, cd: 0.38, h: 1.1 }),
-      move('gedan', 'Gedan mawashi', 'lowKick', 'R', 'kick', { dur: 0.38, dmg: 12, range: 1.75, kb: 1.4, lunge: 0.15, sta: 6, cd: 0.4, h: 0.45, slow: 1 }),
-      move('hiza', 'Hiza-geri', 'knee', 'R', 'knee', { dur: 0.4, dmg: 12, range: 1.35, kb: 1.6, lunge: 0.35, sta: 6, cd: 0.4 }),
-      move('jodan', 'Jodan mawashi-geri', 'highKick', 'R', 'kick', { dur: 0.5, dmg: 15, range: 2, kb: 3.5, lunge: 0.2, sta: 8, cd: 0.45, h: 1.7 }),
-      move('ashibarai', 'Ashi-barai', 'ashiBarai', 'L', 'sweep', { dur: 0.42, dmg: 8, range: 1.6, kb: 0.6, lunge: 0.3, sta: 12, cd: 4, sweep: true, word: 'AU SOL !', color: T1, label: ['ASHI', 'BARAI'] }),
+      move('maegeri', 'Mae-geri', 'snapKick', 'L', 'kick', { dur: 0.41, dmg: 10, range: 1.85, kb: 2.4, lunge: 0.15, sta: 5, cd: 0.38, h: 1.1 }),
+      move('gedan', 'Gedan mawashi', 'lowKick', 'R', 'kick', { dur: 0.43, dmg: 12, range: 1.75, kb: 1.4, lunge: 0.15, sta: 6, cd: 0.4, h: 0.45, slow: 1 }),
+      move('hiza', 'Hiza-geri', 'knee', 'R', 'knee', { dur: 0.45, dmg: 12, range: 1.35, kb: 1.6, lunge: 0.35, sta: 6, cd: 0.4 }),
+      move('jodan', 'Jodan mawashi-geri', 'highKick', 'R', 'kick', { dur: 0.58, dmg: 15, range: 2, kb: 3.5, lunge: 0.2, sta: 8, cd: 0.45, h: 1.7 }),
+      move('ashibarai', 'Ashi-barai', 'ashiBarai', 'L', 'sweep', { dur: 0.46, dmg: 8, range: 1.6, kb: 0.6, lunge: 0.3, sta: 12, cd: 4, sweep: true, word: 'AU SOL !', color: T1, label: ['ASHI', 'BARAI'] }),
       move('ushiro', 'Ushiro-mawashi-geri', 'ushiroMawashi', 'R', 'kick', {
-        dur: 0.6,
+        dur: 0.68,
         dmg: 19,
         range: 2.05,
         kb: 5.5,

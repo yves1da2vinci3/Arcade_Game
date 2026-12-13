@@ -4,7 +4,7 @@
  * son high kick est le circulaire haut du taekwondo.
  */
 import type { Key } from '../moves'
-import { BACK, END, START, STRAIGHT, SUP, SWING, aim, hitAt, k } from './util'
+import { BACK, END, PUSH_OFF, SET_DOWN, START, STRAIGHT, SUP, SWING, aim, hitAt, k } from './util'
 
 const COCK = { sx: -0.95, inw: 0.3, ex: -2.15 }
 /** Direct visé à la tête. */
@@ -14,7 +14,9 @@ export const KICKBOXING: Record<'lowKick' | 'superman' | 'flurry', Key[]> = {
   // Low kick : la jambe arrière fauche bas, tibia dans la cuisse, bras du même côté en contrepoids.
   lowKick: [
     START,
-    k(hitAt('lowKick') * 0.45, { yaw: 0.35, y: -0.03, legA: { hx: -0.35, hz: 0.5, knee: 1.2 }, legB: SUP(), armA: { sx: -0.6, inw: 0.1, ex: -1.6 } }),
+    k(0.08, { yaw: 0.12, y: -0.03, bx: 0.04, legA: PUSH_OFF(0.15), legB: SUP() }),
+    k(0.2, { yaw: 0.35, y: -0.03, legA: { hx: -0.35, hz: 0.5, knee: 1.2 }, legB: SUP(), armA: { sx: -0.6, inw: 0.1, ex: -1.6 } }),
+    k(0.33, { yaw: 0.7, roll: -0.1, ty: -0.22, y: -0.05, hy: -0.3, legA: { hx: -0.5, hz: 0.7, knee: 0.65, ank: 0.2, ...aim(0.45, 0.75, 0, 0.5) }, legB: SUP(0, -0.1, 0.2), armA: { sx: -0.1, inw: -0.2, ex: -1.0 } }),
     k(hitAt('lowKick'), {
       yaw: 1.0,
       roll: -0.2,
@@ -25,7 +27,10 @@ export const KICKBOXING: Record<'lowKick' | 'superman' | 'flurry', Key[]> = {
       legB: SUP(0, -0.1, 0.3),
       armA: SWING,
     }),
+    // Le tibia traverse : la jambe poursuit son arc après l'impact
+    k(0.54, { yaw: 1.1, roll: -0.18, ty: -0.42, y: -0.06, hy: -0.5, legA: { hx: -0.45, hz: 0.62, knee: 0.4, ank: 0.3, ...aim(0.45, 0.75, 0, 0.4) }, legB: SUP(0, -0.1, 0.3), armA: SWING }),
     k(0.7, { yaw: 0.65, roll: -0.08, ty: -0.25, y: -0.04, hy: -0.35, legA: { hx: -0.3, hz: 0.4, knee: 0.85 }, legB: SUP(), armA: { sx: -0.3, inw: -0.2, ex: -1.1 } }),
+    k(0.86, { yaw: 0.25, ty: -0.08, hy: -0.1, legA: SET_DOWN(0.15), legB: SUP() }),
     END,
   ],
 

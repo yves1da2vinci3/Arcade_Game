@@ -3,7 +3,7 @@
  * middle kick (tibia dans les côtes, sans armer le genou) et la « Morsure du Cobra » (genou sauté).
  */
 import type { ArmPose, Key } from '../moves'
-import { END, END_TURN, START, SUP, aim, hitAt, k } from './util'
+import { END, END_TURN, PUSH_OFF, SET_DOWN, START, SUP, aim, hitAt, k } from './util'
 
 /** Saisie de la nuque : les deux bras tendus devant, puis tirés vers soi. */
 const REACH: ArmPose = { sx: -1.75, inw: 0.3, ex: -0.5 }
@@ -13,10 +13,15 @@ export const MUAY: Record<'teep' | 'elbow' | 'spinElbow' | 'knee' | 'midKick' | 
   // Teep : genou armé haut, jambe projetée talon en avant, hanches poussées, buste en arrière.
   teep: [
     START,
-    k(hitAt('teep') * 0.5, { y: -0.03, tx: -0.08, yaw: 0.12, legA: { hx: -1.35, hz: 0, knee: 2.15 }, legB: SUP(), armA: { sx: -0.85, inw: 0.3, ex: -2.2 } }),
+    k(0.08, { y: -0.03, bx: 0.04, tx: 0.04, legA: PUSH_OFF(0), legB: SUP() }),
+    k(0.2, { y: -0.03, tx: -0.08, yaw: 0.12, legA: { hx: -1.35, hz: 0, knee: 2.15 }, legB: SUP(), armA: { sx: -0.85, inw: 0.3, ex: -2.2 } }),
+    k(0.3, { y: -0.01, tx: -0.2, yaw: 0.2, bz: 0.04, hx: 0.06, legA: { hx: -1.45, hz: 0, knee: 1.1, ank: -0.2, ...aim(1.1, 0.9, 0, 0.5) }, legB: SUP(0, -0.1, 0.15), armA: { sx: -0.65, inw: 0.15, ex: -1.8 } }),
     k(hitAt('teep'), { y: 0.02, tx: -0.34, yaw: 0.28, bz: 0.08, hx: 0.12, legA: { hx: -1.5, hz: 0, knee: 0.04, ank: -0.3, ...aim(1.1, 0.9) }, legB: SUP(0, -0.1, 0.3), armA: { sx: -0.45, inw: 0.05, ex: -1.4 } }),
-    k(0.68, { y: -0.02, tx: -0.12, yaw: 0.12, legA: { hx: -1.2, hz: 0, knee: 1.9 }, legB: SUP(), armA: { sx: -0.8, inw: 0.25, ex: -2.1 } }),
-    k(0.86, { legA: { hx: -0.35, hz: 0, knee: 0.55 }, legB: SUP() }),
+    // La poussée : hanches qui restent engagées, jambe encore tendue
+    k(0.49, { y: 0.02, tx: -0.3, yaw: 0.25, bz: 0.08, hx: 0.1, legA: { hx: -1.45, hz: 0, knee: 0.3, ank: -0.3, ...aim(1.1, 0.9, 0, 0.5) }, legB: SUP(0, -0.1, 0.3), armA: { sx: -0.5, inw: 0.1, ex: -1.5 } }),
+    k(0.66, { y: -0.02, tx: -0.12, yaw: 0.12, legA: { hx: -1.2, hz: 0, knee: 1.9 }, legB: SUP(), armA: { sx: -0.8, inw: 0.25, ex: -2.1 } }),
+    k(0.82, { legA: { hx: -0.45, hz: 0, knee: 0.8, ank: 0.15 }, legB: SUP() }),
+    k(0.93, { legA: SET_DOWN(0), legB: SUP() }),
     END,
   ],
 
@@ -73,8 +78,10 @@ export const MUAY: Record<'teep' | 'elbow' | 'spinElbow' | 'knee' | 'midKick' | 
       armA: PULL,
       armB: PULL,
     }),
-    k(0.66, { tx: -0.15, y: 0.02, bz: 0.08, legA: { hx: -1.2, hz: 0.05, knee: 2.0 }, legB: SUP(), armA: PULL, armB: PULL }),
-    k(0.86, { legA: { hx: -0.3, hz: 0.05, knee: 0.6 }, legB: SUP() }),
+    k(0.53, { tx: -0.26, y: 0.04, bz: 0.14, hx: 0.18, legA: { hx: -1.6, hz: 0.05, knee: 2.25, ank: 0.55 }, legB: SUP(0.12, -0.1, 0.4), armA: PULL, armB: PULL }),
+    k(0.68, { tx: -0.15, y: 0.02, bz: 0.08, legA: { hx: -1.15, hz: 0.05, knee: 1.9 }, legB: SUP(), armA: PULL, armB: PULL }),
+    k(0.84, { legA: { hx: -0.4, hz: 0.05, knee: 0.75 }, legB: SUP() }),
+    k(0.93, { legA: SET_DOWN(0.05), legB: SUP() }),
     END,
   ],
 
@@ -82,7 +89,9 @@ export const MUAY: Record<'teep' | 'elbow' | 'spinElbow' | 'knee' | 'midKick' | 
   // bras du même côté jeté vers le bas, sur la pointe du pied d'appui.
   midKick: [
     START,
+    k(0.08, { yaw: 0.05, y: -0.03, bx: 0.05, legA: PUSH_OFF(0.2), legB: SUP() }),
     k(0.18, { yaw: 0.2, y: -0.02, legA: { hx: 0.2, hz: 0.3, knee: 0.4 }, legB: SUP(), armA: { sx: -1.5, inw: 0.1, ex: -1.2 } }),
+    k(0.32, { yaw: 0.8, roll: -0.2, ty: -0.28, hy: -0.4, y: 0.02, legA: { hx: -0.25, hz: 1.0, knee: 0.4, ank: 0.35, ...aim(1.2, 0.75, 0, 0.5) }, legB: SUP(0, -0.1, 0.35), armA: { sx: 0.1, inw: -0.3, ex: -0.6 } }),
     k(hitAt('midKick'), {
       yaw: 1.35,
       roll: -0.38,
@@ -93,8 +102,11 @@ export const MUAY: Record<'teep' | 'elbow' | 'spinElbow' | 'knee' | 'midKick' | 
       legB: SUP(0, -0.1, 0.5),
       armA: { sx: 0.9, inw: -0.5, ex: -0.15 },
     }),
-    k(0.66, { yaw: 1.7, roll: -0.2, ty: -0.45, hy: -0.9, legA: { hx: -0.5, hz: 0.9, knee: 0.9 }, legB: SUP(0, -0.1, 0.3), armA: { sx: 0.4, inw: -0.4, ex: -0.6 } }),
-    k(0.86, { yaw: 0.6, ty: -0.15, hy: -0.3, legA: { hx: -0.1, hz: 0.2, knee: 0.4 }, legB: SUP() }),
+    // Le tibia traverse : la hanche continue de tourner après l'impact
+    k(0.55, { yaw: 1.6, roll: -0.32, ty: -0.5, hy: -0.85, y: 0.04, legA: { hx: -0.5, hz: 1.25, knee: 0.4, ank: 0.5, ...aim(1.2, 0.75, 0, 0.4) }, legB: SUP(0, -0.1, 0.45), armA: { sx: 0.8, inw: -0.5, ex: -0.25 } }),
+    k(0.67, { yaw: 1.7, roll: -0.2, ty: -0.45, hy: -0.9, legA: { hx: -0.5, hz: 0.9, knee: 0.9 }, legB: SUP(0, -0.1, 0.3), armA: { sx: 0.4, inw: -0.4, ex: -0.6 } }),
+    k(0.8, { yaw: 1.0, roll: -0.06, ty: -0.25, hy: -0.5, legA: { hx: -0.25, hz: 0.45, knee: 0.6 }, legB: SUP() }),
+    k(0.92, { yaw: 0.35, ty: -0.08, hy: -0.15, legA: SET_DOWN(0.15), legB: SUP() }),
     END,
   ],
 

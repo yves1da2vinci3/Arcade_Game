@@ -44,6 +44,7 @@ Le serveur de salle tourne dans le même process que Vite (`server/plugin.ts`, S
 ```bash
 npm run check:room   # scénarios de la salle : pairing, solo, rejouer, reconnexion, libération à 30 s, relais des boutons
 npm run check:kits   # coups et combos des 5 boxeurs : portée, endurance, recharges, suites garanties, garde, bots
+npm run check:motion # fluidité des coups de pied et des combos (animation jouée sans navigateur) : coupures, membres qui sautent, tête
 ```
 
 ## Boxeurs
@@ -150,6 +151,26 @@ En développement, `/dev/model?c=nova` affiche toutes les poses. Options :
 - `measure=1` (avec `moves=1&p=hit`) : écrit dans `window.__measure` la position de l'os qui frappe (repère du perso), pour vérifier qu'un coup arrive sur l'axe et à la bonne hauteur.
 
 Tous les coups sont des clips de poses clés, rangés par art martial dans `src/three/boxer/clips/` (moteur dans `moves.ts`) : armé, impact calé sur `CLIP_AT`, rétraction. Un clip est écrit pour le côté droit et mis en miroir pour le gauche. Il ne décrit que les membres qui bougent : les autres restent dans la garde du style (canal `g`).
+
+Coups de pied : chaque clip suit les mêmes phases, une clé par phase (aides `PUSH_OFF` / `SET_DOWN` dans `clips/util.ts`) :
+
+1. appel (poids sur la jambe d'appui) ;
+2. armé du genou ;
+3. dépliement (visée à moitié) ;
+4. impact ;
+5. suivi (la jambe poursuit son arc ou reste tendue un instant) ;
+6. réarmé ;
+7. pied reposé.
+
+Les coups tournants ont une clé tous les quarts de tour, la tête tournant en avance.
+
+Côté moteur, trois réglages donnent la fluidité :
+
+- les clés sont interpolées en Catmull-Rom non uniforme ;
+- les articulations suivent leur cible par un ressort amorti critique, donc sans saut de vitesse quand un combo enchaîne ;
+- un coup part de la pose réelle (fondu d'entrée) plutôt que de sauter à la garde.
+
+`npm run check:motion` le vérifie. Avec `MOTION_TRACE=ken:ushiro` (ou `nova:#2` pour un combo), il donne la trace image par image.
 
 Visée : à l'impact, le membre qui frappe pointe vers une cible placée devant le boxeur (canaux `aim`, `ax`, `ay`, `az`, résolus par IK dans `animateRig`). Sans elle, un direct lancé d'une garde de profil part de travers, puisque le bassin et le buste tournent. L'inclinaison latérale du bassin pivote autour des hanches, pas du sol.
 

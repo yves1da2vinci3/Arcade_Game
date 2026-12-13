@@ -8,7 +8,7 @@
  * du kickboxing et du muay-thaï ; sa garde (styles.ts) en change l'allure.
  */
 import type { ArmPose, Key } from '../moves'
-import { BACK, END, END_TURN, START, STRAIGHT, SUP, SWING, aim, hitAt, k } from './util'
+import { BACK, END, END_TURN, PUSH_OFF, SET_DOWN, START, STRAIGHT, SUP, SWING, aim, hitAt, k } from './util'
 
 /** Hikite : poing tiré à la hanche, coude en arrière. */
 const HIKITE: ArmPose = { sx: 0.35, inw: 0.05, ex: -1.9 }
@@ -48,8 +48,10 @@ export const KARATE: Record<'tsuki' | 'gyakuZuki' | 'ashiBarai' | 'ushiroMawashi
       armA: { sx: -0.6, inw: -0.2, ex: -1.6 },
       armB: { sx: -0.9, inw: 0.4, ex: -1.7 },
     }),
-    k(0.66, { yaw: 0.6, tx: 0.06, y: -0.04, legA: { hx: -0.5, hz: -0.45, knee: 0.3 }, legB: SUP(), armA: { sx: -0.5, inw: -0.1, ex: -1.7 }, armB: HIKITE }),
-    k(0.86, { yaw: 0.2, legA: { hx: -0.2, hz: 0, knee: 0.45 }, legB: SUP() }),
+    k(0.55, { yaw: 0.58, roll: -0.08, tx: 0.06, y: -0.05, legA: { hx: -0.65, hz: -0.38, knee: 0.15, ank: 0.4, ...aim(0.1, 0.85, 0.2, 0.4) }, legB: SUP(0, -0.1, 0.2), armA: { sx: -0.55, inw: -0.15, ex: -1.65 }, armB: { sx: -0.3, inw: 0.3, ex: -1.8 } }),
+    k(0.68, { yaw: 0.6, tx: 0.06, y: -0.04, legA: { hx: -0.5, hz: -0.45, knee: 0.3 }, legB: SUP(), armA: { sx: -0.5, inw: -0.1, ex: -1.7 }, armB: HIKITE }),
+    k(0.84, { yaw: 0.25, legA: { hx: -0.2, hz: -0.1, knee: 0.45 }, legB: SUP() }),
+    k(0.93, { yaw: 0.08, legA: SET_DOWN(0), legB: SUP() }),
     END,
   ],
 
@@ -57,8 +59,11 @@ export const KARATE: Record<'tsuki' | 'gyakuZuki' | 'ashiBarai' | 'ushiroMawashi
   // en fin de tour et le talon balaie à hauteur de tête.
   ushiroMawashi: [
     START,
-    k(0.16, { yaw: -1.1, ty: -0.5, y: -0.04, hy: -0.6, legA: { hx: 0.1, hz: 0.15, knee: 0.4 }, legB: SUP() }),
+    k(0.07, { yaw: -0.35, ty: -0.15, y: -0.05, hy: -0.2, legA: PUSH_OFF(0.12), legB: SUP() }),
+    k(0.16, { yaw: -1.1, ty: -0.5, y: -0.04, hy: -0.75, legA: { hx: 0.1, hz: 0.15, knee: 0.4 }, legB: SUP() }),
+    k(0.25, { yaw: -1.9, ty: -0.45, tx: 0.08, hy: -1.15, y: -0.03, legA: { hx: -0.1, hz: 0.5, knee: 1.0 }, legB: SUP(0, -0.1, 0.15) }),
     k(0.34, { yaw: -2.7, ty: -0.35, tx: 0.15, hy: -1.2, y: -0.02, legA: { hx: -0.3, hz: 0.9, knee: 1.6 }, legB: SUP(0, -0.1, 0.3) }),
+    k(0.45, { yaw: -3.6, roll: -0.25, ty: -0.28, tx: 0.18, hy: -1.1, y: 0.01, legA: { hx: -0.35, hz: 1.35, knee: 0.85, ank: -0.2, ...aim(1.65, 0.8, 0, 0.5) }, legB: SUP(0, -0.1, 0.35), armA: { sx: 0.1, inw: -0.3, ex: -0.8 } }),
     k(hitAt('ushiroMawashi'), {
       yaw: -4.4,
       roll: -0.45,
@@ -70,8 +75,11 @@ export const KARATE: Record<'tsuki' | 'gyakuZuki' | 'ashiBarai' | 'ushiroMawashi
       legB: SUP(0, -0.1, 0.4),
       armA: SWING,
     }),
-    k(0.72, { yaw: -5.2, roll: -0.25, hy: -0.4, legA: { hx: -0.3, hz: 1.0, knee: 1.2 }, legB: SUP(), armA: { sx: -0.3, inw: -0.3, ex: -1.1 } }),
-    k(0.88, { yaw: -5.95, legA: { hx: 0, hz: 0.2, knee: 0.4 }, legB: SUP() }),
+    // Le talon poursuit son arc pendant que le tour se termine
+    k(0.63, { yaw: -4.85, roll: -0.38, ty: -0.15, tx: 0.15, hy: -0.7, y: 0.02, legA: { hx: -0.35, hz: 1.45, knee: 0.45, ank: -0.3, ...aim(1.65, 0.8, 0, 0.35) }, legB: SUP(0, -0.1, 0.35), armA: SWING }),
+    k(0.73, { yaw: -5.25, roll: -0.22, hy: -0.4, legA: { hx: -0.3, hz: 1.0, knee: 1.2 }, legB: SUP(), armA: { sx: -0.3, inw: -0.3, ex: -1.1 } }),
+    k(0.83, { yaw: -5.7, roll: -0.06, hy: -0.15, legA: { hx: -0.15, hz: 0.5, knee: 0.75 }, legB: SUP() }),
+    k(0.93, { yaw: -6.1, legA: SET_DOWN(0.15), legB: SUP() }),
     END_TURN(-1),
   ],
 

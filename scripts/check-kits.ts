@@ -241,7 +241,8 @@ for (const char of CHARACTER_IDS) {
     let hitSeen = false
     let freed = 0
     let wasBusy = false
-    step(mash.sim, 8, () => {
+    // 10 s : avec les coups de pied allongés (phases complètes), une boucle jusqu'à la règle anti-boucle dure plus de 3 s
+    step(mash.sim, 10, () => {
       mash.a.stamina = 100
       mash.sim.action(0, btn)
       // On ramène la cible à portée : seule la règle anti-boucle doit la libérer, pas le recul
@@ -256,7 +257,7 @@ for (const char of CHARACTER_IDS) {
     const best = Math.max(0, ...combos(mash.events).map((e) => e.count))
     assert(hitSeen, tag(`${btn} martelé ne touche jamais`))
     assert(best <= 8, tag(`${btn} martelé : combo de ${best} touches`))
-    assert(freed >= 3, tag(`${btn} martelé : la cible ne se dégage pas (${freed} fois en 8 s)`))
+    assert(freed >= 3, tag(`${btn} martelé : la cible ne se dégage pas (${freed} fois en 10 s)`))
   }
 }
 

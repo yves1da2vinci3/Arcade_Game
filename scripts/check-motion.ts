@@ -1,0 +1,261 @@
+/**
+ * Mesure la fluidité des coups de pied, sans navigateur : chaque coup de pied et chaque combo est joué
+ * dans la simulation (vrais délais d'annulation, arrêts sur image compris) contre une cible passive,
+ * et à chaque pas de 1/60 s le squelette est animé par `animateRig` comme sur le ring (`Boxer.tsx`).
+ *
+ * Relevé dans le repère du boxeur : pieds et poings, et rotation de la tête.
+ * - accélération max : intensité du geste (un fouetté est sec, c'est voulu) ; au-delà de ACCEL_MAX, le membre
+ *   saute (jambe qui fait un tour parasite, angle qui bascule) même pendant un arrêt sur image ;
+ * - coupure : pic d'accélération isolé sur une image, au-dessus de ses deux voisines. C'est ce que l'œil
+ *   lit comme un mouvement « coupé » (membre qui saute, vitesse qui change d'un coup) : c'est le critère,
+ *   jugé pendant les coups de pied et le retour en garde (ni les poings d'un combo, ni la reprise
+ *   après l'arrêt sur image d'un impact, qui est un gel voulu) ;
+ * - tête : vitesse de rotation (un basculement d'un côté à l'autre dépasse largement le seuil).
+ * Lancer : npm run check:motion  (MOTION_ALL=1 pour le détail de chaque scénario ;
+ * MOTION_TRACE=ken:ushiro ou MOTION_TRACE=nova:#2 pour la trace image par image d'un coup ou d'un combo)
+ */
+import * as THREE from 'three'
+import { CHARACTER_IDS, type CharacterId } from '../src/game/characters'
+import { KITS, type ActionId, type MoveDef } from '../src/game/kits'
+import { BoxingSim } from '../src/game/sim'
+import { animateRig, type BoxerRig } from '../src/three/boxer/BoxerModel'
+
+const DT = 1 / 60
+const SHOW_ALL = !!process.env.MOTION_ALL
+const TRACE = process.env.MOTION_TRACE?.split(':')
+
+/** Seuils : au-delà, le membre change de vitesse en une image (coupure visible) ou la tête bascule. */
+const CUT_WARN = 250 // m/s² au-dessus de la moyenne des deux images voisines
+/** Garde-fou, y compris pendant les arrêts sur image : au-delà, le membre saute (tour parasite, angle qui bascule). */
+const ACCEL_MAX = 1500 // m/s²
+const HEAD_WARN = 25 // rad/s
+
+// ── Squelette : groupes vides aux mesures du modèle procédural (BoxerModel.tsx, ProceduralModel) ──
+const group = (parent: THREE.Object3D | null, x = 0, y = 0, z = 0) => {
+  const g = new THREE.Group()
+  g.position.set(x, y, z)
+  parent?.add(g)
+  return g
+}
+const ref = <T,>(v: T) => ({ current: v })
+
+function makeRig() {
+  const root = group(null)
+  const body = group(root)
+  const torso = group(body, 0, 0.86, 0)
+  const chest = group(torso, 0, 0.26, 0)
+  const head = group(chest, 0, 0.51, 0.02)
+  const arm = (x: number) => {
+    const sh = group(chest, x, 0.24, 0)
+    const el = group(sh, 0, -0.29, 0)
+    const hand = group(el, 0, -0.17, 0)
+    const fist = group(hand, 0, -0.14, 0)
+    return { sh, el, hand, fist }
+  }
+  const leg = (x: number) => {
+    const hip = group(body, x, 0.64, 0)
+    const knee = group(hip, 0, -0.3, 0)
+    const foot = group(knee, 0, -0.22, 0)
+    const toe = group(foot, 0, -0.05, 0.12)
+    return { hip, knee, foot, toe }
+  }
+  const aL = arm(0.37)
+  const aR = arm(-0.37)
+  const lL = leg(0.14)
+  const lR = leg(-0.14)
+  const rig: BoxerRig = {
+    body: ref(body),
+    torso: ref(torso),
+    chest: ref(chest),
+    head: ref(head),
+    legL: ref(lL.hip),
+    legR: ref(lR.hip),
+    kneeL: ref(lL.knee),
+    kneeR: ref(lR.knee),
+    footL: ref(lL.foot),
+    footR: ref(lR.foot),
+    armL: { sh: ref(aL.sh), el: ref(aL.el), hand: ref(aL.hand) },
+    armR: { sh: ref(aR.sh), el: ref(aR.el), hand: ref(aR.hand) },
+    walk: ref(0),
+    dims: ref({
+      hipL: new THREE.Vector3(0.14, 0.64, 0),
+      hipR: new THREE.Vector3(-0.14, 0.64, 0),
+      thigh: 0.3,
+      shin: 0.22,
+      ankleY: 0.12,
+      scale: 1,
+      upper: 0.29,
+      fore: 0.31,
+      shoulderX: 0.37,
+      torso: new THREE.Vector3(0, 0.86, 0),
+      chest: new THREE.Vector3(0, 0.26, 0),
+      shL: new THREE.Vector3(0.37, 0.24, 0),
+      shR: new THREE.Vector3(-0.37, 0.24, 0),
+    }),
+    guards: ref(null),
+  } as BoxerRig
+  return { root, rig, head, points: { 'pied G': lL.toe, 'pied D': lR.toe, 'poing G': aL.fist, 'poing D': aR.fist } }
+}
+
+const isKick = (m: MoveDef) => m.kind === 'kick' || m.kind === 'knee' || m.kind === 'sweep'
+
+interface Worst {
+  accel: number
+  where: string
+  cut: number
+  cutWhere: string
+  head: number
+  headWhere: string
+}
+
+/** Joue un scénario (appui suivant dès que la touche du coup en cours est comptée, comme un joueur) et relève le pire à-coup. */
+function measure(char: CharacterId, presses: ActionId[] | MoveDef, dist: number, trace = false): Worst {
+  const sim = new BoxingSim([
+    { slot: 0, name: 'A', color: '#fff', char },
+    { slot: 1, name: 'B', color: '#000', char: 'titan' },
+  ])
+  sim.phase = 'fight'
+  const [a, b] = sim.fighters
+  a.x = 0
+  a.z = -3
+  a.facing = 0
+  b.x = 0
+  b.z = -3 + dist
+  b.facing = Math.PI
+  a.cds = [0, 0, 0]
+  const { root, rig, head, points } = makeRig()
+  const prev = new Map<string, { p: THREE.Vector3; v: THREE.Vector3 | null; a: number[]; label: string; kick: boolean }>()
+  const tmp = new THREE.Vector3()
+  const worst: Worst = { accel: 0, where: '', cut: 0, cutWhere: '', head: 0, headWhere: '' }
+  let prevHead: number | null = null
+  let sinceFreeze = 99
+  const frame = (t: number, record: boolean) => {
+    sim.step(DT)
+    a.stamina = 100
+    const f = a
+    animateRig(
+      rig,
+      {
+        state: f.state,
+        stateT: f.stateT,
+        side: f.side,
+        guard: f.guard,
+        moving: f.moving,
+        speedBuff: false,
+        winner: false,
+        seed: 0,
+        char,
+        move: f.state === 'move' && f.move ? { clip: f.move.clip, p: f.stateT / f.move.duration } : null,
+        stunFor: f.stunFor,
+        show: null,
+      },
+      t,
+      DT,
+    )
+    root.updateMatrixWorld(true)
+    const label = f.state === 'move' && f.move ? `${f.move.name} à ${Math.round((f.stateT / f.move.duration) * 100)} %` : f.state
+    // Seuls les coups de pied (et le retour en garde) sont jugés ; les poings d'un combo ne comptent pas,
+    // ni la reprise après un arrêt sur image (le gel à l'impact est voulu)
+    // (le compteur de gel tombe à zéro pendant le pas : les deux images qui suivent sont encore la reprise)
+    sinceFreeze = sim.hitStopT > 0 ? 0 : sinceFreeze + 1
+    const kick = (f.state !== 'move' || !f.move || isKick(f.move)) && sinceFreeze > 2
+    for (const [name, obj] of Object.entries(points)) {
+      obj.getWorldPosition(tmp)
+      const last = prev.get(name)
+      const v = last ? tmp.clone().sub(last.p).divideScalar(DT) : null
+      const hist = last?.a ?? []
+      if (record && v && last?.v) {
+        const acc = v.clone().sub(last.v).length() / DT
+        if (acc > worst.accel) {
+          worst.accel = acc
+          worst.where = `${name}, ${label}`
+        }
+        // Image précédente : pic isolé si elle dépasse la moyenne de ses deux voisines
+        if (hist.length >= 2) {
+          const cut = hist[hist.length - 1] - (hist[hist.length - 2] + acc) / 2
+          if (last.kick && cut > worst.cut) {
+            worst.cut = cut
+            worst.cutWhere = `${name}, ${last.label}`
+          }
+        }
+        hist.push(acc)
+        if (hist.length > 2) hist.shift()
+      }
+      prev.set(name, { p: tmp.clone(), v, a: hist, label, kick })
+    }
+    if (trace && record) {
+      const r = (n: number) => n.toFixed(2).padStart(6)
+      const foot = points['pied D'].getWorldPosition(new THREE.Vector3())
+      const footL = points['pied G'].getWorldPosition(new THREE.Vector3())
+      const b = rig.body.current!
+      const leg = rig.legR.current!
+      console.log(`${label.padEnd(26)} yaw${r(b.rotation.y)} roll${r(b.rotation.z)} hipR${r(leg.rotation.x)}${r(leg.rotation.z)} knee${r(rig.kneeR.current!.rotation.x)} | piedD${r(foot.x)}${r(foot.y)}${r(foot.z)} piedG${r(footL.x)}${r(footL.y)}${r(footL.z)}`)
+    }
+    const hy = head.rotation.y
+    if (record && prevHead !== null) {
+      const w = Math.abs(hy - prevHead) / DT
+      if (w > worst.head) {
+        worst.head = w
+        worst.headWhere = label
+      }
+    }
+    prevHead = hy
+  }
+  let t = 0
+  // Garde stable avant le premier appui
+  for (let i = 0; i < 40; i++) frame((t += DT), false)
+  let pressed = 1
+  if (Array.isArray(presses)) sim.action(0, presses[0])
+  else {
+    // Coup seul (y compris ceux qui n'existent que dans les suites)
+    ;(sim as unknown as { startMove: (f: typeof a, m: MoveDef, chain: string[], fin: null) => void }).startMove(a, presses, [], null)
+    presses = []
+  }
+  for (let i = 0; i < 60 * 3; i++) {
+    frame((t += DT), true)
+    if (pressed < presses.length && a.state === 'move' && a.move && a.hitIdx >= a.move.hits.length) sim.action(0, presses[pressed++])
+    if (a.state === 'idle' && pressed >= presses.length) {
+      for (let k = 0; k < 20; k++) frame((t += DT), true)
+      break
+    }
+  }
+  return worst
+}
+
+const fmt = (w: Worst) =>
+  `coupure ${Math.round(w.cut).toString().padStart(4)} (${w.cutWhere}) · accél. max ${Math.round(w.accel).toString().padStart(4)} · tête ${w.head.toFixed(1)} rad/s`
+const isBad = (w: Worst) => w.cut > CUT_WARN || w.accel > ACCEL_MAX || w.head > HEAD_WARN
+
+if (TRACE) {
+  const kit = KITS[TRACE[0] as CharacterId]
+  const combo = TRACE[1].startsWith('#') ? kit.combos[+TRACE[1].slice(1)] : null
+  const m = combo ? kit.moves[combo.moves[0]] : kit.moves[TRACE[1]]
+  console.log(fmt(measure(TRACE[0] as CharacterId, combo ? combo.seq : m, Math.max(1.06, m.range - 0.25), true)))
+  process.exit(0)
+}
+
+let flagged = 0
+const rows: string[] = []
+for (const char of CHARACTER_IDS) {
+  const kit = KITS[char]
+  // Chaque coup de pied ou de genou du kit, seul
+  for (const m of Object.values(kit.moves)) {
+    if (!isKick(m)) continue
+    const w = measure(char, m, Math.max(1.06, m.range - 0.25))
+    const bad = isBad(w)
+    if (bad) flagged += 1
+    if (bad || SHOW_ALL) rows.push(`${bad ? '✗' : ' '} ${char.padEnd(6)} ${m.name.padEnd(22)} ${fmt(w)}`)
+  }
+  // Combos qui contiennent un coup de pied
+  for (const c of kit.combos) {
+    if (!c.moves.some((id) => isKick(kit.moves[id]))) continue
+    const first = kit.moves[c.moves[0]]
+    const w = measure(char, c.seq, Math.max(1.06, first.range - 0.25))
+    const bad = isBad(w)
+    if (bad) flagged += 1
+    if (bad || SHOW_ALL) rows.push(`${bad ? '✗' : ' '} ${char.padEnd(6)} ${('combo ' + c.name).padEnd(22)} ${fmt(w)}`)
+  }
+}
+console.log(rows.join('\n') || 'aucune coupure au-dessus des seuils')
+console.log(`check-motion : ${flagged} scénario(s) au-delà des seuils (coupure ${CUT_WARN} m/s², accélération ${ACCEL_MAX} m/s², tête ${HEAD_WARN} rad/s)`)
+if (flagged) process.exitCode = 1

@@ -10,6 +10,7 @@
     "preview": "vite preview --host",
     "check:room": "node --input-type=module -e \"import { createServer } from 'vite'; const s = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' }); try { await s.ssrLoadModule('/scripts/check-room.ts') } finally { await s.close() }\"",
     "check:kits": "node --input-type=module -e \"import { createServer } from 'vite'; const s = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' }); try { await s.ssrLoadModule('/scripts/check-kits.ts') } finally { await s.close() }\"",
+    "check:motion": "node --input-type=module -e \"import { createServer } from 'vite'; const s = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' }); try { await s.ssrLoadModule('/scripts/check-motion.ts') } finally { await s.close() }\"",
     "build:titan": "node scripts/build-titan.mjs",
     "build:nova": "node scripts/build-nova.mjs",
     "build:flash": "node scripts/build-flash.mjs",

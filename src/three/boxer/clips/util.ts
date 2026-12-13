@@ -22,8 +22,22 @@ export const SUP = (hx = 0, hz = -0.1, ank = 0): LegPose => ({ hx, hz, knee: 0.1
  * Visée d'un membre (cf. `../moves.ts`) : cible devant le boxeur, à la hauteur `ay` et à la distance `az`,
  * décalée de `ax` au-delà de l'axe du combat. Repères de hauteur : tête 1,5 · corps 1,1 · cuisse 0,45.
  * Une cible à 1,2 est hors d'atteinte : le membre se tend vers elle.
+ * `w` < 1 : visée partielle, sur les clés qui encadrent l'impact (la jambe se déplie vers la cible
+ * et la quitte progressivement, au lieu d'y sauter sur une seule clé).
  */
-export const aim = (ay: number, az = 1.2, ax = 0) => ({ aim: 1, ay, az, ax })
+export const aim = (ay: number, az = 1.2, ax = 0, w = 1) => ({ aim: w, ay, az, ax })
+
+/*
+ * Coups de pied : phases communes à tous les clips (une clé par phase, le moteur les enchaîne en douceur).
+ * 1. appel : poids sur la jambe d'appui, talon de la jambe qui frappe qui se lève (PUSH_OFF) ;
+ * 2. armé : genou qui monte ; 3. dépliement (visée à moitié) ; 4. impact (visée pleine) ;
+ * 5. suivi : la jambe continue ou reste tendue un instant (visée qui retombe) ; 6. réarmé ;
+ * 7. pied reposé au sol, qui rejoint la garde (SET_DOWN).
+ */
+/** Appel : jambe qui frappe déchargée, talon levé, prête à partir. */
+export const PUSH_OFF = (hz = 0.12): LegPose => ({ hx: 0.08, hz, knee: 0.35, ank: 0.35 })
+/** Pied reposé au sol, à mi-chemin de l'appui de la garde. */
+export const SET_DOWN = (hz = 0.12): LegPose => ({ hx: -0.1, hz, knee: 0.35, g: 0.5 })
 
 /** Direct : bras tendu devant, à hauteur d'épaule. */
 export const STRAIGHT: ArmPose = { sx: -1.6, inw: 0.16, ex: -0.05 }

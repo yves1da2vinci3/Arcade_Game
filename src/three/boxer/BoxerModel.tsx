@@ -194,7 +194,23 @@ const mix = (a: ArmPose, b: ArmPose, t: number): ArmPose => ({
   wx: (a.wx ?? 0) + ((b.wx ?? 0) - (a.wx ?? 0)) * t,
   wz: (a.wz ?? 0) + ((b.wz ?? 0) - (a.wz ?? 0)) * t,
 })
-const damp = THREE.MathUtils.damp
+/**
+ * Suivi d'une articulation vers sa cible : ressort amorti critique (solution exacte, stable quel que soit
+ * le pas). Contrairement à un amortissement simple, la vitesse reste continue quand la cible change d'un
+ * coup (coup suivant d'une suite, retour de jambe, changement d'état) : le membre freine et repart au lieu
+ * de changer de vitesse en une image. Pulsation 2λ : même retard qu'un amortissement simple de taux λ.
+ */
+const _vel = new WeakMap<object, { x: number; y: number; z: number }>()
+function follow(o: THREE.Euler | THREE.Vector3, axis: 'x' | 'y' | 'z', target: number, lambda: number, dt: number) {
+  let v = _vel.get(o)
+  if (!v) _vel.set(o, (v = { x: 0, y: 0, z: 0 }))
+  const w = 2 * lambda
+  const d = o[axis] - target
+  const k = v[axis] + w * d
+  const e = Math.exp(-w * dt)
+  o[axis] = target + (d + k * dt) * e
+  v[axis] = (v[axis] - w * k * dt) * e
+}
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
 const smooth = (v: number) => {
   const x = clamp01(v)
@@ -215,14 +231,14 @@ function applyArm(r: ArmRefs, side: Side, p: ArmPose, dt: number, lambda: number
   const el = r.el.current
   if (!sh || !el) return
   const s = side === 'L' ? -1 : 1
-  sh.rotation.x = damp(sh.rotation.x, p.sx, lambda, dt)
-  sh.rotation.y = damp(sh.rotation.y, (p.sy ?? 0) * s, lambda, dt)
-  sh.rotation.z = damp(sh.rotation.z, p.inw * s, lambda, dt)
-  el.rotation.x = damp(el.rotation.x, p.ex, lambda, dt)
+  follow(sh.rotation, 'x', p.sx, lambda, dt)
+  follow(sh.rotation, 'y', (p.sy ?? 0) * s, lambda, dt)
+  follow(sh.rotation, 'z', p.inw * s, lambda, dt)
+  follow(el.rotation, 'x', p.ex, lambda, dt)
   const hand = r.hand.current
   if (hand) {
-    hand.rotation.x = damp(hand.rotation.x, p.wx ?? 0, lambda, dt)
-    hand.rotation.z = damp(hand.rotation.z, (p.wz ?? 0) * s, lambda, dt)
+    follow(hand.rotation, 'x', p.wx ?? 0, lambda, dt)
+    follow(hand.rotation, 'z', (p.wz ?? 0) * s, lambda, dt)
   }
 }
 
@@ -514,14 +530,20 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
           if (aim <= 0 || !dims) return base
           const ik = legIK(aimPoint(l).sub(side === 'L' ? dims.hipL : dims.hipR), dims.thigh, dims.shin)
           const out = side === 'L' ? 1 : -1
-          return { ...base, hx: base.hx + short(ik.hx - base.hx) * aim, hz: base.hz + (ik.hz * out - base.hz) * aim, knee: base.knee + (ik.knee - base.knee) * aim }
+          // Angle de visée pris au tour le plus proche de la hanche réelle : pendant un coup tournant la cible
+          // passe derrière le bassin, l'angle franchit ±π et changerait de signe d'une image à l'autre
+          const cur = (side === 'L' ? rig.legL : rig.legR).current?.rotation.x ?? base.hx
+          const ikx = cur + short(ik.hx - cur)
+          return { ...base, hx: base.hx + (ikx - base.hx) * aim, hz: base.hz + (ik.hz * out - base.hz) * aim, knee: base.knee + (ik.knee - base.knee) * aim }
         }
         pl = arm(right ? m.armB : m.armA, 'L')
         pr = arm(right ? m.armA : m.armB, 'R')
         legs = { L: leg(right ? m.legB : m.legA, 'L'), R: leg(right ? m.legA : m.legB, 'R') }
         plantYaw = -st.blade
         inMove = true
-        lambda = 45
+        // Fondu d'entrée : le coup part de la pose réelle (jambe encore tendue du coup précédent d'une suite)
+        // au lieu de sauter à la garde du début du clip ; suivi serré ensuite, pour un impact net
+        lambda = 8 + 37 * smooth(p / 0.3)
         break
       }
       case 'dash':
@@ -597,13 +619,13 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
   }
 
   // Bassin : hauteur, déplacement, rotations (avant l'IK, qui en dépend)
-  body.position.y = damp(body.position.y, bounce + lift, 20, dt)
-  body.position.x = damp(body.position.x, bx, 16, dt)
-  body.position.z = damp(body.position.z, bz, 16, dt)
+  follow(body.position, 'y', bounce + lift, 20, dt)
+  follow(body.position, 'x', bx, 16, dt)
+  follow(body.position, 'z', bz, 16, dt)
   // Après une pirouette (entrée de Nova), revenir au tour le plus proche plutôt que de la dérouler à l'envers
   if (!show && !inMove && Math.abs(body.rotation.y) > Math.PI) body.rotation.y -= Math.PI * 2 * Math.round(body.rotation.y / (Math.PI * 2))
-  body.rotation.y = damp(body.rotation.y, bodyYaw, legs ? lambda : 14, dt)
-  body.rotation.z = damp(body.rotation.z, bodyRoll, legs ? lambda : 14, dt)
+  follow(body.rotation, 'y', bodyYaw, legs ? lambda : 14, dt)
+  follow(body.rotation, 'z', bodyRoll, legs ? lambda : 14, dt)
 
   const legRig = (side: Side, ref: RefObject<G | null>, kneeRef: RefObject<G | null>, footRef: RefObject<G | null>) => {
     const hip = ref.current
@@ -627,29 +649,31 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
       knee += (ik.knee - knee) * g.plant
     }
     const lam = legs ? Math.max(lambda, 22) : 18
-    hip.rotation.x = damp(hip.rotation.x, hx, lam, dt)
-    hip.rotation.z = damp(hip.rotation.z, hz, lam, dt)
-    if (kneeRef.current) kneeRef.current.rotation.x = damp(kneeRef.current.rotation.x, knee, lam, dt)
+    // Plus court chemin : une jambe levée très haut (retourné, ushiro) passe au-delà de ±π, la cible saute
+    // alors de 2π ; sans ce raccord la jambe ferait un tour complet en quelques images
+    follow(hip.rotation, 'x', hip.rotation.x + short(hx - hip.rotation.x), lam, dt)
+    follow(hip.rotation, 'z', hz, lam, dt)
+    if (kneeRef.current) follow(kneeRef.current.rotation, 'x', knee, lam, dt)
     // Cheville : pied à plat quand il est ancré, plus la pointe (talon levé) de la pose
     const foot = footRef.current
-    if (foot) foot.rotation.x = damp(foot.rotation.x, -(hx + knee) * g.plant + g.ank, lam, dt)
+    if (foot) follow(foot.rotation, 'x', -(hx + knee) * g.plant + g.ank, lam, dt)
   }
   legRig('L', rig.legL, rig.kneeL, rig.footL)
   legRig('R', rig.legR, rig.kneeR, rig.footR)
 
   applyArm(rig.armL, 'L', pl, dt, lambda)
   applyArm(rig.armR, 'R', pr, dt, lambda)
-  torso.rotation.x = damp(torso.rotation.x, lean, 14, dt)
-  torso.rotation.y = damp(torso.rotation.y, twist, lambda > 20 ? 30 : 14, dt)
-  torso.rotation.z = damp(torso.rotation.z, roll, 12, dt)
+  follow(torso.rotation, 'x', lean, 14, dt)
+  follow(torso.rotation, 'y', twist, lambda > 20 ? 30 : 14, dt)
+  follow(torso.rotation, 'z', roll, 12, dt)
   const chest = rig.chest.current
   if (chest) {
-    chest.rotation.x = damp(chest.rotation.x, chestX, lambda, dt)
-    chest.rotation.y = damp(chest.rotation.y, chestY, lambda, dt)
-    chest.rotation.z = damp(chest.rotation.z, chestZ, lambda, dt)
+    follow(chest.rotation, 'x', chestX, lambda, dt)
+    follow(chest.rotation, 'y', chestY, lambda, dt)
+    follow(chest.rotation, 'z', chestZ, lambda, dt)
   }
-  head.rotation.x = damp(head.rotation.x, headX ?? (f.state === 'hit' ? -0.35 : st.headX), 14, dt)
-  head.rotation.y = damp(head.rotation.y, headY, 14, dt)
+  follow(head.rotation, 'x', headX ?? (f.state === 'hit' ? -0.35 : st.headX), 14, dt)
+  follow(head.rotation, 'y', headY, 14, dt)
 }
 
 // ───────────────────────── Géométrie ─────────────────────────

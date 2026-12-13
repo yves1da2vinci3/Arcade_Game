@@ -4,8 +4,8 @@
  *
  * Un clip est une suite de poses clés sur un temps normalisé (0 → 1 = durée du coup dans le kit du perso,
  * `game/kits.ts`). La clé d'impact est placée à l'instant `CLIP_AT` du clip : l'extension maximale tombe
- * au moment où la simulation compte le coup. Les clés sont interpolées en Catmull-Rom
- * (mouvement continu, sans arrêt à chaque clé).
+ * au moment où la simulation compte le coup. Les clés sont interpolées en Catmull-Rom non uniforme
+ * (mouvement continu, sans arrêt ni à-coup de vitesse à chaque clé, même espacées inégalement).
  *
  * Les clés sont écrites pour un coup porté du côté droit : membre « A » = attaquant (droit),
  * « B » = l'autre. Pour un coup du côté gauche, la pose est mise en miroir : rotations globales
@@ -139,11 +139,17 @@ export interface Key {
 
 // ───────────────────────── Interpolation ─────────────────────────
 
-/** Catmull-Rom sur un canal (valeurs aux clés, temps non uniformes ramenés au segment). */
-function catmull(p0: number, p1: number, p2: number, p3: number, t: number) {
-  const t2 = t * t
-  const t3 = t2 * t
-  return 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
+/**
+ * Catmull-Rom non uniforme sur un canal, en forme d'Hermite. La tangente à une clé est la pente entre
+ * ses deux voisines, divisée par leur écart de temps réel puis ramenée à la longueur du segment :
+ * la vitesse reste continue d'un segment à l'autre même quand les clés sont espacées inégalement
+ * (avec un Catmull-Rom uniforme, un segment court suivi d'un long fait un à-coup à la clé).
+ * Aux bords du clip (pas de voisine), la tangente vaut la moitié de la pente du segment.
+ */
+function hermite(p1: number, p2: number, m1: number, m2: number, u: number) {
+  const u2 = u * u
+  const u3 = u2 * u
+  return (2 * u3 - 3 * u2 + 1) * p1 + (u3 - 2 * u2 + u) * m1 + (-2 * u3 + 3 * u2) * p2 + (u3 - u2) * m2
 }
 
 /** Aplatit une pose en tableau de canaux (ordre fixe) et inversement. */
@@ -209,6 +215,18 @@ export function evalClip(keys: FlatKey[], p: number): MovePose {
   const k1 = keys[i]
   const k2 = keys[i + 1]
   const k3 = keys[Math.min(keys.length - 1, i + 2)]
-  const u = (t - k1.at) / (k2.at - k1.at || 1)
-  return unflatten(k1.v.map((_, c) => catmull(k0.v[c], k1.v[c], k2.v[c], k3.v[c], u)))
+  const seg = k2.at - k1.at
+  const u = seg > 0 ? (t - k1.at) / seg : 1
+  // Poids des tangentes : longueur du segment rapportée à l'écart entre voisines (0 au bord → demi-pente)
+  const s1 = k0 === k1 || k2.at - k0.at <= 0 ? -1 : seg / (k2.at - k0.at)
+  const s2 = k3 === k2 || k3.at - k1.at <= 0 ? -1 : seg / (k3.at - k1.at)
+  return unflatten(
+    k1.v.map((_, c) => {
+      const p1 = k1.v[c]
+      const p2 = k2.v[c]
+      const m1 = s1 < 0 ? 0.5 * (p2 - p1) : (p2 - k0.v[c]) * s1
+      const m2 = s2 < 0 ? 0.5 * (p2 - p1) : (k3.v[c] - p1) * s2
+      return hermite(p1, p2, m1, m2, u)
+    }),
+  )
 }
