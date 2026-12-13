@@ -11,6 +11,7 @@ import { ScaledStage } from '../../components/ScaledStage'
 import { SoundToggle } from '../../components/SoundToggle'
 import { music } from '../../audio/music'
 import { setCrowd, sfx, stopCrowd } from '../../audio/sfx'
+import { preloadVoice, speak } from '../../audio/voices'
 import { EntranceOverlay } from './EntranceOverlay'
 import styles from './TvFight.module.css'
 
@@ -127,6 +128,10 @@ export function TvFight({ room, roster, entrance, onOver }: Props) {
   }, [room.game])
   const onOverRef = useRef(onOver)
   onOverRef.current = onOver
+  // Précharge les répliques des boxeurs de cette partie
+  useEffect(() => {
+    for (const f of sim.fighters) preloadVoice(f.char)
+  }, [sim])
   const [snap, setSnap] = useState<StateSnapshot>(() => sim.snapshot())
   const [toast, setToast] = useState<Toast | null>(null)
   const [banner, setBanner] = useState<Banner | null>(null)
@@ -256,8 +261,13 @@ export function TvFight({ room, roster, entrance, onOver }: Props) {
           break
         case 'hit':
           if (e.blocked) sfx.block()
-          else if (e.special) sfx.special(e.char)
-          else sfx.hit(e.kind, e.strong, e.combo)
+          else if (e.special) {
+            sfx.special(e.char)
+            speak(e.char, 'special')
+          } else {
+            sfx.hit(e.kind, e.strong, e.combo)
+            if (e.char === 'ken' && e.word === 'AU TAPIS !') speak('ken', 'rasteira')
+          }
           hype = Math.min(1, hype + (e.strong ? 0.4 : e.combo >= 2 ? 0.18 : 0.08))
           break
         case 'entrance':
@@ -269,6 +279,7 @@ export function TvFight({ room, roster, entrance, onOver }: Props) {
           break
         case 'ko':
           sfx.ko()
+          speak(sim.fighters[e.target].char, 'ko')
           hype = 1
           break
         case 'bonusSpawn':
@@ -287,7 +298,11 @@ export function TvFight({ room, roster, entrance, onOver }: Props) {
             sfx.bell(3)
             hype = 1
           }
-          if (e.phase === 'matchEnd') music.play('victory')
+          if (e.phase === 'matchEnd') {
+            music.play('victory')
+            const w = sim.fighters[e.winner]
+            if (w) speak(w.char, 'win')
+          }
           break
       }
     })

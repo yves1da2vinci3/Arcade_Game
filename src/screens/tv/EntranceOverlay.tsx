@@ -16,6 +16,7 @@ import { ENTRANCE_FREEZE } from '../../three/boxer/showClips'
 import { ENTRANCE_CLOSE_END, entranceShot } from '../../three/spotlight'
 import { ENTRANCE_WALK } from '../../three/boxer/showClips'
 import { sfx } from '../../audio/sfx'
+import { speak } from '../../audio/voices'
 import styles from './EntranceOverlay.module.css'
 
 interface View {
@@ -56,7 +57,11 @@ export function EntranceOverlay({ sim, players }: { sim: BoxingSim; players: Pla
         // Sons de mise en scène : nouveau boxeur (clameur), changement de plan (souffle), arrêt sur image (impact)
         const n = sim.fighters.length
         if (v.who !== last.who && v.who >= 0 && v.who < n) sfx.swell()
-        else if (v.who === last.who && v.shot !== last.shot) sfx.whoosh()
+        else if (v.who === last.who && v.shot !== last.shot) {
+          sfx.whoosh()
+          // Gros plan : la réplique écrite à l'écran est aussi dite
+          if (v.shot === 1) speak(sim.fighters[v.who].char, 'entrance')
+        }
         if ((v.frozen && !last.frozen) || (v.who === n && last.who !== n)) sfx.slam()
         last = v
         setView(v)
