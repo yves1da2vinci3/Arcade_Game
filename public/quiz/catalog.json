@@ -1,0 +1,25 @@
+{
+  "avatars": [
+    { "id": "fox", "name": "Renard", "src": "/quiz/avatars/fox.jpg", "accent": "#e87a2a" },
+    { "id": "owl", "name": "Hibou", "src": "/quiz/avatars/owl.jpg", "accent": "#f07a5a" },
+    { "id": "cat", "name": "Chat", "src": "/quiz/avatars/cat.jpg", "accent": "#e6b422" },
+    { "id": "bot", "name": "Bot", "src": "/quiz/avatars/bot.jpg", "accent": "#c44b3c" },
+    { "id": "chameleon", "name": "Caméléon", "src": "/quiz/avatars/chameleon.jpg", "accent": "#5b6fd6" },
+    { "id": "raccoon", "name": "Raton", "src": "/quiz/avatars/raccoon.jpg", "accent": "#2eb8a0" },
+    { "id": "panda", "name": "Panda", "src": "/quiz/avatars/panda.jpg", "accent": "#e88a9a" },
+    { "id": "wolf", "name": "Loup", "src": "/quiz/avatars/wolf.jpg", "accent": "#4a5a9a" },
+    { "id": "parrot", "name": "Perroquet", "src": "/quiz/avatars/parrot.jpg", "accent": "#e8b820" }
+  ],
+  "themes": [
+    { "id": "culture", "name": "Culture", "src": "/quiz/themes/culture.jpg", "accent": "#1a3a5c" },
+    { "id": "cinema", "name": "Cinéma", "src": "/quiz/themes/cinema.jpg", "accent": "#c9a227" },
+    { "id": "sport", "name": "Sport", "src": "/quiz/themes/sport.jpg", "accent": "#2d6a3a" },
+    { "id": "musique", "name": "Musique", "src": "/quiz/themes/musique.jpg", "accent": "#6b2d8b" },
+    { "id": "sciences", "name": "Sciences", "src": "/quiz/themes/sciences.jpg", "accent": "#3a6b8c" },
+    { "id": "geo", "name": "Géo", "src": "/quiz/themes/geo.jpg", "accent": "#1e4d6b" },
+    { "id": "histoire", "name": "Histoire", "src": "/quiz/themes/histoire.jpg", "accent": "#6b2030" },
+    { "id": "nature", "name": "Nature", "src": "/quiz/themes/nature.jpg", "accent": "#2d5a3a" },
+    { "id": "tech", "name": "Tech", "src": "/quiz/themes/tech.jpg", "accent": "#0a2a2a" },
+    { "id": "mix", "name": "Mix", "src": "/quiz/themes/mix.jpg", "accent": "#4a3a2a" }
+  ]
+}
