@@ -4,13 +4,13 @@ import * as THREE from 'three'
 import { useSim } from '../game/SimContext'
 import { RULES } from '../game/config'
 import { CHARACTERS } from '../game/characters'
-import { ENTRANCE_TIME, type Fighter } from '../game/sim'
+import type { Fighter } from '../game/sim'
 import { makeFresnelMaterial, makeStarGeometry } from './materials'
 import { makeBlobTexture } from './textures'
 import { placeLabel, useDomLabels } from './domLabels'
 import { BoxerModel, animateRig, createBoxerMats, updateBoxerMats, useBoxerRig } from './boxer/BoxerModel'
-import { evalDance, evalEntrance } from './boxer/showClips'
-import { spotlightOf } from './spotlight'
+import { ENTRANCE_WALK, evalDance, evalEntrance } from './boxer/showClips'
+import { entrancePos, spotlightOf } from './spotlight'
 import styles from './Boxer.module.css'
 
 type G = THREE.Group
@@ -20,6 +20,7 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
 const GHOSTS = 6
 /** Écart d'angle ramené à [-π, π]. */
 const angleDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b))
+const walkPos = { x: 0, z: 0 }
 /** Échelle visuelle du boxeur (le modèle est construit à ~1,75 m). */
 export const BOXER_SCALE = 1.3
 
@@ -72,9 +73,13 @@ export function Boxer({ idx }: { idx: number }) {
     const a = anim.current
     const r = root.current
     if (!r) return
-    // Joueur parti en cours de match : il quitte le ring
-    r.visible = !f.gone
-    if (f.gone) return
+    // Joueur parti en cours de match : il quitte le ring. Entrées : un boxeur n'apparaît qu'à sa présentation.
+    const waiting = sim.phase === 'entrance' && idx > sim.entranceWho
+    r.visible = !f.gone && !waiting
+    // Pas d'étiquette de pseudo pendant les cinématiques d'entrée (placeLabel la réaffiche sinon)
+    const hideTag = sim.phase === 'entrance' || f.gone
+    if (hideTag) tag.wrap.style.visibility = 'hidden'
+    if (f.gone || waiting) return
 
     const ko = f.state === 'ko'
     const winner = (sim.phase === 'roundEnd' && sim.roundWinner === idx) || (sim.phase === 'matchEnd' && sim.matchWinner === idx)
@@ -82,17 +87,22 @@ export function Boxer({ idx }: { idx: number }) {
     // Entrée sur le ring ou victoire : le boxeur mis en avant se tourne vers la caméra et joue son clip
     const spot = spotlightOf(sim)
     const shown = spot?.idx === idx
-    const show = !shown
-      ? null
-      : spot.kind === 'entrance'
-        ? evalEntrance(f.char, sim.entranceT / ENTRANCE_TIME)
-        : evalDance(f.char, t)
+    const entering = shown && spot.kind === 'entrance'
+    const p = entering ? sim.entranceT / sim.entranceTime : 1
+    const show = !shown ? null : entering ? evalEntrance(f.char, p) : evalDance(f.char, t)
+
+    // Plan 1 de l'entrée : le boxeur arrive de l'extérieur du ring et marche jusqu'à sa place
+    const walking = entering && p < ENTRANCE_WALK
+    const w = walking ? entrancePos(f, p, walkPos) : f
+    const wx = w.x
+    const wz = w.z
 
     // Racine : position, orientation, chute K.O.
-    r.position.x = f.x
-    r.position.z = f.z
+    r.position.x = wx
+    r.position.z = wz
     let yawTarget = f.facing
-    if (shown && r.parent) {
+    if (walking) yawTarget = Math.atan2(-f.x, -f.z)
+    else if (shown && r.parent) {
       r.parent.worldToLocal(camLocal.copy(state.camera.position))
       yawTarget = Math.atan2(camLocal.x - f.x, camLocal.z - f.z)
     }
@@ -101,11 +111,11 @@ export function Boxer({ idx }: { idx: number }) {
     r.rotation.x = damp(r.rotation.x, ko ? -Math.PI / 2 + 0.06 : 0, ko ? 4.5 : 10, dt)
     const koProg = -r.rotation.x / (Math.PI / 2)
     r.position.y = 0.24 * BOXER_SCALE * koProg
-    if (follow.current) follow.current.position.set(f.x, 0, f.z)
+    if (follow.current) follow.current.position.set(wx, 0, wz)
 
     animateRig(
       rig,
-      { state: f.state, stateT: f.stateT, side: f.side, guard: f.guard, moving: f.moving, speedBuff: f.speed > 0, winner, seed: idx, strike: f.strike, show },
+      { state: f.state, stateT: f.stateT, side: f.side, guard: f.guard, moving: walking ? 0.75 : f.moving, speedBuff: f.speed > 0, winner, seed: idx, char: f.char, strike: f.strike, show },
       t,
       dt,
     )
@@ -164,7 +174,7 @@ export function Boxer({ idx }: { idx: number }) {
     if (follow.current) {
       tagPos.set(0, 2.35 * BOXER_SCALE * character.look.scale, 0)
       follow.current.localToWorld(tagPos)
-      placeLabel(tag.wrap, tagPos, state.camera, state.size.width, state.size.height)
+      if (!hideTag) placeLabel(tag.wrap, tagPos, state.camera, state.size.width, state.size.height)
     }
     const tagState = ko ? 'ko' : f.state === 'stun' ? 'stun' : f.hp <= RULES.dangerHp ? 'danger' : ''
     if (tagState !== a.lastTag) {

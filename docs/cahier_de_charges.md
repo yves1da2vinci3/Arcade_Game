@@ -43,7 +43,7 @@ Les deux interfaces changent en même temps.
 | Salon | Code, QR code, places des joueurs et des bots, qui est prêt | Pseudo, couleur, **Prêt**. L’hôte règle les bots et a **Lancer** dès que 2 combattants sont prêts |
 | Choix | Un boxeur par combattant, avec le compte à rebours (20 s) | Faire défiler les boxeurs et verrouiller le sien |
 | Tutoriel | Prise en main, 5 secondes | Les mêmes gestes, téléphone à l’horizontale |
-| Entrée | Chaque boxeur est présenté sur le ring | « Regardez la TV », puis la manette s’active au gong |
+| Entrée | Chaque boxeur est présenté sur le ring, façon jeu de combat d’arcade (voir 4.1), puis écran « VS » | « Regardez la TV », puis la manette s’active au gong. L’hôte a **Passer** |
 | Combat | Ring, HUD, bonus, K.O. | Joystick, coups, garde |
 | K.O. d’un joueur | Le boxeur est au tapis | Ses commandes se verrouillent : **Encourager** ou **Huer** |
 | Fin de manche | Vainqueur de la manche, puis la suivante tant que la partie n’a pas de vainqueur | La manette revient pour la manche suivante |
@@ -63,12 +63,47 @@ Une manche se termine lorsque tous les adversaires sont K.O. À 00:00, c’est l
 
 Plusieurs joueurs peuvent prendre le même boxeur. La couleur du joueur reste celle de sa place : anneau au sol, HUD, manette.
 
-| Boxeur | Force / Vitesse | Spéciale (uppercut) | Avantage |
-| --- | --- | --- | --- |
-| Titan | 95 / 55 | Coup de Tonnerre | Recul des coups ×1,3 |
-| Nova | 70 / 92 | Pas de Comète | Esquive rechargée en 1 s |
-| Flash | 65 / 96 | Rafale Éclair | Endurance régénérée ×1,35 |
-| Kobra | 82 / 78 | Morsure du Cobra | Garde 88 %, et +30 % de dégâts juste après un blocage réussi |
+| Boxeur | Style | Force / Vitesse | Spéciale (uppercut) | Avantage |
+| --- | --- | --- | --- | --- |
+| Titan | Boxe anglaise | 95 / 55 | Coup de Tonnerre | Recul des coups ×1,3 |
+| Nova | Taekwondo | 70 / 92 | Pas de Comète | Esquive rechargée en 1 s |
+| Flash | Kickboxing | 65 / 96 | Rafale Éclair | Endurance régénérée ×1,35 |
+| Kobra | Muay-thaï | 82 / 78 | Morsure du Cobra | Garde 88 %, et +30 % de dégâts juste après un blocage réussi |
+
+Chaque style a sa garde, ses appuis et son rebond, sur le ring comme dans les portraits du choix des boxeurs :
+
+| Boxeur | Garde | Attente au choix des boxeurs |
+| --- | --- | --- |
+| Titan | Accroupi, coudes serrés, menton rentré, gants au visage. Rebond lourd | Une-deux, jab et uppercut |
+| Nova | De profil, mains basses, poids sur l’arrière. Rebond haut et élastique | Front kick, jab et high kick |
+| Flash | Garde haute, gants aux tempes. Sautillement rapide | Rafales de jabs, jab-direct-front kick |
+| Kobra | Presque de face, garde longue devant le visage, talon avant levé. Balancement d’un côté à l’autre | Coude, teep |
+
+Les pieds restent ancrés au sol pendant que le bassin bouge (garde, danses).
+
+**Entrée.** Elle n’a lieu qu’en début de partie. Chaque boxeur entre à son tour ; les suivants n’apparaissent qu’à leur présentation. Elle dure 6 s par boxeur à 2 combattants, 4,8 s jusqu’à 4, 4 s au-delà. Elle se déroule en 3 plans :
+
+1. Arrivée : le boxeur marche depuis l’extérieur du ring jusqu’à sa place, filmé en contre-plongée.
+2. Gros plan sur le visage, en lent travelling. Sa réplique s’écrit en sous-titre (pas de voix).
+3. Geste signature, puis arrêt sur image : flash, fond désaturé, nom en très grand et style.
+
+Le HUD est masqué et l’image passe en bandes cinéma. Après la dernière entrée, un écran « VS » (2 combattants) ou « Mêlée générale » dure 1,6 s. L’hôte peut tout passer depuis sa manette.
+
+| Boxeur | Réplique | Gestes de l’entrée |
+| --- | --- | --- |
+| Titan | « Un seul coup. C’est tout ce qu’il me faut. » | Frappe ses gants trois fois, puis rugit, bras écartés |
+| Nova | « Tu me vois ? Plus maintenant. » | Salut taekwondo (garde-à-vous, salut incliné), puis high kick vers la caméra |
+| Flash | « Cligne des yeux. C’est déjà fini. » | Shadow-boxing (jab, jab, direct, crochet, uppercut), puis pointe la caméra du gant |
+| Kobra | « Le cobra ne prévient qu’une fois. » | Wai Kru abrégé : à genoux, trois saluts mains jointes, puis ram muay, genou levé |
+
+**Danse de victoire.** Le vainqueur d’une manche danse 6 s, celui de la partie 11 s. La caméra passe d’un plan large à un plan rapproché, puis tourne autour de lui.
+
+| Boxeur | Danse |
+| --- | --- |
+| Titan | Running man, puis poses de culturiste (double biceps, « most muscular ») et doigt vers le ciel |
+| Nova | Floss, puis coup de pied retourné et salut |
+| Flash | Ali shuffle, provocation de la tête, puis dab |
+| Kobra | Pas du cheval façon Gangnam (galop, poignets croisés), puis lasso au-dessus de la tête |
 
 ### 4.2. Commandes
 

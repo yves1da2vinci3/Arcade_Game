@@ -1,119 +1,306 @@
 /**
- * Clips « spectacle » propres à chaque perso : danse de victoire (en boucle) et entrée sur le ring
- * (cinématique de début de match, ENTRANCE_TIME secondes).
+ * Clips « spectacle » propres à chaque perso : danse de victoire (en boucle) et entrée sur le ring.
  *
  * Même format que les coups spéciaux (`moves.ts`), sans miroir : membre « A » = droit, « B » = gauche.
+ * Les danses sont de vraies séquences sur 8 temps (4 à 6 s) : pieds ancrés au sol (`plant`, tenus par IK
+ * pendant que le bassin bouge), bassin (`bx`, `roll`) et poitrine (`cx`, `cy`, `cz`) actifs.
+ *
  * Repères utiles pour les bras : sx ≈ -π/2 = bras tendu devant ; avec ex ≈ -1.7 l'avant-bras remonte
- * à la verticale ; `inw` négatif écarte le bras sur le côté (double biceps : sx -1.57, inw -1.3).
+ * à la verticale ; `inw` négatif écarte le bras sur le côté (double biceps : sx -1.57, inw -1.3),
+ * `inw` positif le ramène devant le corps (bras croisés). `hy` positif tourne la tête vers sa gauche.
  */
 import type { CharacterId } from '../../game/characters'
-import { ARM_GUARD, BASE_POSE, evalClip, flattenClip, pose, type Key, type MovePose } from './moves'
+import { ARM_GUARD, evalClip, flattenClip, pose, type ArmPose, type Key, type LegPose, type MovePose } from './moves'
 
-const GUARD_POSE = pose({ armA: ARM_GUARD, armB: ARM_GUARD })
+type P = Parameters<typeof pose>[0]
 
-/** Ferme une boucle : la dernière clé reprend la première. */
-const loop = (keys: Key[]): Key[] => [...keys, { at: 1, pose: keys[0].pose }]
+/** Pied ancré au sol : position donnée par la pose (hanche, genou), tenue par IK. */
+const F = (hx = 0, knee = 0.25, hz = 0.06, ank = 0): LegPose => ({ hx, hz, knee, ank, plant: 1 })
+/** Jambe libre (levée), en cinématique directe. */
+const UP = (hx: number, knee: number, hz = 0.04, ank = 0.2): LegPose => ({ hx, hz, knee, ank, plant: 0 })
+
+/** Clés en secondes sur une boucle de `period` secondes. */
+const timed = (period: number, keys: [number, P][]): Key[] => keys.map(([s, p]) => ({ at: s / period, pose: pose(p) }))
+/** Ferme une boucle : la dernière clé reprend la première (`extra` : canaux à garder, ex. un tour complet). */
+const loop = (keys: Key[], extra: Partial<MovePose> = {}): Key[] => [...keys, { at: 1, pose: { ...keys[0].pose, ...extra } }]
+
+const STAND: P = { y: 0, legA: F(0, 0.12, 0.05), legB: F(0, 0.12, 0.05) }
+const GUARD: P = { y: -0.02, legA: F(0.16, 0.25), legB: F(-0.18, 0.25), armA: ARM_GUARD, armB: ARM_GUARD }
 
 // ───────────────────────── Danses de victoire ─────────────────────────
 
-const BICEPS = { sx: -1.57, sy: 0, inw: -1.3, ex: -1.75 }
-const HIP_HAND = { sx: 0.25, sy: 0, inw: -0.75, ex: -1.9 }
-/** Kobra : bras dressé, avant-bras replié vers l'avant (tête du cobra) ; bras tendu bas devant (corps du serpent). */
-const COBRA_HEAD = { sx: -2.85, sy: 0, inw: 0.12, ex: -1.15 }
-const COBRA_BODY = { sx: -0.95, sy: 0, inw: 0.3, ex: -0.45 }
+const BICEPS: ArmPose = { sx: -1.57, inw: -1.3, ex: -1.85, wx: 0.3 }
+const HIP_HAND: ArmPose = { sx: 0.25, inw: -0.75, ex: -1.9 }
+
+/**
+ * Titan : running man sur 8 temps (genou levé, le pied retombe devant pendant que l'autre glisse
+ * en arrière), puis poses de culturiste (double biceps, « most muscular ») et doigt vers le ciel.
+ */
+function titanDance(): { period: number; keys: Key[] } {
+  const period = 5.0
+  const beat = 0.3
+  const keys: [number, P][] = []
+  // 8 temps : 4 pas (genou levé, pied posé)
+  for (let i = 0; i < 4; i++) {
+    const t = i * beat * 2
+    const rightUp = i % 2 === 0
+    const up = UP(-1.2, 1.7, 0.04, 0.35)
+    const center = F(0.04, 0.32, 0.05)
+    // Genou levé, poings remontés
+    keys.push([t, { y: -0.03, cx: 0.05, hx: 0.05, legA: rightUp ? up : center, legB: rightUp ? center : up, armA: { sx: -1.45, inw: 0.28, ex: -1.3 }, armB: { sx: -1.35, inw: 0.28, ex: -1.35 } }])
+    // Le pied retombe devant, l'autre glisse en arrière ; poings qui « pompent » vers le bas, buste voûté
+    const front = F(-0.36, 0.38, 0.05)
+    const back = F(0.46, 0.42, 0.05, 0.35)
+    keys.push([t + beat, { y: -0.11, cx: 0.2, tx: 0.16, hx: 0.18, legA: rightUp ? front : back, legB: rightUp ? back : front, armA: { sx: -0.2, inw: 0.22, ex: -1.6 }, armB: { sx: -0.25, inw: 0.22, ex: -1.6 } }])
+  }
+  const wide = F(0, 0.3, 0.2)
+  const t0 = 8 * beat
+  keys.push(
+    [t0 + 0.35, { y: -0.06, tx: -0.12, cx: -0.12, hx: -0.15, legA: wide, legB: wide, armA: BICEPS, armB: BICEPS }],
+    [t0 + 0.75, { y: -0.08, tx: -0.14, cx: -0.16, hx: -0.18, hy: 0.25, legA: wide, legB: wide, armA: { ...BICEPS, ex: -2.05 }, armB: { ...BICEPS, ex: -2.05 } }],
+    [t0 + 1.0, { y: -0.08, tx: -0.14, cx: -0.16, hx: -0.18, hy: -0.2, legA: wide, legB: wide, armA: { ...BICEPS, ex: -2.05 }, armB: { ...BICEPS, ex: -2.05 } }],
+    [t0 + 1.35, { y: -0.15, tx: 0.3, cx: 0.32, hx: 0.12, legA: F(0, 0.5, 0.22), legB: F(0, 0.5, 0.22), armA: { sx: -0.55, inw: 0.68, ex: -1.4 }, armB: { sx: -0.55, inw: 0.68, ex: -1.4 } }],
+    [t0 + 1.55, { y: -0.16, tx: 0.32, cx: 0.36, hx: 0.12, legA: F(0, 0.52, 0.22), legB: F(0, 0.52, 0.22), armA: { sx: -0.5, inw: 0.72, ex: -1.45 }, armB: { sx: -0.5, inw: 0.72, ex: -1.45 } }],
+    [t0 + 1.95, { y: 0.02, tx: -0.08, cx: -0.08, hx: -0.32, roll: -0.05, legA: F(0, 0.1, 0.08), legB: F(0, 0.1, 0.08), armA: { sx: -2.95, inw: -0.25, ex: -0.3 }, armB: HIP_HAND }],
+  )
+  return { period, keys: loop(timed(period, keys)) }
+}
+
+/**
+ * Nova : floss (bras tendus qui balaient d'un côté à l'autre, l'un devant l'autre derrière, hanches
+ * à l'opposé), puis coup de pied retourné complet et salut taekwondo.
+ */
+function novaDance(): { period: number; keys: Key[] } {
+  const period = 5.4
+  const swing = 0.28
+  const keys: [number, P][] = []
+  const behind: ArmPose = { sx: 0.42, inw: -0.32, ex: -0.08 }
+  const across: ArmPose = { sx: -0.32, inw: 0.9, ex: -0.08 }
+  for (let i = 0; i < 8; i++) {
+    const toRight = i % 2 === 0
+    // Bras vers sa droite : bras droit derrière, bras gauche croisé devant ; hanches vers la gauche
+    const s = toRight ? 1 : -1
+    keys.push([
+      i * swing,
+      {
+        y: -0.06,
+        bx: 0.1 * s,
+        roll: 0.08 * s,
+        cz: -0.08 * s,
+        hy: 0.15 * s,
+        legA: F(0, 0.32, 0.1),
+        legB: F(0, 0.32, 0.1),
+        armA: toRight ? behind : across,
+        armB: toRight ? across : behind,
+      },
+    ])
+  }
+  const t0 = 8 * swing
+  const TURN = Math.PI * 2
+  keys.push(
+    // Armé : accroupie, de profil
+    [t0 + 0.25, { y: -0.09, yaw: 0.3, legA: F(0.2, 0.45), legB: F(-0.15, 0.45), armA: ARM_GUARD, armB: ARM_GUARD }],
+    // Pivot sur la jambe gauche, genou droit armé
+    [t0 + 0.55, { y: 0.03, yaw: TURN * 0.42, ty: -0.2, legA: UP(-0.6, 1.7, 0.8), legB: UP(0, 0.2, 0.04, 0.3), armA: { sx: -0.6, inw: -0.4, ex: -1.4 }, armB: ARM_GUARD }],
+    // Jambe claquée tendue à hauteur de tête, buste couché à l'opposé
+    [t0 + 0.8, { y: 0.06, yaw: TURN * 0.72, roll: -0.42, ty: -0.35, tz: -0.1, hy: -0.4, legA: UP(-0.45, 0.06, 1.55, 0.4), legB: UP(0.04, 0.1, 0.04, 0.3), armA: { sx: 0.45, inw: -0.6, ex: -0.4 }, armB: ARM_GUARD }],
+    [t0 + 1.05, { y: 0.02, yaw: TURN * 0.94, roll: -0.15, legA: UP(-0.3, 1.2, 0.6), legB: UP(0, 0.2, 0.04, 0.3), armA: ARM_GUARD, armB: ARM_GUARD }],
+    // Réception en garde
+    [t0 + 1.3, { y: -0.08, yaw: TURN, legA: F(0.18, 0.45), legB: F(-0.18, 0.45), armA: ARM_GUARD, armB: ARM_GUARD }],
+    // Junbi (prête) : pieds écartés, poings devant la ceinture, puis salut du bras levé
+    [t0 + 1.75, { y: 0, yaw: TURN, legA: F(0, 0.1, 0.12), legB: F(0, 0.1, 0.12), armA: { sx: -0.4, inw: 0.5, ex: -1.25 }, armB: { sx: -0.4, inw: 0.5, ex: -1.25 } }],
+    [t0 + 2.2, { y: 0, yaw: TURN, hy: 0.3, tz: 0.08, legA: F(0, 0.1, 0.12), legB: F(0, 0.1, 0.12), armA: { sx: -2.6, inw: -0.4, ex: -1.6 }, armB: { sx: -0.4, inw: 0.5, ex: -1.25 } }],
+    [t0 + 2.75, { y: -0.03, yaw: TURN, hy: 0.25, tz: 0.06, legA: F(0, 0.2, 0.1), legB: F(0, 0.2, 0.1), armA: { sx: -2.5, inw: -0.6, ex: -1.3 }, armB: { sx: -0.4, inw: 0.5, ex: -1.25 } }],
+  )
+  // Le tour complet reste acquis : la boucle reprend à 2π (≡ 0)
+  return { period, keys: loop(timed(period, keys), { yaw: TURN }) }
+}
+
+/**
+ * Flash : Ali shuffle (pieds qui alternent très vite, mains basses, buste en arrière, l'air moqueur),
+ * provocation de la tête, second shuffle, puis dab.
+ */
+function flashDance(): { period: number; keys: Key[] } {
+  const period = 5.2
+  const step = 0.17
+  const keys: [number, P][] = []
+  const lowA: ArmPose = { sx: -0.5, inw: 0.25, ex: -1.6 }
+  const lowB: ArmPose = { sx: -0.42, inw: 0.25, ex: -1.75 }
+  const shuffle = (t0: number) => {
+    for (let i = 0; i < 8; i++) {
+      const a = i % 2 === 0
+      keys.push([
+        t0 + i * step,
+        {
+          y: a ? 0.01 : 0.03,
+          tx: -0.08,
+          hy: a ? 0.12 : -0.12,
+          legA: a ? F(-0.32, 0.22) : F(0.3, 0.24, 0.06, 0.3),
+          legB: a ? F(0.3, 0.24, 0.06, 0.3) : F(-0.32, 0.22),
+          armA: lowA,
+          armB: lowB,
+        },
+      ])
+    }
+  }
+  shuffle(0)
+  const loose: ArmPose = { sx: 0.1, inw: -0.38, ex: -0.35 }
+  keys.push(
+    [1.55, { y: -0.03, tx: -0.12, hx: -0.1, hy: 0.32, legA: F(-0.1, 0.25, 0.1), legB: F(0.1, 0.25, 0.1), armA: loose, armB: loose }],
+    [1.85, { y: -0.03, tx: -0.12, hx: -0.1, hy: -0.32, legA: F(-0.1, 0.25, 0.1), legB: F(0.1, 0.25, 0.1), armA: loose, armB: loose }],
+    [2.15, { y: -0.03, tx: -0.1, hx: -0.12, hy: 0.15, legA: F(-0.1, 0.25, 0.1), legB: F(0.1, 0.25, 0.1), armA: loose, armB: loose }],
+  )
+  shuffle(2.35)
+  // Dab : visage dans le coude gauche, bras droit tendu en diagonale vers le haut
+  const dab: P = {
+    y: -0.05,
+    tx: 0.16,
+    cz: -0.12,
+    hx: 0.5,
+    hy: 0.38,
+    legA: F(-0.05, 0.32, 0.14),
+    legB: F(0.05, 0.32, 0.14),
+    armB: { sx: -1.9, inw: 0.95, ex: -1.6 },
+    armA: { sx: -0.5, inw: -2.2, ex: -0.05 },
+  }
+  keys.push([4.0, dab], [4.7, { ...dab, y: -0.07 }])
+  return { period, keys: loop(timed(period, keys)) }
+}
+
+/**
+ * Kobra : pas du cheval (galop sur place, un pied qui tape deux fois puis l'autre, genoux fléchis,
+ * poignets croisés comme tenant des rênes), puis lasso au-dessus de la tête.
+ */
+function kobraDance(): { period: number; keys: Key[] } {
+  const beat = 0.45
+  const period = beat * 12
+  const keys: [number, P][] = []
+  const rein = (dip: number): { armA: ArmPose; armB: ArmPose } => ({
+    armA: { sx: -1.1 + dip, inw: 0.82, ex: -1.1, wx: 0.2 },
+    armB: { sx: -1.0 + dip, inw: 0.86, ex: -1.18, wx: 0.2 },
+  })
+  const lasso: ArmPose[] = [
+    { sx: -2.9, inw: -0.35, ex: -0.6, wz: 0.4 },
+    { sx: -2.6, inw: 0.05, ex: -0.9, wz: 0 },
+    { sx: -2.9, inw: 0.3, ex: -0.6, wz: -0.4 },
+    { sx: -3.1, inw: -0.05, ex: -0.4, wz: 0 },
+  ]
+  for (let b = 0; b < 12; b++) {
+    // Deux temps par pied : le droit (A) tape sur les temps 1-2, le gauche sur 3-4, etc.
+    const rightTaps = Math.floor(b / 2) % 2 === 0
+    const s = rightTaps ? 1 : -1 // appui sur l'autre jambe : bassin de ce côté (bx positif = vers sa gauche)
+    const support = F(0.04, 0.48, 0.22)
+    for (const half of [0, 1]) {
+      const t = b * beat + half * beat * 0.5
+      const tap = half === 1
+      const free = tap ? F(-0.12, 0.42, 0.22) : UP(-0.38, 1.05, 0.22, 0.3)
+      const arms = b < 8 ? rein(tap ? 0.14 : 0) : { armA: lasso[(b * 2 + half) % 4], armB: rein(tap ? 0.12 : 0).armB }
+      keys.push([
+        t,
+        {
+          y: tap ? -0.12 : -0.06,
+          bx: 0.05 * s,
+          roll: 0.04 * s,
+          tx: 0.06,
+          cx: tap ? 0.1 : 0,
+          hx: tap ? 0.12 : -0.04,
+          legA: rightTaps ? free : support,
+          legB: rightTaps ? support : free,
+          ...arms,
+        },
+      ])
+    }
+  }
+  return { period, keys: loop(timed(period, keys)) }
+}
 
 const DANCES: Record<CharacterId, { period: number; keys: Key[] }> = {
-  // Titan : poses de culturiste (double biceps, « most muscular »), gants frappés, doigt vers le ciel.
-  titan: {
-    period: 2.6,
-    keys: loop([
-      { at: 0, pose: pose({ y: -0.04, tx: -0.14, hx: -0.18, legA: { hz: 0.16, knee: 0.22 }, legB: { hz: 0.16, knee: 0.22 }, armA: BICEPS, armB: BICEPS }) },
-      { at: 0.2, pose: pose({ y: -0.08, tx: -0.18, hx: -0.22, legA: { hz: 0.16, knee: 0.3 }, legB: { hz: 0.16, knee: 0.3 }, armA: { ...BICEPS, ex: -1.95 }, armB: { ...BICEPS, ex: -1.95 } }) },
-      { at: 0.38, pose: pose({ y: -0.12, tx: 0.38, hx: 0.12, legA: { hz: 0.18, knee: 0.42 }, legB: { hz: 0.18, knee: 0.42 }, armA: { sx: -0.55, inw: 0.6, ex: -1.35 }, armB: { sx: -0.55, inw: 0.6, ex: -1.35 } }) },
-      { at: 0.55, pose: pose({ y: -0.02, yaw: 0.25, tx: 0.05, armA: { sx: -1.35, inw: 0.6, ex: -1.3 }, armB: { sx: -1.2, inw: 0.6, ex: -1.5 } }) },
-      { at: 0.66, pose: pose({ y: -0.05, yaw: -0.25, tx: 0.08, armA: { sx: -1.15, inw: 0.7, ex: -1.5 }, armB: { sx: -1.4, inw: 0.6, ex: -1.25 } }) },
-      { at: 0.82, pose: pose({ y: 0.06, tx: -0.08, hx: -0.3, roll: -0.06, armA: { sx: -2.95, inw: -0.25, ex: -0.3 }, armB: HIP_HAND }) },
-    ]),
-  },
-  // Nova : déhanché façon samba, bras qui ondulent en alternance.
-  nova: {
-    period: 1.6,
-    keys: loop([
-      { at: 0, pose: pose({ y: 0, roll: 0.14, yaw: 0.28, hy: 0.3, legA: { hx: -0.28, knee: 0.55 }, legB: { knee: 0.1 }, armA: { sx: -2.6, inw: -0.5, ex: -0.9 }, armB: HIP_HAND }) },
-      { at: 0.25, pose: pose({ y: 0.07, armA: { sx: -1.9, inw: -0.75, ex: -0.8 }, armB: { sx: -1.9, inw: -0.75, ex: -0.8 }, legA: { knee: 0.2 }, legB: { knee: 0.2 } }) },
-      { at: 0.5, pose: pose({ y: 0, roll: -0.14, yaw: -0.28, hy: -0.3, legB: { hx: -0.28, knee: 0.55 }, legA: { knee: 0.1 }, armB: { sx: -2.6, inw: -0.5, ex: -0.9 }, armA: HIP_HAND }) },
-      { at: 0.75, pose: pose({ y: -0.05, armA: { sx: -1.6, inw: -0.9, ex: -1.1 }, armB: { sx: -1.6, inw: -0.9, ex: -1.1 }, legA: { knee: 0.38 }, legB: { knee: 0.38 } }) },
-    ]),
-  },
-  // Flash : « Ali shuffle » (pieds qui alternent très vite) et moulinets de speed bag devant le menton.
-  flash: {
-    period: 0.9,
-    keys: loop([
-      { at: 0, pose: pose({ y: 0.02, yaw: 0.15, hy: 0.15, legA: { hx: -0.35, knee: 0.25 }, legB: { hx: 0.25, knee: 0.25 }, armA: { sx: -1.5, inw: 0.18, ex: -1.75 }, armB: { sx: -1.2, inw: 0.22, ex: -2.25 } }) },
-      { at: 0.25, pose: pose({ y: 0.09, legA: { hx: 0, knee: 0.15 }, legB: { hx: 0, knee: 0.15 }, armA: { sx: -1.35, inw: 0.2, ex: -2.0 }, armB: { sx: -1.35, inw: 0.2, ex: -2.0 } }) },
-      { at: 0.5, pose: pose({ y: 0.02, yaw: -0.15, hy: -0.15, legA: { hx: 0.25, knee: 0.25 }, legB: { hx: -0.35, knee: 0.25 }, armA: { sx: -1.2, inw: 0.22, ex: -2.25 }, armB: { sx: -1.5, inw: 0.18, ex: -1.75 } }) },
-      { at: 0.75, pose: pose({ y: 0.09, legA: { hx: 0, knee: 0.15 }, legB: { hx: 0, knee: 0.15 }, armA: { sx: -1.35, inw: 0.2, ex: -2.0 }, armB: { sx: -1.35, inw: 0.2, ex: -2.0 } }) },
-    ]),
-  },
-  // Kobra : un bras dressé en « tête de cobra » au-dessus d'elle, l'autre qui ondule devant ; alternance et balancement.
-  kobra: {
-    period: 2.2,
-    keys: loop([
-      { at: 0, pose: pose({ y: -0.04, roll: 0.16, ty: 0.2, hy: -0.25, legA: { knee: 0.3 }, legB: { knee: 0.3 }, armA: COBRA_HEAD, armB: COBRA_BODY }) },
-      { at: 0.25, pose: pose({ y: -0.11, tx: 0.16, legA: { knee: 0.45 }, legB: { knee: 0.45 }, armA: { sx: -2.3, inw: 0.05, ex: -0.45 }, armB: { sx: -1.5, inw: 0.2, ex: -1.0 } }) },
-      { at: 0.5, pose: pose({ y: -0.04, roll: -0.16, ty: -0.2, hy: 0.25, legA: { knee: 0.3 }, legB: { knee: 0.3 }, armA: COBRA_BODY, armB: COBRA_HEAD }) },
-      { at: 0.75, pose: pose({ y: -0.11, tx: 0.16, legA: { knee: 0.45 }, legB: { knee: 0.45 }, armA: { sx: -1.5, inw: 0.2, ex: -1.0 }, armB: { sx: -2.3, inw: 0.05, ex: -0.45 } }) },
-    ]),
-  },
+  titan: titanDance(),
+  nova: novaDance(),
+  flash: flashDance(),
+  kobra: kobraDance(),
 }
 
 // ───────────────────────── Entrées ─────────────────────────
 
-const JAB_A = { sx: -1.62, sy: 0, inw: 0.14, ex: -0.06 }
+/**
+ * Part de l'entrée consacrée à la marche depuis le coin du ring (plan 1, animée par la marche du style,
+ * Boxer.tsx). Le clip ci-dessous couvre le reste : geste du plan rapproché (réplique), puis signature
+ * tenue autour de ENTRANCE_FREEZE (arrêt sur image), retour en garde.
+ */
+export const ENTRANCE_WALK = 0.28
+/** Instant (sur toute l'entrée, 0..1) de l'arrêt sur image sur la pose signature. */
+export const ENTRANCE_FREEZE = 0.74
+
+const JAB: ArmPose = { sx: -1.62, inw: 0.14, ex: -0.06 }
+const HOOK: ArmPose = { sx: -1.5, sy: 1.25, inw: 0.55, ex: -1.65 }
+const UPPER: ArmPose = { sx: -2.4, inw: 0.3, ex: -1.0 }
+const APART: ArmPose = { sx: -1.3, inw: -0.55, ex: -1.4 }
+const POUND: ArmPose = { sx: -1.35, inw: 0.62, ex: -1.3 }
+const PRAY: ArmPose = { sx: -0.85, inw: 0.95, ex: -1.95 }
+
+const k = (at: number, p: P): Key => ({ at, pose: pose(p) })
 
 const ENTRANCES: Record<CharacterId, Key[]> = {
-  // Titan : frappe ses gants deux fois, puis rugit bras écartés, tête en arrière.
+  // Titan : frappe ses gants trois fois (le dernier plus fort), puis rugit, bras écartés, poitrine en avant.
   titan: [
-    { at: 0, pose: BASE_POSE },
-    { at: 0.12, pose: pose({ armA: { sx: -1.3, inw: -0.55, ex: -1.4 }, armB: { sx: -1.3, inw: -0.55, ex: -1.4 } }) },
-    { at: 0.2, pose: pose({ y: -0.04, armA: { sx: -1.35, inw: 0.62, ex: -1.3 }, armB: { sx: -1.35, inw: 0.62, ex: -1.3 } }) },
-    { at: 0.3, pose: pose({ armA: { sx: -1.3, inw: -0.55, ex: -1.4 }, armB: { sx: -1.3, inw: -0.55, ex: -1.4 } }) },
-    { at: 0.38, pose: pose({ y: -0.04, armA: { sx: -1.35, inw: 0.62, ex: -1.3 }, armB: { sx: -1.35, inw: 0.62, ex: -1.3 } }) },
-    { at: 0.58, pose: pose({ y: -0.12, tx: -0.28, hx: -0.5, legA: { hz: 0.22, knee: 0.45 }, legB: { hz: 0.22, knee: 0.45 }, armA: { sx: -0.45, inw: -1.05, ex: -1.6 }, armB: { sx: -0.45, inw: -1.05, ex: -1.6 } }) },
-    { at: 0.8, pose: pose({ y: -0.13, tx: -0.3, hx: -0.55, legA: { hz: 0.22, knee: 0.48 }, legB: { hz: 0.22, knee: 0.48 }, armA: { sx: -0.5, inw: -1.1, ex: -1.7 }, armB: { sx: -0.5, inw: -1.1, ex: -1.7 } }) },
-    { at: 1, pose: GUARD_POSE },
+    k(0, GUARD),
+    k(0.08, { ...STAND, armA: APART, armB: APART }),
+    k(0.15, { ...STAND, y: -0.04, cx: 0.14, armA: POUND, armB: POUND }),
+    k(0.22, { ...STAND, armA: APART, armB: APART }),
+    k(0.29, { ...STAND, y: -0.04, cx: 0.14, armA: POUND, armB: POUND }),
+    k(0.37, { ...STAND, armA: { ...APART, inw: -0.75 }, armB: { ...APART, inw: -0.75 } }),
+    k(0.44, { ...STAND, y: -0.08, cx: 0.22, tx: 0.2, armA: POUND, armB: POUND }),
+    k(0.56, { y: -0.15, tx: -0.26, cx: -0.22, hx: -0.5, legA: F(0, 0.5, 0.26), legB: F(0, 0.5, 0.26), armA: { sx: -0.45, inw: -1.05, ex: -1.6 }, armB: { sx: -0.45, inw: -1.05, ex: -1.6 } }),
+    k(0.88, { y: -0.16, tx: -0.3, cx: -0.26, hx: -0.55, legA: F(0, 0.52, 0.26), legB: F(0, 0.52, 0.26), armA: { sx: -0.5, inw: -1.12, ex: -1.7 }, armB: { sx: -0.5, inw: -1.12, ex: -1.7 } }),
+    k(1, GUARD),
   ],
-  // Nova : pirouette complète bras ouverts, réception en garde, clin d'œil et salut.
+  // Nova : salut taekwondo (charyeot, garde-à-vous ; kyungye, salut incliné), puis high kick vers la caméra.
   nova: [
-    { at: 0, pose: BASE_POSE },
-    { at: 0.12, pose: pose({ y: -0.06, legA: { knee: 0.4 }, legB: { knee: 0.4 }, armA: { sx: -0.9, inw: -1.1, ex: -0.5 }, armB: { sx: -0.9, inw: -1.1, ex: -0.5 } }) },
-    { at: 0.42, pose: pose({ y: 0.06, yaw: Math.PI * 2, armA: { sx: -0.9, inw: -1.2, ex: -0.4 }, armB: { sx: -0.9, inw: -1.2, ex: -0.4 }, legA: { knee: 0.1 }, legB: { hx: 0.3, knee: 0.9 } }) },
-    { at: 0.55, pose: pose({ y: -0.06, yaw: Math.PI * 2, legA: { knee: 0.35 }, legB: { knee: 0.35 }, armA: ARM_GUARD, armB: ARM_GUARD }) },
-    { at: 0.72, pose: pose({ yaw: Math.PI * 2, hy: 0.3, tz: 0.15, armA: { sx: -2.6, inw: -0.4, ex: -1.6 }, armB: ARM_GUARD }) },
-    { at: 0.86, pose: pose({ yaw: Math.PI * 2, hy: 0.25, tz: 0.12, armA: { sx: -2.5, inw: -0.6, ex: -1.3 }, armB: ARM_GUARD }) },
-    { at: 1, pose: { ...GUARD_POSE, yaw: Math.PI * 2 } },
+    k(0, GUARD),
+    k(0.07, { y: 0, tx: 0, legA: F(0, 0.03, 0.02), legB: F(0, 0.03, 0.02), armA: { sx: 0.05, inw: 0.05, ex: -0.25 }, armB: { sx: 0.05, inw: 0.05, ex: -0.25 } }),
+    k(0.17, { y: 0, tx: 0, legA: F(0, 0.03, 0.02), legB: F(0, 0.03, 0.02), armA: { sx: 0.05, inw: 0.05, ex: -0.25 }, armB: { sx: 0.05, inw: 0.05, ex: -0.25 } }),
+    k(0.27, { y: 0, tx: 0.55, cx: 0.15, hx: 0.3, legA: F(0, 0.03, 0.02), legB: F(0, 0.03, 0.02), armA: { sx: 0.1, inw: 0.05, ex: -0.2 }, armB: { sx: 0.1, inw: 0.05, ex: -0.2 } }),
+    k(0.36, { y: 0, tx: 0.55, cx: 0.15, hx: 0.3, legA: F(0, 0.03, 0.02), legB: F(0, 0.03, 0.02), armA: { sx: 0.1, inw: 0.05, ex: -0.2 }, armB: { sx: 0.1, inw: 0.05, ex: -0.2 } }),
+    k(0.45, { y: -0.02, tx: 0, legA: F(0.12, 0.2), legB: F(-0.14, 0.2), armA: ARM_GUARD, armB: ARM_GUARD }),
+    // Genou armé, puis jambe tendue vers la caméra, buste en arrière, bras droit lancé en contrepoids
+    k(0.53, { y: 0, tx: -0.12, legA: UP(-1.45, 2.05), legB: F(0.04, 0.3), armA: { sx: -0.6, inw: 0.3, ex: -2.0 }, armB: ARM_GUARD }),
+    k(0.62, { y: 0.02, tx: -0.42, cx: -0.1, hx: 0.12, legA: UP(-2.15, 0.06, 0.04, 0.5), legB: F(0.05, 0.12, 0.06), armA: { sx: 0.4, inw: -0.3, ex: -1.0 }, armB: ARM_GUARD }),
+    k(0.88, { y: 0.02, tx: -0.45, cx: -0.1, hx: 0.12, legA: UP(-2.2, 0.04, 0.04, 0.5), legB: F(0.05, 0.12, 0.06), armA: { sx: 0.42, inw: -0.32, ex: -1.0 }, armB: ARM_GUARD }),
+    k(0.95, { y: 0, tx: -0.1, legA: UP(-1.2, 1.8), legB: F(0.04, 0.3), armA: ARM_GUARD, armB: ARM_GUARD }),
+    k(1, GUARD),
   ],
-  // Flash : enchaînement éclair de directs en sautillant, puis pointe la caméra du gant.
+  // Flash : enchaînement de shadow-boxing en sautillant (jab, jab, direct, crochet, uppercut), puis pointe la caméra du gant.
   flash: [
-    { at: 0, pose: BASE_POSE },
-    { at: 0.08, pose: pose({ y: 0.05, yaw: 0.3, armA: JAB_A, armB: ARM_GUARD }) },
-    { at: 0.16, pose: pose({ y: 0.01, armB: ARM_GUARD }) },
-    { at: 0.24, pose: pose({ y: 0.05, yaw: -0.3, armB: JAB_A, armA: ARM_GUARD }) },
-    { at: 0.32, pose: pose({ y: 0.01, armA: ARM_GUARD }) },
-    { at: 0.4, pose: pose({ y: 0.06, yaw: 0.35, tx: 0.2, armA: JAB_A, armB: ARM_GUARD }) },
-    { at: 0.48, pose: pose({ y: 0.02, yaw: -0.35, tx: 0.2, armB: JAB_A, armA: ARM_GUARD }) },
-    { at: 0.62, pose: pose({ y: 0.0, yaw: 0.2, hx: -0.12, tz: 0.08, armA: { sx: -1.55, inw: 0.1, ex: -0.05 }, armB: ARM_GUARD }) },
-    { at: 0.85, pose: pose({ y: 0.0, yaw: 0.2, hx: -0.12, tz: 0.08, armA: { sx: -1.58, inw: 0.12, ex: -0.05 }, armB: ARM_GUARD }) },
-    { at: 1, pose: GUARD_POSE },
+    k(0, GUARD),
+    k(0.05, { ...GUARD, y: 0.02, yaw: -0.2, armB: JAB }),
+    k(0.09, { ...GUARD, y: -0.02 }),
+    k(0.13, { ...GUARD, y: 0.02, yaw: -0.2, armB: JAB }),
+    k(0.17, { ...GUARD, y: -0.02 }),
+    k(0.23, { ...GUARD, y: 0.01, yaw: 0.35, tx: 0.18, armA: JAB }),
+    k(0.28, { ...GUARD, y: -0.02 }),
+    k(0.35, { ...GUARD, y: -0.04, yaw: -0.3, ty: -0.45, armB: HOOK }),
+    k(0.41, { ...GUARD, y: -0.02 }),
+    k(0.47, { ...GUARD, y: 0.03, yaw: 0.3, ty: 0.35, tx: -0.15, armA: UPPER }),
+    k(0.53, { ...GUARD, y: -0.02 }),
+    k(0.6, { ...GUARD, yaw: 0.25, hx: -0.12, tz: 0.08, armA: { sx: -1.6, inw: 0.08, ex: -0.05, wx: 0.3 } }),
+    k(0.9, { ...GUARD, yaw: 0.25, hx: -0.14, tz: 0.1, armA: { sx: -1.62, inw: 0.1, ex: -0.05, wx: 0.3 } }),
+    k(1, GUARD),
   ],
-  // Kobra : accroupie, enroulée, elle se redresse lentement et dresse le bras en tête de cobra.
+  // Kobra : Wai Kru abrégé (à genoux, trois saluts mains jointes), se relève en posture de ram muay, genou levé.
   kobra: [
-    { at: 0, pose: pose({ y: -0.22, tx: 0.45, hx: 0.3, legA: { hx: -0.55, knee: 1.05 }, legB: { hx: -0.55, knee: 1.05 }, armA: { sx: -0.6, inw: 0.4, ex: -0.4 }, armB: { sx: -0.6, inw: 0.4, ex: -0.4 } }) },
-    { at: 0.25, pose: pose({ y: -0.2, tx: 0.4, hx: 0.25, legA: { hx: -0.5, knee: 0.95 }, legB: { hx: -0.5, knee: 0.95 }, armA: { sx: -1.2, inw: 0.3, ex: -0.5 }, armB: { sx: -0.7, inw: 0.4, ex: -0.5 } }) },
-    { at: 0.5, pose: pose({ y: -0.08, tx: 0.15, hy: 0.15, legA: { knee: 0.45 }, legB: { knee: 0.45 }, armA: { sx: -2.1, inw: 0.3, ex: -0.9 }, armB: { sx: -1.6, inw: 0.35, ex: -0.9 } }) },
-    { at: 0.68, pose: pose({ y: 0.0, tx: -0.05, hy: -0.2, roll: 0.12, armA: COBRA_HEAD, armB: COBRA_BODY }) },
-    { at: 0.86, pose: pose({ y: -0.03, tx: 0.05, hy: -0.25, roll: 0.14, armA: { ...COBRA_HEAD, ex: -1.3 }, armB: COBRA_BODY }) },
-    { at: 1, pose: GUARD_POSE },
+    k(0, GUARD),
+    k(0.1, { y: -0.45, tx: 0.05, legA: UP(0, 1.62, 0.1, 0.6), legB: UP(0, 1.62, 0.1, 0.6), armA: PRAY, armB: PRAY }),
+    k(0.17, { y: -0.45, tx: 0.75, cx: 0.25, hx: 0.3, legA: UP(-0.05, 1.62, 0.1, 0.6), legB: UP(-0.05, 1.62, 0.1, 0.6), armA: PRAY, armB: PRAY }),
+    k(0.23, { y: -0.45, tx: 0.05, legA: UP(0, 1.62, 0.1, 0.6), legB: UP(0, 1.62, 0.1, 0.6), armA: PRAY, armB: PRAY }),
+    k(0.29, { y: -0.45, tx: 0.75, cx: 0.25, hx: 0.3, legA: UP(-0.05, 1.62, 0.1, 0.6), legB: UP(-0.05, 1.62, 0.1, 0.6), armA: PRAY, armB: PRAY }),
+    k(0.35, { y: -0.45, tx: 0.05, legA: UP(0, 1.62, 0.1, 0.6), legB: UP(0, 1.62, 0.1, 0.6), armA: PRAY, armB: PRAY }),
+    k(0.42, { y: -0.45, tx: 0.8, cx: 0.28, hx: 0.35, legA: UP(-0.05, 1.62, 0.1, 0.6), legB: UP(-0.05, 1.62, 0.1, 0.6), armA: PRAY, armB: PRAY }),
+    k(0.5, { y: -0.2, tx: 0.2, legA: UP(-0.9, 1.6, 0.1), legB: F(0.15, 0.9, 0.08), armA: { sx: -1.2, inw: 0.4, ex: -1.4 }, armB: { sx: -1.2, inw: 0.4, ex: -1.4 } }),
+    // Ram muay : debout sur une jambe, genou levé, garde longue, regard par-dessus les gants
+    k(0.62, { y: -0.03, tx: 0.05, hx: 0.16, legA: UP(-1.35, 1.75, 0.08, 0.4), legB: F(0.04, 0.22), armA: { sx: -1.25, inw: 0.3, ex: -1.25, wx: -0.3 }, armB: { sx: -1.05, inw: 0.42, ex: -1.75 } }),
+    k(0.9, { y: -0.04, tx: 0.06, hx: 0.18, legA: UP(-1.4, 1.8, 0.08, 0.4), legB: F(0.04, 0.24), armA: { sx: -1.28, inw: 0.3, ex: -1.25, wx: -0.3 }, armB: { sx: -1.05, inw: 0.42, ex: -1.75 } }),
+    k(1, GUARD),
   ],
 }
 
@@ -121,18 +308,22 @@ const FLAT_DANCES = Object.fromEntries(Object.entries(DANCES).map(([c, d]) => [c
   CharacterId,
   { period: number; keys: ReturnType<typeof flattenClip> }
 >
-const FLAT_ENTRANCES = Object.fromEntries(Object.entries(ENTRANCES).map(([c, k]) => [c, flattenClip(k)])) as Record<CharacterId, ReturnType<typeof flattenClip>>
+const FLAT_ENTRANCES = Object.fromEntries(Object.entries(ENTRANCES).map(([c, keys]) => [c, flattenClip(keys)])) as Record<CharacterId, ReturnType<typeof flattenClip>>
 
 /** Pose de la danse de victoire du perso, au temps `t` (secondes, en boucle). */
 export function evalDance(char: CharacterId, t: number): MovePose {
   const d = FLAT_DANCES[char]
-  return evalClip(d.keys, (t / d.period) % 1)
+  return evalClip(d.keys, (((t / d.period) % 1) + 1) % 1)
 }
 
 /** Durée d'une boucle de la danse du perso (secondes). */
 export const dancePeriod = (char: CharacterId) => DANCES[char].period
 
-/** Pose de l'entrée du perso, à l'instant normalisé `p` (0..1). */
-export function evalEntrance(char: CharacterId, p: number): MovePose {
-  return evalClip(FLAT_ENTRANCES[char], p)
+/**
+ * Pose du clip d'entrée du perso, à l'instant normalisé `p` de toute l'entrée (0..1).
+ * Pendant la marche (p < ENTRANCE_WALK) : null, le boxeur marche avec le pas de son style.
+ */
+export function evalEntrance(char: CharacterId, p: number): MovePose | null {
+  if (p < ENTRANCE_WALK) return null
+  return evalClip(FLAT_ENTRANCES[char], Math.min(1, (p - ENTRANCE_WALK) / (1 - ENTRANCE_WALK)))
 }

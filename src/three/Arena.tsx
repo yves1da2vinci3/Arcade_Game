@@ -5,7 +5,7 @@ import { Bloom, ChromaticAberration, EffectComposer, ToneMapping, Vignette } fro
 import { ToneMappingMode, type ChromaticAberrationEffect } from 'postprocessing'
 import * as THREE from 'three'
 import { SimContext, useSim } from '../game/SimContext'
-import type { BoxingSim } from '../game/sim'
+import { MATCH_END_TIME, ROUND_END_TIME, type BoxingSim } from '../game/sim'
 import { RING_ROT } from '../game/config'
 import { Ring, RING } from './Ring'
 import { Boxer } from './Boxer'
@@ -13,7 +13,8 @@ import { Crowd } from './Crowd'
 import { Rig, Venue } from './Stage'
 import { PowerUp } from './PowerUp'
 import { HitFx } from './HitFx'
-import { ringToWorld, spotlightOf } from './spotlight'
+import { ENTRANCE_CLOSE_END, entrancePos, entranceShot, ringToWorld, spotlightOf } from './spotlight'
+import { ENTRANCE_WALK } from './boxer/showClips'
 
 interface Fx {
   shake: number
@@ -36,12 +37,29 @@ function SimDriver() {
 
 /**
  * Caméra : légère dérive + tremblements sur les gros coups, petit zoom vers l'impact des coups
- * spéciaux, gros plan sur le boxeur qui fait son entrée ou qui danse après sa victoire.
+ * spéciaux. Entrées façon arcade en 3 plans coupés net (arrivée en contre-plongée, gros plan
+ * sur le visage en lent travelling pendant la réplique, pose signature en pied) ; victoire en
+ * plan large, puis rapproché, puis travelling circulaire autour du boxeur qui danse.
  */
 function CameraRig({ fx }: { fx: Fx }) {
   const sim = useSim()
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
-  const st = useMemo(() => ({ pos: CAM_POS.clone(), look: LOOK_AT.clone(), target: new THREE.Vector3(), tmp: new THREE.Vector3(), want: new THREE.Vector3(), wantLook: new THREE.Vector3() }), [])
+  const st = useMemo(
+    () => ({
+      pos: CAM_POS.clone(),
+      look: LOOK_AT.clone(),
+      target: new THREE.Vector3(),
+      tmp: new THREE.Vector3(),
+      tmp2: new THREE.Vector3(),
+      want: new THREE.Vector3(),
+      wantLook: new THREE.Vector3(),
+      walk: { x: 0, z: 0 },
+      /** Plan en cours (entrée : boxeur × plan) : un changement de plan coupe net, sans glissement. */
+      shot: '',
+      fov: 40,
+    }),
+    [],
+  )
   useFrame(({ clock }, rawDt) => {
     const dt = Math.min(rawDt, 0.05)
     const t = clock.elapsedTime
@@ -54,17 +72,75 @@ function CameraRig({ fx }: { fx: Fx }) {
     let wantPos = wide
     let wantLook = LOOK_AT
     let lam = 3
+    let shotFov = 40
+    let shot = ''
     const spot = spotlightOf(sim)
-    if (spot) {
+    if (spot?.kind === 'entrance') {
+      const f = sim.fighters[spot.idx]
+      const p = sim.entranceT / sim.entranceTime
+      const k = entranceShot(p)
+      shot = `${spot.idx}:${k}`
+      const at = entrancePos(f, p, st.walk)
+      ringToWorld(at.x, 0, at.z, st.target)
+      const T = st.target
+      if (k === 0) {
+        // Arrivée : caméra basse dans le ring, devant le boxeur et de côté, qui le regarde arriver d'en bas
+        const q = p / ENTRANCE_WALK
+        const len = Math.hypot(f.x, f.z) || 1
+        const ix = -f.x / len
+        const iz = -f.z / len
+        const d = 2.9 - q * 0.5
+        ringToWorld(at.x + ix * d - iz * 1.1, 0.42, at.z + iz * d + ix * 1.1, st.want)
+        wantPos = st.want
+        wantLook = st.wantLook.set(T.x, 1.95, T.z)
+        lam = 8
+        shotFov = 40
+      } else {
+        // Plans 2 et 3 filmés depuis l'intérieur du ring (côté centre), pour ne pas avoir les cordes devant.
+        // `a` : angle de la caméra autour du boxeur, 0 = direction du centre du ring (repère monde).
+        ringToWorld(-f.x, 0, -f.z, st.tmp2)
+        const base = Math.atan2(st.tmp2.x, st.tmp2.z)
+        if (k === 1) {
+          // Gros plan : visage dans le tiers droit, lent travelling circulaire pendant la réplique
+          const q = (p - ENTRANCE_WALK) / (ENTRANCE_CLOSE_END - ENTRANCE_WALK)
+          const a = base - 0.42 + q * 0.5
+          const r = 2.5 - q * 0.25
+          wantPos = st.want.set(T.x + Math.sin(a) * r, 2.15, T.z + Math.cos(a) * r)
+          wantLook = st.wantLook.set(T.x - Math.cos(a) * 0.42, 2.0, T.z + Math.sin(a) * 0.42)
+          shotFov = 30
+        } else {
+          // Pose signature en pied, légère contre-plongée, lente poussée ; le boxeur dans le tiers droit
+          const q = (p - ENTRANCE_CLOSE_END) / (1 - ENTRANCE_CLOSE_END)
+          const a = base + 0.12
+          const r = 4.4 - q * 0.5
+          wantPos = st.want.set(T.x + Math.sin(a) * r, 1.2, T.z + Math.cos(a) * r)
+          wantLook = st.wantLook.set(T.x - Math.cos(a) * 0.95, 1.45, T.z + Math.sin(a) * 0.95)
+          shotFov = 38
+        }
+        lam = 20
+      }
+    } else if (spot) {
       const f = sim.fighters[spot.idx]
       ringToWorld(f.x, 0, f.z, st.target)
-      const near = spot.kind === 'entrance'
-      // Caméra face au boxeur, côté public (+z monde). Le point visé est décalé à gauche du boxeur :
-      // il apparaît dans le tiers droit, à côté du bandeau de présentation ou du bandeau de victoire.
-      wantPos = st.want.set(st.target.x - 0.7 + Math.sin(t * 0.4) * 0.4, near ? 2.7 : 3.1, st.target.z + (near ? 5.4 : 6.4))
-      wantLook = st.wantLook.set(st.target.x - (near ? 1.05 : 1.3), near ? 1.6 : 1.5, st.target.z)
-      lam = near ? 3.5 : 2.2
+      const T = st.target
+      // Victoire : plan large, puis rapproché, puis travelling circulaire. Le boxeur reste dans le tiers
+      // droit, à côté du bandeau de victoire.
+      const total = sim.phase === 'matchEnd' ? MATCH_END_TIME : ROUND_END_TIME
+      const e = total - sim.phaseT
+      const a = e < 3 ? -0.15 : -0.15 + (e - 3) * 0.22
+      const r = e < 1.4 ? 6.6 : 4.1
+      wantPos = st.want.set(T.x + Math.sin(a) * r - 0.6, e < 1.4 ? 3.2 : 2.3, T.z + Math.cos(a) * r)
+      wantLook = st.wantLook.set(T.x - Math.cos(a) * (e < 1.4 ? 1.3 : 0.9), e < 1.4 ? 1.5 : 1.55, T.z + Math.sin(a) * 0.9)
+      lam = 2.2
     }
+    // Coupe franche à chaque changement de plan d'entrée
+    if (shot && shot !== st.shot) {
+      st.pos.copy(wantPos)
+      st.look.copy(wantLook)
+      st.fov = shotFov
+    }
+    st.shot = shot
+    st.fov = THREE.MathUtils.damp(st.fov, shotFov, 3, dt)
     st.pos.x = THREE.MathUtils.damp(st.pos.x, wantPos.x, lam, dt)
     st.pos.y = THREE.MathUtils.damp(st.pos.y, wantPos.y, lam, dt)
     st.pos.z = THREE.MathUtils.damp(st.pos.z, wantPos.z, lam, dt)
@@ -80,7 +156,7 @@ function CameraRig({ fx }: { fx: Fx }) {
       st.pos.z + (fx.focus.z - st.pos.z) * p * 0.16,
     )
     camera.lookAt(st.look.x + (fx.focus.x - st.look.x) * p * 0.3, st.look.y + (fx.focus.y - st.look.y) * p * 0.3, st.look.z + (fx.focus.z - st.look.z) * p * 0.3)
-    const fov = 40 - 5 * p
+    const fov = st.fov - 5 * p
     if (Math.abs(camera.fov - fov) > 0.01) {
       camera.fov = fov
       camera.updateProjectionMatrix()

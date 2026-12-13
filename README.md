@@ -47,12 +47,14 @@ npm run check:room   # scénarios de la salle : pairing, solo, rejouer, reconnex
 
 ## Boxeurs
 
-| Boxeur | Force / Vitesse | Spéciale (uppercut) | Bonus |
-| --- | --- | --- | --- |
-| Titan | 95 / 55 | Coup de Tonnerre | recul des coups ×1,3 |
-| Nova | 70 / 92 | Pas de Comète | esquive rechargée en 1 s |
-| Flash | 65 / 96 | Rafale Éclair | endurance régénérée ×1,35 |
-| Kobra | 82 / 78 | Morsure du Cobra | garde 88 % + contre +30 % juste après un blocage |
+| Boxeur | Style | Force / Vitesse | Spéciale (uppercut) | Bonus |
+| --- | --- | --- | --- | --- |
+| Titan | Boxe anglaise | 95 / 55 | Coup de Tonnerre | recul des coups ×1,3 |
+| Nova | Taekwondo | 70 / 92 | Pas de Comète | esquive rechargée en 1 s |
+| Flash | Kickboxing | 65 / 96 | Rafale Éclair | endurance régénérée ×1,35 |
+| Kobra | Muay-thaï | 82 / 78 | Morsure du Cobra | garde 88 % + contre +30 % juste après un blocage |
+
+Chaque style a sa garde, ses appuis, son rebond et ses enchaînements d'attente dans les portraits (`src/three/boxer/styles.ts`).
 
 Plusieurs joueurs peuvent prendre le même boxeur : l'anneau au sol et l'étiquette gardent la couleur du joueur.
 Les modèles 3D (`src/three/boxer/`) servent à la fois au ring et aux portraits des écrans de sélection.
@@ -122,7 +124,14 @@ Les coups spéciaux sont des clips de poses clés (`src/three/boxer/moves.ts`) :
 
 Les onomatopées (« BAM ! », « BLOQUÉ », « K.O. ! ») s'affichent sur les cartes des joueurs du HUD (`src/game/hitWords.ts`), pas sur le ring.
 
-Chaque perso a aussi une entrée sur le ring (cinématique de début de match : gros plan et bandeau de présentation) et une danse de victoire, jouée en gros plan après chaque manche gagnée. Ces clips sont dans `src/three/boxer/showClips.ts`. Pour les voir dans la galerie : `/dev/model?show=dance` ou `/dev/model?show=entrance`, avec `p=0..1` pour figer une phase.
+Le squelette compte aussi une poitrine (`chest`), des chevilles (`footL` / `footR`) et des poignets pondérés (`handL` / `handR`). Les pieds peuvent être ancrés au sol (canal `plant` des clips) : une IK à 2 os recalcule hanche et genou pour qu'ils ne glissent pas quand le bassin bouge.
+
+Chaque perso a une entrée sur le ring et une danse de victoire (clips dans `src/three/boxer/showClips.ts`) :
+
+- l'entrée se joue en 3 plans coupés net (`src/three/Arena.tsx`) : arrivée en contre-plongée, gros plan avec la réplique sous-titrée, geste signature avec arrêt sur image. L'habillage (bandes cinéma, sous-titre, nom, écran VS) est dans `src/screens/tv/EntranceOverlay.tsx`. L'hôte peut passer les entrées depuis sa manette ;
+- les danses sont des séquences de 4 à 6 s : running man (Titan), floss (Nova), Ali shuffle et dab (Flash), pas du cheval (Kobra).
+
+Pour les voir dans la galerie : `/dev/model?show=dance` ou `/dev/model?show=entrance`, avec `p=0..1` pour figer une phase. `/dev/model?all=0` montre la garde de chaque perso côte à côte (`all=i` : la pose n° i de la liste).
 
 ## Son
 

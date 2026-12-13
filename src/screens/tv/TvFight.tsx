@@ -11,6 +11,7 @@ import { ScaledStage } from '../../components/ScaledStage'
 import { SoundToggle } from '../../components/SoundToggle'
 import { music } from '../../audio/music'
 import { setCrowd, sfx, stopCrowd } from '../../audio/sfx'
+import { EntranceOverlay } from './EntranceOverlay'
 import styles from './TvFight.module.css'
 
 interface Toast {
@@ -48,24 +49,6 @@ function playBubble(el: HTMLDivElement | null | undefined, b: HitBubble) {
   el.className = styles.cardFx
   void el.offsetWidth // relance l'animation CSS
   el.className = `${styles.cardFx} ${styles[`fx_${b.kind}`]} ${styles.fxPlay}`
-}
-
-/** Bandeau de présentation pendant l'entrée d'un boxeur (bas de l'écran, le boxeur reste visible). */
-function EntranceCard({ p }: { p: PlayerSnapshot | undefined }) {
-  if (!p) return null
-  const c = CHARACTERS[p.char]
-  return (
-    <div className={styles.entrance} style={{ ['--c' as string]: p.color, ['--a' as string]: c.accent }}>
-      <div className={styles.entrancePlayer}>
-        {p.bot ? 'BOT' : `J${p.slot + 1}`} • {p.name}
-      </div>
-      <div className={styles.entranceName}>{c.name}</div>
-      <div className={styles.entranceTag}>{c.tagline}</div>
-      <div className={styles.entranceSpecial}>
-        <Zap size={22} fill="currentColor" /> Spéciale : {c.special}
-      </div>
-    </div>
-  )
 }
 
 function PlayerCard({ p, graceLeft, fxRef }: { p: PlayerSnapshot; graceLeft?: number; fxRef: (el: HTMLDivElement | null) => void }) {
@@ -142,8 +125,6 @@ export function TvFight({ room, roster, entrance, onOver }: Props) {
   const [snap, setSnap] = useState<StateSnapshot>(() => sim.snapshot())
   const [toast, setToast] = useState<Toast | null>(null)
   const [banner, setBanner] = useState<Banner | null>(null)
-  /** Boxeur présenté par la cinématique d'entrée (-1 : aucune). */
-  const [presented, setPresented] = useState(() => (sim.phase === 'entrance' ? sim.entranceWho : -1))
   const [emotes, setEmotes] = useState<Emote[]>([])
   const ids = useRef(1)
   const cardFx = useRef<(HTMLDivElement | null)[]>([])
@@ -162,6 +143,7 @@ export function TvFight({ room, roster, entrance, onOver }: Props) {
   useEffect(
     () =>
       listen((m) => {
+        if (m.t === 'skip') return sim.skipEntrance()
         if (m.t !== 'input' && m.t !== 'action' && m.t !== 'dash' && m.t !== 'force' && m.t !== 'emote' && m.t !== 'gone') return
         // Le réseau parle en places de salle (0 à 5), la simulation en index de combattant
         const i = sim.indexOf(m.p)
@@ -226,10 +208,7 @@ export function TvFight({ room, roster, entrance, onOver }: Props) {
         send({ t: 'event', p: sim.fighters[e.target].slot, kind: 'ko' })
       } else if (e.type === 'over') {
         onOverRef.current(sim.result())
-      } else if (e.type === 'entrance') {
-        setPresented(e.who)
       } else if (e.type === 'phase') {
-        if (e.phase !== 'entrance') setPresented(-1)
         if (e.phase === 'intro') showBanner({ title: `Manche ${e.round}`, sub: 'Prêts ?', tone: 'intro' }, 1700)
         else if (e.phase === 'fight') showBanner({ title: 'FIGHT !', tone: 'intro' }, 900)
         else if (e.phase === 'roundEnd') {
@@ -329,7 +308,7 @@ export function TvFight({ room, roster, entrance, onOver }: Props) {
         <Arena sim={sim} />
       </div>
 
-      <ScaledStage className={styles.hud}>
+      <ScaledStage className={`${styles.hud} ${snap.phase === 'entrance' ? styles.cinema : ''}`}>
         <div className={styles.cards}>
           {snap.players.map((p, i) => (
             <PlayerCard key={i} p={p} graceLeft={room.slots[p.slot]?.graceLeft} fxRef={(el) => void (cardFx.current[i] = el)} />
@@ -347,7 +326,7 @@ export function TvFight({ room, roster, entrance, onOver }: Props) {
           <SoundToggle inline />
         </div>
 
-        {presented >= 0 && <EntranceCard key={presented} p={snap.players[presented]} />}
+        <EntranceOverlay sim={sim} players={snap.players} />
 
         {banner && (
           <div key={banner.id} className={`${styles.banner} ${styles[`banner_${banner.tone}`]}`} style={{ ['--c' as string]: banner.color ?? '#b18cff' }}>

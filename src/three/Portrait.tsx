@@ -7,8 +7,10 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { PerspectiveCamera, View } from '@react-three/drei'
 import * as THREE from 'three'
 import { CHARACTERS, type CharacterId } from '../game/characters'
+import { RULES, STRIKES, type StrikeId } from '../game/config'
 import type { FighterState, Side } from '../game/sim'
 import { BoxerModel, animateRig, createBoxerMats, updateBoxerMats, useBoxerRig } from './boxer/BoxerModel'
+import { STYLES, type IdleAction } from './boxer/styles'
 
 function makeBackdrop(accent: string) {
   const c = document.createElement('canvas')
@@ -60,7 +62,7 @@ const FRAMING: Record<PortraitFraming, { pos: [number, number, number]; look: nu
   wide: { pos: [0.3, 1.6, 4.4], look: 1.05, fov: 28 },
 }
 
-/** Contenu 3D d'un portrait : fond néon, éclairage studio, boxeur qui sautille et lance des jabs. */
+/** Contenu 3D d'un portrait : fond néon, éclairage studio, boxeur en garde de son style, qui enchaîne ses coups typiques. */
 export function PortraitScene({ charId, framing = 'bust', seed = 0, celebrate = 0 }: { charId: CharacterId; framing?: PortraitFraming; seed?: number; celebrate?: number }) {
   const character = CHARACTERS[charId]
   const rig = useBoxerRig()
@@ -69,7 +71,17 @@ export function PortraitScene({ charId, framing = 'bust', seed = 0, celebrate = 
   const model = useRef<THREE.Group>(null)
   const cam = useRef<THREE.PerspectiveCamera>(null)
   const f = FRAMING[framing]
-  const st = useRef({ state: 'idle' as FighterState, stateT: 0, side: 'L' as Side, next: 1.2 + seed * 0.7, cheer: 0, swap: 0 })
+  const st = useRef({
+    state: 'idle' as FighterState,
+    stateT: 0,
+    side: 'L' as Side,
+    strike: null as StrikeId | null,
+    /** Enchaînement en cours (actions restantes) ; nouvel enchaînement quand `next` tombe à 0. */
+    queue: [] as IdleAction[],
+    next: 1.2 + seed * 0.7,
+    cheer: 0,
+    swap: 0,
+  })
 
   // Changement de perso : petit « pop » d'entrée
   useEffect(() => {
@@ -77,7 +89,7 @@ export function PortraitScene({ charId, framing = 'bust', seed = 0, celebrate = 
   }, [charId])
   // Verrouillage : célébration
   useEffect(() => {
-    if (celebrate) st.current.cheer = 1.6
+    if (celebrate) st.current.cheer = 3.2
   }, [celebrate])
 
   useFrame((state, rawDt) => {
@@ -93,18 +105,32 @@ export function PortraitScene({ charId, framing = 'bust', seed = 0, celebrate = 
     }
     s.stateT += dt
     s.cheer = Math.max(0, s.cheer - dt)
-    if (s.state === 'jab' && s.stateT > 0.22) {
+    // Enchaînements du style (Titan une-deux, Nova coups de pied, Flash rafales, Kobra coudes et teep)
+    const dur = s.state === 'jab' ? RULES.jab.duration : s.state === 'uppercut' ? RULES.uppercut.duration : s.state === 'strike' && s.strike ? STRIKES[s.strike].duration : 0
+    if (s.state !== 'idle' && s.stateT > dur) {
       s.state = 'idle'
       s.stateT = 0
     }
     s.next -= dt
-    if (s.next <= 0) {
-      s.state = 'jab'
+    if (s.state === 'idle' && s.cheer <= 0 && (s.queue.length || s.next <= 0)) {
+      if (!s.queue.length) {
+        const combos = STYLES[charId].idle
+        s.queue = [...combos[Math.floor(Math.random() * combos.length)]]
+        s.next = 2.2 + Math.random() * 2.5
+      }
+      const a = s.queue.shift()!
+      s.side = a.side
+      s.state = a.act === 'jab' || a.act === 'uppercut' ? a.act : 'strike'
+      s.strike = s.state === 'strike' ? (a.act as StrikeId) : null
       s.stateT = 0
-      s.side = s.side === 'L' ? 'R' : 'L'
-      s.next = Math.random() < 0.4 ? 0.28 : 2 + Math.random() * 2.5
     }
-    animateRig(rig, { state: s.state, stateT: s.stateT, side: s.side, guard: false, moving: 0, speedBuff: false, winner: s.cheer > 0, seed }, t, dt)
+    const winner = s.cheer > 0
+    animateRig(
+      rig,
+      { state: winner ? 'idle' : s.state, stateT: s.stateT, side: s.side, guard: false, moving: 0, speedBuff: false, winner, seed, char: charId, strike: s.strike },
+      t,
+      dt,
+    )
     updateBoxerMats(mats, { flash: 0, power: false, charge: 0, speedBuff: false, accent: character.accent, t })
     if (model.current) {
       s.swap = Math.max(0, s.swap - dt * 3)

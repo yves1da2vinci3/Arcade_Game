@@ -5,12 +5,14 @@
 import { Suspense, useMemo, useRef, type RefObject } from 'react'
 import { RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
-import type { CharacterLook } from '../../game/characters'
+import type { CharacterId, CharacterLook } from '../../game/characters'
 import { STRIKES, type StrikeId } from '../../game/config'
 import type { FighterState, Side } from '../../game/sim'
 import { RULES } from '../../game/config'
 import { GltfBoxer } from './GltfBoxer'
-import { BASE_POSE, LEG_STANCE, evalMove, type LegPose, type MovePose } from './moves'
+import { BASE_POSE, evalMove, type LegPose, type MovePose } from './moves'
+import { evalDance } from './showClips'
+import { STYLES } from './styles'
 
 type G = THREE.Group
 
@@ -104,48 +106,69 @@ export function updateBoxerMats(m: BoxerMats, fx: MatFx) {
 interface ArmRefs {
   sh: RefObject<G | null>
   el: RefObject<G | null>
+  /** Poignet (le gant suit). */
+  hand: RefObject<G | null>
+}
+
+/** Mesures des jambes du modèle (unités du modèle, avant `look.scale`), pour l'IK des pieds ancrés. */
+export interface RigDims {
+  hipL: THREE.Vector3
+  hipR: THREE.Vector3
+  thigh: number
+  shin: number
+  /** Hauteur de la cheville au repos (repère du corps). */
+  ankleY: number
+  scale: number
 }
 
 export interface BoxerRig {
   body: RefObject<G | null>
   torso: RefObject<G | null>
+  /** Poitrine : entre le buste et la tête / les épaules (colonne courbée). */
+  chest: RefObject<G | null>
   head: RefObject<G | null>
   legL: RefObject<G | null>
   legR: RefObject<G | null>
   /** Genoux (enfants des hanches) : flexion du tibia. */
   kneeL: RefObject<G | null>
   kneeR: RefObject<G | null>
+  /** Chevilles (enfants des genoux). */
+  footL: RefObject<G | null>
+  footR: RefObject<G | null>
   armL: ArmRefs
   armR: ArmRefs
   walk: { current: number }
+  /** Renseigné par le modèle chargé ; sans mesures, pas d'IK (jambes en cinématique directe). */
+  dims: { current: RigDims | null }
 }
 
 export function useBoxerRig(): BoxerRig {
   return {
     body: useRef<G>(null),
     torso: useRef<G>(null),
+    chest: useRef<G>(null),
     head: useRef<G>(null),
     legL: useRef<G>(null),
     legR: useRef<G>(null),
     kneeL: useRef<G>(null),
     kneeR: useRef<G>(null),
-    armL: { sh: useRef<G>(null), el: useRef<G>(null) },
-    armR: { sh: useRef<G>(null), el: useRef<G>(null) },
+    footL: useRef<G>(null),
+    footR: useRef<G>(null),
+    armL: { sh: useRef<G>(null), el: useRef<G>(null), hand: useRef<G>(null) },
+    armR: { sh: useRef<G>(null), el: useRef<G>(null), hand: useRef<G>(null) },
     walk: useRef(0),
+    dims: useRef<RigDims | null>(null),
   }
 }
 
-type ArmPose = { sx: number; sy?: number; inw: number; ex: number }
+type ArmPose = { sx: number; sy?: number; inw: number; ex: number; wx?: number; wz?: number }
 
-/** Poses de bras : tangage épaule (sx), rotation de l'humérus (sy), rotation vers l'intérieur (inw), flexion coude (ex). */
-const STANCE: ArmPose = { sx: -0.92, inw: 0.24, ex: -1.95 }
-const GUARD: ArmPose = { sx: -1.2, inw: 0.5, ex: -2.35 }
+/** Poses de bras des actions : tangage épaule (sx), rotation de l'humérus (sy), rotation vers l'intérieur (inw), flexion coude (ex). */
 const JAB: ArmPose = { sx: -1.62, inw: 0.14, ex: -0.06 }
 const CHARGE: ArmPose = { sx: -0.3, inw: -0.05, ex: -2.15 }
 const UPPER: ArmPose = { sx: -2.75, inw: 0.3, ex: -0.55 }
 const STUN: ArmPose = { sx: -0.18, inw: -0.18, ex: -0.45 }
 const KO: ArmPose = { sx: -0.15, inw: -1.0, ex: -0.25 }
-const CHEER: ArmPose = { sx: -2.95, inw: -0.25, ex: -0.35 }
 const HIT: ArmPose = { sx: -0.65, inw: -0.1, ex: -1.3 }
 
 const mix = (a: ArmPose, b: ArmPose, t: number): ArmPose => ({
@@ -153,6 +176,8 @@ const mix = (a: ArmPose, b: ArmPose, t: number): ArmPose => ({
   sy: (a.sy ?? 0) + ((b.sy ?? 0) - (a.sy ?? 0)) * t,
   inw: a.inw + (b.inw - a.inw) * t,
   ex: a.ex + (b.ex - a.ex) * t,
+  wx: (a.wx ?? 0) + ((b.wx ?? 0) - (a.wx ?? 0)) * t,
+  wz: (a.wz ?? 0) + ((b.wz ?? 0) - (a.wz ?? 0)) * t,
 })
 const damp = THREE.MathUtils.damp
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
@@ -166,6 +191,51 @@ function applyArm(r: ArmRefs, side: Side, p: ArmPose, dt: number, lambda: number
   sh.rotation.y = damp(sh.rotation.y, (p.sy ?? 0) * s, lambda, dt)
   sh.rotation.z = damp(sh.rotation.z, p.inw * s, lambda, dt)
   el.rotation.x = damp(el.rotation.x, p.ex, lambda, dt)
+  const hand = r.hand.current
+  if (hand) {
+    hand.rotation.x = damp(hand.rotation.x, p.wx ?? 0, lambda, dt)
+    hand.rotation.z = damp(hand.rotation.z, (p.wz ?? 0) * s, lambda, dt)
+  }
+}
+
+// ───────────────────────── IK des jambes ─────────────────────────
+
+const _v = new THREE.Vector3()
+const _t = new THREE.Vector3()
+const _h = new THREE.Vector3()
+const _e = new THREE.Euler()
+const _q = new THREE.Quaternion()
+const Y_AXIS = new THREE.Vector3(0, 1, 0)
+/** Cheville → base des orteils (unités du modèle). */
+const FOREFOOT = 0.11
+
+/** Pied (cheville) d'une jambe aux angles donnés, dans le repère du corps (unités du modèle). */
+function footFK(hip: THREE.Vector3, a: number, b: number, hx: number, hz: number, knee: number, out: THREE.Vector3) {
+  // Tibia replié dans le plan sagittal, puis abduction (z) et tangage (x) de la hanche (ordre Euler XYZ)
+  out.set(0, -a - b * Math.cos(knee), -b * Math.sin(knee))
+  out.applyEuler(_e.set(hx, 0, hz))
+  return out.add(hip)
+}
+
+/**
+ * Angles de hanche / genou pour que la cheville atteigne `d` (repère du corps, depuis la hanche).
+ * Renvoie hx, hz (rotation brute de la hanche) et la flexion du genou.
+ */
+function legIK(d: THREE.Vector3, a: number, b: number) {
+  const L = Math.min(a + b - 1e-4, Math.max(Math.abs(a - b) + 1e-4, d.length()))
+  const knee = Math.acos(THREE.MathUtils.clamp((L * L - a * a - b * b) / (2 * a * b), -1, 1))
+  const vy = -a - b * Math.cos(knee)
+  const vz = -b * Math.sin(knee)
+  const n = d.length() || 1
+  const dx = (d.x / n) * L
+  const dy = (d.y / n) * L
+  const dz = (d.z / n) * L
+  // Abduction (z) : seule la composante x du vecteur jambe en dépend (x = -vy·sin hz)
+  const hz = Math.asin(THREE.MathUtils.clamp(-dx / vy, -1, 1))
+  // Après l'abduction, la composante (y, z) du vecteur jambe tourne de hx autour de x
+  const cy = Math.cos(hz) * vy
+  const hx = Math.atan2(dz, dy) - Math.atan2(vz, cy)
+  return { hx: Math.atan2(Math.sin(hx), Math.cos(hx)), hz, knee }
 }
 
 export interface RigInput {
@@ -177,6 +247,8 @@ export interface RigInput {
   speedBuff: boolean
   winner: boolean
   seed: number
+  /** Perso : style de combat (garde, appuis, rebond) et danse de victoire. */
+  char?: CharacterId
   strike?: StrikeId | null
   /** Pose « spectacle » imposée (entrée sur le ring, danse de victoire : showClips.ts), sans miroir. */
   show?: MovePose | null
@@ -184,7 +256,8 @@ export interface RigInput {
 
 /**
  * Anime le squelette à partir de l'état du boxeur (jab, uppercut, garde, K.O., victoire…).
- * Les coups spéciaux (front kick, high kick, coude, superman) suivent les clips de `moves.ts`.
+ * La garde suit le style de combat du perso (styles.ts) ; les coups spéciaux suivent les clips de `moves.ts`.
+ * Les pieds ancrés (`plant`) sont tenus au sol par IK pendant que le bassin bouge.
  */
 export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
   const body = rig.body.current
@@ -192,174 +265,239 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
   const head = rig.head.current
   if (!body || !torso || !head) return
   const ko = f.state === 'ko'
+  const char = f.char ?? 'titan'
+  const st = STYLES[char]
 
-  rig.walk.current += dt * 11 * f.moving * (f.speedBuff ? 1.4 : 1)
-  const stride = Math.sin(rig.walk.current) * 0.6 * f.moving
+  rig.walk.current += dt * st.walk.freq * f.moving * (f.speedBuff ? 1.4 : 1)
+  const stride = Math.sin(rig.walk.current) * st.walk.stride * f.moving
 
-  let pl = STANCE
-  let pr = STANCE
-  let lean = 0.08
-  let twist = 0
+  // Garde du style : bras avant = gauche, bassin de profil, buste et tête qui se remettent face à l'adversaire
+  let pl: ArmPose = st.lead
+  let pr: ArmPose = st.rear
+  let lean = st.lean
+  let twist = st.blade * 0.35
   let roll = 0
-  let lift = BASE_POSE.y
+  let lift = BASE_POSE.y + st.crouch
   let lambda = 16
-  /** Pivot des hanches et inclinaison du corps entier (coups de pied). */
-  let bodyYaw = 0
+  let bodyYaw = -st.blade
   let bodyRoll = 0
   let headX: number | null = null
-  let headY = 0
-  /** Jambes imposées par un clip (sinon : garde, marche ou K.O.). */
-  let legs: { L: LegPose; R: LegPose } | null = null
+  let headY = st.blade * 0.65
+  let chestX = st.chest
+  let chestY = 0
+  let chestZ = 0
+  // Balancement latéral du bassin (muay-thaï surtout) et rebond
+  const phase = t * st.bounce.freq + f.seed * 1.7
+  let bx = ko ? 0 : Math.sin(phase * 0.5) * st.bounce.sway
+  let bz = 0
+  let bounce = ko ? 0 : (Math.sin(phase) * 0.5 + 0.5) * st.bounce.amp
+  /** Jambes imposées (clip, ou appuis de la garde) ; null = marche / K.O. en cinématique directe. */
+  let legs: { L: LegPose; R: LegPose } | null = f.moving > 0.08 ? null : { L: st.legLead, R: st.legRear }
   const sideSign = f.side === 'L' ? -1 : 1
-  const bounce = ko ? 0 : (Math.sin(t * 7 + f.seed * 1.7) * 0.5 + 0.5) * 0.045
+  const restArm = (side: Side) => (side === 'L' ? st.lead : st.rear)
 
-  // Pose spectacle : remplace l'état courant (même application qu'un clip de coup, côté droit)
-  const show = !ko && f.show ? f.show : null
+  // Pose spectacle (entrée, danse) ; un vainqueur sans pose imposée danse quand même
+  let show = !ko && f.show ? f.show : null
+  if (!show && !ko && f.winner) show = evalDance(char, t)
   if (show) {
     pl = show.armB
     pr = show.armA
     legs = { L: show.legB, R: show.legA }
     lift = show.y
-    bodyYaw = show.yaw
+    // Tour le plus court vers la cible : un clip qui boucle après un tour complet (2π ≡ 0) ne se déroule pas à l'envers
+    const cur = body.rotation.y
+    bodyYaw = cur + Math.atan2(Math.sin(show.yaw - cur), Math.cos(show.yaw - cur))
     bodyRoll = show.roll
     lean = show.tx
     twist = show.ty
     roll = show.tz
     headX = show.hx
     headY = show.hy
+    chestX = show.cx
+    chestY = show.cy
+    chestZ = show.cz
+    bx = show.bx
+    bz = show.bz
+    bounce = 0
     lambda = 22
-  } else switch (f.state) {
-    case 'jab': {
-      const e = Math.pow(Math.sin(Math.PI * clamp01(f.stateT / RULES.jab.duration)), 0.7)
-      if (f.side === 'L') pl = mix(STANCE, JAB, e)
-      else pr = mix(STANCE, JAB, e)
-      twist = 0.45 * e * sideSign
-      lean = 0.08 + 0.16 * e
-      lambda = 40
-      break
-    }
-    case 'charge': {
-      const c = clamp01(f.stateT / RULES.uppercut.chargeTime)
-      if (f.side === 'L') pl = mix(STANCE, CHARGE, c)
-      else pr = mix(STANCE, CHARGE, c)
-      twist = -0.55 * c * sideSign
-      lean = 0.18 * c
-      lift = -0.12 * c + Math.sin(t * 40) * 0.006 * c
-      break
-    }
-    case 'uppercut': {
-      const p = clamp01(f.stateT / RULES.uppercut.duration)
-      const swing = p < 0.4 ? mix(CHARGE, UPPER, p / 0.4) : mix(UPPER, STANCE, (p - 0.4) / 0.6)
-      if (f.side === 'L') pl = swing
-      else pr = swing
-      const k = Math.sin(Math.PI * Math.min(1, p / 0.6))
-      twist = 0.55 * k * sideSign
-      lean = -0.18 * k
-      lift = 0.2 * k
-      lambda = 35
-      break
-    }
-    case 'strike': {
-      const id = f.strike ?? 'frontKick'
-      const m = evalMove(id, f.stateT / STRIKES[id].duration)
-      // Clips écrits pour un coup du côté droit : miroir pour le gauche
-      const right = f.side === 'R'
-      const mir = right ? 1 : -1
-      pl = right ? m.armB : m.armA
-      pr = right ? m.armA : m.armB
-      legs = { L: right ? m.legB : m.legA, R: right ? m.legA : m.legB }
-      lift = m.y
-      bodyYaw = m.yaw * mir
-      bodyRoll = m.roll * mir
-      lean = m.tx
-      twist = m.ty * mir
-      roll = m.tz * mir
-      headX = m.hx
-      headY = m.hy * mir
-      lambda = 45
-      break
-    }
-    case 'dash':
-      lean = 0.45
-      pl = pr = GUARD
-      break
-    case 'hit': {
-      const h = 1 - clamp01(f.stateT / 0.28)
-      pl = pr = mix(STANCE, HIT, h)
-      lean = -0.4 * h
-      roll = 0.15 * h * (f.seed % 2 ? 1 : -1)
-      lambda = 30
-      break
-    }
-    case 'stun':
-      pl = pr = STUN
-      roll = Math.sin(t * 5) * 0.22
-      lean = Math.sin(t * 3.3) * 0.12 - 0.05
-      twist = Math.sin(t * 2.1) * 0.3
-      lambda = 6
-      break
-    case 'ko':
-      pl = pr = KO
-      lean = 0
-      lambda = 6
-      break
-    default:
-      if (f.guard) {
-        pl = pr = GUARD
-        lean = 0.18
-        lift = -0.06
+  } else
+    switch (f.state) {
+      case 'jab': {
+        const e = Math.pow(Math.sin(Math.PI * clamp01(f.stateT / RULES.jab.duration)), 0.7)
+        if (f.side === 'L') pl = mix(st.lead, JAB, e)
+        else pr = mix(st.rear, JAB, e)
+        twist += 0.45 * e * sideSign
+        lean += 0.16 * e
+        lambda = 40
+        break
       }
-  }
-  if (f.winner && !ko && !show) {
-    const pump = Math.sin(t * 9) * 0.5 + 0.5
-    pl = mix(CHEER, STANCE, pump * 0.35)
-    pr = mix(CHEER, STANCE, (1 - pump) * 0.35)
-    lift = Math.abs(Math.sin(t * 6)) * 0.22
-    lean = -0.1
-    twist = Math.sin(t * 3) * 0.3
-  }
+      case 'charge': {
+        const c = clamp01(f.stateT / RULES.uppercut.chargeTime)
+        if (f.side === 'L') pl = mix(st.lead, CHARGE, c)
+        else pr = mix(st.rear, CHARGE, c)
+        twist += -0.55 * c * sideSign
+        lean = st.lean + 0.1 * c
+        lift += -0.08 * c + Math.sin(t * 40) * 0.006 * c
+        break
+      }
+      case 'uppercut': {
+        const p = clamp01(f.stateT / RULES.uppercut.duration)
+        const swing = p < 0.4 ? mix(CHARGE, UPPER, p / 0.4) : mix(UPPER, restArm(f.side), (p - 0.4) / 0.6)
+        if (f.side === 'L') pl = swing
+        else pr = swing
+        const k = Math.sin(Math.PI * Math.min(1, p / 0.6))
+        twist += 0.55 * k * sideSign
+        lean = st.lean - 0.3 * k
+        lift += 0.2 * k
+        legs = null
+        lambda = 35
+        break
+      }
+      case 'strike': {
+        const id = f.strike ?? 'frontKick'
+        const m = evalMove(id, f.stateT / STRIKES[id].duration)
+        // Clips écrits pour un coup du côté droit : miroir pour le gauche
+        const right = f.side === 'R'
+        const mir = right ? 1 : -1
+        pl = right ? m.armB : m.armA
+        pr = right ? m.armA : m.armB
+        legs = { L: right ? m.legB : m.legA, R: right ? m.legA : m.legB }
+        lift = m.y
+        bodyYaw = m.yaw * mir
+        bodyRoll = m.roll * mir
+        lean = m.tx
+        twist = m.ty * mir
+        roll = m.tz * mir
+        headX = m.hx
+        headY = m.hy * mir
+        chestX = 0
+        bx = bz = bounce = 0
+        lambda = 45
+        break
+      }
+      case 'dash':
+        lean = 0.45
+        pl = pr = st.block
+        legs = null
+        break
+      case 'hit': {
+        const h = 1 - clamp01(f.stateT / 0.28)
+        pl = mix(st.lead, HIT, h)
+        pr = mix(st.rear, HIT, h)
+        lean = st.lean - 0.4 * h
+        roll = 0.15 * h * (f.seed % 2 ? 1 : -1)
+        lambda = 30
+        break
+      }
+      case 'stun':
+        pl = pr = STUN
+        roll = Math.sin(t * 5) * 0.22
+        lean = Math.sin(t * 3.3) * 0.12 - 0.05
+        twist = Math.sin(t * 2.1) * 0.3
+        bodyYaw = headY = chestX = 0
+        legs = null
+        bounce = 0
+        lambda = 6
+        break
+      case 'ko':
+        pl = pr = KO
+        lean = 0
+        bodyYaw = headY = chestX = twist = 0
+        legs = null
+        lambda = 6
+        break
+      default:
+        if (f.guard) {
+          pl = pr = st.block
+          lean = st.lean + 0.08
+          lift -= 0.04
+          headX = st.headX + 0.12
+          bounce *= 0.4
+        }
+    }
 
-  // Jambes : clip du coup, sinon garde (genoux fléchis) + marche (genou plié quand la jambe avance)
-  const leg = (ref: RefObject<G | null>, kneeRef: RefObject<G | null>, side: Side, walk: number, kneeWalk: number) => {
-    const hip = ref.current
-    if (!hip) return
-    const lp = legs?.[side]
+  // Jambes : clip ou appuis de la garde (avec pieds ancrés), sinon marche / K.O.
+  const dims = rig.dims.current
+  const legPose = (side: Side, walk: number, kneeWalk: number) => {
     const out = side === 'L' ? 1 : -1
-    const hx = lp ? lp.hx : ko ? (side === 'L' ? 0.2 : -0.2) : LEG_STANCE.hx + walk
-    const kn = lp ? lp.knee : ko ? 0.1 : LEG_STANCE.knee + kneeWalk + (f.guard ? 0.12 : 0)
-    const lam = lp ? lambda : 18
-    hip.rotation.x = damp(hip.rotation.x, hx, lam, dt)
-    hip.rotation.z = damp(hip.rotation.z, lp ? lp.hz * out : 0, lam, dt)
-    if (kneeRef.current) kneeRef.current.rotation.x = damp(kneeRef.current.rotation.x, kn, lam, dt)
+    const lp = legs?.[side]
+    if (lp) return { hx: lp.hx, hz: lp.hz * out, knee: lp.knee, ank: lp.ank ?? 0, plant: lp.plant ?? 0 }
+    if (ko) return { hx: side === 'L' ? 0.2 : -0.2, hz: 0, knee: 0.1, ank: 0, plant: 0 }
+    const base = side === 'L' ? st.legLead : st.legRear
+    return { hx: base.hx * 0.5 + walk, hz: base.hz * out, knee: base.knee * 0.6 + kneeWalk, ank: 0, plant: 0 }
   }
   const swing = 0.8 * f.moving
-  leg(rig.legL, rig.kneeL, 'L', stride, Math.max(0, -Math.cos(rig.walk.current)) * swing)
-  leg(rig.legR, rig.kneeR, 'R', -stride, Math.max(0, Math.cos(rig.walk.current)) * swing)
+  const targets = {
+    L: legPose('L', stride, Math.max(0, -Math.cos(rig.walk.current)) * swing),
+    R: legPose('R', -stride, Math.max(0, Math.cos(rig.walk.current)) * swing),
+  }
 
-  applyArm(rig.armL, 'L', pl, dt, lambda)
-  applyArm(rig.armR, 'R', pr, dt, lambda)
+  // Bassin : hauteur, déplacement, rotations (avant l'IK, qui en dépend)
   body.position.y = damp(body.position.y, bounce + lift, 20, dt)
-  torso.rotation.x = damp(torso.rotation.x, lean, 14, dt)
-  torso.rotation.y = damp(torso.rotation.y, twist, lambda > 20 ? 30 : 14, dt)
-  torso.rotation.z = damp(torso.rotation.z, roll, 12, dt)
+  body.position.x = damp(body.position.x, bx, 16, dt)
+  body.position.z = damp(body.position.z, bz, 16, dt)
   // Après une pirouette (entrée de Nova), revenir au tour le plus proche plutôt que de la dérouler à l'envers
   if (!show && Math.abs(body.rotation.y) > Math.PI) body.rotation.y -= Math.PI * 2 * Math.round(body.rotation.y / (Math.PI * 2))
   body.rotation.y = damp(body.rotation.y, bodyYaw, legs ? lambda : 14, dt)
   body.rotation.z = damp(body.rotation.z, bodyRoll, legs ? lambda : 14, dt)
-  head.rotation.x = damp(head.rotation.x, headX ?? (f.state === 'hit' ? -0.35 : f.guard ? 0.2 : 0), 14, dt)
+
+  const legRig = (side: Side, ref: RefObject<G | null>, kneeRef: RefObject<G | null>, footRef: RefObject<G | null>) => {
+    const hip = ref.current
+    if (!hip) return
+    const g = targets[side]
+    let { hx, hz, knee } = g
+    if (dims && g.plant > 0) {
+      // Pied ancré : cheville tenue là où la pose la met au sol avec le bassin au repos (seul son pivot
+      // vertical compte : profil de la garde) ; la jambe suit ensuite le bassin réel (déhanché, accroupi)
+      const hipLocal = side === 'L' ? dims.hipL : dims.hipR
+      footFK(hipLocal, dims.thigh, dims.shin, hx, hz, knee, _t)
+      // Talon levé (pointe au sol) : la cheville monte de la longueur de l'avant-pied
+      _t.y = dims.ankleY + FOREFOOT * Math.sin(Math.max(0, g.ank))
+      _t.multiplyScalar(dims.scale).applyAxisAngle(Y_AXIS, body.rotation.y)
+      // Hanche réelle dans le repère du parent du corps
+      _h.copy(hipLocal).multiplyScalar(dims.scale).applyQuaternion(body.quaternion).add(body.position)
+      _v.subVectors(_t, _h).applyQuaternion(_q.copy(body.quaternion).invert()).divideScalar(dims.scale)
+      const ik = legIK(_v, dims.thigh, dims.shin)
+      hx += (ik.hx - hx) * g.plant
+      hz += (ik.hz - hz) * g.plant
+      knee += (ik.knee - knee) * g.plant
+    }
+    const lam = legs ? Math.max(lambda, 22) : 18
+    hip.rotation.x = damp(hip.rotation.x, hx, lam, dt)
+    hip.rotation.z = damp(hip.rotation.z, hz, lam, dt)
+    if (kneeRef.current) kneeRef.current.rotation.x = damp(kneeRef.current.rotation.x, knee, lam, dt)
+    // Cheville : pied à plat quand il est ancré, plus la pointe (talon levé) de la pose
+    const foot = footRef.current
+    if (foot) foot.rotation.x = damp(foot.rotation.x, -(hx + knee) * g.plant + g.ank, lam, dt)
+  }
+  legRig('L', rig.legL, rig.kneeL, rig.footL)
+  legRig('R', rig.legR, rig.kneeR, rig.footR)
+
+  applyArm(rig.armL, 'L', pl, dt, lambda)
+  applyArm(rig.armR, 'R', pr, dt, lambda)
+  torso.rotation.x = damp(torso.rotation.x, lean, 14, dt)
+  torso.rotation.y = damp(torso.rotation.y, twist, lambda > 20 ? 30 : 14, dt)
+  torso.rotation.z = damp(torso.rotation.z, roll, 12, dt)
+  const chest = rig.chest.current
+  if (chest) {
+    chest.rotation.x = damp(chest.rotation.x, chestX, lambda, dt)
+    chest.rotation.y = damp(chest.rotation.y, chestY, lambda, dt)
+    chest.rotation.z = damp(chest.rotation.z, chestZ, lambda, dt)
+  }
+  head.rotation.x = damp(head.rotation.x, headX ?? (f.state === 'hit' ? -0.35 : st.headX), 14, dt)
   head.rotation.y = damp(head.rotation.y, headY, 14, dt)
 }
 
 // ───────────────────────── Géométrie ─────────────────────────
 
-function Arm({ side, refs, x, mats, look }: { side: Side; refs: ArmRefs; x: number; mats: BoxerMats; look: CharacterLook }) {
+function Arm({ side, refs, x, y, mats, look }: { side: Side; refs: ArmRefs; x: number; y: number; mats: BoxerMats; look: CharacterLook }) {
   const inward = side === 'L' ? -1 : 1
   const jacket = look.top.kind === 'jacket'
   const upper = jacket ? mats.top : mats.skin
   const glove = side === 'L' ? mats.gloveL : mats.gloveR
   const bulk = look.shoulders
   return (
-    <group ref={refs.sh} position={[x, 0.5, 0]}>
+    <group ref={refs.sh} position={[x, y, 0]}>
       <mesh material={upper} castShadow scale={bulk}>
         <sphereGeometry args={[0.11, 16, 12]} />
       </mesh>
@@ -380,7 +518,8 @@ function Arm({ side, refs, x, mats, look }: { side: Side; refs: ArmRefs; x: numb
             <cylinderGeometry args={[0.078, 0.08, 0.1, 14]} />
           </mesh>
         )}
-        <group position={[0, -0.31, 0]} scale={0.95 + (bulk - 1) * 0.6}>
+        <group ref={refs.hand} position={[0, -0.17, 0]}>
+        <group position={[0, -0.14, 0]} scale={0.95 + (bulk - 1) * 0.6}>
           <mesh material={glove} scale={[1, 1.05, 1.15]} castShadow>
             <sphereGeometry args={[0.158, 28, 20]} />
           </mesh>
@@ -393,6 +532,7 @@ function Arm({ side, refs, x, mats, look }: { side: Side; refs: ArmRefs; x: numb
           <mesh position={[0, 0.16, 0]} material={mats.cuff}>
             <cylinderGeometry args={[0.1, 0.1, 0.025, 20]} />
           </mesh>
+        </group>
         </group>
       </group>
     </group>
@@ -680,18 +820,31 @@ export function BoxerModel({ look, rig, mats }: { look: CharacterLook; rig: Boxe
   )
 }
 
+/** Mesures du modèle procédural (hanches à ±0,14 / 0,64, cuisse 0,3, cheville 0,22 sous le genou). */
+const PROC = { hip: 0.14, hipY: 0.64, thigh: 0.3, shin: 0.22, chest: 0.26 }
+
 function ProceduralModel({ look, rig, mats }: { look: CharacterLook; rig: BoxerRig; mats: BoxerMats }) {
   const armX = 0.37 * look.shoulders
   const pants = look.bottoms.kind === 'pants'
+  // Le modèle de chargement d'un perso glTF ne doit pas écraser les mesures du vrai modèle
+  if (!rig.dims.current || !look.model)
+    rig.dims.current = {
+      hipL: new THREE.Vector3(PROC.hip, PROC.hipY, 0),
+      hipR: new THREE.Vector3(-PROC.hip, PROC.hipY, 0),
+      thigh: PROC.thigh,
+      shin: PROC.shin,
+      ankleY: PROC.hipY - PROC.thigh - PROC.shin,
+      scale: look.scale,
+    }
   return (
     <group ref={rig.body} scale={look.scale}>
       {/* Jambes */}
       {(
         [
-          [rig.legL, rig.kneeL, 0.14],
-          [rig.legR, rig.kneeR, -0.14],
+          [rig.legL, rig.kneeL, rig.footL, 0.14],
+          [rig.legR, rig.kneeR, rig.footR, -0.14],
         ] as const
-      ).map(([ref, knee, x]) => (
+      ).map(([ref, knee, foot, x]) => (
         <group key={x} ref={ref} position={[x, 0.64, 0]}>
           {/* Cuisse */}
           <mesh position={[0, -0.15, 0]} material={pants ? mats.bottoms : mats.skin} castShadow>
@@ -702,10 +855,13 @@ function ProceduralModel({ look, rig, mats }: { look: CharacterLook; rig: BoxerR
             <mesh position={[0, -0.04, 0]} material={pants ? mats.bottoms : mats.skin} castShadow>
               <capsuleGeometry args={[pants ? 0.105 : 0.09, 0.1, 4, 10]} />
             </mesh>
-            <RoundedBox args={[0.18, 0.16, 0.3]} radius={0.05} position={[0, -0.27, 0.04]} material={mats.boot} castShadow />
             <mesh position={[0, -0.17, 0]} material={mats.boot}>
               <cylinderGeometry args={[0.095, 0.1, 0.12, 14]} />
             </mesh>
+            {/* Cheville : la botte */}
+            <group ref={foot} position={[0, -PROC.shin, 0]}>
+              <RoundedBox args={[0.18, 0.16, 0.3]} radius={0.05} position={[0, PROC.shin - 0.27, 0.04]} material={mats.boot} castShadow />
+            </group>
           </group>
         </group>
       ))}
@@ -731,8 +887,10 @@ function ProceduralModel({ look, rig, mats }: { look: CharacterLook; rig: BoxerR
         </mesh>
         <Top look={look} mats={mats} />
 
+        {/* Poitrine : porte la tête et les bras */}
+        <group ref={rig.chest} position={[0, PROC.chest, 0]}>
         {/* Tête */}
-        <group ref={rig.head} position={[0, 0.77, 0.02]}>
+        <group ref={rig.head} position={[0, 0.77 - PROC.chest, 0.02]}>
           <mesh material={mats.skin} castShadow>
             <sphereGeometry args={[0.19, 32, 22]} />
           </mesh>
@@ -776,8 +934,9 @@ function ProceduralModel({ look, rig, mats }: { look: CharacterLook; rig: BoxerR
           <Headwear look={look} mats={mats} />
         </group>
 
-        <Arm side="L" refs={rig.armL} x={armX} mats={mats} look={look} />
-        <Arm side="R" refs={rig.armR} x={-armX} mats={mats} look={look} />
+        <Arm side="L" refs={rig.armL} x={armX} y={0.5 - PROC.chest} mats={mats} look={look} />
+        <Arm side="R" refs={rig.armR} x={-armX} y={0.5 - PROC.chest} mats={mats} look={look} />
+        </group>
       </group>
     </group>
   )

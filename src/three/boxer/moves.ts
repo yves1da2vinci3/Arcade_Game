@@ -19,6 +19,12 @@
  * - jambe `hx` (négatif = jambe vers l'avant), `hz` (abduction), `knee` (positif = flexion) ;
  * - bras `sx` (négatif = levé vers l'avant), `sy` (rotation de l'humérus), `inw`, `ex` (négatif = flexion).
  *   Avec sx ≈ -π/2 et sy ≈ +π/2, le coude plie dans le plan horizontal (coup de coude).
+ * Canaux ajoutés avec la colonne, les chevilles et les poignets (0 par défaut, les coups ne les utilisent pas) :
+ * - bassin `bx` / `bz` : déplacement latéral / avant (mètres), transfert du poids d'une jambe à l'autre ;
+ * - poitrine `cx` (positif = voûtée vers l'avant), `cy` (rotation), `cz` (inclinaison latérale) ;
+ * - jambe `ank` (positif = pointe du pied vers le bas, talon levé), `plant` (0 à 1 : pied ancré au sol,
+ *   la hanche et le genou sont recalculés pour qu'il ne glisse pas quand le bassin bouge) ;
+ * - bras `wx` (poignet, positif = gant vers l'avant), `wz` (poignet tourné).
  */
 import { STRIKES, type StrikeId } from '../../game/config'
 
@@ -26,14 +32,25 @@ export interface LegPose {
   hx: number
   hz: number
   knee: number
+  ank?: number
+  plant?: number
 }
 export interface ArmPose {
   sx: number
   sy?: number
   inw: number
   ex: number
+  wx?: number
+  wz?: number
 }
 export interface MovePose {
+  /** Bassin : déplacement latéral (positif = vers la gauche du perso) et vers l'avant. */
+  bx: number
+  bz: number
+  /** Poitrine (os `chest`) : voûte, rotation, inclinaison. */
+  cx: number
+  cy: number
+  cz: number
   y: number
   yaw: number
   roll: number
@@ -55,6 +72,11 @@ export const ARM_GUARD: ArmPose = { sx: -1.2, sy: 0, inw: 0.5, ex: -2.35 }
 export const LEG_STANCE: LegPose = { hx: -0.07, hz: 0, knee: 0.14 }
 
 export const BASE_POSE: MovePose = {
+  bx: 0,
+  bz: 0,
+  cx: 0,
+  cy: 0,
+  cz: 0,
   y: -0.012,
   yaw: 0,
   roll: 0,
@@ -247,15 +269,15 @@ function catmull(p0: number, p1: number, p2: number, p3: number, t: number) {
 }
 
 /** Aplatit une pose en tableau de canaux (ordre fixe) et inversement. */
-const LEG = ['hx', 'hz', 'knee'] as const
-const ARM = ['sx', 'sy', 'inw', 'ex'] as const
-const ROOT = ['y', 'yaw', 'roll', 'tx', 'ty', 'tz', 'hx', 'hy'] as const
+const LEG = ['hx', 'hz', 'knee', 'ank', 'plant'] as const
+const ARM = ['sx', 'sy', 'inw', 'ex', 'wx', 'wz'] as const
+const ROOT = ['y', 'yaw', 'roll', 'tx', 'ty', 'tz', 'hx', 'hy', 'bx', 'bz', 'cx', 'cy', 'cz'] as const
 
 function flatten(p: MovePose): number[] {
   return [
-    ...ROOT.map((k) => p[k]),
-    ...LEG.map((k) => p.legA[k]),
-    ...LEG.map((k) => p.legB[k]),
+    ...ROOT.map((k) => p[k] ?? 0),
+    ...LEG.map((k) => p.legA[k] ?? 0),
+    ...LEG.map((k) => p.legB[k] ?? 0),
     ...ARM.map((k) => p.armA[k] ?? 0),
     ...ARM.map((k) => p.armB[k] ?? 0),
   ]

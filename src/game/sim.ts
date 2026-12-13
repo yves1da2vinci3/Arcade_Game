@@ -98,10 +98,15 @@ const TITLES: [string, (s: Fighter['stats']) => number][] = [
 ]
 
 const INTRO_TIME = 2.6
-const ROUND_END_TIME = 4.5
-const MATCH_END_TIME = 8
-/** Durée de l'entrée de chaque boxeur (cinématique de début de match). */
-export const ENTRANCE_TIME = 2.8
+/** Fin de manche et fin de match : le vainqueur a le temps de danser (danses de 4 à 6 s). */
+export const ROUND_END_TIME = 6
+export const MATCH_END_TIME = 11
+/** Durée de l'entrée d'un boxeur à 2 combattants (cinématique façon arcade : marche, réplique, signature). */
+export const ENTRANCE_TIME = 6
+/** Durée de l'entrée d'un boxeur selon le nombre de combattants : plus court quand ils sont nombreux. */
+export const entranceTimeFor = (n: number) => (n <= 2 ? ENTRANCE_TIME : n <= 4 ? 4.8 : 4)
+/** Écran « VS » (ou « Mêlée générale ») après la dernière entrée. */
+export const VERSUS_TIME = 1.6
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a)
 
@@ -128,9 +133,14 @@ export class BoxingSim {
   matchWinner = -1
   /** Arrêt sur image à l'impact d'un coup spécial (secondes réelles restantes). */
   hitStopT = 0
-  /** Entrée en cours : index du boxeur présenté et temps écoulé dans sa présentation. */
+  /**
+   * Entrée en cours : index du boxeur présenté et temps écoulé dans sa présentation.
+   * `entranceWho === fighters.length` : écran « VS » final (VERSUS_TIME).
+   */
   entranceWho = 0
   entranceT = 0
+  /** Durée de la présentation de chaque boxeur (dépend du nombre de combattants). */
+  entranceTime = ENTRANCE_TIME
   /** Code de la salle, affiché sur l'écran géant de la salle. */
   roomCode = ''
   private overSent = false
@@ -184,6 +194,7 @@ export class BoxingSim {
       stats: { dealt: 0, taken: 0, kos: 0, blocked: 0 },
     }))
     this.resetRound()
+    this.entranceTime = entranceTimeFor(this.fighters.length)
     if (opts.entrance) {
       this.phase = 'entrance'
       this.entranceWho = 0
@@ -412,14 +423,14 @@ export class BoxingSim {
 
     if (this.phase === 'entrance') {
       this.entranceT += dt
-      if (this.entranceT >= ENTRANCE_TIME) {
+      const n = this.fighters.length
+      if (this.entranceT >= (this.entranceWho >= n ? VERSUS_TIME : this.entranceTime)) {
         this.entranceT = 0
         this.entranceWho += 1
-        if (this.entranceWho >= this.fighters.length) {
-          this.phase = 'intro'
-          this.phaseT = INTRO_TIME
-          this.emit({ type: 'phase', phase: 'intro', round: this.round, winner: -1 })
-        } else this.emit({ type: 'entrance', who: this.entranceWho })
+        // Un joueur parti pendant les entrées n'est pas présenté
+        while (this.entranceWho < n && this.fighters[this.entranceWho].gone) this.entranceWho += 1
+        if (this.entranceWho > n) this.startIntro()
+        else this.emit({ type: 'entrance', who: this.entranceWho })
       }
     } else if (this.phase === 'intro') {
       this.phaseT -= dt
@@ -441,6 +452,18 @@ export class BoxingSim {
     this.resolveCollisions()
 
     if (this.phase === 'fight') this.checkRoundEnd()
+  }
+
+  /** « Passer » (hôte) : fin immédiate des entrées, place à l'intro de la manche. */
+  skipEntrance() {
+    if (this.phase === 'entrance') this.startIntro()
+  }
+
+  private startIntro() {
+    this.phase = 'intro'
+    this.phaseT = INTRO_TIME
+    this.entranceWho = this.fighters.length + 1
+    this.emit({ type: 'phase', phase: 'intro', round: this.round, winner: -1 })
   }
 
   private nextPhase() {

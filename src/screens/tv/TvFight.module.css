@@ -352,61 +352,12 @@
 }
 
 /* ───────── Bannières ───────── */
-/* ───────── Cinématique d'entrée ───────── */
-.entrance {
-  position: absolute;
-  left: 90px;
-  bottom: 150px;
-  padding: 22px 46px 26px 34px;
-  border-left: 10px solid var(--c);
-  border-radius: 0 var(--radius-l) var(--radius-l) 0;
-  background: linear-gradient(90deg, rgba(16, 9, 28, 0.94), rgba(16, 9, 28, 0.6));
-  box-shadow: 0 0 60px color-mix(in srgb, var(--a) 35%, transparent);
-  animation: entrance-in 0.55s cubic-bezier(0.2, 1.3, 0.4, 1);
-}
-
-.entrancePlayer {
-  font-size: 30px;
-  font-weight: 700;
-  color: var(--c);
-  letter-spacing: 0.04em;
-}
-
-.entranceName {
-  font-size: 130px;
-  font-weight: 700;
-  line-height: 0.95;
-  color: #fff;
-  -webkit-text-stroke: 5px #1b0f2a;
-  paint-order: stroke fill;
-  text-shadow: 0 8px 0 #1b0f2a, 0 0 50px var(--a);
-}
-
-.entranceTag {
-  margin-top: 8px;
-  font-size: 30px;
-  font-weight: 600;
-  color: var(--text-dim);
-}
-
-.entranceSpecial {
-  margin-top: 14px;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 20px;
-  border-radius: 999px;
-  border: 2px solid var(--a);
-  color: var(--a);
-  font-size: 24px;
-  font-weight: 700;
-}
-
-@keyframes entrance-in {
-  from {
-    opacity: 0;
-    transform: translateX(-120px);
-  }
+/* ───────── Cinématique d'entrée : HUD masqué (EntranceOverlay prend l'écran) ───────── */
+.cinema .cards,
+.cinema .timerRow,
+.cinema .bottomBar {
+  opacity: 0;
+  transition: opacity 0.4s;
 }
 
 .banner {

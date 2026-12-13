@@ -74,7 +74,7 @@ export function PadApp() {
   const mine = slot !== null ? view.slots[slot] : null
   if (slot === null || !mine || editing) return <MobileJoin view={view} slot={mine ? slot : null} error={error?.msg} onDone={() => setEditing(false)} />
 
-  const player: PadPlayer = { slot, name: mine.name, color: mine.color }
+  const player: PadPlayer = { slot, name: mine.name, color: mine.color, host: mine.host }
   const inMatch = view.roster.some((r) => r.slot === slot && !r.bot)
 
   let screen

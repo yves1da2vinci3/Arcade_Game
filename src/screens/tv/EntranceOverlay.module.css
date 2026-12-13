@@ -1,0 +1,316 @@
+/* Habillage des entrées (repère 1920 × 1080 de ScaledStage) */
+.root {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* Arrêt sur image : fond désaturé et contrasté derrière le nom */
+.frozen::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  backdrop-filter: saturate(0.35) contrast(1.15) brightness(0.92);
+  animation: fade-in 0.12s ease-out;
+}
+
+/* ───────── Bandes cinéma ───────── */
+.bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 118px;
+  background: #050208;
+  animation: bar-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.barTop {
+  top: 0;
+  --from: -118px;
+}
+
+.barBottom {
+  bottom: 0;
+  --from: 118px;
+}
+
+@keyframes bar-in {
+  from {
+    transform: translateY(var(--from));
+  }
+}
+
+/* ───────── Plan 1 : arrivée ───────── */
+.walkTag {
+  text-shadow: 0 2px 0 #000, 0 0 14px rgba(0, 0, 0, 0.9);
+  position: absolute;
+  left: 96px;
+  bottom: 34px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--c);
+  animation: slide-in 0.5s cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+
+/* ───────── Plan 2 : réplique sous-titrée ───────── */
+.subtitle {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 30px;
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 22px;
+  padding: 0 120px;
+  animation: fade-in 0.3s ease-out;
+}
+
+.speaker {
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--a);
+}
+
+.quote {
+  font-family: var(--font-body);
+  font-size: 46px;
+  font-weight: 800;
+  font-style: italic;
+  color: #fff;
+  text-shadow: 0 3px 0 #000;
+}
+
+.quote::before {
+  content: '« ';
+}
+
+.quote::after {
+  content: ' »';
+}
+
+/* Fin de la phrase pas encore tapée : garde la ligne à sa largeur finale (pas de saut) */
+.ghost {
+  visibility: hidden;
+}
+
+/* ───────── Plan 3 : arrêt sur image ───────── */
+.flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  animation: flash 0.45s ease-out;
+}
+
+@keyframes flash {
+  from {
+    opacity: 0.95;
+  }
+}
+
+.nameCard {
+  position: absolute;
+  left: 110px;
+  bottom: 170px;
+}
+
+.name {
+  font-family: var(--font-display);
+  font-size: 230px;
+  font-weight: 700;
+  line-height: 0.9;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #fff;
+  -webkit-text-stroke: 7px #12081d;
+  paint-order: stroke fill;
+  text-shadow:
+    0 12px 0 #12081d,
+    0 0 70px var(--a);
+  animation: slam 0.42s cubic-bezier(0.2, 1.4, 0.35, 1);
+}
+
+.style {
+  text-shadow: 0 2px 0 #000, 0 0 14px rgba(0, 0, 0, 0.9);
+  margin-top: 14px;
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--a);
+  animation: slide-in 0.5s 0.12s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+}
+
+.player {
+  text-shadow: 0 2px 0 #000, 0 0 14px rgba(0, 0, 0, 0.9);
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-body);
+  font-size: 30px;
+  font-weight: 800;
+  color: var(--c);
+  animation: slide-in 0.5s 0.2s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+}
+
+@keyframes slam {
+  0% {
+    opacity: 0;
+    transform: scale(2.6) rotate(-4deg);
+    filter: blur(8px);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.94) rotate(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(-90px);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ───────── VS / mêlée générale ───────── */
+.versus {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 40px;
+  padding: 0 90px;
+  background: radial-gradient(ellipse at center, rgba(10, 4, 20, 0.55), transparent 70%);
+}
+
+.vs {
+  font-family: var(--font-display);
+  font-size: 260px;
+  font-weight: 700;
+  font-style: italic;
+  color: #ffd23a;
+  -webkit-text-stroke: 8px #12081d;
+  paint-order: stroke fill;
+  text-shadow:
+    0 12px 0 #12081d,
+    0 0 90px rgba(255, 190, 40, 0.8);
+  animation: slam 0.5s 0.25s cubic-bezier(0.2, 1.4, 0.35, 1) both;
+}
+
+.vsName {
+  --dx: -260px;
+  animation: vs-in 0.45s cubic-bezier(0.2, 1.1, 0.4, 1) both;
+}
+
+.left {
+  text-align: right;
+}
+
+.right {
+  --dx: 260px;
+  text-align: left;
+}
+
+.vsChar {
+  font-family: var(--font-display);
+  font-size: 150px;
+  font-weight: 700;
+  line-height: 0.95;
+  text-transform: uppercase;
+  color: #fff;
+  -webkit-text-stroke: 6px #12081d;
+  paint-order: stroke fill;
+  text-shadow:
+    0 10px 0 #12081d,
+    0 0 60px var(--a);
+}
+
+.vsPlayer {
+  text-shadow: 0 2px 0 #000, 0 0 14px rgba(0, 0, 0, 0.9);
+  margin-top: 8px;
+  font-family: var(--font-body);
+  font-size: 34px;
+  font-weight: 800;
+  color: var(--c);
+}
+
+@keyframes vs-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--dx));
+  }
+}
+
+.melee {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 40px;
+  background: radial-gradient(ellipse at center, rgba(10, 4, 20, 0.6), transparent 72%);
+}
+
+.meleeTitle {
+  font-family: var(--font-display);
+  font-size: 170px;
+  font-weight: 700;
+  font-style: italic;
+  text-transform: uppercase;
+  color: #ffd23a;
+  -webkit-text-stroke: 7px #12081d;
+  paint-order: stroke fill;
+  text-shadow:
+    0 12px 0 #12081d,
+    0 0 90px rgba(255, 190, 40, 0.75);
+  animation: slam 0.5s cubic-bezier(0.2, 1.4, 0.35, 1);
+}
+
+.meleeRow {
+  display: flex;
+  gap: 54px;
+}
+
+.meleeName {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: var(--font-display);
+  font-size: 64px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #fff;
+  -webkit-text-stroke: 4px #12081d;
+  paint-order: stroke fill;
+  animation: fade-in 0.35s both;
+}
+
+.meleeName span {
+  font-family: var(--font-body);
+  font-size: 26px;
+  font-weight: 800;
+  -webkit-text-stroke: 0;
+  color: var(--c);
+}

@@ -1,11 +1,12 @@
 /**
- * Boxeur à partir d'un modèle glTF riggé (ex. Titan, construit par scripts/build-titan.mjs).
+ * Boxeur à partir d'un modèle glTF riggé (construit par scripts/models).
  *
- * Le squelette du fichier reprend les articulations du rig procédural (corps, buste, tête,
- * épaules, coudes, hanches, genoux). On garde donc `animateRig` tel quel : il anime des groupes vides
- * (invisibles) et leurs rotations sont recopiées chaque image sur les os du modèle.
+ * Le squelette du fichier reprend les articulations du rig procédural (corps, buste, poitrine, tête,
+ * épaules, coudes, poignets, hanches, genoux, chevilles). On garde donc `animateRig` tel quel : il anime
+ * des groupes vides (invisibles) et leurs rotations sont recopiées chaque image sur les os du modèle.
  * Seule correction : au repos, les bras du modèle pendent légèrement écartés (pose en A),
  * alors que le rig procédural suppose des bras verticaux.
+ * Les translations des os donnent aussi les mesures des jambes pour l'IK des pieds ancrés.
  */
 import { useLayoutEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
@@ -13,7 +14,7 @@ import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { CHARACTERS, type CharacterLook } from '../../game/characters'
-import type { BoxerMats, BoxerRig } from './BoxerModel'
+import type { BoxerMats, BoxerRig, RigDims } from './BoxerModel'
 
 // Préchargement dès que la scène 3D est chargée
 for (const c of Object.values(CHARACTERS)) if (c.look.model) useGLTF.preload(c.look.model)
@@ -24,11 +25,13 @@ const q = new THREE.Quaternion()
 interface ArmBones {
   sh: THREE.Bone
   el: THREE.Bone
+  hand: THREE.Bone
   /** Rabat le bras du modèle à la verticale (pose de repos du rig procédural). */
   restSh: THREE.Quaternion
   restShInv: THREE.Quaternion
   /** Aligne l'avant-bras du modèle sur le bras, vers le bas. */
   restEl: THREE.Quaternion
+  restElInv: THREE.Quaternion
 }
 
 function armBones(bones: Record<string, THREE.Bone>, side: 'L' | 'R'): ArmBones {
@@ -39,12 +42,29 @@ function armBones(bones: Record<string, THREE.Bone>, side: 'L' | 'R'): ArmBones 
   const upper = el.position.clone().normalize()
   const fore = hand.position.clone().normalize()
   const restSh = new THREE.Quaternion().setFromUnitVectors(upper, DOWN)
+  const restEl = new THREE.Quaternion().setFromUnitVectors(fore, DOWN)
   return {
     sh,
     el,
+    hand,
     restSh,
     restShInv: restSh.clone().invert(),
-    restEl: new THREE.Quaternion().setFromUnitVectors(fore, DOWN),
+    restEl,
+    restElInv: restEl.clone().invert(),
+  }
+}
+
+/** Mesures des jambes (repère du corps, unités du modèle) ; null si le modèle n'a pas de genoux / chevilles. */
+function legDims(bones: Record<string, THREE.Bone>, scale: number): RigDims | null {
+  const { legL, legR, kneeL, footL } = bones
+  if (!kneeL || !footL) return null
+  return {
+    hipL: legL.position.clone(),
+    hipR: legR.position.clone(),
+    thigh: kneeL.position.length(),
+    shin: footL.position.length(),
+    ankleY: legL.position.y + kneeL.position.y + footL.position.y,
+    scale,
   }
 }
 
@@ -85,15 +105,21 @@ export function GltfBoxer({ look, rig, mats }: { look: CharacterLook; rig: Boxer
       // Absents d'un modèle sans genoux : ignorés
       kneeL: bones.kneeL as THREE.Bone | undefined,
       kneeR: bones.kneeR as THREE.Bone | undefined,
+      // Absents d'un ancien modèle : ignorés
+      chest: bones.chest as THREE.Bone | undefined,
+      footL: bones.footL as THREE.Bone | undefined,
+      footR: bones.footR as THREE.Bone | undefined,
       armL: armBones(bones, 'L'),
       armR: armBones(bones, 'R'),
+      dims: legDims(bones, look.scale),
     }
-  }, [gltf, mats])
+  }, [gltf, mats, look.scale])
 
   // Le rig procédural a ses rotations de garde dès la première image
   useLayoutEffect(() => {
     model.root.updateMatrixWorld(true)
-  }, [model])
+    rig.dims.current = model.dims
+  }, [model, rig])
 
   useFrame(() => {
     const copy = (bone: THREE.Bone, g: THREE.Group | null) => g && bone.quaternion.copy(g.quaternion)
@@ -103,6 +129,9 @@ export function GltfBoxer({ look, rig, mats }: { look: CharacterLook; rig: Boxer
     copy(model.legR, rig.legR.current)
     if (model.kneeL) copy(model.kneeL, rig.kneeL.current)
     if (model.kneeR) copy(model.kneeR, rig.kneeR.current)
+    if (model.chest) copy(model.chest, rig.chest.current)
+    if (model.footL) copy(model.footL, rig.footL.current)
+    if (model.footR) copy(model.footR, rig.footR.current)
     for (const [bones, refs] of [
       [model.armL, rig.armL],
       [model.armR, rig.armR],
@@ -115,6 +144,12 @@ export function GltfBoxer({ look, rig, mats }: { look: CharacterLook; rig: Boxer
       // coude = (correction d'épaule)⁻¹ × rotation du rig × correction de l'avant-bras
       q.multiplyQuaternions(el.quaternion, bones.restEl)
       bones.el.quaternion.multiplyQuaternions(bones.restShInv, q)
+      // poignet = (correction de l'avant-bras)⁻¹ × rotation du rig × correction de l'avant-bras
+      const hand = refs.hand.current
+      if (hand) {
+        q.multiplyQuaternions(hand.quaternion, bones.restEl)
+        bones.hand.quaternion.multiplyQuaternions(bones.restElInv, q)
+      }
     }
   })
 
@@ -123,18 +158,28 @@ export function GltfBoxer({ look, rig, mats }: { look: CharacterLook; rig: Boxer
     <group ref={rig.body} scale={look.scale}>
       <primitive object={model.root} />
       <group ref={rig.legL}>
-        <group ref={rig.kneeL} />
+        <group ref={rig.kneeL}>
+          <group ref={rig.footL} />
+        </group>
       </group>
       <group ref={rig.legR}>
-        <group ref={rig.kneeR} />
+        <group ref={rig.kneeR}>
+          <group ref={rig.footR} />
+        </group>
       </group>
       <group ref={rig.torso}>
-        <group ref={rig.head} />
-        <group ref={rig.armL.sh}>
-          <group ref={rig.armL.el} />
-        </group>
-        <group ref={rig.armR.sh}>
-          <group ref={rig.armR.el} />
+        <group ref={rig.chest}>
+          <group ref={rig.head} />
+          <group ref={rig.armL.sh}>
+            <group ref={rig.armL.el}>
+              <group ref={rig.armL.hand} />
+            </group>
+          </group>
+          <group ref={rig.armR.sh}>
+            <group ref={rig.armR.el}>
+              <group ref={rig.armR.hand} />
+            </group>
+          </group>
         </group>
       </group>
     </group>

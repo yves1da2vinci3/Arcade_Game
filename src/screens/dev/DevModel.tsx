@@ -60,7 +60,7 @@ function Posed({ charId, pose, x, yaw, bind, phase }: { charId: keyof typeof CHA
     }
     animateRig(
       rig,
-      { state, stateT, side: pose.side ?? 'L', guard: !!pose.guard, moving: 0, speedBuff: false, winner: !!pose.winner, seed: 0, strike: pose.strike, show },
+      { state, stateT, side: pose.side ?? 'L', guard: !!pose.guard, moving: 0, speedBuff: false, winner: !!pose.winner, seed: 0, char: charId, strike: pose.strike, show },
       0.3,
       phase !== null ? 0.05 : Math.min(dt, 0.05),
     )
@@ -94,9 +94,14 @@ export function DevModel() {
   const only = params.get('only')?.split(',').map(Number)
   const list = params.get('moves') ? MOVES : POSES
   const showKind = params.get('show') as 'dance' | 'entrance' | null
+  /** ?all=i : la pose n° i de la liste pour chaque perso (comparer les gardes de style). */
+  const all = params.get('all')
+  const lineup = !!showKind || all !== null
   const poses = showKind
     ? CHARACTER_IDS.map((id) => ({ label: id, state: 'idle' as FighterState, t: 0, show: showKind }))
-    : only
+    : all !== null
+      ? CHARACTER_IDS.map((id) => ({ ...list[Number(all)], label: id }))
+      : only
       ? list.filter((_, i) => only.includes(i))
       : list
   const p = params.get('p')
@@ -123,7 +128,7 @@ export function DevModel() {
           </Suspense>
         ) : (
           poses.map((p, i) => (
-            <Posed key={p.label} charId={showKind ? (p.label as CharacterId) : charId} pose={p} x={(i - (poses.length - 1) / 2) * 1.55} yaw={yaw} bind={!!params.get('bind')} phase={phase} />
+            <Posed key={p.label} charId={lineup ? (p.label as CharacterId) : charId} pose={p} x={(i - (poses.length - 1) / 2) * 1.55} yaw={yaw} bind={!!params.get('bind')} phase={phase} />
           ))
         )}
       </Canvas>

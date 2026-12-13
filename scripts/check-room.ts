@@ -71,6 +71,21 @@ tv.say({ t: 'advance', from: 'choix' })
 assert(tv.view().stage === 'tutoriel', 'advance périmé ignoré')
 tv.say({ t: 'advance', from: 'tutoriel' })
 assert(tv.view().stage === 'combat', 'tutoriel → combat')
+// « Passer » les entrées : relayé à la console pour l'hôte (seul joueur ici)
+a.say({ t: 'skip', p: 5 })
+assert(tv.last('skip')?.p === 2, 'passer : relayé par le serveur avec la place réelle')
+{
+  const roster = tv.view().roster.map((r, i) => ({ ...r, char: i ? ('titan' as const) : ('kobra' as const) }))
+  const intro = new BoxingSim(roster, { entrance: true })
+  assert(intro.phase === 'entrance' && intro.entranceTime === 6, 'entrées de 6 s à 2 combattants')
+  intro.skipEntrance()
+  assert(intro.phase === 'intro', 'passer : fin des entrées')
+  const full = new BoxingSim(roster, { entrance: true })
+  let seen = 0
+  full.on((e) => void (e.type === 'entrance' && (seen = e.who)))
+  for (let i = 0; i < 30 * 20 && full.phase === 'entrance'; i++) full.step(1 / 30)
+  assert(seen === 2 && full.phase !== 'entrance', 'entrées puis écran VS (who = nombre de combattants)')
+}
 
 // La simulation tourne sur la console : un combat solo contre un bot se termine
 const sim = new BoxingSim(

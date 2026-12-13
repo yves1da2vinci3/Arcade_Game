@@ -109,6 +109,8 @@ export type BusMsg =
   | { t: 'emote'; p: number; emoji: string }
   | { t: 'force'; p: number; state: ForcedState }
   | { t: 'pick'; p: number; char: CharacterId; locked: boolean }
+  /** Hôte seulement : passer les cinématiques d'entrée (relayé par le serveur pendant le combat). */
+  | { t: 'skip'; p: number }
   // Console → serveur
   | { t: 'hello-console'; token?: string }
   | { t: 'advance'; from: Stage }

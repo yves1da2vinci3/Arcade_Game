@@ -42,8 +42,11 @@ export interface CharacterMods {
 export interface Character {
   id: CharacterId
   name: string
+  /** Style de combat (garde et animations : three/boxer/styles.ts). */
   className: string
   tagline: string
+  /** Réplique de l'entrée sur le ring (sous-titre). */
+  quote: string
   special: string
   /** Onomatopée et couleur de l'uppercut (la « spéciale »). */
   specialWord: string
@@ -63,8 +66,9 @@ export const CHARACTERS: Record<CharacterId, Character> = {
   titan: {
     id: 'titan',
     name: 'Titan',
-    className: 'Poids lourd',
-    tagline: 'Poids lourd • Coups dévastateurs',
+    className: 'Boxe anglaise',
+    tagline: 'Boxe anglaise • Coups dévastateurs',
+    quote: "Un seul coup. C'est tout ce qu'il me faut.",
     special: 'Coup de Tonnerre',
     specialWord: 'TONNERRE !',
     accent: '#ffd23a',
@@ -91,8 +95,9 @@ export const CHARACTERS: Record<CharacterId, Character> = {
   nova: {
     id: 'nova',
     name: 'Nova',
-    className: 'Agile',
-    tagline: 'Agile • Esquives ultra-rapides',
+    className: 'Taekwondo',
+    tagline: 'Taekwondo • Esquives ultra-rapides',
+    quote: "Tu me vois ? Plus maintenant.",
     special: 'Pas de Comète',
     specialWord: 'COMÈTE !',
     accent: '#4fd8ff',
@@ -119,8 +124,9 @@ export const CHARACTERS: Record<CharacterId, Character> = {
   flash: {
     id: 'flash',
     name: 'Flash',
-    className: 'Rafale',
-    tagline: 'Combos en rafale • Endurance +',
+    className: 'Kickboxing',
+    tagline: 'Kickboxing • Combos en rafale',
+    quote: "Cligne des yeux. C'est déjà fini.",
     special: 'Rafale Éclair',
     specialWord: 'ÉCLAIR !',
     accent: '#ffd23a',
@@ -145,8 +151,9 @@ export const CHARACTERS: Record<CharacterId, Character> = {
   kobra: {
     id: 'kobra',
     name: 'Kobra',
-    className: 'Contre-attaque',
-    tagline: 'Contre-attaque • Garde solide',
+    className: 'Muay-thaï',
+    tagline: 'Muay-thaï • Contre-attaque',
+    quote: "Le cobra ne prévient qu'une fois.",
     special: 'Morsure du Cobra',
     specialWord: 'SSSNAP !',
     accent: '#3dff9a',

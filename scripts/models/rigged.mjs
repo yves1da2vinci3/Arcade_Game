@@ -12,18 +12,21 @@
  * Le squelette et les poids peuvent venir d'un autre fichier que la géométrie texturée (skinSrc),
  * à condition que les deux aient exactement les mêmes sommets, dans le même ordre.
  */
-import { bbox, createIO, fmtBox, normalize, pbrMaterial, pbrTextures, positionIds, simplifyPbr, skinInfo, splitPrimitives, writeSkinned } from './common.mjs'
+import { addSpineAndFeet, bbox, createIO, fmtBox, normalize, pbrMaterial, pbrTextures, positionIds, simplifyPbr, skinInfo, splitPrimitives, writeSkinned } from './common.mjs'
 
-/** Articulation d'origine → os du jeu (la main et les doigts suivent l'avant-bras, comme le gant). */
+/** Articulation d'origine → os du jeu (la main et les doigts forment le gant, qui suit le poignet). */
 export function gameBone(name) {
   const side = /^Left/.test(name) ? 'L' : /^Right/.test(name) ? 'R' : ''
   if (name === 'Hips') return 'body'
-  if (/^Spine/.test(name) || /Shoulder$/.test(name)) return 'torso'
+  if (name === 'Spine') return 'torso'
+  if (/^Spine\d/.test(name) || /Shoulder$/.test(name)) return 'chest'
   if (name === 'Neck' || name === 'Head' || name === 'HeadTop_End') return 'head'
   if (/Arm$/.test(name) && !/ForeArm$/.test(name)) return 'sh' + side
-  if (/ForeArm$|Hand/.test(name)) return 'el' + side
+  if (/ForeArm$/.test(name)) return 'el' + side
+  if (/Hand/.test(name)) return 'hand' + side
   if (/UpLeg$/.test(name)) return 'leg' + side
-  if (/Leg$|Foot$|ToeBase$|Toe_End$/.test(name)) return 'knee' + side
+  if (/Leg$/.test(name)) return 'knee' + side
+  if (/Foot$|ToeBase$|Toe_End$/.test(name)) return 'foot' + side
   throw new Error(`articulation non prévue : ${name}`)
 }
 
@@ -122,6 +125,9 @@ export async function buildRigged(o) {
   }
   // Genoux en fin de liste, comme buildBones
   for (const [side, full] of [['L', 'Left'], ['R', 'Right']]) B['knee' + side] = bone('knee' + side, B['leg' + side], jointPos(`${full}Leg`))
+  // Poitrine (Spine1) et chevilles, comme buildBones
+  const spine1 = jointPos('Spine1')
+  addSpineAndFeet(bones, B, { chest: spine1[1], waist: 0, shoulder: 0 }, (side) => jointPos(`${side === 'L' ? 'Left' : 'Right'}Foot`), spine1[2])
   for (const b of bones) log(`os ${b.name.padEnd(6)} (${b.p.map((v) => v.toFixed(3)).join(', ')})`)
 
   const map = srcJoints.map((j) => B[gameBone(j.getName())])

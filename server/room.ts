@@ -241,6 +241,10 @@ export class Hub {
       case 'host':
         if (!this.isHost(room, slotIdx)) return
         return this.hostCmd(room, msg.cmd)
+      case 'skip':
+        if (!this.isHost(room, slotIdx) || room.stage !== 'combat' || !room.console) return
+        room.console.send({ t: 'skip', p: slotIdx })
+        return
     }
   }
 

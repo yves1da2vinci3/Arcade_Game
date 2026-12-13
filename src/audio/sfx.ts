@@ -131,6 +131,15 @@ export const RECIPES = {
     noise(o, t + 0.08, { filter: 'highpass', freq: 6500, peak: 0.08, decay: 0.3 })
   }) as Recipe,
   cheer: ((o, t) => crowdRoar(o, t, 1.2, 0.25)) as Recipe,
+  // Cinématiques : changement de plan (souffle), nom qui claque (grosse basse + impact), clameur de la foule
+  whoosh: ((o, t) => noise(o, t, { filter: 'bandpass', freq: 350, to: 3200, q: 1.2, peak: 0.22, attack: 0.12, decay: 0.28 })) as Recipe,
+  slam: ((o, t) => {
+    tone(o, t, { type: 'sine', freq: 90, to: 38, glide: 0.5, peak: 0.6, attack: 0.004, decay: 0.9 })
+    tone(o, t, { type: 'triangle', freq: 180, to: 70, glide: 0.25, peak: 0.25, attack: 0.002, decay: 0.35 })
+    noise(o, t, { filter: 'lowpass', freq: 420, peak: 0.45, decay: 0.3 })
+    noise(o, t, { filter: 'highpass', freq: 5200, peak: 0.12, decay: 0.5 })
+  }) as Recipe,
+  swell: ((o, t) => crowdRoar(o, t, 2.4, 0.32)) as Recipe,
   ...Object.fromEntries(Object.entries(SPECIAL).map(([k, fn]) => [`special_${k}`, fn])),
 } as Record<string, Recipe>
 
@@ -168,6 +177,9 @@ export const sfx = {
   hover: () => play('hover'),
   lock: () => play('lock'),
   cheer: () => play('cheer'),
+  whoosh: () => play('whoosh'),
+  slam: () => play('slam'),
+  swell: () => play('swell'),
 }
 
 // ───────────────────────── Ambiance de foule (continue) ─────────────────────────

@@ -7,6 +7,8 @@ export interface PadPlayer {
   slot: number
   name: string
   color: string
+  /** Hôte de la salle : peut passer les cinématiques d'entrée. */
+  host?: boolean
 }
 
 const vibrate = (pattern: number | number[]) => {

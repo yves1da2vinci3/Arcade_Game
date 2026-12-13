@@ -3,7 +3,7 @@
  *
  * Conventions : figure de 1,9 de haut (avant look.scale), pieds à y = 0, face vers +z,
  * gauche du personnage = +x. Le squelette reprend les articulations du rig procédural
- * (corps, buste, tête, épaule / coude / main G et D, jambes G et D).
+ * (corps, buste, poitrine, tête, épaule / coude / main G et D, hanche / genou / pied G et D).
  */
 import { Document, NodeIO } from '@gltf-transform/core'
 import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions'
@@ -198,8 +198,10 @@ export function pbrMaterial(name, images) {
  *   fonction de la hauteur (le torse s'élargit vers la taille) ;
  * - shoulderIn : décalage de l'épaule vers l'intérieur par rapport au centre du haut du bras ;
  * - legX : écart des hanches.
+ * Repères optionnels : Y.chest (poitrine, défaut : 40 % de la taille à l'épaule), Y.ankle (cheville, défaut 0,12).
  */
 export function buildBones(pos, Y, { armX, shoulderIn = 0.05, legX = 0.13 }) {
+  spineDefaults(Y)
   const armC = (s, y) => {
     const limit = typeof armX === 'function' ? armX(y) : armX
     return sliceCenter(pos, y, (x) => s * x > limit)
@@ -229,7 +231,30 @@ export function buildBones(pos, Y, { armX, shoulderIn = 0.05, legX = 0.13 }) {
     const k = sliceCenter(pos, Y.knee, (x) => s * x > 0.02)
     B['knee' + side] = bone('knee' + side, B['leg' + side], [k[0], Y.knee, k[1]])
   }
+  addSpineAndFeet(bones, B, Y, (side, s) => {
+    const a = sliceCenter(pos, Y.ankle, (x) => s * x > 0.02)
+    return [a[0], Y.ankle, a[1]]
+  }, sliceCenter(pos, Y.chest, (x) => Math.abs(x) < 0.15)[1])
   return { bones, B, crotch }
+}
+
+/** Valeurs par défaut des repères de la poitrine et des chevilles. */
+export function spineDefaults(Y) {
+  if (Y.chest === undefined) Y.chest = Y.waist + (Y.shoulder - Y.waist) * 0.4
+  if (Y.ankle === undefined) Y.ankle = 0.12
+}
+
+/**
+ * Poitrine et pieds, ajoutés après les genoux (les indices des 13 premiers os ne changent pas).
+ * La poitrine s'intercale entre le buste et la tête / les épaules : la colonne peut se courber.
+ */
+export function addSpineAndFeet(bones, B, Y, anklePos, chestZ) {
+  spineDefaults(Y)
+  B.chest = bones.push({ name: 'chest', parent: B.torso, p: [0, Y.chest, chestZ] }) - 1
+  bones[B.head].parent = B.chest
+  bones[B.shL].parent = B.chest
+  bones[B.shR].parent = B.chest
+  for (const [side, s] of [['L', 1], ['R', -1]]) B['foot' + side] = bones.push({ name: 'foot' + side, parent: B['knee' + side], p: anklePos(side, s) }) - 1
 }
 
 /**
@@ -287,17 +312,24 @@ export function weightsOf(B, Y, x, y, arm) {
   // l'entrejambe, le poids reste au bassin : le short ne se déchire pas entre les deux jambes.
   let leg = smooth(Y.hip + 0.04, Y.hip - 0.07, y)
   if (Y.crotch !== undefined && y > Y.crotch - 0.03) leg *= smooth(0.0, 0.07, Math.abs(x))
+  // Gant : suit le poignet (fondu de 6 cm) ; poitrine : moitié haute du buste ; pied : sous la cheville
+  const hand = B['hand' + side] !== undefined && B.chest !== undefined ? smooth(Y.wrist + 0.03, Y.wrist - 0.03, y) : 0
+  const chest = B.chest !== undefined ? smooth(Y.chest - 0.1, Y.chest + 0.1, y) : 0
+  const foot = B['foot' + side] !== undefined ? smooth(Y.ankle + 0.035, Y.ankle - 0.03, y) : 0
   const w = new Map()
   const add = (b, v) => v > 1e-4 && w.set(b, (w.get(b) ?? 0) + v)
   add(B['sh' + side], arm * (1 - fore))
-  add(B['el' + side], arm * fore)
+  add(B['el' + side], arm * fore * (1 - hand))
+  if (hand) add(B['hand' + side], arm * fore * hand)
   const rest = 1 - arm
   add(B.head, rest * head)
-  add(B.torso, rest * (1 - head) * torso)
+  add(B.torso, rest * (1 - head) * torso * (1 - chest))
+  if (chest) add(B.chest, rest * (1 - head) * torso * chest)
   // Cuisse / tibia : fondu de 10 cm autour du genou
   const shin = smooth(Y.knee + 0.05, Y.knee - 0.05, y)
   add(B['leg' + side], rest * (1 - torso) * leg * (1 - shin))
-  add(B['knee' + side], rest * (1 - torso) * leg * shin)
+  add(B['knee' + side], rest * (1 - torso) * leg * shin * (1 - foot))
+  if (foot) add(B['foot' + side], rest * (1 - torso) * leg * shin * foot)
   add(B.body, rest * (1 - torso) * (1 - leg))
   const top = [...w].sort((a, b) => b[1] - a[1]).slice(0, 4)
   const sum = top.reduce((a, [, v]) => a + v, 0)
@@ -327,11 +359,12 @@ export function skinInfo(P, bones, JOINTS, WEIGHTS, gloveBelow) {
   const glove = new Int8Array(nv)
   for (let i = 0; i < nv; i++) {
     const main = WEIGHTS[4 * i] && bones[JOINTS[4 * i]].name
-    if (P[3 * i + 1] < gloveBelow && (main === 'elL' || main === 'elR')) glove[i] = main === 'elL' ? 1 : -1
+    // Os principal du gant : l'avant-bras, ou la main quand elle est pondérée
+    if (P[3 * i + 1] < gloveBelow && /^(el|hand)[LR]$/.test(main)) glove[i] = main.endsWith('L') ? 1 : -1
   }
   const armWeight = (i) => {
     let w = 0
-    for (let k = 0; k < 4; k++) if (/^(sh|el)/.test(bones[JOINTS[4 * i + k]].name)) w += WEIGHTS[4 * i + k]
+    for (let k = 0; k < 4; k++) if (/^(sh|el|hand)/.test(bones[JOINTS[4 * i + k]].name)) w += WEIGHTS[4 * i + k]
     return w
   }
   return { glove, armWeight }

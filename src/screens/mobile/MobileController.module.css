@@ -620,3 +620,23 @@
 .waitSub b {
   color: var(--c);
 }
+
+/* Hôte : passer les entrées */
+.skipBtn {
+  margin-top: 1dvh;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 1.6dvh 30px;
+  border-radius: 999px;
+  border: 2px solid var(--c);
+  background: color-mix(in srgb, var(--c) 18%, transparent);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: clamp(16px, 5dvh, 24px);
+  font-weight: 700;
+}
+
+.skipBtn:active {
+  transform: scale(0.95);
+}

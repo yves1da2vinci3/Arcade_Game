@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Footprints, Hand, Maximize2, Shield, Swords, Tv, Zap } from 'lucide-react'
+import { FastForward, Footprints, Hand, Maximize2, Shield, Swords, Tv, Zap } from 'lucide-react'
 import { STRIKE_COLORS, type StrikeId } from '../../game/config'
 import { CHARACTERS } from '../../game/characters'
 import { send } from '../../net/bus'
@@ -243,6 +243,17 @@ export function MobileController({ player }: { player: PadPlayer }) {
           <div className={styles.waitSub}>
             Entrée des boxeurs sur le ring. Vous êtes <b>{CHARACTERS[me.char].name}</b>, la manette s’active au gong.
           </div>
+          {player.host && (
+            <button
+              className={styles.skipBtn}
+              onClick={() => {
+                vibrate(15)
+                send({ t: 'skip', p: player.slot })
+              }}
+            >
+              <FastForward size={22} /> Passer
+            </button>
+          )}
         </div>
       )}
 
