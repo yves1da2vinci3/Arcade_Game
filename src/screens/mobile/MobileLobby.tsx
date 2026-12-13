@@ -1,10 +1,74 @@
-import { Bot, Check, Crown, Minus, Pencil, Play, Plus } from 'lucide-react'
+import { Bot, Brain, Check, Crown, Minus, Pencil, Play, Plus, Swords } from 'lucide-react'
 import { BOT_LEVELS, MAX_PLAYERS, type BotLevel } from '../../game/config'
+import { GAMES, gameOf } from '../../game/games'
+import { THEMES } from '../../game/quiz/catalog'
+import { QUIZ_COUNTS, QUIZ_DURATIONS, type QuizSettings } from '../../game/quiz/types'
 import { send, type RoomView } from '../../net/bus'
 import { vibrate, type PadPlayer } from './useController'
 import styles from './Pad.module.css'
 
 const LEVELS = Object.keys(BOT_LEVELS) as BotLevel[]
+
+/** Hôte : choix du jeu, puis réglages du quiz (thème, nombre de questions, durée, spéciales). */
+function GamePicker({ view }: { view: RoomView }) {
+  const quiz = view.quiz
+  const set = (s: Partial<QuizSettings>) => {
+    vibrate(10)
+    send({ t: 'quiz:settings', s })
+  }
+  return (
+    <>
+      <div className={styles.gamePick}>
+        {GAMES.map((g) => {
+          const Icon = g.id === 'quiz' ? Brain : Swords
+          return (
+            <button
+              key={g.id}
+              type="button"
+              className={view.mode === g.id ? styles.gameOn : undefined}
+              style={{ ['--a' as string]: g.accent }}
+              onClick={() => {
+                vibrate(12)
+                send({ t: 'mode', mode: g.id })
+              }}
+            >
+              <Icon size={20} /> {g.name}
+            </button>
+          )
+        })}
+      </div>
+      {view.mode === 'quiz' && (
+        <>
+          <div className={styles.themes}>
+            {THEMES.map((t) => (
+              <button key={t.id} type="button" className={quiz.theme === t.id ? styles.themeOn : undefined} style={{ backgroundImage: `url(${t.src})` }} onClick={() => set({ theme: t.id })}>
+                <span>{t.name}</span>
+              </button>
+            ))}
+          </div>
+          <div className={styles.levels}>
+            {QUIZ_COUNTS.map((n) => (
+              <button key={n} type="button" className={quiz.count === n ? styles.levelOn : undefined} onClick={() => set({ count: n })}>
+                {n} questions
+              </button>
+            ))}
+          </div>
+          <div className={styles.levels}>
+            {QUIZ_DURATIONS.map((n) => (
+              <button key={n} type="button" className={quiz.duration === n ? styles.levelOn : undefined} onClick={() => set({ duration: n })}>
+                {n} s
+              </button>
+            ))}
+          </div>
+          <label className={styles.toggle}>
+            <input type="checkbox" checked={quiz.specials} onChange={(e) => set({ specials: e.target.checked })} />
+            <span>Question spéciale (double points ou vol)</span>
+          </label>
+        </>
+      )}
+    </>
+  )
+}
 
 /** Salon sur le téléphone : Prêt ; pour l'hôte, les bots et le bouton Lancer. */
 export function MobileLobby({ view, player, onEdit }: { view: RoomView; player: PadPlayer; onEdit: () => void }) {
@@ -13,7 +77,7 @@ export function MobileLobby({ view, player, onEdit }: { view: RoomView; player: 
   const ready = players.filter((s) => s.ready && s.connected).length
   const maxBots = MAX_PLAYERS - players.length
   const bots = Math.min(view.bots.count, maxBots)
-  const canLaunch = ready >= 1 && ready + bots >= 2
+  const canLaunch = ready >= 1 && ready + bots >= (view.mode === 'quiz' ? 1 : 2)
   const host = players.find((s) => s.host)
 
   const setBots = (count: number, level = view.bots.level) => {
@@ -70,6 +134,7 @@ export function MobileLobby({ view, player, onEdit }: { view: RoomView; player: 
 
             {me.host ? (
               <div className={styles.hostBox}>
+                <GamePicker view={view} />
                 <div className={styles.botRow}>
                   <Bot size={20} />
                   <span>Bots</span>
@@ -107,7 +172,7 @@ export function MobileLobby({ view, player, onEdit }: { view: RoomView; player: 
               </div>
             ) : (
               <p className={styles.note}>
-                <Crown size={14} /> {host ? `${host.name} lance la partie.` : 'En attente de l’hôte.'} Regardez la TV !
+                <Crown size={14} /> {gameOf(view.mode).name} · {host ? `${host.name} lance la partie.` : 'En attente de l’hôte.'} Regardez la TV !
               </p>
             )}
           </div>

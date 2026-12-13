@@ -23,10 +23,10 @@ export function Hub() {
     <div className={styles.root}>
       <header>
         <div className={styles.kicker}>Arcade Party</div>
-        <h1>Boxe Royale</h1>
+        <h1>Boxe Royale · Quiz Éclair</h1>
         <p>
-          Le PC branché à la TV est la console, les téléphones sont les manettes. Tout le monde sur le même Wi-Fi, rien à installer. De 1 à 6 joueurs :
-          l’hôte peut ajouter des bots pour jouer seul ou compléter le ring.
+          Le PC branché à la TV est la console, les téléphones sont les manettes. Au salon, l’hôte choisit le jeu : Boxe Royale ou Quiz Éclair. Tout le monde sur le même Wi-Fi, rien à installer. De 1 à 6 joueurs :
+          l’hôte peut ajouter des bots pour jouer seul ou compléter la partie.
         </p>
       </header>
       <div className={styles.grid}>

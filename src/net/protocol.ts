@@ -6,9 +6,13 @@ import type { BonusType, BotLevel } from '../game/config'
 import type { ActionId } from '../game/kits'
 import type { FighterState, Phase } from '../game/sim'
 import type { CharacterId } from '../game/characters'
+import type { AvatarId, QuizAvatarPick, QuizResult, QuizSettings, QuizStateMsg } from '../game/quiz/types'
+
+/** Jeu choisi par l'hôte au salon. */
+export type GameMode = 'boxe' | 'quiz'
 
 /** Étape de la soirée : la console et chaque manette affichent l'écran de leur rôle pour cette étape. */
-export type Stage = 'salon' | 'choix' | 'tutoriel' | 'combat' | 'podium'
+export type Stage = 'salon' | 'choix' | 'tutoriel' | 'combat' | 'quiz' | 'podium'
 
 export type ForcedState = 'normal' | 'stun' | 'danger' | 'ko'
 
@@ -53,6 +57,9 @@ export interface RoomView {
   /** Adresse à ouvrir sur le téléphone (IP du PC sur le Wi-Fi). */
   joinUrl: string
   stage: Stage
+  /** Jeu de la soirée (Boxe Royale ou Quiz Éclair). */
+  mode: GameMode
+  quiz: QuizSettings
   slots: (SlotInfo | null)[]
   bots: { count: number; level: BotLevel }
   /** Combattants de la partie en cours (vide au salon). */
@@ -63,6 +70,7 @@ export interface RoomView {
   game: number
   consoleOnline: boolean
   result: MatchResult | null
+  quizResult: QuizResult | null
 }
 
 export interface PlayerSnapshot {
@@ -107,6 +115,9 @@ export type BusMsg =
   | { t: 'ready'; ready: boolean }
   | { t: 'bots'; count: number; level: BotLevel }
   | { t: 'host'; cmd: HostCmd }
+  /** Hôte, au salon : choix du jeu et réglages du quiz. */
+  | { t: 'mode'; mode: GameMode }
+  | { t: 'quiz:settings'; s: Partial<QuizSettings> }
   // Manette → console (le serveur remplace `p` par la place réelle du téléphone)
   | { t: 'input'; p: number; jx: number; jy: number; guard: boolean }
   /** Bouton d'attaque : coup de base gauche / droit, technique 1 / 2, spéciale. */
@@ -117,14 +128,20 @@ export type BusMsg =
   | { t: 'pick'; p: number; char: CharacterId; locked: boolean }
   /** Hôte seulement : passer les cinématiques d'entrée (relayé par le serveur pendant le combat). */
   | { t: 'skip'; p: number }
+  | { t: 'quiz:pick'; p: number; avatar: AvatarId; locked: boolean }
+  /** `q` : index de la question visée (une réponse en retard sur la question suivante est ignorée). */
+  | { t: 'quiz:answer'; p: number; q: number; choice: number }
   // Console → serveur
   /** `resume` : même page, reconnectée après une coupure réseau (la partie en cours continue). */
   | { t: 'hello-console'; token?: string; resume?: boolean }
   | { t: 'advance'; from: Stage }
   | { t: 'result'; r: MatchResult }
+  | { t: 'quiz:result'; r: QuizResult }
   // Console → manettes
   | { t: 'state'; s: StateSnapshot }
   | { t: 'select'; picks: SelectPick[]; timeLeft: number; done: boolean }
+  | { t: 'quiz:avatars'; picks: QuizAvatarPick[]; timeLeft: number; done: boolean }
+  | { t: 'quiz:state'; s: QuizStateMsg }
   | { t: 'event'; p: number; kind: 'hit-dealt' | 'hit-taken' | 'hit-strong' | 'ko' | 'bonus'; bonus?: BonusType }
   // Serveur → clients
   | { t: 'welcome'; token: string; code: string; slot: number | null }
@@ -133,6 +150,6 @@ export type BusMsg =
   | { t: 'error'; code: 'no-room' | 'slot-taken' | 'bad-name'; msg: string }
 
 /** Ordres d'une manette relayés vers la console. */
-export const PAD_TO_CONSOLE = new Set<BusMsg['t']>(['input', 'action', 'dash', 'emote', 'force', 'pick'])
+export const PAD_TO_CONSOLE = new Set<BusMsg['t']>(['input', 'action', 'dash', 'emote', 'force', 'pick', 'quiz:pick', 'quiz:answer'])
 /** Diffusions de la console vers toutes les manettes de la salle. */
-export const CONSOLE_BROADCAST = new Set<BusMsg['t']>(['state', 'select'])
+export const CONSOLE_BROADCAST = new Set<BusMsg['t']>(['state', 'select', 'quiz:avatars', 'quiz:state'])

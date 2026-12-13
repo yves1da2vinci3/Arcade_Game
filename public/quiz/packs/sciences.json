@@ -1,0 +1,367 @@
+{
+  "id": "sciences-fr-1",
+  "theme": "sciences",
+  "locale": "fr",
+  "questions": [
+    {
+      "id": "sciences-001",
+      "prompt": "Quelle est la formule chimique de l'eau ?",
+      "choices": [
+        "CO₂",
+        "H₂O",
+        "O₂",
+        "H₂O₂"
+      ],
+      "correct": 1,
+      "difficulty": "easy"
+    },
+    {
+      "id": "sciences-002",
+      "prompt": "Quelle planète est la plus proche du Soleil ?",
+      "choices": [
+        "Mercure",
+        "Vénus",
+        "Mars",
+        "Terre"
+      ],
+      "correct": 0,
+      "difficulty": "easy"
+    },
+    {
+      "id": "sciences-003",
+      "prompt": "Quel gaz les plantes absorbent-elles pour la photosynthèse ?",
+      "choices": [
+        "Oxygène",
+        "Azote",
+        "Hélium",
+        "Dioxyde de carbone"
+      ],
+      "correct": 3,
+      "difficulty": "easy"
+    },
+    {
+      "id": "sciences-004",
+      "prompt": "Combien de pattes possède une araignée ?",
+      "choices": [
+        "6",
+        "10",
+        "8",
+        "12"
+      ],
+      "correct": 2,
+      "difficulty": "easy"
+    },
+    {
+      "id": "sciences-005",
+      "prompt": "À quelle température l'eau bout-elle au niveau de la mer ?",
+      "choices": [
+        "90 °C",
+        "100 °C",
+        "120 °C",
+        "80 °C"
+      ],
+      "correct": 1,
+      "difficulty": "easy"
+    },
+    {
+      "id": "sciences-006",
+      "prompt": "Quelle est la plus grande planète du système solaire ?",
+      "choices": [
+        "Saturne",
+        "Neptune",
+        "Uranus",
+        "Jupiter"
+      ],
+      "correct": 3,
+      "difficulty": "easy"
+    },
+    {
+      "id": "sciences-007",
+      "prompt": "Quel organe pompe le sang dans tout le corps ?",
+      "choices": [
+        "Le cœur",
+        "Le foie",
+        "Les poumons",
+        "Les reins"
+      ],
+      "correct": 0,
+      "difficulty": "easy"
+    },
+    {
+      "id": "sciences-008",
+      "prompt": "Quel savant a formulé la théorie de la relativité ?",
+      "choices": [
+        "Isaac Newton",
+        "Albert Einstein",
+        "Niels Bohr",
+        "Stephen Hawking"
+      ],
+      "correct": 1,
+      "difficulty": "easy"
+    },
+    {
+      "id": "sciences-009",
+      "prompt": "Quel est le symbole chimique de l'or ?",
+      "choices": [
+        "Or",
+        "Ag",
+        "Au",
+        "Go"
+      ],
+      "correct": 2,
+      "difficulty": "easy"
+    },
+    {
+      "id": "sciences-010",
+      "prompt": "Combien de planètes compte le système solaire ?",
+      "choices": [
+        "8",
+        "9",
+        "7",
+        "10"
+      ],
+      "correct": 0,
+      "difficulty": "easy"
+    },
+    {
+      "id": "sciences-011",
+      "prompt": "Lequel de ces animaux marins est un mammifère ?",
+      "choices": [
+        "Le requin",
+        "Le thon",
+        "Le dauphin",
+        "L'espadon"
+      ],
+      "correct": 2,
+      "difficulty": "easy"
+    },
+    {
+      "id": "sciences-012",
+      "prompt": "Quelle particule porte une charge électrique négative ?",
+      "choices": [
+        "Le proton",
+        "Le neutron",
+        "Le photon",
+        "L'électron"
+      ],
+      "correct": 3,
+      "difficulty": "easy"
+    },
+    {
+      "id": "sciences-013",
+      "prompt": "Combien d'os compte le squelette d'un adulte ?",
+      "choices": [
+        "186",
+        "206",
+        "226",
+        "256"
+      ],
+      "correct": 1,
+      "difficulty": "normal"
+    },
+    {
+      "id": "sciences-014",
+      "prompt": "Quelle est la vitesse approximative de la lumière dans le vide ?",
+      "choices": [
+        "300 000 km/s",
+        "30 000 km/s",
+        "3 000 km/s",
+        "3 000 000 km/s"
+      ],
+      "correct": 0,
+      "difficulty": "normal"
+    },
+    {
+      "id": "sciences-015",
+      "prompt": "Quel scientifique a découvert la pénicilline en 1928 ?",
+      "choices": [
+        "Louis Pasteur",
+        "Alexander Fleming",
+        "Marie Curie",
+        "Robert Koch"
+      ],
+      "correct": 1,
+      "difficulty": "normal"
+    },
+    {
+      "id": "sciences-016",
+      "prompt": "Quel gaz est le plus abondant dans l'air que l'on respire ?",
+      "choices": [
+        "Oxygène",
+        "Argon",
+        "Dioxyde de carbone",
+        "Azote"
+      ],
+      "correct": 3,
+      "difficulty": "normal"
+    },
+    {
+      "id": "sciences-017",
+      "prompt": "Combien de chromosomes possède une cellule humaine normale ?",
+      "choices": [
+        "23",
+        "48",
+        "46",
+        "44"
+      ],
+      "correct": 2,
+      "difficulty": "normal"
+    },
+    {
+      "id": "sciences-018",
+      "prompt": "Quel est le plus grand organe du corps humain ?",
+      "choices": [
+        "La peau",
+        "Le foie",
+        "Les intestins",
+        "Le cerveau"
+      ],
+      "correct": 0,
+      "difficulty": "normal"
+    },
+    {
+      "id": "sciences-019",
+      "prompt": "Quelle est la planète la plus chaude du système solaire ?",
+      "choices": [
+        "Mercure",
+        "Vénus",
+        "Mars",
+        "Jupiter"
+      ],
+      "correct": 1,
+      "difficulty": "normal"
+    },
+    {
+      "id": "sciences-020",
+      "prompt": "Quel est le pH de l'eau pure à 25 °C ?",
+      "choices": [
+        "0",
+        "14",
+        "7",
+        "5"
+      ],
+      "correct": 2,
+      "difficulty": "normal"
+    },
+    {
+      "id": "sciences-021",
+      "prompt": "Quelle unité mesure la résistance électrique ?",
+      "choices": [
+        "L'ohm",
+        "Le volt",
+        "L'ampère",
+        "Le watt"
+      ],
+      "correct": 0,
+      "difficulty": "normal"
+    },
+    {
+      "id": "sciences-022",
+      "prompt": "Quelle scientifique a reçu deux prix Nobel dans deux sciences différentes ?",
+      "choices": [
+        "Rosalind Franklin",
+        "Ada Lovelace",
+        "Irène Joliot-Curie",
+        "Marie Curie"
+      ],
+      "correct": 3,
+      "difficulty": "normal"
+    },
+    {
+      "id": "sciences-023",
+      "prompt": "En quelle année l'homme a-t-il marché sur la Lune pour la première fois ?",
+      "choices": [
+        "1965",
+        "1969",
+        "1972",
+        "1961"
+      ],
+      "correct": 1,
+      "difficulty": "normal"
+    },
+    {
+      "id": "sciences-024",
+      "prompt": "Quel est l'os le plus long du corps humain ?",
+      "choices": [
+        "Le tibia",
+        "Le fémur",
+        "L'humérus",
+        "Le péroné"
+      ],
+      "correct": 1,
+      "difficulty": "normal"
+    },
+    {
+      "id": "sciences-025",
+      "prompt": "Quel est le symbole chimique du potassium ?",
+      "choices": [
+        "P",
+        "Po",
+        "Pt",
+        "K"
+      ],
+      "correct": 3,
+      "difficulty": "hard"
+    },
+    {
+      "id": "sciences-026",
+      "prompt": "Quel est le numéro atomique du carbone ?",
+      "choices": [
+        "6",
+        "12",
+        "8",
+        "14"
+      ],
+      "correct": 0,
+      "difficulty": "hard"
+    },
+    {
+      "id": "sciences-027",
+      "prompt": "Combien de temps met la lumière du Soleil pour atteindre la Terre ?",
+      "choices": [
+        "Environ 8 secondes",
+        "Environ 1 heure",
+        "Environ 8 minutes",
+        "Environ 3 jours"
+      ],
+      "correct": 2,
+      "difficulty": "hard"
+    },
+    {
+      "id": "sciences-028",
+      "prompt": "Quel métal est liquide à température ambiante ?",
+      "choices": [
+        "Le plomb",
+        "L'étain",
+        "L'aluminium",
+        "Le mercure"
+      ],
+      "correct": 3,
+      "difficulty": "hard"
+    },
+    {
+      "id": "sciences-029",
+      "prompt": "Quel physicien a donné son nom à l'unité de fréquence ?",
+      "choices": [
+        "Heinrich Hertz",
+        "James Watt",
+        "Alessandro Volta",
+        "André-Marie Ampère"
+      ],
+      "correct": 0,
+      "difficulty": "hard"
+    },
+    {
+      "id": "sciences-030",
+      "prompt": "Combien de cœurs possède une pieuvre ?",
+      "choices": [
+        "1",
+        "2",
+        "3",
+        "8"
+      ],
+      "correct": 2,
+      "difficulty": "hard"
+    }
+  ]
+}

@@ -1,0 +1,367 @@
+{
+  "id": "geo-fr-1",
+  "theme": "geo",
+  "locale": "fr",
+  "questions": [
+    {
+      "id": "geo-001",
+      "prompt": "Quel est le plus long fleuve de France ?",
+      "choices": [
+        "La Seine",
+        "La Loire",
+        "Le Rhône",
+        "La Garonne"
+      ],
+      "correct": 1,
+      "difficulty": "easy"
+    },
+    {
+      "id": "geo-002",
+      "prompt": "Quelle est la capitale du Canada ?",
+      "choices": [
+        "Ottawa",
+        "Toronto",
+        "Montréal",
+        "Vancouver"
+      ],
+      "correct": 0,
+      "difficulty": "easy"
+    },
+    {
+      "id": "geo-003",
+      "prompt": "Sur quel continent se trouve l'Égypte ?",
+      "choices": [
+        "Asie",
+        "Afrique",
+        "Europe",
+        "Océanie"
+      ],
+      "correct": 1,
+      "difficulty": "easy"
+    },
+    {
+      "id": "geo-004",
+      "prompt": "Quel est le plus grand océan du monde ?",
+      "choices": [
+        "Océan Atlantique",
+        "Océan Indien",
+        "Océan Arctique",
+        "Océan Pacifique"
+      ],
+      "correct": 3,
+      "difficulty": "easy"
+    },
+    {
+      "id": "geo-005",
+      "prompt": "Quel est le plus haut sommet du monde ?",
+      "choices": [
+        "Le K2",
+        "Le mont Blanc",
+        "L'Everest",
+        "L'Aconcagua"
+      ],
+      "correct": 2,
+      "difficulty": "easy"
+    },
+    {
+      "id": "geo-006",
+      "prompt": "Dans quel pays se trouve la ville de Marrakech ?",
+      "choices": [
+        "Maroc",
+        "Algérie",
+        "Tunisie",
+        "Égypte"
+      ],
+      "correct": 0,
+      "difficulty": "easy"
+    },
+    {
+      "id": "geo-007",
+      "prompt": "Quelle est la capitale de l'Espagne ?",
+      "choices": [
+        "Barcelone",
+        "Madrid",
+        "Séville",
+        "Valence"
+      ],
+      "correct": 1,
+      "difficulty": "easy"
+    },
+    {
+      "id": "geo-008",
+      "prompt": "Quel pays européen a la forme d'une botte ?",
+      "choices": [
+        "Grèce",
+        "Portugal",
+        "Italie",
+        "Croatie"
+      ],
+      "correct": 2,
+      "difficulty": "easy"
+    },
+    {
+      "id": "geo-009",
+      "prompt": "Quel est le plus grand désert chaud du monde ?",
+      "choices": [
+        "Sahara",
+        "Gobi",
+        "Kalahari",
+        "Atacama"
+      ],
+      "correct": 0,
+      "difficulty": "easy"
+    },
+    {
+      "id": "geo-010",
+      "prompt": "Quelle ville est surnommée « la Grosse Pomme » ?",
+      "choices": [
+        "Los Angeles",
+        "Chicago",
+        "San Francisco",
+        "New York"
+      ],
+      "correct": 3,
+      "difficulty": "easy"
+    },
+    {
+      "id": "geo-011",
+      "prompt": "Dans quel pays se trouve le Machu Picchu ?",
+      "choices": [
+        "Mexique",
+        "Pérou",
+        "Bolivie",
+        "Chili"
+      ],
+      "correct": 1,
+      "difficulty": "easy"
+    },
+    {
+      "id": "geo-012",
+      "prompt": "Quelle mer baigne la ville de Marseille ?",
+      "choices": [
+        "La mer du Nord",
+        "La Méditerranée",
+        "La Manche",
+        "La mer Noire"
+      ],
+      "correct": 1,
+      "difficulty": "easy"
+    },
+    {
+      "id": "geo-013",
+      "prompt": "Quelle est la capitale de l'Australie ?",
+      "choices": [
+        "Sydney",
+        "Melbourne",
+        "Perth",
+        "Canberra"
+      ],
+      "correct": 3,
+      "difficulty": "normal"
+    },
+    {
+      "id": "geo-014",
+      "prompt": "Quel est le plus petit pays du monde ?",
+      "choices": [
+        "Le Vatican",
+        "Monaco",
+        "Saint-Marin",
+        "Le Liechtenstein"
+      ],
+      "correct": 0,
+      "difficulty": "normal"
+    },
+    {
+      "id": "geo-015",
+      "prompt": "Quel est le plus long fleuve d'Europe ?",
+      "choices": [
+        "Le Danube",
+        "Le Rhin",
+        "La Volga",
+        "Le Dniepr"
+      ],
+      "correct": 2,
+      "difficulty": "normal"
+    },
+    {
+      "id": "geo-016",
+      "prompt": "Quelle est la capitale du Brésil ?",
+      "choices": [
+        "Rio de Janeiro",
+        "São Paulo",
+        "Salvador",
+        "Brasília"
+      ],
+      "correct": 3,
+      "difficulty": "normal"
+    },
+    {
+      "id": "geo-017",
+      "prompt": "Quel détroit sépare l'Europe de l'Afrique ?",
+      "choices": [
+        "Détroit de Gibraltar",
+        "Bosphore",
+        "Détroit de Béring",
+        "Pas de Calais"
+      ],
+      "correct": 0,
+      "difficulty": "normal"
+    },
+    {
+      "id": "geo-018",
+      "prompt": "Quel est le pays le plus peuplé d'Afrique ?",
+      "choices": [
+        "Égypte",
+        "Éthiopie",
+        "Nigeria",
+        "Afrique du Sud"
+      ],
+      "correct": 2,
+      "difficulty": "normal"
+    },
+    {
+      "id": "geo-019",
+      "prompt": "Quelle est la capitale de la Turquie ?",
+      "choices": [
+        "Istanbul",
+        "Ankara",
+        "Izmir",
+        "Antalya"
+      ],
+      "correct": 1,
+      "difficulty": "normal"
+    },
+    {
+      "id": "geo-020",
+      "prompt": "Combien de pays ont une frontière terrestre avec la France métropolitaine ?",
+      "choices": [
+        "8",
+        "6",
+        "7",
+        "9"
+      ],
+      "correct": 0,
+      "difficulty": "normal"
+    },
+    {
+      "id": "geo-021",
+      "prompt": "Dans quel pays se trouve la ville de Tombouctou ?",
+      "choices": [
+        "Niger",
+        "Sénégal",
+        "Mauritanie",
+        "Mali"
+      ],
+      "correct": 3,
+      "difficulty": "normal"
+    },
+    {
+      "id": "geo-022",
+      "prompt": "Quel fleuve traverse la ville du Caire ?",
+      "choices": [
+        "Le Congo",
+        "Le Niger",
+        "Le Nil",
+        "L'Euphrate"
+      ],
+      "correct": 2,
+      "difficulty": "normal"
+    },
+    {
+      "id": "geo-023",
+      "prompt": "Quel est le plus grand pays du monde par sa superficie ?",
+      "choices": [
+        "Canada",
+        "Russie",
+        "Chine",
+        "États-Unis"
+      ],
+      "correct": 1,
+      "difficulty": "normal"
+    },
+    {
+      "id": "geo-024",
+      "prompt": "Quelle chaîne de montagnes sépare la France de l'Espagne ?",
+      "choices": [
+        "Les Alpes",
+        "Le Jura",
+        "Les Vosges",
+        "Les Pyrénées"
+      ],
+      "correct": 3,
+      "difficulty": "normal"
+    },
+    {
+      "id": "geo-025",
+      "prompt": "Quelle est la capitale de la Nouvelle-Zélande ?",
+      "choices": [
+        "Wellington",
+        "Auckland",
+        "Christchurch",
+        "Queenstown"
+      ],
+      "correct": 0,
+      "difficulty": "hard"
+    },
+    {
+      "id": "geo-026",
+      "prompt": "Quel est le lac le plus profond du monde ?",
+      "choices": [
+        "Le lac Tanganyika",
+        "Le lac Baïkal",
+        "Le lac Supérieur",
+        "La mer Caspienne"
+      ],
+      "correct": 1,
+      "difficulty": "hard"
+    },
+    {
+      "id": "geo-027",
+      "prompt": "Quel pays est entièrement enclavé dans l'Afrique du Sud ?",
+      "choices": [
+        "Eswatini",
+        "Botswana",
+        "Lesotho",
+        "Namibie"
+      ],
+      "correct": 2,
+      "difficulty": "hard"
+    },
+    {
+      "id": "geo-028",
+      "prompt": "Quel est le point culminant de l'Afrique ?",
+      "choices": [
+        "Le Kilimandjaro",
+        "Le mont Kenya",
+        "Le mont Stanley",
+        "Le mont Cameroun"
+      ],
+      "correct": 0,
+      "difficulty": "hard"
+    },
+    {
+      "id": "geo-029",
+      "prompt": "Quelle est la capitale du Maroc ?",
+      "choices": [
+        "Casablanca",
+        "Marrakech",
+        "Rabat",
+        "Fès"
+      ],
+      "correct": 2,
+      "difficulty": "hard"
+    },
+    {
+      "id": "geo-030",
+      "prompt": "Dans quelle ville siègent le gouvernement et le Parlement suisses ?",
+      "choices": [
+        "Zurich",
+        "Genève",
+        "Lausanne",
+        "Berne"
+      ],
+      "correct": 3,
+      "difficulty": "hard"
+    }
+  ]
+}

@@ -14,6 +14,10 @@ import styles from './Pad.module.css'
 
 // Le choix du boxeur affiche des portraits 3D : Three.js chargé à la demande
 const MobileSelect = lazy(() => import('./MobileSelect').then((m) => ({ default: m.MobileSelect })))
+// Quiz Éclair
+const MobileQuizAvatar = lazy(() => import('./quiz/MobileQuizAvatar').then((m) => ({ default: m.MobileQuizAvatar })))
+const MobileQuizPad = lazy(() => import('./quiz/MobileQuizPad').then((m) => ({ default: m.MobileQuizPad })))
+const MobileQuizPodium = lazy(() => import('./quiz/MobileQuizPodium').then((m) => ({ default: m.MobileQuizPodium })))
 
 /** Garde l'écran allumé pendant la soirée : la veille est la première cause de déconnexion. */
 function useWakeLock(on: boolean) {
@@ -83,7 +87,11 @@ export function PadApp() {
   if (view.stage === 'salon') screen = <MobileLobby view={view} player={player} onEdit={() => setEditing(true)} />
   else if (!inMatch)
     screen = <PadMessage title="Partie en cours" text="Vous jouerez la prochaine ! Restez sur cette page." icon={<Tv size={40} />} color={player.color} />
-  else if (view.stage === 'choix') screen = <MobileSelect key={view.game} player={player} />
+  else if (view.mode === 'quiz') {
+    if (view.stage === 'choix') screen = <MobileQuizAvatar key={view.game} player={player} />
+    else if (view.stage === 'podium') screen = <MobileQuizPodium view={view} player={player} />
+    else screen = <MobileQuizPad key={view.game} player={player} />
+  } else if (view.stage === 'choix') screen = <MobileSelect key={view.game} player={player} />
   else if (view.stage === 'tutoriel') screen = <MobileTutorial player={player} />
   else if (view.stage === 'combat') screen = <MobileController key={view.game} player={player} />
   else screen = <MobilePodium view={view} player={player} />

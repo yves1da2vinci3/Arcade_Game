@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
-import { Bot, Check, Crown, Gamepad2, Smartphone, Users, WifiOff } from 'lucide-react'
+import { Bot, Brain, Check, Crown, Gamepad2, Smartphone, Sparkles, Swords, Timer, Users, WifiOff } from 'lucide-react'
 import { BOT_LEVELS, MAX_PLAYERS, PLAYER_PRESETS } from '../../game/config'
 import type { NetStatus, RoomView } from '../../net/bus'
+import { GAMES, gameOf } from '../../game/games'
+import { themeOf } from '../../game/quiz/catalog'
 import { ScaledStage } from '../../components/ScaledStage'
 import { SoundToggle } from '../../components/SoundToggle'
 import { music } from '../../audio/music'
@@ -36,7 +38,10 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
   const ready = players.filter((s) => s.ready && s.connected)
   const host = players.find((s) => s.host)
   const fighters = ready.length + bots.length
-  const canLaunch = ready.length >= 1 && fighters >= 2
+  const quiz = view.mode === 'quiz'
+  const canLaunch = ready.length >= 1 && fighters >= (quiz ? 1 : 2)
+  const game = gameOf(view.mode)
+  const theme = themeOf(view.quiz.theme)
 
   useEffect(() => {
     music.play('select')
@@ -67,7 +72,7 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
             </div>
             <div>
               <div className={styles.kicker}>Arcade Party • Salon</div>
-              <h1 className={styles.title}>Boxe Royale</h1>
+              <h1 className={styles.title}>{game.name}</h1>
             </div>
           </div>
           <div className={styles.headerRight}>
@@ -103,6 +108,46 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
             </ol>
           </section>
 
+          <div className={styles.side}>
+          <section className={styles.games}>
+            {GAMES.map((g) => {
+              const on = g.id === view.mode
+              const Icon = g.id === 'quiz' ? Brain : Swords
+              return (
+                <article
+                  key={g.id}
+                  className={`${styles.game} ${on ? styles.gameOn : ''}`}
+                  style={{ ['--a' as string]: g.accent, ...(g.id === 'quiz' && on ? { ['--bg' as string]: `url(${theme.src})` } : {}) }}
+                >
+                  <div className={styles.gameIcon}>
+                    <Icon size={40} />
+                  </div>
+                  <div className={styles.gameBody}>
+                    <div className={styles.gameName}>
+                      {g.name}
+                      {on && <span className={styles.gameChip}>Sélectionné</span>}
+                    </div>
+                    {g.id === 'quiz' && on ? (
+                      <div className={styles.gameSettings}>
+                        <span>
+                          <Sparkles size={18} /> {theme.name}
+                        </span>
+                        <span>{view.quiz.count} questions</span>
+                        <span>
+                          <Timer size={18} /> {view.quiz.duration} s
+                        </span>
+                        {view.quiz.specials && <span>Spéciales</span>}
+                      </div>
+                    ) : (
+                      <div className={styles.gameTag}>
+                        {g.tagline} · {g.players}
+                      </div>
+                    )}
+                  </div>
+                </article>
+              )
+            })}
+          </section>
           <section className={styles.slots}>
             {Array.from({ length: MAX_PLAYERS }, (_, i) => {
               const s = view.slots[i]
@@ -141,11 +186,12 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
               )
             })}
           </section>
+          </div>
         </main>
 
         <footer className={`${styles.footer} ${canLaunch ? styles.footerGo : ''}`}>
           <span className={styles.count}>
-            <b>{fighters}</b> combattant{fighters > 1 ? 's' : ''} prêt{fighters > 1 ? 's' : ''}
+            <b>{fighters}</b> {quiz ? 'joueur' : 'combattant'}{fighters > 1 ? 's' : ''} prêt{fighters > 1 ? 's' : ''}
             {bots.length > 0 && (
               <em>
                 {' '}

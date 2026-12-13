@@ -1,0 +1,367 @@
+{
+  "id": "histoire-fr-1",
+  "theme": "histoire",
+  "locale": "fr",
+  "questions": [
+    {
+      "id": "histoire-001",
+      "prompt": "En quelle année a eu lieu la prise de la Bastille ?",
+      "choices": [
+        "1804",
+        "1792",
+        "1776",
+        "1789"
+      ],
+      "correct": 3,
+      "difficulty": "easy"
+    },
+    {
+      "id": "histoire-002",
+      "prompt": "Qui a été le premier homme à marcher sur la Lune ?",
+      "choices": [
+        "Neil Armstrong",
+        "Buzz Aldrin",
+        "Youri Gagarine",
+        "Michael Collins"
+      ],
+      "correct": 0,
+      "difficulty": "easy"
+    },
+    {
+      "id": "histoire-003",
+      "prompt": "Quel empereur français a été exilé sur l'île de Sainte-Hélène ?",
+      "choices": [
+        "Louis XVIII",
+        "Napoléon III",
+        "Napoléon Ier",
+        "Charles X"
+      ],
+      "correct": 2,
+      "difficulty": "easy"
+    },
+    {
+      "id": "histoire-004",
+      "prompt": "En quelle année le mur de Berlin est-il tombé ?",
+      "choices": [
+        "1991",
+        "1985",
+        "1989",
+        "1961"
+      ],
+      "correct": 2,
+      "difficulty": "easy"
+    },
+    {
+      "id": "histoire-005",
+      "prompt": "Quelle reine d'Égypte a séduit Jules César puis Marc Antoine ?",
+      "choices": [
+        "Cléopâtre",
+        "Néfertiti",
+        "Hatchepsout",
+        "Néfertari"
+      ],
+      "correct": 0,
+      "difficulty": "easy"
+    },
+    {
+      "id": "histoire-006",
+      "prompt": "Quel paquebot a coulé en 1912 après avoir heurté un iceberg ?",
+      "choices": [
+        "Le Lusitania",
+        "Le Titanic",
+        "Le Britannic",
+        "Le Queen Mary"
+      ],
+      "correct": 1,
+      "difficulty": "easy"
+    },
+    {
+      "id": "histoire-007",
+      "prompt": "Quelle héroïne française est surnommée « la Pucelle d'Orléans » ?",
+      "choices": [
+        "Marie-Antoinette",
+        "Jeanne d'Arc",
+        "Catherine de Médicis",
+        "Aliénor d'Aquitaine"
+      ],
+      "correct": 1,
+      "difficulty": "easy"
+    },
+    {
+      "id": "histoire-008",
+      "prompt": "Quelle civilisation a bâti la cité de Machu Picchu ?",
+      "choices": [
+        "Les Incas",
+        "Les Aztèques",
+        "Les Mayas",
+        "Les Olmèques"
+      ],
+      "correct": 0,
+      "difficulty": "easy"
+    },
+    {
+      "id": "histoire-009",
+      "prompt": "En quelle année a pris fin la Seconde Guerre mondiale ?",
+      "choices": [
+        "1918",
+        "1944",
+        "1946",
+        "1945"
+      ],
+      "correct": 3,
+      "difficulty": "easy"
+    },
+    {
+      "id": "histoire-010",
+      "prompt": "Quel roi de France était surnommé le Roi-Soleil ?",
+      "choices": [
+        "Louis XIV",
+        "Louis XIII",
+        "Louis XV",
+        "Henri IV"
+      ],
+      "correct": 0,
+      "difficulty": "easy"
+    },
+    {
+      "id": "histoire-011",
+      "prompt": "Quel président américain a été assassiné à Dallas en 1963 ?",
+      "choices": [
+        "Richard Nixon",
+        "Abraham Lincoln",
+        "John F. Kennedy",
+        "Franklin D. Roosevelt"
+      ],
+      "correct": 2,
+      "difficulty": "easy"
+    },
+    {
+      "id": "histoire-012",
+      "prompt": "En quelle année Christophe Colomb a-t-il atteint l'Amérique ?",
+      "choices": [
+        "1453",
+        "1492",
+        "1515",
+        "1498"
+      ],
+      "correct": 1,
+      "difficulty": "easy"
+    },
+    {
+      "id": "histoire-013",
+      "prompt": "Dans quelle ville Martin Luther King a-t-il été assassiné en 1968 ?",
+      "choices": [
+        "Atlanta",
+        "Memphis",
+        "Dallas",
+        "Chicago"
+      ],
+      "correct": 1,
+      "difficulty": "normal"
+    },
+    {
+      "id": "histoire-014",
+      "prompt": "Quelle bataille de 1815 a marqué la défaite finale de Napoléon ?",
+      "choices": [
+        "Waterloo",
+        "Austerlitz",
+        "Iéna",
+        "Leipzig"
+      ],
+      "correct": 0,
+      "difficulty": "normal"
+    },
+    {
+      "id": "histoire-015",
+      "prompt": "Quelle ville était la capitale de l'Empire byzantin ?",
+      "choices": [
+        "Alexandrie",
+        "Rome",
+        "Athènes",
+        "Constantinople"
+      ],
+      "correct": 3,
+      "difficulty": "normal"
+    },
+    {
+      "id": "histoire-016",
+      "prompt": "Quel pharaon a vu sa tombe découverte presque intacte en 1922 ?",
+      "choices": [
+        "Ramsès II",
+        "Toutânkhamon",
+        "Khéops",
+        "Akhenaton"
+      ],
+      "correct": 1,
+      "difficulty": "normal"
+    },
+    {
+      "id": "histoire-017",
+      "prompt": "Quel conflit a opposé la France et l'Angleterre de 1337 à 1453 ?",
+      "choices": [
+        "La guerre de Cent Ans",
+        "La guerre de Trente Ans",
+        "La guerre de Sept Ans",
+        "La guerre des Deux-Roses"
+      ],
+      "correct": 0,
+      "difficulty": "normal"
+    },
+    {
+      "id": "histoire-018",
+      "prompt": "Quel général carthaginois a traversé les Alpes avec des éléphants en 218 av. J.-C. ?",
+      "choices": [
+        "Jugurtha",
+        "Scipion",
+        "Hamilcar",
+        "Hannibal"
+      ],
+      "correct": 3,
+      "difficulty": "normal"
+    },
+    {
+      "id": "histoire-019",
+      "prompt": "Qui a été le premier président élu de la Ve République ?",
+      "choices": [
+        "Charles de Gaulle",
+        "Georges Pompidou",
+        "François Mitterrand",
+        "Valéry Giscard d'Estaing"
+      ],
+      "correct": 0,
+      "difficulty": "normal"
+    },
+    {
+      "id": "histoire-020",
+      "prompt": "Quel volcan a enseveli la ville de Pompéi en 79 apr. J.-C. ?",
+      "choices": [
+        "L'Etna",
+        "Le Vésuve",
+        "Le Stromboli",
+        "Le Pinatubo"
+      ],
+      "correct": 1,
+      "difficulty": "normal"
+    },
+    {
+      "id": "histoire-021",
+      "prompt": "Quelle scientifique a reçu deux prix Nobel dans deux sciences différentes ?",
+      "choices": [
+        "Lise Meitner",
+        "Irène Joliot-Curie",
+        "Rosalind Franklin",
+        "Marie Curie"
+      ],
+      "correct": 3,
+      "difficulty": "normal"
+    },
+    {
+      "id": "histoire-022",
+      "prompt": "Quel traité a mis fin à la Première Guerre mondiale avec l'Allemagne en 1919 ?",
+      "choices": [
+        "Traité de Rome",
+        "Traité de Versailles",
+        "Traité de Vienne",
+        "Traité de Westphalie"
+      ],
+      "correct": 1,
+      "difficulty": "normal"
+    },
+    {
+      "id": "histoire-023",
+      "prompt": "Avec qui Karl Marx a-t-il écrit le « Manifeste du Parti communiste » ?",
+      "choices": [
+        "Léon Trotski",
+        "Lénine",
+        "Friedrich Engels",
+        "Pierre-Joseph Proudhon"
+      ],
+      "correct": 2,
+      "difficulty": "normal"
+    },
+    {
+      "id": "histoire-024",
+      "prompt": "Quelle cité grecque était célèbre pour l'éducation militaire très stricte de ses citoyens ?",
+      "choices": [
+        "Sparte",
+        "Athènes",
+        "Corinthe",
+        "Thèbes"
+      ],
+      "correct": 0,
+      "difficulty": "normal"
+    },
+    {
+      "id": "histoire-025",
+      "prompt": "Quel chef viking a reçu la Normandie du roi Charles le Simple en 911 ?",
+      "choices": [
+        "Erik le Rouge",
+        "Ragnar Lodbrok",
+        "Rollon",
+        "Harald à la Dent bleue"
+      ],
+      "correct": 2,
+      "difficulty": "hard"
+    },
+    {
+      "id": "histoire-026",
+      "prompt": "Quel navigateur a ouvert la route maritime vers l'Inde en contournant l'Afrique ?",
+      "choices": [
+        "Amerigo Vespucci",
+        "Bartolomeu Dias",
+        "Fernand de Magellan",
+        "Vasco de Gama"
+      ],
+      "correct": 3,
+      "difficulty": "hard"
+    },
+    {
+      "id": "histoire-027",
+      "prompt": "En quelle année Henri IV a-t-il signé l'édit de Nantes ?",
+      "choices": [
+        "1610",
+        "1685",
+        "1572",
+        "1598"
+      ],
+      "correct": 3,
+      "difficulty": "hard"
+    },
+    {
+      "id": "histoire-028",
+      "prompt": "Sous quelle dynastie chinoise la Cité interdite de Pékin a-t-elle été construite ?",
+      "choices": [
+        "Tang",
+        "Qing",
+        "Ming",
+        "Han"
+      ],
+      "correct": 2,
+      "difficulty": "hard"
+    },
+    {
+      "id": "histoire-029",
+      "prompt": "Quel pays a été le premier à accorder le droit de vote aux femmes, en 1893 ?",
+      "choices": [
+        "Finlande",
+        "Nouvelle-Zélande",
+        "Norvège",
+        "Australie"
+      ],
+      "correct": 1,
+      "difficulty": "hard"
+    },
+    {
+      "id": "histoire-030",
+      "prompt": "Quel roi d'Angleterre a dû accepter la Magna Carta en 1215 ?",
+      "choices": [
+        "Henri II",
+        "Richard Cœur de Lion",
+        "Jean sans Terre",
+        "Édouard Ier"
+      ],
+      "correct": 2,
+      "difficulty": "hard"
+    }
+  ]
+}

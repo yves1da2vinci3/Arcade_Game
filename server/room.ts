@@ -4,8 +4,10 @@
  * le plugin Socket.io (server/plugin.ts) lui passe des `Peer`.
  */
 import { BOT_NAMES, MAX_PLAYERS, PLAYER_PRESETS, RECONNECT_GRACE, type BotLevel } from '../src/game/config.ts'
+import { DEFAULT_QUIZ_SETTINGS, QUIZ_COUNTS, QUIZ_DURATIONS, THEME_IDS, type QuizResult, type QuizSettings } from '../src/game/quiz/types.ts'
 import {
   CONSOLE_BROADCAST,
+  type GameMode,
   PAD_TO_CONSOLE,
   type BusMsg,
   type HostCmd,
@@ -40,6 +42,9 @@ interface Room {
   pads: Map<string, { peer: Peer; token: string }>
   slots: (Slot | null)[]
   stage: Stage
+  mode: GameMode
+  quiz: QuizSettings
+  quizResult: QuizResult | null
   bots: { count: number; level: BotLevel }
   /** Le réglage des bots a été touché par l'hôte : on ne l'ajuste plus tout seul. */
   botsTouched: boolean
@@ -161,6 +166,9 @@ export class Hub {
       pads: new Map(),
       slots: Array(MAX_PLAYERS).fill(null),
       stage: 'salon',
+      mode: 'boxe',
+      quiz: { ...DEFAULT_QUIZ_SETTINGS },
+      quizResult: null,
       bots: { count: 0, level: 'normal' },
       botsTouched: false,
       roster: [],
@@ -181,9 +189,13 @@ export class Hub {
     } else if (msg.t === 'result') {
       room.result = msg.r
       this.broadcastRoom(room)
+    } else if (msg.t === 'quiz:result') {
+      room.quizResult = msg.r
+      this.broadcastRoom(room)
     } else if (msg.t === 'advance') {
       if (room.stage !== msg.from) return
-      if (room.stage === 'choix') room.stage = room.quick ? 'combat' : 'tutoriel'
+      if (room.stage === 'choix') room.stage = room.mode === 'quiz' ? 'quiz' : room.quick ? 'combat' : 'tutoriel'
+      else if (room.stage === 'quiz') room.stage = 'podium'
       else if (room.stage === 'tutoriel') room.stage = 'combat'
       else if (room.stage === 'combat') room.stage = 'podium'
       else return
@@ -242,8 +254,24 @@ export class Hub {
       case 'host':
         if (!this.isHost(room, slotIdx)) return
         return this.hostCmd(room, msg.cmd)
+      case 'mode':
+        if (!this.isHost(room, slotIdx) || room.stage !== 'salon') return
+        room.mode = msg.mode === 'quiz' ? 'quiz' : 'boxe'
+        return this.broadcastRoom(room)
+      case 'quiz:settings': {
+        if (!this.isHost(room, slotIdx) || room.stage !== 'salon' || !msg.s || typeof msg.s !== 'object') return
+        const q = room.quiz
+        const s = msg.s
+        if (THEME_IDS.includes(s.theme as never)) q.theme = s.theme!
+        if (QUIZ_COUNTS.includes(s.count as never)) q.count = s.count!
+        if (QUIZ_DURATIONS.includes(s.duration as never)) q.duration = s.duration!
+        if (typeof s.specials === 'boolean') q.specials = s.specials
+        return this.broadcastRoom(room)
+      }
       case 'skip':
-        if (!this.isHost(room, slotIdx) || room.stage !== 'combat' || !room.console) return
+        // Combat : passer les cinématiques. Quiz : passer l'attente des avatars.
+        if (!this.isHost(room, slotIdx) || !room.console) return
+        if (room.stage !== 'combat' && !(room.stage === 'choix' && room.mode === 'quiz')) return
         room.console.send({ t: 'skip', p: slotIdx })
         return
     }
@@ -296,7 +324,7 @@ export class Hub {
       if (room.stage !== 'podium') return
       // Mêmes joueurs, sans ceux qui sont partis entre-temps
       room.roster = room.roster.filter((r) => r.bot || room.slots[r.slot]).map((r) => (r.bot ? r : this.entryOf(room, r.slot)))
-      if (room.roster.length < 2 || !room.roster.some((r) => !r.bot)) {
+      if (room.roster.length < this.minFighters(room) || !room.roster.some((r) => !r.bot)) {
         this.toSalon(room)
         this.broadcastRoom(room)
         return
@@ -305,6 +333,7 @@ export class Hub {
     }
     room.stage = 'choix'
     room.result = null
+    room.quizResult = null
     room.game += 1
     this.broadcastRoom(room)
   }
@@ -313,6 +342,7 @@ export class Hub {
     room.stage = 'salon'
     room.roster = []
     room.result = null
+    room.quizResult = null
     room.quick = false
   }
 
@@ -349,10 +379,15 @@ export class Hub {
     return MAX_PLAYERS - room.slots.filter(Boolean).length
   }
 
-  /** Il faut au moins un joueur prêt, et au moins 2 combattants en comptant les bots. */
+  /** Boxe : 2 combattants au moins. Quiz : un joueur seul peut jouer (cahier quiz § 4.3). */
+  private minFighters(room: Room) {
+    return room.mode === 'quiz' ? 1 : 2
+  }
+
+  /** Il faut au moins un joueur prêt, et assez de participants en comptant les bots. */
   canLaunch(room: Room) {
     const ready = this.readyPlayers(room).length
-    return ready >= 1 && ready + Math.min(room.bots.count, this.maxBots(room)) >= 2
+    return ready >= 1 && ready + Math.min(room.bots.count, this.maxBots(room)) >= this.minFighters(room)
   }
 
   /** Tant que l'hôte n'y a pas touché : 1 bot si un seul joueur est là (mode solo), aucun sinon. */
@@ -395,6 +430,8 @@ export class Hub {
       code: room.code,
       joinUrl: `${this.opts.baseUrl()}/play?room=${room.code}`,
       stage: room.stage,
+      mode: room.mode,
+      quiz: room.quiz,
       slots,
       bots: room.bots,
       roster: room.roster,
@@ -402,6 +439,7 @@ export class Hub {
       game: room.game,
       consoleOnline: !!room.console,
       result: room.result,
+      quizResult: room.quizResult,
     }
   }
 

@@ -1,0 +1,367 @@
+{
+  "id": "musique-fr-1",
+  "theme": "musique",
+  "locale": "fr",
+  "questions": [
+    {
+      "id": "musique-001",
+      "prompt": "Quel groupe britannique a sorti l'album « Abbey Road » ?",
+      "choices": [
+        "The Rolling Stones",
+        "Queen",
+        "The Beatles",
+        "The Who"
+      ],
+      "correct": 2,
+      "difficulty": "easy"
+    },
+    {
+      "id": "musique-002",
+      "prompt": "Combien de cordes compte une guitare classique standard ?",
+      "choices": [
+        "6",
+        "4",
+        "5",
+        "7"
+      ],
+      "correct": 0,
+      "difficulty": "easy"
+    },
+    {
+      "id": "musique-003",
+      "prompt": "Quelle chanteuse a rendu célèbre « La Vie en rose » en 1947 ?",
+      "choices": [
+        "Dalida",
+        "Barbara",
+        "Juliette Gréco",
+        "Édith Piaf"
+      ],
+      "correct": 3,
+      "difficulty": "easy"
+    },
+    {
+      "id": "musique-004",
+      "prompt": "Quel grand compositeur a continué à composer malgré sa surdité ?",
+      "choices": [
+        "Mozart",
+        "Beethoven",
+        "Bach",
+        "Chopin"
+      ],
+      "correct": 1,
+      "difficulty": "easy"
+    },
+    {
+      "id": "musique-005",
+      "prompt": "Quel chanteur est surnommé « le King » du rock'n'roll ?",
+      "choices": [
+        "Michael Jackson",
+        "Elvis Presley",
+        "Frank Sinatra",
+        "Chuck Berry"
+      ],
+      "correct": 1,
+      "difficulty": "easy"
+    },
+    {
+      "id": "musique-006",
+      "prompt": "Quel duo français casqué a composé « One More Time » ?",
+      "choices": [
+        "Justice",
+        "Air",
+        "Cassius",
+        "Daft Punk"
+      ],
+      "correct": 3,
+      "difficulty": "easy"
+    },
+    {
+      "id": "musique-007",
+      "prompt": "De quel pays vient le groupe ABBA ?",
+      "choices": [
+        "Suède",
+        "Norvège",
+        "Danemark",
+        "Finlande"
+      ],
+      "correct": 0,
+      "difficulty": "easy"
+    },
+    {
+      "id": "musique-008",
+      "prompt": "Qui a composé « Les Quatre Saisons » ?",
+      "choices": [
+        "Jean-Sébastien Bach",
+        "Georg Friedrich Haendel",
+        "Antonio Vivaldi",
+        "Joseph Haydn"
+      ],
+      "correct": 2,
+      "difficulty": "easy"
+    },
+    {
+      "id": "musique-009",
+      "prompt": "Combien de lignes compte une portée musicale ?",
+      "choices": [
+        "4",
+        "6",
+        "7",
+        "5"
+      ],
+      "correct": 3,
+      "difficulty": "easy"
+    },
+    {
+      "id": "musique-010",
+      "prompt": "Quel groupe a chanté « Bohemian Rhapsody » ?",
+      "choices": [
+        "Queen",
+        "Pink Floyd",
+        "Led Zeppelin",
+        "The Police"
+      ],
+      "correct": 0,
+      "difficulty": "easy"
+    },
+    {
+      "id": "musique-011",
+      "prompt": "Quelle chanteuse britannique a sorti l'album « 21 » en 2011 ?",
+      "choices": [
+        "Amy Winehouse",
+        "Duffy",
+        "Adele",
+        "Lily Allen"
+      ],
+      "correct": 2,
+      "difficulty": "easy"
+    },
+    {
+      "id": "musique-012",
+      "prompt": "Dans « Le Roi lion », quelle chanson chantent Timon et Pumbaa ?",
+      "choices": [
+        "L'Histoire de la vie",
+        "Hakuna Matata",
+        "Je voudrais déjà être roi",
+        "Libérée, délivrée"
+      ],
+      "correct": 1,
+      "difficulty": "easy"
+    },
+    {
+      "id": "musique-013",
+      "prompt": "Combien de touches compte un piano standard ?",
+      "choices": [
+        "88",
+        "76",
+        "92",
+        "64"
+      ],
+      "correct": 0,
+      "difficulty": "normal"
+    },
+    {
+      "id": "musique-014",
+      "prompt": "En quelle année est sorti l'album « Thriller » de Michael Jackson ?",
+      "choices": [
+        "1979",
+        "1985",
+        "1987",
+        "1982"
+      ],
+      "correct": 3,
+      "difficulty": "normal"
+    },
+    {
+      "id": "musique-015",
+      "prompt": "Quel est le vrai prénom de Stromae ?",
+      "choices": [
+        "Luc",
+        "Marc",
+        "Paul",
+        "Julien"
+      ],
+      "correct": 2,
+      "difficulty": "normal"
+    },
+    {
+      "id": "musique-016",
+      "prompt": "Dans quelle ville est né Wolfgang Amadeus Mozart ?",
+      "choices": [
+        "Vienne",
+        "Salzbourg",
+        "Munich",
+        "Prague"
+      ],
+      "correct": 1,
+      "difficulty": "normal"
+    },
+    {
+      "id": "musique-017",
+      "prompt": "Quel rappeur a sorti « The Marshall Mathers LP » en 2000 ?",
+      "choices": [
+        "Dr. Dre",
+        "50 Cent",
+        "Jay-Z",
+        "Eminem"
+      ],
+      "correct": 3,
+      "difficulty": "normal"
+    },
+    {
+      "id": "musique-018",
+      "prompt": "De quel instrument jouait la légende du jazz Miles Davis ?",
+      "choices": [
+        "Trompette",
+        "Saxophone",
+        "Trombone",
+        "Clarinette"
+      ],
+      "correct": 0,
+      "difficulty": "normal"
+    },
+    {
+      "id": "musique-019",
+      "prompt": "Quel festival mythique s'est tenu en août 1969 dans l'État de New York ?",
+      "choices": [
+        "Coachella",
+        "Woodstock",
+        "Glastonbury",
+        "Monterey Pop"
+      ],
+      "correct": 1,
+      "difficulty": "normal"
+    },
+    {
+      "id": "musique-020",
+      "prompt": "Quel opéra de Georges Bizet se déroule à Séville ?",
+      "choices": [
+        "La Traviata",
+        "Tosca",
+        "Carmen",
+        "Aida"
+      ],
+      "correct": 2,
+      "difficulty": "normal"
+    },
+    {
+      "id": "musique-021",
+      "prompt": "Qui a écrit et chanté « Ne me quitte pas » en 1959 ?",
+      "choices": [
+        "Jacques Brel",
+        "Charles Aznavour",
+        "Georges Brassens",
+        "Léo Ferré"
+      ],
+      "correct": 0,
+      "difficulty": "normal"
+    },
+    {
+      "id": "musique-022",
+      "prompt": "Quel est le nom de scène du chanteur du groupe U2 ?",
+      "choices": [
+        "The Edge",
+        "Sting",
+        "Bono",
+        "Slash"
+      ],
+      "correct": 2,
+      "difficulty": "normal"
+    },
+    {
+      "id": "musique-023",
+      "prompt": "Quel compositeur français a écrit le célèbre « Boléro » (1928) ?",
+      "choices": [
+        "Claude Debussy",
+        "Erik Satie",
+        "Camille Saint-Saëns",
+        "Maurice Ravel"
+      ],
+      "correct": 3,
+      "difficulty": "normal"
+    },
+    {
+      "id": "musique-024",
+      "prompt": "Quel groupe a sorti l'album « The Dark Side of the Moon » en 1973 ?",
+      "choices": [
+        "Led Zeppelin",
+        "Pink Floyd",
+        "Genesis",
+        "Deep Purple"
+      ],
+      "correct": 1,
+      "difficulty": "normal"
+    },
+    {
+      "id": "musique-025",
+      "prompt": "Quelle est la fréquence du la du diapason standard ?",
+      "choices": [
+        "440 Hz",
+        "432 Hz",
+        "400 Hz",
+        "466 Hz"
+      ],
+      "correct": 0,
+      "difficulty": "hard"
+    },
+    {
+      "id": "musique-026",
+      "prompt": "Quel était le vrai nom de Freddie Mercury ?",
+      "choices": [
+        "Frederick Mercer",
+        "Farrokh Bulsara",
+        "Fareed Bulsari",
+        "Frank Mercurio"
+      ],
+      "correct": 1,
+      "difficulty": "hard"
+    },
+    {
+      "id": "musique-027",
+      "prompt": "Que jouent les musiciens pendant « 4′33″ » de John Cage ?",
+      "choices": [
+        "Une seule note tenue",
+        "Un solo de piano",
+        "Des bruits de rue",
+        "Rien, c'est du silence"
+      ],
+      "correct": 3,
+      "difficulty": "hard"
+    },
+    {
+      "id": "musique-028",
+      "prompt": "En quelle année les Beatles se sont-ils officiellement séparés ?",
+      "choices": [
+        "1968",
+        "1972",
+        "1970",
+        "1975"
+      ],
+      "correct": 2,
+      "difficulty": "hard"
+    },
+    {
+      "id": "musique-029",
+      "prompt": "Quel rappeur belge a sorti l'album « Ipséité » en 2017 ?",
+      "choices": [
+        "Damso",
+        "Nekfeu",
+        "Booba",
+        "Orelsan"
+      ],
+      "correct": 0,
+      "difficulty": "hard"
+    },
+    {
+      "id": "musique-030",
+      "prompt": "Combien de demi-tons compte une octave ?",
+      "choices": [
+        "7",
+        "12",
+        "8",
+        "10"
+      ],
+      "correct": 1,
+      "difficulty": "hard"
+    }
+  ]
+}

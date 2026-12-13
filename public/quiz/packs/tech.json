@@ -1,0 +1,367 @@
+{
+  "id": "tech-fr-1",
+  "theme": "tech",
+  "locale": "fr",
+  "questions": [
+    {
+      "id": "tech-001",
+      "prompt": "Que signifie l'abréviation « www » ?",
+      "choices": [
+        "World Web Wire",
+        "Wide World Web",
+        "World Wide Web",
+        "Web World Wide"
+      ],
+      "correct": 2,
+      "difficulty": "easy"
+    },
+    {
+      "id": "tech-002",
+      "prompt": "Quel plombier moustachu est la mascotte de Nintendo ?",
+      "choices": [
+        "Luigi",
+        "Mario",
+        "Wario",
+        "Toad"
+      ],
+      "correct": 1,
+      "difficulty": "easy"
+    },
+    {
+      "id": "tech-003",
+      "prompt": "Quelle entreprise a lancé l'iPhone ?",
+      "choices": [
+        "Google",
+        "Samsung",
+        "Apple",
+        "Nokia"
+      ],
+      "correct": 2,
+      "difficulty": "easy"
+    },
+    {
+      "id": "tech-004",
+      "prompt": "Combien de bits y a-t-il dans un octet ?",
+      "choices": [
+        "10",
+        "4",
+        "16",
+        "8"
+      ],
+      "correct": 3,
+      "difficulty": "easy"
+    },
+    {
+      "id": "tech-005",
+      "prompt": "Quel hérisson bleu est la mascotte de Sega ?",
+      "choices": [
+        "Knuckles",
+        "Sonic",
+        "Tails",
+        "Shadow"
+      ],
+      "correct": 1,
+      "difficulty": "easy"
+    },
+    {
+      "id": "tech-006",
+      "prompt": "Qui a fondé Microsoft avec Paul Allen ?",
+      "choices": [
+        "Bill Gates",
+        "Steve Jobs",
+        "Steve Wozniak",
+        "Larry Page"
+      ],
+      "correct": 0,
+      "difficulty": "easy"
+    },
+    {
+      "id": "tech-007",
+      "prompt": "Quel jeu de Mojang permet de tout construire avec des blocs ?",
+      "choices": [
+        "Roblox",
+        "Minecraft",
+        "Terraria",
+        "Fortnite"
+      ],
+      "correct": 1,
+      "difficulty": "easy"
+    },
+    {
+      "id": "tech-008",
+      "prompt": "Que signifie « PC » en informatique ?",
+      "choices": [
+        "Program Code",
+        "Power Computer",
+        "Private Center",
+        "Personal Computer"
+      ],
+      "correct": 3,
+      "difficulty": "easy"
+    },
+    {
+      "id": "tech-009",
+      "prompt": "Quel jeu des années 80 met en scène une boule jaune mangeuse de pastilles ?",
+      "choices": [
+        "Pac-Man",
+        "Space Invaders",
+        "Donkey Kong",
+        "Frogger"
+      ],
+      "correct": 0,
+      "difficulty": "easy"
+    },
+    {
+      "id": "tech-010",
+      "prompt": "Qui a déposé le premier brevet du téléphone en 1876 ?",
+      "choices": [
+        "Nikola Tesla",
+        "Thomas Edison",
+        "Alexander Graham Bell",
+        "Guglielmo Marconi"
+      ],
+      "correct": 2,
+      "difficulty": "normal"
+    },
+    {
+      "id": "tech-011",
+      "prompt": "Quel jeu soviétique consiste à empiler des pièces qui tombent ?",
+      "choices": [
+        "Columns",
+        "Tetris",
+        "Puyo Puyo",
+        "Lemmings"
+      ],
+      "correct": 1,
+      "difficulty": "easy"
+    },
+    {
+      "id": "tech-012",
+      "prompt": "Sur Windows, quelle touche associée à C permet de copier ?",
+      "choices": [
+        "Ctrl",
+        "Alt",
+        "Maj",
+        "Tab"
+      ],
+      "correct": 0,
+      "difficulty": "easy"
+    },
+    {
+      "id": "tech-013",
+      "prompt": "En quelle année le premier iPhone est-il sorti ?",
+      "choices": [
+        "2010",
+        "2005",
+        "2009",
+        "2007"
+      ],
+      "correct": 3,
+      "difficulty": "normal"
+    },
+    {
+      "id": "tech-014",
+      "prompt": "Que signifie « HTML » ?",
+      "choices": [
+        "Home Tool Markup Language",
+        "High Tech Modern Language",
+        "HyperTransfer Main Link",
+        "HyperText Markup Language"
+      ],
+      "correct": 3,
+      "difficulty": "normal"
+    },
+    {
+      "id": "tech-015",
+      "prompt": "Quel ordinateur électronique généraliste a été achevé aux États-Unis en 1945 ?",
+      "choices": [
+        "UNIVAC",
+        "ENIAC",
+        "Colossus",
+        "Apple I"
+      ],
+      "correct": 1,
+      "difficulty": "hard"
+    },
+    {
+      "id": "tech-016",
+      "prompt": "Quelle console Nintendo sortie en 2006 misait sur une manette à détection de mouvement ?",
+      "choices": [
+        "Nintendo 64",
+        "GameCube",
+        "Switch",
+        "Wii"
+      ],
+      "correct": 3,
+      "difficulty": "normal"
+    },
+    {
+      "id": "tech-017",
+      "prompt": "Quel langage de programmation doit son nom à une troupe d'humoristes britanniques ?",
+      "choices": [
+        "Java",
+        "Python",
+        "Ruby",
+        "Perl"
+      ],
+      "correct": 1,
+      "difficulty": "normal"
+    },
+    {
+      "id": "tech-018",
+      "prompt": "Dans Pokémon, de quel type est Pikachu ?",
+      "choices": [
+        "Normal",
+        "Feu",
+        "Électrik",
+        "Psy"
+      ],
+      "correct": 2,
+      "difficulty": "easy"
+    },
+    {
+      "id": "tech-019",
+      "prompt": "Qui est considérée comme la première programmeuse de l'histoire ?",
+      "choices": [
+        "Marie Curie",
+        "Grace Hopper",
+        "Ada Lovelace",
+        "Hedy Lamarr"
+      ],
+      "correct": 2,
+      "difficulty": "normal"
+    },
+    {
+      "id": "tech-020",
+      "prompt": "Qui a inventé le World Wide Web au CERN ?",
+      "choices": [
+        "Alan Turing",
+        "Vint Cerf",
+        "Tim Berners-Lee",
+        "Linus Torvalds"
+      ],
+      "correct": 2,
+      "difficulty": "normal"
+    },
+    {
+      "id": "tech-021",
+      "prompt": "Quel noyau de système d'exploitation a été créé par Linus Torvalds ?",
+      "choices": [
+        "Linux",
+        "Unix",
+        "MS-DOS",
+        "FreeBSD"
+      ],
+      "correct": 0,
+      "difficulty": "normal"
+    },
+    {
+      "id": "tech-022",
+      "prompt": "Que signifie « USB » ?",
+      "choices": [
+        "Unified System Base",
+        "Universal Serial Bus",
+        "Ultra Speed Bus",
+        "Universal Storage Box"
+      ],
+      "correct": 1,
+      "difficulty": "normal"
+    },
+    {
+      "id": "tech-023",
+      "prompt": "Comment s'appelle le héros de la série The Legend of Zelda ?",
+      "choices": [
+        "Navi",
+        "Zelda",
+        "Ganon",
+        "Link"
+      ],
+      "correct": 3,
+      "difficulty": "normal"
+    },
+    {
+      "id": "tech-024",
+      "prompt": "Quel jeu d'arcade d'Atari, sorti en 1972, simule le tennis de table ?",
+      "choices": [
+        "Pong",
+        "Breakout",
+        "Asteroids",
+        "Tennis for Two"
+      ],
+      "correct": 0,
+      "difficulty": "hard"
+    },
+    {
+      "id": "tech-025",
+      "prompt": "Quel mathématicien britannique a aidé à casser le code Enigma ?",
+      "choices": [
+        "Claude Shannon",
+        "Charles Babbage",
+        "John von Neumann",
+        "Alan Turing"
+      ],
+      "correct": 3,
+      "difficulty": "normal"
+    },
+    {
+      "id": "tech-026",
+      "prompt": "En quelle année Ray Tomlinson a-t-il envoyé le premier e-mail en réseau ?",
+      "choices": [
+        "1983",
+        "1965",
+        "1971",
+        "1991"
+      ],
+      "correct": 2,
+      "difficulty": "hard"
+    },
+    {
+      "id": "tech-027",
+      "prompt": "Que signifie l'acronyme « GPS » ?",
+      "choices": [
+        "Global Positioning System",
+        "General Position Service",
+        "Geo Point Satellite",
+        "Global Pilot System"
+      ],
+      "correct": 0,
+      "difficulty": "normal"
+    },
+    {
+      "id": "tech-028",
+      "prompt": "Comment s'appelait le réseau ancêtre d'Internet, lancé en 1969 ?",
+      "choices": [
+        "ARPANET",
+        "Minitel",
+        "Usenet",
+        "Ethernet"
+      ],
+      "correct": 0,
+      "difficulty": "hard"
+    },
+    {
+      "id": "tech-029",
+      "prompt": "Quelle loi prédit un doublement des transistors des puces environ tous les deux ans ?",
+      "choices": [
+        "Loi de Moore",
+        "Loi de Murphy",
+        "Loi de Metcalfe",
+        "Loi de Godwin"
+      ],
+      "correct": 0,
+      "difficulty": "hard"
+    },
+    {
+      "id": "tech-030",
+      "prompt": "En quelle année la Famicom (NES) de Nintendo est-elle sortie au Japon ?",
+      "choices": [
+        "1979",
+        "1983",
+        "1987",
+        "1990"
+      ],
+      "correct": 1,
+      "difficulty": "hard"
+    }
+  ]
+}

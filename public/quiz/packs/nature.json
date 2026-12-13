@@ -1,0 +1,367 @@
+{
+  "id": "nature-fr-1",
+  "theme": "nature",
+  "locale": "fr",
+  "questions": [
+    {
+      "id": "nature-001",
+      "prompt": "Quel est le plus grand animal vivant sur Terre ?",
+      "choices": [
+        "Le cachalot",
+        "L'éléphant d'Afrique",
+        "Le requin-baleine",
+        "La baleine bleue"
+      ],
+      "correct": 3,
+      "difficulty": "easy"
+    },
+    {
+      "id": "nature-002",
+      "prompt": "Combien de pattes possède une araignée ?",
+      "choices": [
+        "8",
+        "6",
+        "10",
+        "12"
+      ],
+      "correct": 0,
+      "difficulty": "easy"
+    },
+    {
+      "id": "nature-003",
+      "prompt": "Quel est l'animal terrestre le plus rapide ?",
+      "choices": [
+        "Le guépard",
+        "Le lion",
+        "L'antilope",
+        "Le lévrier"
+      ],
+      "correct": 0,
+      "difficulty": "easy"
+    },
+    {
+      "id": "nature-004",
+      "prompt": "Quel gaz les plantes absorbent-elles pour réaliser la photosynthèse ?",
+      "choices": [
+        "L'oxygène",
+        "Le dioxyde de carbone",
+        "L'azote",
+        "L'hydrogène"
+      ],
+      "correct": 1,
+      "difficulty": "easy"
+    },
+    {
+      "id": "nature-005",
+      "prompt": "Comment appelle-t-on le petit de la grenouille ?",
+      "choices": [
+        "Le têtard",
+        "La chenille",
+        "L'alevin",
+        "Le poussin"
+      ],
+      "correct": 0,
+      "difficulty": "easy"
+    },
+    {
+      "id": "nature-006",
+      "prompt": "Quel animal possède le cerveau le plus lourd du règne animal ?",
+      "choices": [
+        "La baleine bleue",
+        "L'éléphant d'Afrique",
+        "Le cachalot",
+        "L'orque"
+      ],
+      "correct": 2,
+      "difficulty": "hard"
+    },
+    {
+      "id": "nature-007",
+      "prompt": "Quel arbre produit des glands ?",
+      "choices": [
+        "Le châtaignier",
+        "Le hêtre",
+        "Le chêne",
+        "Le noyer"
+      ],
+      "correct": 2,
+      "difficulty": "easy"
+    },
+    {
+      "id": "nature-008",
+      "prompt": "Quel animal est le symbole du WWF ?",
+      "choices": [
+        "Le panda géant",
+        "Le tigre",
+        "Le koala",
+        "L'ours polaire"
+      ],
+      "correct": 0,
+      "difficulty": "easy"
+    },
+    {
+      "id": "nature-009",
+      "prompt": "Combien de cœurs possède une pieuvre ?",
+      "choices": [
+        "2",
+        "1",
+        "3",
+        "8"
+      ],
+      "correct": 2,
+      "difficulty": "hard"
+    },
+    {
+      "id": "nature-010",
+      "prompt": "Quel est le plus grand océan du monde ?",
+      "choices": [
+        "Le Pacifique",
+        "L'Atlantique",
+        "L'océan Indien",
+        "L'Arctique"
+      ],
+      "correct": 0,
+      "difficulty": "easy"
+    },
+    {
+      "id": "nature-011",
+      "prompt": "De quoi se nourrit principalement le panda géant ?",
+      "choices": [
+        "De bambou",
+        "D'eucalyptus",
+        "De poisson",
+        "De fruits"
+      ],
+      "correct": 0,
+      "difficulty": "easy"
+    },
+    {
+      "id": "nature-012",
+      "prompt": "Quel oiseau incapable de voler vit en Antarctique ?",
+      "choices": [
+        "Le manchot empereur",
+        "Le macareux",
+        "L'albatros",
+        "Le goéland"
+      ],
+      "correct": 0,
+      "difficulty": "easy"
+    },
+    {
+      "id": "nature-013",
+      "prompt": "Quel est le plus grand désert chaud du monde ?",
+      "choices": [
+        "Le désert d'Arabie",
+        "Le Gobi",
+        "Le Kalahari",
+        "Le Sahara"
+      ],
+      "correct": 3,
+      "difficulty": "normal"
+    },
+    {
+      "id": "nature-014",
+      "prompt": "Lequel de ces mammifères pond des œufs ?",
+      "choices": [
+        "Le tatou",
+        "L'ornithorynque",
+        "Le pangolin",
+        "Le wombat"
+      ],
+      "correct": 1,
+      "difficulty": "normal"
+    },
+    {
+      "id": "nature-015",
+      "prompt": "Combien de temps dure environ la gestation d'une éléphante ?",
+      "choices": [
+        "12 mois",
+        "9 mois",
+        "22 mois",
+        "36 mois"
+      ],
+      "correct": 2,
+      "difficulty": "normal"
+    },
+    {
+      "id": "nature-016",
+      "prompt": "De quelle couleur est la peau de l'ours polaire sous sa fourrure ?",
+      "choices": [
+        "Rose",
+        "Blanche",
+        "Noire",
+        "Grise"
+      ],
+      "correct": 2,
+      "difficulty": "normal"
+    },
+    {
+      "id": "nature-017",
+      "prompt": "Quel arbre détient le record du plus haut arbre vivant, avec plus de 115 m ?",
+      "choices": [
+        "L'eucalyptus",
+        "Le séquoia",
+        "Le baobab",
+        "Le cèdre"
+      ],
+      "correct": 1,
+      "difficulty": "normal"
+    },
+    {
+      "id": "nature-018",
+      "prompt": "Combien d'yeux possède une abeille ?",
+      "choices": [
+        "4",
+        "2",
+        "5",
+        "8"
+      ],
+      "correct": 2,
+      "difficulty": "hard"
+    },
+    {
+      "id": "nature-019",
+      "prompt": "Lequel de ces animaux est incapable de vomir ?",
+      "choices": [
+        "Le corbeau",
+        "Le chien",
+        "Le chat",
+        "Le cheval"
+      ],
+      "correct": 3,
+      "difficulty": "normal"
+    },
+    {
+      "id": "nature-020",
+      "prompt": "Quel est le plus grand félin du monde ?",
+      "choices": [
+        "Le léopard",
+        "Le lion",
+        "Le jaguar",
+        "Le tigre"
+      ],
+      "correct": 3,
+      "difficulty": "normal"
+    },
+    {
+      "id": "nature-021",
+      "prompt": "Quel gaz forme la couche qui nous protège des rayons UV du Soleil ?",
+      "choices": [
+        "L'argon",
+        "L'ozone",
+        "Le méthane",
+        "L'hélium"
+      ],
+      "correct": 1,
+      "difficulty": "normal"
+    },
+    {
+      "id": "nature-022",
+      "prompt": "Au large de quel pays se trouve la Grande Barrière de corail ?",
+      "choices": [
+        "L'Indonésie",
+        "L'Australie",
+        "Les Philippines",
+        "La Nouvelle-Zélande"
+      ],
+      "correct": 1,
+      "difficulty": "easy"
+    },
+    {
+      "id": "nature-023",
+      "prompt": "Sur quel continent ne trouve-t-on aucune fourmi ?",
+      "choices": [
+        "L'Europe",
+        "L'Océanie",
+        "L'Antarctique",
+        "L'Asie"
+      ],
+      "correct": 2,
+      "difficulty": "normal"
+    },
+    {
+      "id": "nature-024",
+      "prompt": "Quel arbre figure sur le drapeau du Liban ?",
+      "choices": [
+        "Le chêne",
+        "Le palmier",
+        "L'olivier",
+        "Le cèdre"
+      ],
+      "correct": 3,
+      "difficulty": "normal"
+    },
+    {
+      "id": "nature-025",
+      "prompt": "Comment appelle-t-on la transformation d'une chenille en papillon ?",
+      "choices": [
+        "La mue",
+        "La métamorphose",
+        "La germination",
+        "La pollinisation"
+      ],
+      "correct": 1,
+      "difficulty": "easy"
+    },
+    {
+      "id": "nature-026",
+      "prompt": "Quel mammifère détient le record de longévité, avec plus de 200 ans ?",
+      "choices": [
+        "L'éléphant d'Asie",
+        "La baleine boréale",
+        "Le cachalot",
+        "L'orque"
+      ],
+      "correct": 1,
+      "difficulty": "hard"
+    },
+    {
+      "id": "nature-027",
+      "prompt": "Quel est le nom scientifique du loup gris ?",
+      "choices": [
+        "Ursus arctos",
+        "Vulpes vulpes",
+        "Felis silvestris",
+        "Canis lupus"
+      ],
+      "correct": 3,
+      "difficulty": "hard"
+    },
+    {
+      "id": "nature-028",
+      "prompt": "Quelle plante carnivore referme ses feuilles comme une mâchoire sur ses proies ?",
+      "choices": [
+        "La dionée",
+        "Le népenthès",
+        "La sarracénie",
+        "Le rossolis"
+      ],
+      "correct": 0,
+      "difficulty": "hard"
+    },
+    {
+      "id": "nature-029",
+      "prompt": "Combien de compartiments compte l'estomac d'une vache ?",
+      "choices": [
+        "6",
+        "2",
+        "3",
+        "4"
+      ],
+      "correct": 3,
+      "difficulty": "normal"
+    },
+    {
+      "id": "nature-030",
+      "prompt": "Quel est le plus grand poisson du monde ?",
+      "choices": [
+        "Le grand requin blanc",
+        "Le requin-baleine",
+        "Le requin pèlerin",
+        "Le marlin bleu"
+      ],
+      "correct": 1,
+      "difficulty": "normal"
+    }
+  ]
+}
