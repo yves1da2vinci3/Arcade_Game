@@ -7,6 +7,7 @@ import type { ForcedState } from '../../net/bus'
 import { GuardPad, Joystick, PunchPad } from './Controls'
 import { useController, vibrate, type PadPlayer } from './useController'
 import { RotateHint } from './RotateHint'
+import { enterFullscreen } from './fullscreen'
 import styles from './MobileController.module.css'
 
 const FORCE_CYCLE: { s: ForcedState; label: string }[] = [
@@ -77,7 +78,7 @@ export function MobileController({ player }: { player: PadPlayer }) {
 
   const goFullscreen = async () => {
     try {
-      await document.documentElement.requestFullscreen?.()
+      await enterFullscreen()
       const o = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }
       await o.lock?.('landscape')
     } catch {

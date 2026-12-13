@@ -75,6 +75,17 @@ function Posed({ charId, pose, x, yaw, bind, phase }: { charId: keyof typeof CHA
   )
 }
 
+/** ?cam=ring : caméra haute et inclinée comme celle du ring, pour juger la lisibilité des gardes vues de haut. */
+function RingAngle() {
+  const camera = useThree((s) => s.camera)
+  useEffect(() => {
+    camera.position.set(0, 9.2, 11)
+    camera.lookAt(0, 0.9, 0)
+    camera.updateMatrixWorld()
+  }, [camera])
+  return null
+}
+
 /** ?clay=1 : remplace les matériaux par de l'argile grise, pour juger la sculpture seule. */
 function Clay() {
   const scene = useThree((s) => s.scene)
@@ -118,6 +129,7 @@ export function DevModel() {
         <directionalLight position={[2, 4, 5]} intensity={2.4} />
         <hemisphereLight args={['#ffffff', '#443355', 0.6]} />
         {params.get('clay') && <Clay />}
+        {params.get('cam') === 'ring' && <RingAngle />}
         {bonus ? (
           <Suspense fallback={null}>
             {BONUS_TYPES.map((b, i) => (

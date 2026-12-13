@@ -168,7 +168,7 @@ export function TvSelect({ roster, initial, onDone }: Props) {
                 style={{ ['--c' as string]: player.color, ['--accent' as string]: c.accent }}
               >
                 <div className={styles.portraitWrap}>
-                  <Portrait className={styles.portrait} charId={p.char} seed={i} celebrate={lockFx[i]} framing="bust" />
+                  <Portrait className={styles.portrait} charId={p.char} seed={i} celebrate={lockFx[i]} framing="full" />
                   <div className={styles.portraitMask} />
                   <span className={styles.playerChip}>
                     {player.bot ? <Bot size={14} /> : `J${player.slot + 1} •`} {player.name}

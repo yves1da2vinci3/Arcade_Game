@@ -11,6 +11,7 @@ import { RULES, STRIKES, type StrikeId } from '../game/config'
 import type { FighterState, Side } from '../game/sim'
 import { BoxerModel, animateRig, createBoxerMats, updateBoxerMats, useBoxerRig } from './boxer/BoxerModel'
 import { STYLES, type IdleAction } from './boxer/styles'
+import { evalRest } from './boxer/showClips'
 
 function makeBackdrop(accent: string) {
   const c = document.createElement('canvas')
@@ -54,16 +55,33 @@ function makeBackdrop(accent: string) {
   return t
 }
 
-export type PortraitFraming = 'bust' | 'head' | 'wide'
+export type PortraitFraming = 'bust' | 'head' | 'wide' | 'full'
+
+/** fight : garde du style et ses enchaînements ; win : danse de victoire en boucle ; rest : debout, détendu. */
+export type PortraitMood = 'fight' | 'win' | 'rest'
 
 const FRAMING: Record<PortraitFraming, { pos: [number, number, number]; look: number; fov: number }> = {
   bust: { pos: [0.25, 1.95, 3.2], look: 1.45, fov: 25 },
   head: { pos: [0.12, 1.95, 2.3], look: 1.62, fov: 22 },
   wide: { pos: [0.3, 1.6, 4.4], look: 1.05, fov: 28 },
+  /** En pied, caméra à hauteur de hanches : la garde se lit des pieds aux gants. */
+  full: { pos: [0.35, 1.0, 4.7], look: 1.02, fov: 28 },
 }
 
 /** Contenu 3D d'un portrait : fond néon, éclairage studio, boxeur en garde de son style, qui enchaîne ses coups typiques. */
-export function PortraitScene({ charId, framing = 'bust', seed = 0, celebrate = 0 }: { charId: CharacterId; framing?: PortraitFraming; seed?: number; celebrate?: number }) {
+export function PortraitScene({
+  charId,
+  framing = 'bust',
+  seed = 0,
+  celebrate = 0,
+  mood = 'fight',
+}: {
+  charId: CharacterId
+  framing?: PortraitFraming
+  seed?: number
+  celebrate?: number
+  mood?: PortraitMood
+}) {
   const character = CHARACTERS[charId]
   const rig = useBoxerRig()
   const mats = useMemo(() => createBoxerMats(character.look), [character])
@@ -81,6 +99,8 @@ export function PortraitScene({ charId, framing = 'bust', seed = 0, celebrate = 
     next: 1.2 + seed * 0.7,
     cheer: 0,
     swap: 0,
+    /** Rotation d'appoint du modèle : en garde, il se tourne pour qu'on voie sa garde de trois-quarts. */
+    turn: 0,
   })
 
   // Changement de perso : petit « pop » d'entrée
@@ -112,7 +132,7 @@ export function PortraitScene({ charId, framing = 'bust', seed = 0, celebrate = 
       s.stateT = 0
     }
     s.next -= dt
-    if (s.state === 'idle' && s.cheer <= 0 && (s.queue.length || s.next <= 0)) {
+    if (mood === 'fight' && s.state === 'idle' && s.cheer <= 0 && (s.queue.length || s.next <= 0)) {
       if (!s.queue.length) {
         const combos = STYLES[charId].idle
         s.queue = [...combos[Math.floor(Math.random() * combos.length)]]
@@ -124,10 +144,11 @@ export function PortraitScene({ charId, framing = 'bust', seed = 0, celebrate = 
       s.strike = s.state === 'strike' ? (a.act as StrikeId) : null
       s.stateT = 0
     }
-    const winner = s.cheer > 0
+    const winner = mood === 'win' || s.cheer > 0
+    const show = mood === 'rest' && !winner ? evalRest(t) : null
     animateRig(
       rig,
-      { state: winner ? 'idle' : s.state, stateT: s.stateT, side: s.side, guard: false, moving: 0, speedBuff: false, winner, seed, char: charId, strike: s.strike },
+      { state: winner ? 'idle' : s.state, stateT: s.stateT, side: s.side, guard: false, moving: 0, speedBuff: false, winner, seed, char: charId, strike: s.strike, show },
       t,
       dt,
     )
@@ -136,7 +157,8 @@ export function PortraitScene({ charId, framing = 'bust', seed = 0, celebrate = 
       s.swap = Math.max(0, s.swap - dt * 3)
       const pop = 1 - s.swap
       model.current.scale.setScalar(0.85 + 0.15 * (1 - Math.pow(1 - pop, 3)))
-      model.current.rotation.y = 0.25 + Math.sin(t * 0.6) * 0.12 - s.swap * 1.2
+      s.turn = THREE.MathUtils.damp(s.turn, winner || mood !== 'fight' ? 0 : STYLES[charId].blade * 0.55, 4, dt)
+      model.current.rotation.y = 0.25 + s.turn + Math.sin(t * 0.6) * 0.12 - s.swap * 1.2
     }
   })
 
@@ -160,7 +182,19 @@ export function PortraitScene({ charId, framing = 'bust', seed = 0, celebrate = 
 }
 
 /** Zone DOM où s'affiche un portrait (dessiné par <PortraitCanvas>). */
-export function Portrait({ className, style, ...props }: { className?: string; style?: CSSProperties; charId: CharacterId; framing?: PortraitFraming; seed?: number; celebrate?: number }) {
+export function Portrait({
+  className,
+  style,
+  ...props
+}: {
+  className?: string
+  style?: CSSProperties
+  charId: CharacterId
+  framing?: PortraitFraming
+  seed?: number
+  celebrate?: number
+  mood?: PortraitMood
+}) {
   return (
     <View className={className} style={style}>
       <PortraitScene {...props} />

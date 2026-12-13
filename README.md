@@ -131,7 +131,9 @@ Chaque perso a une entrée sur le ring et une danse de victoire (clips dans `src
 - l'entrée se joue en 3 plans coupés net (`src/three/Arena.tsx`) : arrivée en contre-plongée, gros plan avec la réplique sous-titrée, geste signature avec arrêt sur image. L'habillage (bandes cinéma, sous-titre, nom, écran VS) est dans `src/screens/tv/EntranceOverlay.tsx`. L'hôte peut passer les entrées depuis sa manette ;
 - les danses sont des séquences de 4 à 6 s : running man (Titan), floss (Nova), Ali shuffle et dab (Flash), pas du cheval (Kobra).
 
-Pour les voir dans la galerie : `/dev/model?show=dance` ou `/dev/model?show=entrance`, avec `p=0..1` pour figer une phase. `/dev/model?all=0` montre la garde de chaque perso côte à côte (`all=i` : la pose n° i de la liste).
+Pour les voir dans la galerie : `/dev/model?show=dance` ou `/dev/model?show=entrance`, avec `p=0..1` pour figer une phase. `/dev/model?all=0` montre la garde de chaque perso côte à côte (`all=i` : la pose n° i de la liste), et `cam=ring` la montre sous l'angle de la caméra du ring.
+
+Les gardes (`src/three/boxer/styles.ts`) donnent la position de chaque gant (repère de la poitrine, en mètres pour un boxeur de référence) ; `armIK` (`BoxerModel.tsx`) en tire les angles d'épaule et de coude pour les bras de chaque modèle.
 
 ## Son
 

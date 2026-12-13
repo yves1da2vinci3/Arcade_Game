@@ -9,6 +9,7 @@ import { MobileTutorial } from './MobileTutorial'
 import { MobileController } from './MobileController'
 import type { PadPlayer } from './useController'
 import { PadMessage } from './PadMessage'
+import { useAutoFullscreen } from './fullscreen'
 import styles from './Pad.module.css'
 
 // Le choix du boxeur affiche des portraits 3D : Three.js chargé à la demande
@@ -55,6 +56,7 @@ export function PadApp() {
     if (room) connectPad(room)
   }, [room, attempt])
   useWakeLock(!!view)
+  useAutoFullscreen()
 
   if (!room || error?.code === 'no-room')
     return (

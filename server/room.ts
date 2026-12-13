@@ -77,7 +77,7 @@ export class Hub {
 
   message(peer: Peer, msg: BusMsg) {
     if (!msg || typeof msg !== 'object') return
-    if (msg.t === 'hello-console') return this.helloConsole(peer, msg.token)
+    if (msg.t === 'hello-console') return this.helloConsole(peer, msg.token, !!msg.resume)
     if (msg.t === 'hello-pad') return this.helloPad(peer, msg.room, msg.token)
     const link = this.peers.get(peer.id)
     if (!link) return
@@ -132,12 +132,13 @@ export class Hub {
 
   // ───────────────────────── Console ─────────────────────────
 
-  private helloConsole(peer: Peer, tok?: string) {
+  private helloConsole(peer: Peer, tok?: string, resume = false) {
     let room = tok ? [...this.rooms.values()].find((r) => r.consoleToken === tok) : undefined
     if (room) {
-      // Console rechargée : la partie en cours est perdue, tout le monde revient au salon, les places restent.
       if (room.console && room.console.id !== peer.id) this.peers.delete(room.console.id)
-      this.toSalon(room)
+      // Console rechargée : la partie en cours est perdue, tout le monde revient au salon, les places restent.
+      // Simple coupure réseau (même page, `resume`) : la partie continue là où elle en était.
+      if (!resume) this.toSalon(room)
     } else {
       room = this.createRoom()
     }

@@ -112,7 +112,8 @@ export type BusMsg =
   /** Hôte seulement : passer les cinématiques d'entrée (relayé par le serveur pendant le combat). */
   | { t: 'skip'; p: number }
   // Console → serveur
-  | { t: 'hello-console'; token?: string }
+  /** `resume` : même page, reconnectée après une coupure réseau (la partie en cours continue). */
+  | { t: 'hello-console'; token?: string; resume?: boolean }
   | { t: 'advance'; from: Stage }
   | { t: 'result'; r: MatchResult }
   // Console → manettes

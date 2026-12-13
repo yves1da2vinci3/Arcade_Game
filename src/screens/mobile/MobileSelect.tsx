@@ -98,7 +98,7 @@ export function MobileSelect({ player }: { player: PadPlayer }) {
       <main className={styles.main}>
         <section className={`${styles.hero} ${locked ? styles.heroLocked : ''}`} onPointerDown={down} onPointerUp={up}>
           <div className={styles.portraitWrap}>
-            <Portrait className={styles.portrait} charId={char.id} framing="bust" celebrate={lockFx} />
+            <Portrait className={styles.portrait} charId={char.id} framing="full" celebrate={lockFx} />
             <div className={styles.mask} />
             <span className={styles.special}>
               <Zap size={12} fill="currentColor" /> Spéciale : {char.special}

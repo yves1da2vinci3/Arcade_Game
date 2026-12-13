@@ -8,7 +8,23 @@
 import type { CharacterId } from '../../game/characters'
 import type { StrikeId } from '../../game/config'
 import type { Side } from '../../game/sim'
-import type { ArmPose, LegPose } from './moves'
+import type { LegPose } from './moves'
+
+/**
+ * Position du centre d'un gant en garde, résolue en angles par IK (`armIK`, BoxerModel.tsx).
+ * Repère de la poitrine, en mètres pour un boxeur de référence (mis à la taille des bras du modèle) :
+ * x vers la gauche du boxeur depuis l'axe du corps, y au-dessus de la ligne des épaules, z devant.
+ * Repères : menton ≈ +0,10, yeux ≈ +0,22 ; le visage est ≈ 0,10 devant la ligne des épaules.
+ * `pole` : direction du coude (x positif = vers l'extérieur du corps, y négatif = vers le bas).
+ */
+export interface GloveTarget {
+  x: number
+  y: number
+  z: number
+  pole: [number, number, number]
+  /** Poignet : positif = gant cassé vers l'avant. */
+  wx?: number
+}
 
 /** Action d'attente des portraits (écran de choix) : coup léger, uppercut ou coup du clip. */
 export interface IdleAction {
@@ -17,11 +33,11 @@ export interface IdleAction {
 }
 
 export interface FightStyle {
-  /** Bras avant (gauche) et arrière (droit) en garde. */
-  lead: ArmPose
-  rear: ArmPose
-  /** Bouton Garde maintenu : les deux bras. */
-  block: ArmPose
+  /** Gant avant (gauche) et arrière (droit) en garde. */
+  lead: GloveTarget
+  rear: GloveTarget
+  /** Bouton Garde maintenu : gant gauche (le droit est son miroir). */
+  block: GloveTarget
   /** Appuis : jambe avant (gauche) et arrière (droite). Les pieds restent ancrés au sol. */
   legLead: LegPose
   legRear: LegPose
@@ -44,15 +60,16 @@ export interface FightStyle {
 export const STYLES: Record<CharacterId, FightStyle> = {
   // Boxe anglaise, poids lourd : accroupi, coudes serrés au corps, menton rentré, épaules roulées.
   titan: {
-    lead: { sx: -1.02, inw: 0.38, ex: -2.2, wx: 0.15 },
-    rear: { sx: -0.78, inw: 0.5, ex: -2.5, wx: 0.2 },
-    block: { sx: -1.22, inw: 0.62, ex: -2.55, wx: 0.1 },
-    legLead: { hx: -0.24, hz: 0.07, knee: 0.42, plant: 1 },
-    legRear: { hx: 0.2, hz: 0.07, knee: 0.42, ank: 0.15, plant: 1 },
+    // Gant avant à hauteur du menton, bien devant ; gant arrière sous le menton ; coudes serrés aux côtes
+    lead: { x: 0.1, y: 0.03, z: 0.38, pole: [0.2, -1, -0.1] },
+    rear: { x: -0.12, y: 0.01, z: 0.22, pole: [0.15, -1, -0.1] },
+    block: { x: 0.07, y: 0.24, z: 0.17, pole: [0.05, -1, 0.3] },
+    legLead: { hx: -0.34, hz: 0.08, knee: 0.42, plant: 1 },
+    legRear: { hx: 0.3, hz: 0.08, knee: 0.42, ank: 0.2, plant: 1 },
     blade: 0.38,
     lean: 0.2,
     chest: 0.14,
-    headX: 0.24,
+    headX: 0.12,
     crouch: -0.07,
     bounce: { freq: 4.2, amp: 0.022, sway: 0.035 },
     walk: { freq: 9, stride: 0.5 },
@@ -64,11 +81,12 @@ export const STYLES: Record<CharacterId, FightStyle> = {
   },
   // Taekwondo : de profil, mains basses, poids sur la jambe arrière, rebonds hauts et élastiques.
   nova: {
-    lead: { sx: -0.55, inw: 0.18, ex: -1.45, wx: -0.1 },
-    rear: { sx: -0.62, inw: 0.48, ex: -2.15, wx: 0.1 },
-    block: { sx: -1.25, inw: 0.6, ex: -2.4 },
-    legLead: { hx: -0.3, hz: 0.02, knee: 0.2, ank: 0.25, plant: 1 },
-    legRear: { hx: 0.24, hz: 0.05, knee: 0.4, ank: 0.2, plant: 1 },
+    // Bras avant bas et long devant (hauteur du plexus), gant arrière devant la poitrine
+    lead: { x: 0.16, y: -0.36, z: 0.42, pole: [0.3, -1, -0.2] },
+    rear: { x: -0.06, y: -0.08, z: 0.22, pole: [0.3, -1, 0] },
+    block: { x: 0.07, y: 0.24, z: 0.17, pole: [0.05, -1, 0.3] },
+    legLead: { hx: -0.4, hz: 0.03, knee: 0.22, ank: 0.25, plant: 1 },
+    legRear: { hx: 0.34, hz: 0.05, knee: 0.42, ank: 0.25, plant: 1 },
     blade: 1.05,
     lean: -0.02,
     chest: -0.03,
@@ -83,11 +101,12 @@ export const STYLES: Record<CharacterId, FightStyle> = {
   },
   // Kickboxing : garde haute, gants aux tempes, profil léger, sautillement rapide sur l'avant du pied.
   flash: {
-    lead: { sx: -1.38, inw: 0.34, ex: -2.2, wx: 0.1 },
-    rear: { sx: -1.2, inw: 0.46, ex: -2.42, wx: 0.15 },
-    block: { sx: -1.3, inw: 0.64, ex: -2.6 },
-    legLead: { hx: -0.2, hz: 0.04, knee: 0.26, ank: 0.2, plant: 1 },
-    legRear: { hx: 0.2, hz: 0.05, knee: 0.3, ank: 0.3, plant: 1 },
+    // Garde haute, gants à hauteur des joues de part et d'autre du visage, gant avant plus loin
+    lead: { x: 0.14, y: 0.14, z: 0.42, pole: [0.3, -1, 0] },
+    rear: { x: -0.12, y: 0.1, z: 0.2, pole: [0.3, -1, 0] },
+    block: { x: 0.07, y: 0.24, z: 0.17, pole: [0.05, -1, 0.3] },
+    legLead: { hx: -0.3, hz: 0.05, knee: 0.28, ank: 0.15, plant: 1 },
+    legRear: { hx: 0.3, hz: 0.06, knee: 0.32, ank: 0.35, plant: 1 },
     blade: 0.5,
     lean: 0.1,
     chest: 0.04,
@@ -103,9 +122,10 @@ export const STYLES: Record<CharacterId, FightStyle> = {
   // Muay-thaï : presque de face, droite et haute, garde longue, jambe avant légère (talon levé),
   // balancement rythmé d'un côté à l'autre plutôt que des rebonds.
   kobra: {
-    lead: { sx: -1.12, inw: 0.3, ex: -1.5, wx: -0.25 },
-    rear: { sx: -0.98, inw: 0.44, ex: -1.85, wx: -0.1 },
-    block: { sx: -1.38, inw: 0.64, ex: -2.5 },
+    // Garde longue : gants écartés à hauteur des pommettes, loin devant, avant-bras presque verticaux
+    lead: { x: 0.17, y: 0.12, z: 0.38, pole: [0.45, -1, 0.1] },
+    rear: { x: -0.17, y: 0.1, z: 0.33, pole: [0.45, -1, 0.1] },
+    block: { x: 0.07, y: 0.24, z: 0.17, pole: [0.05, -1, 0.3] },
     legLead: { hx: -0.14, hz: 0.03, knee: 0.24, ank: 0.55, plant: 1 },
     legRear: { hx: 0.12, hz: 0.06, knee: 0.2, plant: 1 },
     blade: 0.16,

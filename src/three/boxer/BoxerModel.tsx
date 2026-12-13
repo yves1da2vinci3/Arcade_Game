@@ -10,9 +10,9 @@ import { STRIKES, type StrikeId } from '../../game/config'
 import type { FighterState, Side } from '../../game/sim'
 import { RULES } from '../../game/config'
 import { GltfBoxer } from './GltfBoxer'
-import { BASE_POSE, evalMove, type LegPose, type MovePose } from './moves'
+import { BASE_POSE, evalMove, type ArmPose, type LegPose, type MovePose } from './moves'
 import { evalDance } from './showClips'
-import { STYLES } from './styles'
+import { STYLES, type GloveTarget } from './styles'
 
 type G = THREE.Group
 
@@ -119,7 +119,14 @@ export interface RigDims {
   /** Hauteur de la cheville au repos (repère du corps). */
   ankleY: number
   scale: number
+  /** Bras : épaule → coude, coude → centre du gant, écart de l'épaule à l'axe du corps (pour l'IK des gardes). */
+  upper: number
+  fore: number
+  shoulderX: number
 }
+
+/** Mesures de bras par défaut, tant que le modèle n'a pas donné les siennes. */
+const ARM_DEFAULT = { upper: 0.29, fore: 0.33, shoulderX: 0.19 }
 
 export interface BoxerRig {
   body: RefObject<G | null>
@@ -140,6 +147,8 @@ export interface BoxerRig {
   walk: { current: number }
   /** Renseigné par le modèle chargé ; sans mesures, pas d'IK (jambes en cinématique directe). */
   dims: { current: RigDims | null }
+  /** Gardes du style résolues en angles pour ce modèle (recalculées si le perso ou les mesures changent). */
+  guards: { current: { dims: RigDims | null; char: CharacterId; lead: ArmPose; rear: ArmPose; block: ArmPose; blockR: ArmPose } | null }
 }
 
 export function useBoxerRig(): BoxerRig {
@@ -158,10 +167,10 @@ export function useBoxerRig(): BoxerRig {
     armR: { sh: useRef<G>(null), el: useRef<G>(null), hand: useRef<G>(null) },
     walk: useRef(0),
     dims: useRef<RigDims | null>(null),
+    guards: useRef(null),
   }
 }
 
-type ArmPose = { sx: number; sy?: number; inw: number; ex: number; wx?: number; wz?: number }
 
 /** Poses de bras des actions : tangage épaule (sx), rotation de l'humérus (sy), rotation vers l'intérieur (inw), flexion coude (ex). */
 const JAB: ArmPose = { sx: -1.62, inw: 0.14, ex: -0.06 }
@@ -238,6 +247,80 @@ function legIK(d: THREE.Vector3, a: number, b: number) {
   return { hx: Math.atan2(Math.sin(hx), Math.cos(hx)), hz, knee }
 }
 
+// ───────────────────────── IK des bras (gardes) ─────────────────────────
+
+const _n = new THREE.Vector3()
+const _m = new THREE.Vector3()
+const _u = new THREE.Vector3()
+const _f = new THREE.Vector3()
+const _w = new THREE.Vector3()
+const _x = new THREE.Vector3()
+const _y = new THREE.Vector3()
+const _M = new THREE.Matrix4()
+const _E = new THREE.Euler()
+
+/**
+ * Angles d'un bras pour que le centre du gant atteigne `target` (repère de la poitrine, depuis l'épaule),
+ * coude écarté vers `pole`. Bras de longueur `a`, avant-bras (jusqu'au centre du gant) de longueur `b`.
+ * Convention de `applyArm` : épaule en Euler XYZ (y et z multipliés par le côté), coude qui plie vers z local.
+ */
+export function armIK(target: THREE.Vector3, pole: THREE.Vector3, a: number, b: number, side: Side): ArmPose {
+  const s = side === 'L' ? -1 : 1
+  const d = THREE.MathUtils.clamp(target.length(), Math.abs(a - b) + 1e-4, a + b - 1e-4)
+  _n.copy(target).normalize()
+  // Direction du coude : composante du pôle perpendiculaire à l'axe épaule → gant
+  _m.copy(pole).addScaledVector(_n, -pole.dot(_n))
+  if (_m.lengthSq() < 1e-8) _m.set(0, -1, 0).addScaledVector(_n, _n.y)
+  _m.normalize()
+  const ca = THREE.MathUtils.clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1)
+  _u.copy(_n).multiplyScalar(ca).addScaledVector(_m, Math.sqrt(1 - ca * ca))
+  _f.copy(_n).multiplyScalar(d).addScaledVector(_u, -a).normalize()
+  // Repère de l'épaule : -y le long du bras, z dans le plan de flexion du coude
+  _w.copy(_f).addScaledVector(_u, -_f.dot(_u))
+  if (_w.lengthSq() < 1e-8) _w.copy(_m).negate()
+  _w.normalize()
+  _y.copy(_u).negate()
+  _x.crossVectors(_y, _w)
+  _M.makeBasis(_x, _y, _w)
+  _E.setFromRotationMatrix(_M, 'XYZ')
+  return { sx: _E.x, sy: _E.y * s, inw: _E.z * s, ex: -Math.acos(THREE.MathUtils.clamp(_u.dot(_f), -1, 1)) }
+}
+
+const _gt = new THREE.Vector3()
+const _gp = new THREE.Vector3()
+
+/** Résout une cible de gant du style (repère de la poitrine, x vers la gauche du boxeur) pour un bras. */
+function solveGlove(g: GloveTarget, side: Side, dims: RigDims | null, scaleArm: number): ArmPose {
+  const arm = dims ?? ARM_DEFAULT
+  const sh = side === 'L' ? arm.shoulderX : -arm.shoulderX
+  // Cibles écrites pour un boxeur de référence : mises à la taille de ses bras
+  _gt.set(g.x * scaleArm - sh, g.y * scaleArm, g.z * scaleArm)
+  const out = side === 'L' ? 1 : -1
+  _gp.set(g.pole[0] * out, g.pole[1], g.pole[2])
+  return { ...armIK(_gt, _gp, arm.upper, arm.fore, side), wx: g.wx ?? 0 }
+}
+
+/** Gardes du style pour ce rig (cache invalidé si le perso ou les mesures changent). */
+function guardsOf(rig: BoxerRig, char: CharacterId) {
+  const dims = rig.dims.current
+  const c = rig.guards.current
+  if (c && c.char === char && c.dims === dims) return c
+  const st = STYLES[char]
+  const arm = dims ?? ARM_DEFAULT
+  const k = (arm.upper + arm.fore) / (ARM_DEFAULT.upper + ARM_DEFAULT.fore)
+  const mirror = (g: GloveTarget): GloveTarget => ({ ...g, x: -g.x })
+  const next = {
+    dims,
+    char,
+    lead: solveGlove(st.lead, 'L', dims, k),
+    rear: solveGlove(st.rear, 'R', dims, k),
+    block: solveGlove(st.block, 'L', dims, k),
+    blockR: solveGlove(mirror(st.block), 'R', dims, k),
+  }
+  rig.guards.current = next
+  return next
+}
+
 export interface RigInput {
   state: FighterState
   stateT: number
@@ -267,13 +350,14 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
   const ko = f.state === 'ko'
   const char = f.char ?? 'titan'
   const st = STYLES[char]
+  const gd = guardsOf(rig, char)
 
   rig.walk.current += dt * st.walk.freq * f.moving * (f.speedBuff ? 1.4 : 1)
   const stride = Math.sin(rig.walk.current) * st.walk.stride * f.moving
 
   // Garde du style : bras avant = gauche, bassin de profil, buste et tête qui se remettent face à l'adversaire
-  let pl: ArmPose = st.lead
-  let pr: ArmPose = st.rear
+  let pl: ArmPose = gd.lead
+  let pr: ArmPose = gd.rear
   let lean = st.lean
   let twist = st.blade * 0.35
   let roll = 0
@@ -294,7 +378,7 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
   /** Jambes imposées (clip, ou appuis de la garde) ; null = marche / K.O. en cinématique directe. */
   let legs: { L: LegPose; R: LegPose } | null = f.moving > 0.08 ? null : { L: st.legLead, R: st.legRear }
   const sideSign = f.side === 'L' ? -1 : 1
-  const restArm = (side: Side) => (side === 'L' ? st.lead : st.rear)
+  const restArm = (side: Side) => (side === 'L' ? gd.lead : gd.rear)
 
   // Pose spectacle (entrée, danse) ; un vainqueur sans pose imposée danse quand même
   let show = !ko && f.show ? f.show : null
@@ -324,8 +408,8 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
     switch (f.state) {
       case 'jab': {
         const e = Math.pow(Math.sin(Math.PI * clamp01(f.stateT / RULES.jab.duration)), 0.7)
-        if (f.side === 'L') pl = mix(st.lead, JAB, e)
-        else pr = mix(st.rear, JAB, e)
+        if (f.side === 'L') pl = mix(gd.lead, JAB, e)
+        else pr = mix(gd.rear, JAB, e)
         twist += 0.45 * e * sideSign
         lean += 0.16 * e
         lambda = 40
@@ -333,8 +417,8 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
       }
       case 'charge': {
         const c = clamp01(f.stateT / RULES.uppercut.chargeTime)
-        if (f.side === 'L') pl = mix(st.lead, CHARGE, c)
-        else pr = mix(st.rear, CHARGE, c)
+        if (f.side === 'L') pl = mix(gd.lead, CHARGE, c)
+        else pr = mix(gd.rear, CHARGE, c)
         twist += -0.55 * c * sideSign
         lean = st.lean + 0.1 * c
         lift += -0.08 * c + Math.sin(t * 40) * 0.006 * c
@@ -377,13 +461,14 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
       }
       case 'dash':
         lean = 0.45
-        pl = pr = st.block
+        pl = gd.block
+        pr = gd.blockR
         legs = null
         break
       case 'hit': {
         const h = 1 - clamp01(f.stateT / 0.28)
-        pl = mix(st.lead, HIT, h)
-        pr = mix(st.rear, HIT, h)
+        pl = mix(gd.lead, HIT, h)
+        pr = mix(gd.rear, HIT, h)
         lean = st.lean - 0.4 * h
         roll = 0.15 * h * (f.seed % 2 ? 1 : -1)
         lambda = 30
@@ -408,7 +493,8 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
         break
       default:
         if (f.guard) {
-          pl = pr = st.block
+          pl = gd.block
+          pr = gd.blockR
           lean = st.lean + 0.08
           lift -= 0.04
           headX = st.headX + 0.12
@@ -835,6 +921,9 @@ function ProceduralModel({ look, rig, mats }: { look: CharacterLook; rig: BoxerR
       shin: PROC.shin,
       ankleY: PROC.hipY - PROC.thigh - PROC.shin,
       scale: look.scale,
+      upper: 0.29,
+      fore: 0.31,
+      shoulderX: armX,
     }
   return (
     <group ref={rig.body} scale={look.scale}>

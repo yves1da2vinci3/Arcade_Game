@@ -54,9 +54,15 @@ function armBones(bones: Record<string, THREE.Bone>, side: 'L' | 'R'): ArmBones 
   }
 }
 
-/** Mesures des jambes (repère du corps, unités du modèle) ; null si le modèle n'a pas de genoux / chevilles. */
-function legDims(bones: Record<string, THREE.Bone>, scale: number): RigDims | null {
-  const { legL, legR, kneeL, footL } = bones
+/** Rayon approximatif d'un gant : le centre du gant est au-delà du poignet. */
+const GLOVE_R = 0.07
+
+/**
+ * Mesures du modèle (repère du corps, unités du modèle) : jambes pour l'IK des pieds ancrés, bras pour
+ * l'IK des gardes. Null si le modèle n'a pas de genoux / chevilles.
+ */
+function rigDims(bones: Record<string, THREE.Bone>, scale: number): RigDims | null {
+  const { legL, legR, kneeL, footL, shL, elL, handL } = bones
   if (!kneeL || !footL) return null
   return {
     hipL: legL.position.clone(),
@@ -65,6 +71,9 @@ function legDims(bones: Record<string, THREE.Bone>, scale: number): RigDims | nu
     shin: footL.position.length(),
     ankleY: legL.position.y + kneeL.position.y + footL.position.y,
     scale,
+    upper: elL.position.length(),
+    fore: handL.position.length() + GLOVE_R,
+    shoulderX: Math.abs(shL.position.x),
   }
 }
 
@@ -111,7 +120,7 @@ export function GltfBoxer({ look, rig, mats }: { look: CharacterLook; rig: Boxer
       footR: bones.footR as THREE.Bone | undefined,
       armL: armBones(bones, 'L'),
       armR: armBones(bones, 'R'),
-      dims: legDims(bones, look.scale),
+      dims: rigDims(bones, look.scale),
     }
   }, [gltf, mats, look.scale])
 

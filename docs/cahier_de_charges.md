@@ -26,6 +26,8 @@ Sur le téléphone :
 2. Il choisit un pseudo et une couleur parmi les places libres.
 3. Il appuie sur **Prêt**.
 
+Le téléphone passe en plein écran dès le premier toucher (les navigateurs exigent un geste), et y revient au toucher suivant si on en sort. Safari sur iPhone ne le permet pas aux pages web : une astuce propose d’ajouter la manette à l’écran d’accueil, d’où elle s’ouvre en plein écran.
+
 Le premier téléphone connecté est l’hôte. Lui seul lance la partie, règle les bots, relance un combat et revient au salon. Le lancement demande au moins 1 joueur prêt et au moins 2 combattants, bots compris. Le maximum est de 6 combattants.
 
 Si un téléphone passe en veille ou perd le réseau, sa place est gardée 30 secondes. Le même navigateur reprend la même place, sur l’écran de l’étape en cours. Au-delà de 30 secondes, la place se libère et le boxeur quitte le ring. La partie continue avec les combattants restants s’il en reste au moins 2. Sinon, le match se termine et passe au podium.
@@ -70,14 +72,16 @@ Plusieurs joueurs peuvent prendre le même boxeur. La couleur du joueur reste ce
 | Flash | Kickboxing | 65 / 96 | Rafale Éclair | Endurance régénérée ×1,35 |
 | Kobra | Muay-thaï | 82 / 78 | Morsure du Cobra | Garde 88 %, et +30 % de dégâts juste après un blocage réussi |
 
-Chaque style a sa garde, ses appuis et son rebond, sur le ring comme dans les portraits du choix des boxeurs :
+Chaque style a sa garde, ses appuis et son rebond, sur le ring comme dans les portraits du choix des boxeurs. Les gardes sont définies par la position des gants (le visage reste visible au-dessus) ; les pieds sont écartés avant / arrière pour que la garde se lise aussi vue de haut :
 
 | Boxeur | Garde | Attente au choix des boxeurs |
 | --- | --- | --- |
-| Titan | Accroupi, coudes serrés, menton rentré, gants au visage. Rebond lourd | Une-deux, jab et uppercut |
-| Nova | De profil, mains basses, poids sur l’arrière. Rebond haut et élastique | Front kick, jab et high kick |
-| Flash | Garde haute, gants aux tempes. Sautillement rapide | Rafales de jabs, jab-direct-front kick |
-| Kobra | Presque de face, garde longue devant le visage, talon avant levé. Balancement d’un côté à l’autre | Coude, teep |
+| Titan | Accroupi, gant avant à hauteur du menton bien devant, gant arrière sous le menton, coudes serrés. Rebond lourd | Une-deux, jab et uppercut |
+| Nova | De profil, main avant basse et longue, main arrière devant la poitrine. Rebond haut et élastique | Front kick, jab et high kick |
+| Flash | Garde haute, gants à hauteur des joues, gant avant plus loin. Sautillement rapide | Rafales de jabs, jab-direct-front kick |
+| Kobra | Presque de face, gants écartés loin devant le visage, talon avant levé. Balancement d’un côté à l’autre | Coude, teep |
+
+Les portraits du choix des boxeurs et du podium sont cadrés en pied. Au podium, le vainqueur danse en boucle, les autres se tiennent debout, détendus.
 
 Les pieds restent ancrés au sol pendant que le bassin bouge (garde, danses).
 

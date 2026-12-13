@@ -51,6 +51,9 @@ const store = {
   },
 }
 
+/** La console a déjà été accueillie par le serveur depuis le chargement de la page. */
+let consoleWelcomed = false
+
 function open() {
   if (socket) return socket
   socket = io({ path: '/socket.io', transports: ['websocket', 'polling'], reconnectionDelay: 400, reconnectionDelayMax: 2500 })
@@ -63,7 +66,10 @@ function open() {
   socket.on('msg', (m: BusMsg) => {
     if (m.t === 'room') setState({ view: m.v })
     else if (m.t === 'welcome') {
-      if (state.role === 'console') store.set(sessionStorage, CONSOLE_KEY, m.token)
+      if (state.role === 'console') {
+        store.set(sessionStorage, CONSOLE_KEY, m.token)
+        consoleWelcomed = true
+      }
       else store.set(localStorage, padKey(m.code), m.token)
       setState({ slot: m.slot, error: null })
     } else if (m.t === 'error') setState({ error: { code: m.code, msg: m.msg } })
@@ -76,7 +82,8 @@ function open() {
 export function connectConsole() {
   if (state.role === 'console') return
   setState({ role: 'console' })
-  hello = () => ({ t: 'hello-console', token: store.get(sessionStorage, CONSOLE_KEY) })
+  // Après un premier accueil, une nouvelle connexion de la même page est une reprise après coupure
+  hello = () => ({ t: 'hello-console', token: store.get(sessionStorage, CONSOLE_KEY), resume: consoleWelcomed })
   const s = open()
   if (s.connected) s.emit('msg', hello())
 }

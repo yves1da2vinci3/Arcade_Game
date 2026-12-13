@@ -304,6 +304,24 @@ const ENTRANCES: Record<CharacterId, Key[]> = {
   ],
 }
 
+// ───────────────────────── Repos (podium) ─────────────────────────
+
+/** Debout, détendu : gants devant la ceinture, épaules relâchées, respiration lente (podium, hors vainqueur). */
+export function evalRest(t: number): MovePose {
+  const b = Math.sin(t * 1.7)
+  return pose({
+    y: 0.005 * b,
+    tx: 0.03,
+    cx: -0.02 + 0.025 * b,
+    hx: 0.06 - 0.02 * b,
+    hy: Math.sin(t * 0.35) * 0.18,
+    legA: F(0.02, 0.1, 0.1),
+    legB: F(-0.02, 0.12, 0.1),
+    armA: { sx: -0.3, inw: 0.42, ex: -0.95 - 0.04 * b },
+    armB: { sx: -0.28, inw: 0.42, ex: -1.0 - 0.04 * b },
+  })
+}
+
 const FLAT_DANCES = Object.fromEntries(Object.entries(DANCES).map(([c, d]) => [c, { period: d.period, keys: flattenClip(d.keys) }])) as Record<
   CharacterId,
   { period: number; keys: ReturnType<typeof flattenClip> }

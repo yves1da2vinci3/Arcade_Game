@@ -3,6 +3,7 @@ import { Check, Gamepad2, LogIn } from 'lucide-react'
 import { MAX_PLAYERS, PLAYER_PRESETS } from '../../game/config'
 import { send, type RoomView } from '../../net/bus'
 import { vibrate } from './useController'
+import { FullscreenTip } from './fullscreen'
 import styles from './Pad.module.css'
 
 const NAME_KEY = 'arcade-name'
@@ -47,6 +48,7 @@ export function MobileCode({ initial, error, onSubmit }: { initial: string; erro
         <button type="submit" className={styles.cta} disabled={!ok}>
           <LogIn size={22} /> Rejoindre
         </button>
+        <FullscreenTip />
       </form>
     </div>
   )
@@ -126,6 +128,7 @@ export function MobileJoin({ view, slot, error, onDone }: { view: RoomView; slot
         <button type="submit" className={styles.cta} disabled={!ok}>
           <Check size={22} /> {current ? 'Valider' : 'Entrer dans la salle'}
         </button>
+        <FullscreenTip />
       </form>
     </div>
   )
