@@ -5,10 +5,10 @@ import { RotateHint } from './RotateHint'
 import styles from './MobileTutorial.module.css'
 
 const ROWS = [
-  { Icon: Hand, color: '#F4A6A6', bg: '#8b1a2b', title: 'Coup gauche / droit', text: 'Tap = Jab · Maintenir puis relâcher = Uppercut · ou secouez' },
+  { Icon: Hand, color: '#F4A6A6', bg: '#8b1a2b', title: 'Coup gauche / droit', text: 'Les coups de votre boxeur · enchaînez 3 appuis (G G D…) = combo' },
   { Icon: Shield, color: '#6CCFF0', bg: '#1f4d5c', title: 'Bouton GARDE', text: 'Maintenir pour bloquer (consomme l’endurance)' },
   { Icon: Move, color: '#6FD8A0', bg: '#1d5a3d', title: 'Joystick', text: 'Se déplacer · pichenette rapide = esquive' },
-  { Icon: Footprints, color: '#F7C548', bg: '#5c4314', title: 'Coups spéciaux', text: 'Front kick · high kick · coude · superman punch' },
+  { Icon: Footprints, color: '#F7C548', bg: '#5c4314', title: 'Techniques et Spéciale', text: '3 boutons qui se rechargent · secouez = Spéciale' },
 ]
 
 /** Prise en main pendant le tutoriel de la TV ; la manette s'affiche quand la console passe au combat. */

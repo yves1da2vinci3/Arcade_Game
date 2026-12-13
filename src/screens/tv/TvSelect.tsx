@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Bot, Lock, Sparkles, Zap } from 'lucide-react'
+import { KITS, kitNames } from '../../game/kits'
 import { CHARACTERS, CHARACTER_IDS, defaultCharacters, type CharacterId } from '../../game/characters'
 import { listen, send, type RosterEntry, type SelectPick } from '../../net/bus'
 import { ScaledStage } from '../../components/ScaledStage'
@@ -189,6 +190,7 @@ export function TvSelect({ roster, initial, onDone }: Props) {
                     <Zap size={16} fill="currentColor" /> Spéciale : {c.special}
                   </div>
                   <div className={styles.perk}>{c.perk}</div>
+                  <div className={styles.kit}>{kitNames(KITS[p.char]).join(' · ')}</div>
                   <div className={styles.stats}>
                     <StatBar label="Force" value={c.stats.force} color={player.color} />
                     <StatBar label="Vitesse" value={c.stats.vitesse} color="var(--stamina)" />

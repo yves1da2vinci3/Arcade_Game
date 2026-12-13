@@ -238,11 +238,12 @@ function Scene({ fx }: { fx: Fx }) {
     () =>
       sim.on((e) => {
         if (e.type === 'hit') {
-          fx.shake = Math.max(fx.shake, e.blocked ? 0.15 : e.strong ? 0.75 : e.move ? 0.5 : 0.28)
-          if ((e.strong || e.move) && !e.blocked) {
+          const chained = e.combo >= 2
+          fx.shake = Math.max(fx.shake, e.blocked ? 0.15 : e.strong ? 0.75 : chained ? 0.42 : 0.28)
+          if ((e.strong || chained) && !e.blocked) {
             fx.aberr = e.strong ? 0.0035 : 0.0025
             fx.punch = 1
-            ringToWorld(e.x, 1.3, e.z, fx.focus)
+            ringToWorld(e.x, e.y, e.z, fx.focus)
           }
         } else if (e.type === 'ko') {
           fx.shake = 1

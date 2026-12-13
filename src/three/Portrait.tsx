@@ -7,10 +7,10 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { PerspectiveCamera, View } from '@react-three/drei'
 import * as THREE from 'three'
 import { CHARACTERS, type CharacterId } from '../game/characters'
-import { RULES, STRIKES, type StrikeId } from '../game/config'
+import { KITS, type MoveDef } from '../game/kits'
 import type { FighterState, Side } from '../game/sim'
 import { BoxerModel, animateRig, createBoxerMats, updateBoxerMats, useBoxerRig } from './boxer/BoxerModel'
-import { STYLES, type IdleAction } from './boxer/styles'
+import { STYLES } from './boxer/styles'
 import { evalRest } from './boxer/showClips'
 
 function makeBackdrop(accent: string) {
@@ -93,9 +93,9 @@ export function PortraitScene({
     state: 'idle' as FighterState,
     stateT: 0,
     side: 'L' as Side,
-    strike: null as StrikeId | null,
-    /** Enchaînement en cours (actions restantes) ; nouvel enchaînement quand `next` tombe à 0. */
-    queue: [] as IdleAction[],
+    move: null as MoveDef | null,
+    /** Combo en cours (coups restants) ; nouveau combo du perso quand `next` tombe à 0. */
+    queue: [] as MoveDef[],
     next: 1.2 + seed * 0.7,
     cheer: 0,
     swap: 0,
@@ -125,8 +125,10 @@ export function PortraitScene({
     }
     s.stateT += dt
     s.cheer = Math.max(0, s.cheer - dt)
-    // Enchaînements du style (Titan une-deux, Nova coups de pied, Flash rafales, Kobra coudes et teep)
-    const dur = s.state === 'jab' ? RULES.jab.duration : s.state === 'uppercut' ? RULES.uppercut.duration : s.state === 'strike' && s.strike ? STRIKES[s.strike].duration : 0
+    // Le portrait joue les vrais combos du perso (game/kits.ts), enchaînés comme en combat :
+    // le coup suivant part peu après la touche, sans attendre la fin du geste
+    const last = s.move ? s.move.hits[s.move.hits.length - 1].at + 0.1 : 0
+    const dur = s.move ? (s.queue.length ? Math.min(s.move.duration, last) : s.move.duration) : 0
     if (s.state !== 'idle' && s.stateT > dur) {
       s.state = 'idle'
       s.stateT = 0
@@ -134,21 +136,33 @@ export function PortraitScene({
     s.next -= dt
     if (mood === 'fight' && s.state === 'idle' && s.cheer <= 0 && (s.queue.length || s.next <= 0)) {
       if (!s.queue.length) {
-        const combos = STYLES[charId].idle
-        s.queue = [...combos[Math.floor(Math.random() * combos.length)]]
-        s.next = 2.2 + Math.random() * 2.5
+        const kit = KITS[charId]
+        const combo = kit.combos[Math.floor(Math.random() * kit.combos.length)]
+        s.queue = combo.moves.map((id) => kit.moves[id])
+        s.next = 2.6 + Math.random() * 2.5
       }
-      const a = s.queue.shift()!
-      s.side = a.side
-      s.state = a.act === 'jab' || a.act === 'uppercut' ? a.act : 'strike'
-      s.strike = s.state === 'strike' ? (a.act as StrikeId) : null
+      s.move = s.queue.shift()!
+      s.side = s.move.side
+      s.state = 'move'
       s.stateT = 0
     }
     const winner = mood === 'win' || s.cheer > 0
     const show = mood === 'rest' && !winner ? evalRest(t) : null
     animateRig(
       rig,
-      { state: winner ? 'idle' : s.state, stateT: s.stateT, side: s.side, guard: false, moving: 0, speedBuff: false, winner, seed, char: charId, strike: s.strike, show },
+      {
+        state: winner ? 'idle' : s.state,
+        stateT: s.stateT,
+        side: s.side,
+        guard: false,
+        moving: 0,
+        speedBuff: false,
+        winner,
+        seed,
+        char: charId,
+        move: s.state === 'move' && s.move ? { clip: s.move.clip, p: s.stateT / s.move.duration } : null,
+        show,
+      },
       t,
       dt,
     )

@@ -5,6 +5,7 @@
 import { Hub, type Peer } from '../server/room'
 import type { BusMsg, RoomView } from '../src/net/protocol'
 import { BoxingSim } from '../src/game/sim'
+import { ACTION_IDS, KITS, buttonMove } from '../src/game/kits'
 
 function assert(cond: unknown, msg: string) {
   if (!cond) throw new Error(`ÉCHEC : ${msg}`)
@@ -77,6 +78,28 @@ assert(tv.view().stage === 'combat', 'console reconnectée après une coupure : 
 // « Passer » les entrées : relayé à la console pour l'hôte (seul joueur ici)
 a.say({ t: 'skip', p: 5 })
 assert(tv.last('skip')?.p === 2, 'passer : relayé par le serveur avec la place réelle')
+// Boutons d'attaque de la manette : relayés tels quels, avec la place réelle du joueur
+for (const id of ACTION_IDS) {
+  a.say({ t: 'action', p: 5, a: id })
+  const got = tv.last('action')
+  assert(got?.p === 2 && got.a === id, `bouton ${id} relayé à la console`)
+}
+{
+  // Le message relayé lance bien le coup du kit côté console
+  const fight = new BoxingSim(tv.view().roster.map((r) => ({ ...r, char: 'ken' as const })))
+  fight.phase = 'fight'
+  for (const id of ACTION_IDS) {
+    const f = fight.fighters[0]
+    f.state = 'idle'
+    f.stamina = 100
+    f.cds = [0, 0, 0]
+    f.basicCd = 0
+    f.buf = []
+    a.say({ t: 'action', p: 0, a: id })
+    fight.action(0, tv.last('action')!.a)
+    assert(f.state === 'move' && f.move?.id === buttonMove(KITS.ken, id).id, `bouton ${id} : le coup du kit part`)
+  }
+}
 {
   const roster = tv.view().roster.map((r, i) => ({ ...r, char: i ? ('titan' as const) : ('kobra' as const) }))
   const intro = new BoxingSim(roster, { entrance: true })

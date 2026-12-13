@@ -3,14 +3,19 @@
  * Tourne hors de React : le rendu 3D lit l'état à chaque frame, le HUD le lit ~10 fois par seconde.
  * Seuls les bots (ajoutés par l'hôte) sont pilotés par l'IA ; un joueur qui ne touche à rien reste immobile.
  */
-import { BONUS_INFO, BOT_LEVELS, PLAYER_PRESETS, RULES, STRIKES, type ActionId, type BonusType, type BotLevel, type StrikeId } from './config'
+import { BONUS_INFO, BOT_LEVELS, PLAYER_PRESETS, RULES, type BonusType, type BotLevel } from './config'
+import { ACTION_IDS, KITS, buttonMove, chainMove, type ActionId, type ComboDef, type MoveDef, type MoveKind, type Side } from './kits'
 import { CHARACTERS, defaultCharacters, type CharacterId, type CharacterMods } from './characters'
 import type { MatchResult } from '../net/protocol'
 
-export type FighterState = 'idle' | 'jab' | 'charge' | 'uppercut' | 'strike' | 'dash' | 'stun' | 'hit' | 'ko'
+/**
+ * move : coup en cours (`Fighter.move`). hit : touché, sans défense le temps de `stunFor`.
+ * down : au tapis après un balayage. stun : étourdi, à bout d'endurance.
+ */
+export type FighterState = 'idle' | 'move' | 'dash' | 'stun' | 'hit' | 'down' | 'ko'
 /** entrance : présentation des boxeurs, une seule fois en début de match. */
 export type Phase = 'entrance' | 'intro' | 'fight' | 'roundEnd' | 'matchEnd'
-export type Side = 'L' | 'R'
+export type { Side }
 
 /** Combattant à créer : place de la salle (couleur), pseudo, boxeur, et niveau s'il s'agit d'un bot. */
 export interface FighterSpec {
@@ -51,22 +56,43 @@ export interface Fighter {
   state: FighterState
   stateT: number
   side: Side
-  hitDone: boolean
-  pendingCharge: Side | null
+  /** Coup en cours (état `move`) et prochaine touche à compter. */
+  move: MoveDef | null
+  hitIdx: number
+  /** Distance à parcourir avant la première touche du coup en cours. */
+  lunge: number
+  /** Suite d'appuis GAUCHE / DROITE en cours, et temps restant pour la prolonger une fois le coup fini. */
+  chain: Side[]
+  chainT: number
+  /** Combo que le coup en cours termine (dernier appui d'une suite complète). */
+  finisher: ComboDef | null
+  /** Appuis en attente (3 au plus), rejoués dans l'ordre dès que le boxeur peut agir : on peut taper une suite d'un trait. */
+  buf: { a: ActionId; left: number }[]
+  /** Combo en cours, côté attaquant : touches et coups portés d'affilée sur `comboTarget`. */
+  combo: number
+  comboMoves: number
+  comboTarget: number
+  /** Le coup en cours a déjà porté (un coup à plusieurs touches ne compte qu'une fois dans `comboMoves`). */
+  landed: boolean
+  /** État `hit` : durée de l'étourdissement, et qui l'a infligé (-1 si personne). */
+  stunFor: number
+  stunBy: number
+  /** Jambe touchée (low kick) : déplacement ralenti. */
+  slowT: number
   guard: boolean
   invuln: number
-  jabCd: number
-  /** Recharge partagée des coups spéciaux (front kick, high kick, coude, superman). */
-  strikeCd: number
-  strike: StrikeId | null
+  /** Recharge des coups de base, puis des boutons Technique 1, Technique 2 et Spéciale. */
+  basicCd: number
+  cds: [number, number, number]
   dashCd: number
   power: number
   speed: number
   flash: number
   wins: number
   input: { mx: number; mz: number; guard: boolean }
-  ai: { think: number; mx: number; mz: number; guardT: number; wantCharge: number; strafe: number }
-  stats: { dealt: number; taken: number; kos: number; blocked: number }
+  /** `seq` : appuis restants de la suite que le bot a décidé de jouer. */
+  ai: { think: number; mx: number; mz: number; guardT: number; strafe: number; seq: Side[] }
+  stats: { dealt: number; taken: number; kos: number; blocked: number; combo: number }
 }
 
 export interface Bonus {
@@ -77,8 +103,29 @@ export interface Bonus {
 }
 
 export type SimEvent =
-  | { type: 'hit'; x: number; z: number; attacker: number; target: number; strong: boolean; blocked: boolean; dmg: number; char: CharacterId; word?: string; move?: StrikeId }
-  | { type: 'swing'; who: number; strong: boolean }
+  | {
+      type: 'hit'
+      x: number
+      /** Hauteur de l'impact. */
+      y: number
+      z: number
+      attacker: number
+      target: number
+      /** Coup lourd, spéciale ou coup final d'un combo. */
+      strong: boolean
+      blocked: boolean
+      dmg: number
+      char: CharacterId
+      kind: MoveKind
+      color: string
+      special: boolean
+      /** Touches d'affilée de l'attaquant, celle-ci comprise (0 si bloquée). */
+      combo: number
+      word?: string
+    }
+  /** Touches d'affilée (à partir de 2). `name` : le coup termine un combo du perso. */
+  | { type: 'combo'; who: number; target: number; count: number; name?: string }
+  | { type: 'swing'; who: number; strong: boolean; kind: MoveKind }
   | { type: 'dash'; who: number }
   | { type: 'ko'; target: number; by: number }
   | { type: 'entrance'; who: number }
@@ -92,6 +139,7 @@ export type SimEvent =
 /** Titres du podium : le meilleur score de chaque statistique. */
 const TITLES: [string, (s: Fighter['stats']) => number][] = [
   ['Cogneur fou', (s) => s.dealt],
+  ['Roi du combo', (s) => (s.combo >= 3 ? s.combo : -Infinity)],
   ['Mur de briques', (s) => s.blocked],
   ['Intouchable', (s) => -s.taken],
   ['Faucheur', (s) => s.kos],
@@ -108,6 +156,24 @@ export const entranceTimeFor = (n: number) => (n <= 2 ? ENTRANCE_TIME : n <= 4 ?
 /** Écran « VS » (ou « Mêlée générale ») après la dernière entrée. */
 export const VERSUS_TIME = 1.6
 
+/** Après la fin d'un coup de base : temps pour appuyer et prolonger la suite. */
+const CHAIN_WINDOW = 0.28
+/** Un adversaire touché reste sans défense ce temps-là après la récupération de l'attaquant (= fenêtre de suite). */
+const LINK = CHAIN_WINDOW
+/** Après la touche : délai avant de pouvoir enchaîner le coup suivant de la suite. */
+const CANCEL_DELAY = 0.07
+/** Durée de vie d'un appui mis en attente. */
+const BUFFER = 0.3
+/** Fin de combo (coup final, ou trop de coups d'affilée) : la cible est repoussée puis intouchable un instant. */
+const COMBO_END_STUN = 0.35
+const COMBO_END_INVULN = 0.5
+const MAX_COMBO_MOVES = 4
+const MAX_COMBO_HITS = 8
+/** Majoration du dernier coup d'un combo. */
+const FINISHER_DMG = 1.6
+/** Au tapis après un balayage. */
+export const DOWN_TIME = 0.9
+
 const rand = (a: number, b: number) => a + Math.random() * (b - a)
 
 function angleLerp(a: number, b: number, t: number) {
@@ -115,6 +181,13 @@ function angleLerp(a: number, b: number, t: number) {
   while (d > Math.PI) d -= Math.PI * 2
   while (d < -Math.PI) d += Math.PI * 2
   return a + d * t
+}
+
+/** Reste de recharge des boutons Technique 1, Technique 2 et Spéciale (1 = vient d'être utilisé, 0 = prêt). */
+function cdSnapshot(f: Fighter): [number, number, number] {
+  const kit = KITS[f.char]
+  const total = [kit.moves[kit.tech[0]].cooldown, kit.moves[kit.tech[1]].cooldown, kit.moves[kit.special].cooldown]
+  return [0, 1, 2].map((k) => Math.round((f.cds[k] / total[k]) * 100) / 100) as [number, number, number]
 }
 
 export class BoxingSim {
@@ -177,21 +250,32 @@ export class BoxingSim {
       state: 'idle',
       stateT: 0,
       side: 'L',
-      hitDone: false,
-      pendingCharge: null,
+      move: null,
+      hitIdx: 0,
+      lunge: 0,
+      chain: [],
+      chainT: 0,
+      finisher: null,
+      buf: [],
+      combo: 0,
+      comboMoves: 0,
+      comboTarget: -1,
+      landed: false,
+      stunFor: 0,
+      stunBy: -1,
+      slowT: 0,
       guard: false,
       invuln: 0,
-      jabCd: 0,
-      strikeCd: 0,
-      strike: null,
+      basicCd: 0,
+      cds: [0, 0, 0],
       dashCd: 0,
       power: 0,
       speed: 0,
       flash: 0,
       wins: 0,
       input: { mx: 0, mz: 0, guard: false },
-      ai: { think: 0, mx: 0, mz: 0, guardT: 0, wantCharge: 0, strafe: 1 },
-      stats: { dealt: 0, taken: 0, kos: 0, blocked: 0 },
+      ai: { think: 0, mx: 0, mz: 0, guardT: 0, strafe: 1, seq: [] },
+      stats: { dealt: 0, taken: 0, kos: 0, blocked: 0, combo: 0 },
     }))
     this.resetRound()
     this.entranceTime = entranceTimeFor(this.fighters.length)
@@ -225,8 +309,7 @@ export class BoxingSim {
     f.offline = offline
     if (offline) {
       f.input = { mx: 0, mz: 0, guard: false }
-      f.pendingCharge = null
-      if (f.state === 'charge') this.setState(f, 'idle')
+      f.buf = []
     }
   }
 
@@ -264,9 +347,14 @@ export class BoxingSim {
       f.state = 'idle'
       f.stateT = 0
       f.guard = false
-      f.invuln = f.jabCd = f.strikeCd = f.dashCd = f.power = f.speed = f.flash = 0
-      f.strike = null
-      f.pendingCharge = null
+      f.invuln = f.basicCd = f.dashCd = f.power = f.speed = f.flash = f.slowT = 0
+      // La spéciale démarre la manche à moitié chargée
+      f.cds = [0, 0, KITS[f.char].moves[KITS[f.char].special].cooldown / 2]
+      f.move = null
+      f.buf = []
+      f.chain = []
+      f.chainT = f.combo = f.comboMoves = 0
+      f.ai.seq = []
     })
     this.time = RULES.roundTime
     this.bonus = null
@@ -291,18 +379,12 @@ export class BoxingSim {
     f.input = { mx, mz, guard }
   }
 
-  action(i: number, a: ActionId, side: Side) {
+  /** Bouton d'attaque de la manette : coup de base (GAUCHE / DROITE), technique ou spéciale du perso. */
+  action(i: number, a: ActionId) {
     const f = this.fighters[i]
-    if (!f || f.gone) return
-    if (a === 'jab') this.tryJab(f, side)
-    else if (a === 'charge') {
-      if (f.state === 'idle') this.startCharge(f, side)
-      else if (f.state === 'jab') f.pendingCharge = side
-    } else if (a === 'cancel') {
-      f.pendingCharge = null
-      if (f.state === 'charge') this.setState(f, 'idle')
-    } else if (a === 'uppercut') this.tryUppercut(f, side)
-    else this.tryStrike(f, a, side)
+    // Le bouton vient du réseau : tout autre identifiant est ignoré
+    if (!f || f.gone || !ACTION_IDS.includes(a)) return
+    this.press(f, a)
   }
 
   dash(i: number, mx: number, mz: number) {
@@ -335,64 +417,102 @@ export class BoxingSim {
 
   // ───────────────────────── Actions ─────────────────────────
 
-  private canAct(f: Fighter) {
-    return this.phase === 'fight' && (f.state === 'idle' || f.state === 'hit')
-  }
-
   private setState(f: Fighter, s: FighterState) {
     f.state = s
     f.stateT = 0
-    f.hitDone = false
     if (s !== 'idle') f.guard = false
+    if (s !== 'move') f.move = null
+    // Touché, étourdi, au tapis ou en esquive : la suite en cours est perdue
+    if (s !== 'idle' && s !== 'move') {
+      f.chain = []
+      f.chainT = 0
+      f.buf = []
+    }
   }
 
   private faceNearest(f: Fighter, maxDist: number) {
     const t = this.nearestEnemy(f)
     if (t && t.d < maxDist) f.facing = Math.atan2(t.f.x - f.x, t.f.z - f.z)
+    return t
   }
 
-  private tryJab(f: Fighter, side: Side) {
-    if (!this.canAct(f) || f.jabCd > 0 || f.stamina < RULES.jab.stamina) return
-    this.setState(f, 'jab')
-    f.side = side
-    f.jabCd = RULES.jab.cooldown
-    f.stamina -= RULES.jab.stamina
-    this.emit({ type: 'swing', who: f.idx, strong: false })
-    this.faceNearest(f, 2.6)
+  /** Appui sur un bouton d'attaque : joué tout de suite, sinon mis en attente un court instant (le temps de finir le coup en cours). */
+  private press(f: Fighter, a: ActionId) {
+    if (this.phase !== 'fight') return
+    if (!f.buf.length && this.tryAction(f, a)) return
+    // Touché, étourdi ou au tapis : l'appui est perdu. Technique en recharge : inutile de la faire patienter.
+    if (f.state !== 'idle' && f.state !== 'move' && f.state !== 'dash') return
+    if (a !== 'L' && a !== 'R' && f.cds[a === 'T1' ? 0 : a === 'T2' ? 1 : 2] > BUFFER) return
+    if (f.buf.length < 3) f.buf.push({ a, left: BUFFER })
   }
 
-  private startCharge(f: Fighter, side: Side) {
-    if (!this.canAct(f)) return
-    this.setState(f, 'charge')
-    f.side = side
+  private tryAction(f: Fighter, a: ActionId): boolean {
+    if (this.phase !== 'fight') return false
+    const kit = KITS[f.char]
+    const basic = a === 'L' || a === 'R'
+
+    if (f.state === 'move') {
+      // Suite : le coup de base suivant part dès que la touche est comptée, sans attendre la fin du geste
+      const m = f.move
+      if (!m || !basic || !f.chain.length || f.hitIdx < m.hits.length) return false
+      if (f.stateT < m.hits[m.hits.length - 1].at + CANCEL_DELAY) return false
+      const next = chainMove(kit, f.chain, a)
+      if (!next || f.stamina < next.move.stamina) return false
+      this.startMove(f, next.move, [...f.chain, a], next.combo)
+      return true
+    }
+    if (f.state !== 'idle') return false
+
+    if (basic) {
+      const next = f.chainT > 0 && f.chain.length ? chainMove(kit, f.chain, a) : null
+      if (next) {
+        if (f.stamina < next.move.stamina) return false
+        this.startMove(f, next.move, [...f.chain, a], next.combo)
+        return true
+      }
+      // Hors suite : coup de base du bouton, et une nouvelle suite commence
+      const m = buttonMove(kit, a)
+      if (f.basicCd > 0 || f.stamina < m.stamina) return false
+      this.startMove(f, m, [a], null)
+      return true
+    }
+
+    const slot = a === 'T1' ? 0 : a === 'T2' ? 1 : 2
+    const m = buttonMove(kit, a)
+    if (f.cds[slot] > 0 || f.stamina < m.stamina) return false
+    f.cds[slot] = m.cooldown
+    this.startMove(f, m, [], null)
+    return true
   }
 
-  private tryStrike(f: Fighter, id: StrikeId, side: Side) {
-    const spec = STRIKES[id]
-    if (!this.canAct(f) || f.strikeCd > 0 || f.stamina < spec.stamina) return
-    this.setState(f, 'strike')
-    f.strike = id
-    f.side = side
-    f.strikeCd = spec.cooldown
-    f.stamina -= spec.stamina
-    this.emit({ type: 'swing', who: f.idx, strong: spec.heavy })
-    this.faceNearest(f, spec.range + 1)
-  }
-
-  private tryUppercut(f: Fighter, side: Side) {
-    f.pendingCharge = null
-    const fromCharge = f.state === 'charge'
-    if (!fromCharge && !this.canAct(f)) return
-    this.setState(f, 'uppercut')
-    f.side = side
-    f.stamina -= RULES.uppercut.stamina
-    this.emit({ type: 'swing', who: f.idx, strong: true })
-    this.faceNearest(f, 3)
+  private startMove(f: Fighter, m: MoveDef, chain: Side[], finisher: ComboDef | null) {
+    const chained = chain.length > 1
+    this.setState(f, 'move')
+    f.move = m
+    f.side = m.side
+    f.hitIdx = 0
+    f.landed = false
+    f.chain = chain
+    f.chainT = 0
+    f.finisher = finisher
+    f.stamina -= m.stamina
+    if (chain.length) f.basicCd = m.cooldown
+    const near = this.faceNearest(f, m.range + 1.2)
+    f.lunge = m.lunge
+    if (chained) {
+      // Coup d'une suite : un pas de plus si le coup précédent a repoussé la cible hors de portée
+      if (near && near.d < m.range + 1.2) f.lunge = Math.max(m.lunge, Math.min(m.lunge + 0.9, near.d - (m.range - 0.35)))
+      // La cible déjà touchée reste sans défense jusqu'à la touche suivante : la suite est garantie
+      for (const t of this.fighters) {
+        if (t.state === 'hit' && t.stunBy === f.idx) t.stunFor = Math.max(t.stunFor, t.stateT + m.hits[0].at + 0.06)
+      }
+    }
+    this.emit({ type: 'swing', who: f.idx, strong: m.heavy, kind: m.kind })
   }
 
   private tryDash(f: Fighter, mx: number, mz: number) {
     if (this.phase !== 'fight' || f.dashCd > 0) return
-    if (!(f.state === 'idle' || f.state === 'charge' || f.state === 'hit')) return
+    if (f.state !== 'idle') return
     let len = Math.hypot(mx, mz)
     if (len < 0.1) {
       mx = Math.sin(f.facing + Math.PI / 2)
@@ -565,8 +685,9 @@ export class BoxingSim {
       return
     }
 
-    f.jabCd = Math.max(0, f.jabCd - dt)
-    f.strikeCd = Math.max(0, f.strikeCd - dt)
+    f.basicCd = Math.max(0, f.basicCd - dt)
+    for (let k = 0; k < 3; k++) f.cds[k] = Math.max(0, f.cds[k] - dt)
+    f.slowT = Math.max(0, f.slowT - dt)
     f.dashCd = Math.max(0, f.dashCd - dt)
     f.invuln = Math.max(0, f.invuln - dt)
     f.counterT = Math.max(0, f.counterT - dt)
@@ -579,34 +700,44 @@ export class BoxingSim {
     const inp = human ? f.input : { mx: f.ai.mx, mz: f.ai.mz, guard: f.ai.guardT > 0 }
     const active = this.phase === 'fight'
 
+    // Appui en attente : rejoué dès que possible (fin du coup, recharge de quelques centièmes)
+    const waiting = f.buf[0]
+    if (waiting) {
+      // Pendant un coup, l'appui attend la touche (suite) ou la fin du geste : il ne vieillit qu'ensuite
+      if (f.state !== 'move') waiting.left -= dt
+      if (this.tryAction(f, waiting.a) || waiting.left <= 0) f.buf.shift()
+    }
+
     switch (f.state) {
-      case 'jab':
-        if (!f.hitDone && f.stateT >= RULES.jab.hitAt) this.resolveHit(f, RULES.jab, false)
-        if (f.stateT >= RULES.jab.duration) {
+      case 'move': {
+        const m = f.move
+        if (!m) {
           this.setState(f, 'idle')
-          if (f.pendingCharge) {
-            this.startCharge(f, f.pendingCharge)
-            f.pendingCharge = null
-          }
+          break
         }
-        break
-      case 'uppercut':
-        if (!f.hitDone && f.stateT >= RULES.uppercut.hitAt) this.resolveHit(f, RULES.uppercut, true)
-        if (f.stateT >= RULES.uppercut.duration) this.setState(f, 'idle')
-        break
-      case 'strike': {
-        const spec = STRIKES[f.strike ?? 'frontKick']
-        if (spec.lunge && f.stateT < spec.hitAt) {
-          const step = (spec.lunge / spec.hitAt) * dt
+        const first = m.hits[0].at
+        if (f.lunge > 0 && f.stateT < first) {
+          const step = (f.lunge / first) * dt
           f.x += Math.sin(f.facing) * step
           f.z += Math.cos(f.facing) * step
         }
-        if (!f.hitDone && f.stateT >= spec.hitAt) this.resolveHit(f, spec, spec.heavy, spec.word, f.strike ?? undefined)
-        if (f.stateT >= spec.duration) this.setState(f, 'idle')
+        while (f.hitIdx < m.hits.length && f.stateT >= m.hits[f.hitIdx].at) {
+          f.hitIdx += 1
+          this.resolveHit(f, m, f.hitIdx - 1)
+        }
+        if (f.stateT >= m.duration) {
+          const open = f.chain.length > 0 && f.chain.length < 3
+          this.setState(f, 'idle')
+          f.chainT = open ? CHAIN_WINDOW : 0
+          if (!open) f.chain = []
+        }
         break
       }
-      case 'charge':
-        if (!human && f.stateT >= RULES.uppercut.chargeTime + 0.05) this.tryUppercut(f, f.side)
+      case 'idle':
+        if (f.chainT > 0) {
+          f.chainT -= dt
+          if (f.chainT <= 0) f.chain = []
+        }
         break
       case 'dash':
         f.x += f.dashX * RULES.dash.speed * dt
@@ -620,27 +751,29 @@ export class BoxingSim {
         }
         break
       case 'hit':
-        if (f.stateT >= 0.28) this.setState(f, 'idle')
+        if (f.stateT >= f.stunFor) this.setState(f, 'idle')
+        break
+      case 'down':
+        if (f.stateT >= DOWN_TIME) this.setState(f, 'idle')
         break
     }
 
     // Garde
-    f.guard = active && inp.guard && (f.state === 'idle' || f.state === 'hit') && f.stamina > 0
+    f.guard = active && inp.guard && f.state === 'idle' && f.stamina > 0
     if (f.guard) f.stamina -= RULES.guard.drainPerSec * dt
     else if (f.state === 'idle') f.stamina = Math.min(RULES.stamina, f.stamina + RULES.staminaRegen * f.mods.staminaRegen * dt)
 
-    if (f.stamina <= 0 && f.state !== 'stun') {
+    if (f.stamina <= 0 && f.state !== 'stun' && f.state !== 'down') {
       f.stamina = 0
       this.setState(f, 'stun')
       this.emit({ type: 'stun', who: f.idx })
     }
 
     // Déplacement
-    const canMove = active && (f.state === 'idle' || f.state === 'charge' || f.state === 'hit')
+    const canMove = active && f.state === 'idle'
     let speed = RULES.moveSpeed * f.mods.speed * (f.speed > 0 ? 1.4 : 1)
     if (f.guard) speed *= RULES.guard.moveFactor
-    if (f.state === 'charge') speed *= 0.35
-    if (f.state === 'hit') speed *= 0.5
+    if (f.slowT > 0) speed *= 0.6
     const mlen = Math.min(1, Math.hypot(inp.mx, inp.mz))
     if (canMove && mlen > 0.08) {
       f.x += inp.mx * speed * dt
@@ -651,7 +784,7 @@ export class BoxingSim {
     }
 
     // Orientation : verrouillage doux sur l'adversaire le plus proche, sinon direction de marche
-    if (f.state === 'idle' || f.state === 'charge' || f.state === 'hit') {
+    if (f.state === 'idle') {
       const near = this.nearestEnemy(f)
       let target: number | null = null
       if (near && near.d < 2.5) target = Math.atan2(near.f.x - f.x, near.f.z - f.z)
@@ -695,18 +828,20 @@ export class BoxingSim {
     }
   }
 
-  private resolveHit(att: Fighter, spec: { dmg: number; range: number; knockback: number }, strong: boolean, word?: string, move?: StrikeId) {
-    att.hitDone = true
+  /** Compte la touche `i` du coup `m` : cible la plus proche dans l'axe, garde, combo, recul, étourdissement. */
+  private resolveHit(att: Fighter, m: MoveDef, i: number) {
+    const h = m.hits[i]
+    const last = i === m.hits.length - 1
     const fx = Math.sin(att.facing)
     const fz = Math.cos(att.facing)
     let target: Fighter | null = null
     let bestD = Infinity
     for (const t of this.fighters) {
-      if (t === att || t.state === 'ko' || t.invuln > 0) continue
+      if (t === att || t.state === 'ko' || t.state === 'down' || t.invuln > 0) continue
       const dx = t.x - att.x
       const dz = t.z - att.z
       const d = Math.hypot(dx, dz)
-      if (d > spec.range || d < 0.001) continue
+      if (d > m.range || d < 0.001) continue
       if ((dx * fx + dz * fz) / d < 0.45) continue
       if (d < bestD) {
         bestD = d
@@ -716,32 +851,71 @@ export class BoxingSim {
     if (!target) return
 
     const t = target
-    let dmg = spec.dmg * att.mods.dmg * (att.power > 0 ? 2 : 1)
+    let dmg = h.dmg * att.mods.dmg * (att.power > 0 ? 2 : 1)
     if (att.counterT > 0) {
       dmg *= 1 + att.mods.counterBonus
       att.counterT = 0
     }
-    const blocked = t.guard
+    // Un balayage passe sous la garde
+    const blocked = t.guard && !m.sweep
     const nx = (t.x - att.x) / bestD
     const nz = (t.z - att.z) / bestD
+    let strong = m.heavy && last
+    let word = last ? m.word : undefined
+    let comboName: string | undefined
     if (blocked) {
-      dmg *= 1 - t.mods.guardReduction
-      t.stamina -= strong ? 14 : 5
+      dmg *= 1 - t.mods.guardReduction * (m.guardBreak ? 0.5 : 1)
+      t.stamina -= m.guardBreak ? 22 : m.heavy ? 14 : 5
       t.stats.blocked += 1
       if (t.mods.counterBonus > 0) t.counterT = 0.4
+      att.combo = att.comboMoves = 0
     } else {
-      t.vx += nx * spec.knockback * att.mods.knockback
-      t.vz += nz * spec.knockback * att.mods.knockback
-      if (t.state !== 'stun') this.setState(t, 'hit')
+      // Combo : la cible était encore sans défense après la touche précédente du même attaquant
+      const linked = att.combo > 0 && att.comboTarget === t.idx && ((t.state === 'hit' && t.stunBy === att.idx) || t.state === 'stun')
+      att.combo = linked ? att.combo + 1 : 1
+      if (!att.landed) att.comboMoves = linked ? att.comboMoves + 1 : 1
+      att.landed = true
+      att.comboTarget = t.idx
+      att.stats.combo = Math.max(att.stats.combo, att.combo)
+      // Dernier coup d'un combo dont les coups précédents ont porté : majoré, gros recul
+      const finisher = last && att.finisher !== null && att.comboMoves >= att.finisher.seq.length
+      dmg *= Math.max(0.6, 1 - 0.1 * (att.combo - 1)) * (finisher ? FINISHER_DMG : 1)
+      let kb = h.knockback * att.mods.knockback
+      if (finisher) kb = Math.max(kb * 1.6, 6)
+      // Milieu de suite : la cible reste à portée du coup suivant
+      else if (att.chain.length === 2) kb *= 0.5
+      t.vx += nx * kb
+      t.vz += nz * kb
+      const ends = finisher || (last && att.comboMoves >= MAX_COMBO_MOVES) || att.combo >= MAX_COMBO_HITS
+      if (m.sweep) {
+        this.setState(t, 'down')
+        t.invuln = DOWN_TIME + 0.25
+      } else {
+        if (t.state !== 'stun') {
+          this.setState(t, 'hit')
+          t.stunBy = att.idx
+          t.stunFor = ends ? COMBO_END_STUN : Math.max(0.3, m.duration - h.at + LINK)
+        }
+        if (ends) t.invuln = COMBO_END_INVULN
+      }
+      if (m.drain) t.stamina = Math.max(1, t.stamina - m.drain)
+      if (m.slow) t.slowT = m.slow
+      if (finisher) {
+        strong = true
+        word = undefined
+        comboName = att.finisher?.name
+      }
     }
     dmg = Math.round(dmg)
     t.hp = Math.max(0, t.hp - dmg)
     t.flash = 0.16
     att.stats.dealt += dmg
     t.stats.taken += dmg
+    const combo = att.combo
     this.emit({
       type: 'hit',
       x: att.x + nx * bestD * 0.55,
+      y: m.height,
       z: att.z + nz * bestD * 0.55,
       attacker: att.idx,
       target: t.idx,
@@ -749,11 +923,16 @@ export class BoxingSim {
       blocked,
       dmg,
       char: att.char,
+      kind: m.kind,
+      color: m.special ? CHARACTERS[att.char].accent : m.color,
+      special: !!m.special,
+      combo,
       word,
-      move,
     })
-    // Coups spéciaux et uppercut portés : court arrêt sur image, pour que l'impact se sente
-    if (!blocked && (move || strong)) this.hitStopT = Math.max(this.hitStopT, strong ? 0.12 : 0.075)
+    if (combo >= 2) this.emit({ type: 'combo', who: att.idx, target: t.idx, count: combo, name: comboName })
+    if (comboName || (last && !blocked && (t.invuln > 0 || m.sweep))) att.combo = att.comboMoves = 0
+    // Arrêt sur image : long pour les coups lourds et les coups finaux, à peine sensible dans un combo
+    if (!blocked) this.hitStopT = Math.max(this.hitStopT, comboName ? 0.16 : strong ? 0.12 : combo >= 2 ? 0.045 : 0)
     if (t.hp <= 0) {
       this.setState(t, 'ko')
       t.vx += nx * 4
@@ -770,6 +949,14 @@ export class BoxingSim {
     const ai = f.ai
     const lvl = BOT_LEVELS[f.bot ?? 'normal']
     ai.guardT = Math.max(0, ai.guardT - dt)
+    // Suite décidée : appui suivant dès que la touche du coup en cours est comptée
+    if (ai.seq.length) {
+      if (f.state === 'move' && f.move) {
+        if (!f.buf.length && f.chain.length && f.hitIdx >= f.move.hits.length) this.press(f, ai.seq.shift() as Side)
+      } else if (f.state === 'idle' && f.chainT > 0) {
+        if (!f.buf.length) this.press(f, ai.seq.shift() as Side)
+      } else ai.seq = []
+    }
     ai.think -= dt
     if (ai.think > 0) return
     ai.think = rand(lvl.think[0], lvl.think[1])
@@ -802,30 +989,46 @@ export class BoxingSim {
       return
     }
 
-    const threatened = d < 2.0 && (e.state === 'jab' || e.state === 'charge' || e.state === 'uppercut' || e.state === 'strike')
+    const threatened = e.state === 'move' && e.move !== null && d < e.move.range + e.move.lunge + 0.2
     if (threatened && Math.random() < 0.55 * lvl.defense) {
       if (Math.random() < 0.3 && f.dashCd <= 0) this.tryDash(f, -dz * ai.strafe, dx * ai.strafe)
       else ai.guardT = rand(0.35, 0.7)
     }
 
-    if (d > 1.4) {
+    // Distance de travail du style : juste dans la portée de ses coups de base
+    const kit = KITS[f.char]
+    const reach = (m: MoveDef) => m.range + m.lunge * 0.8 - 0.12
+    const work = Math.max(1.12, Math.min(kit.moves[kit.L].range, kit.moves[kit.R].range) - 0.3)
+    const special = kit.moves[kit.special]
+    const r = Math.random() / lvl.attack
+    // Spéciale prête et à portée : c'est le moment
+    if (ai.guardT <= 0 && f.cds[2] <= 0 && f.stamina > special.stamina + 12 && d <= reach(special) && r < 0.3) {
+      this.press(f, 'SP')
+      return
+    }
+    if (d > work + 0.12) {
       ai.mx = dx + -dz * ai.strafe * 0.35
       ai.mz = dz + dx * ai.strafe * 0.35
-    } else if (d < 0.95) {
-      ai.mx = -dx * 0.6
-      ai.mz = -dz * 0.6
+      // De loin : une technique longue (coup de pied, coup sauté) pour entrer
+      if (ai.guardT <= 0 && r < 0.12) {
+        const far = ([0, 1] as const).filter((k) => f.cds[k] <= 0 && f.stamina > kit.moves[kit.tech[k]].stamina + 10 && d <= reach(kit.moves[kit.tech[k]]))
+        if (far.length) this.press(f, far[Math.floor(Math.random() * far.length)] === 0 ? 'T1' : 'T2')
+      }
     } else {
       ai.mx = -dz * ai.strafe * 0.45
       ai.mz = dx * ai.strafe * 0.45
-      if (ai.guardT <= 0) {
-        // Un bot facile attaque moins souvent, un bot fort plus souvent
-        const r = Math.random() / lvl.attack
-        if (r < 0.28) this.tryJab(f, Math.random() < 0.5 ? 'L' : 'R')
-        else if (r < 0.36 && f.stamina > 50) this.startCharge(f, 'R')
-        else if (r < 0.52 && f.strikeCd <= 0) {
-          const id: StrikeId = d < 1.15 ? 'elbow' : d > 1.75 ? (Math.random() < 0.45 ? 'superman' : 'highKick') : Math.random() < 0.55 ? 'frontKick' : 'highKick'
-          this.tryStrike(f, id, Math.random() < 0.5 ? 'L' : 'R')
-        } else if (r < 0.64) ai.guardT = rand(0.3, 0.6)
+      if (ai.guardT <= 0 && f.state === 'idle') {
+        // Un bot facile attaque moins souvent et finit rarement ses suites, un bot fort l'inverse
+        if (r < 0.34) {
+          const combo = kit.combos[Math.floor(Math.random() * kit.combos.length)]
+          if (d <= reach(kit.moves[combo.moves[0]])) {
+            this.press(f, combo.seq[0])
+            ai.seq = Math.random() < lvl.combo ? combo.seq.slice(1) : []
+          }
+        } else if (r < 0.5 && f.stamina > 30) {
+          const ok = ([0, 1] as const).filter((k) => f.cds[k] <= 0 && d <= reach(kit.moves[kit.tech[k]]))
+          if (ok.length) this.press(f, ok[Math.floor(Math.random() * ok.length)] === 0 ? 'T1' : 'T2')
+        } else if (r < 0.62) ai.guardT = rand(0.3, 0.6)
       }
     }
   }
@@ -852,9 +1055,11 @@ export class BoxingSim {
         wins: f.wins,
         ...f.stats,
       })),
-      titles: present.length
-        ? TITLES.map(([label, score]) => ({ label, slot: [...present].sort((a, b) => score(b.stats) - score(a.stats))[0].slot }))
-        : [],
+      // Un titre sans prétendant (aucun combo de 3 touches, par exemple) n'est pas décerné
+      titles: TITLES.flatMap(([label, score]) => {
+        const best = present.reduce<Fighter | null>((top, f) => (Number.isFinite(score(f.stats)) && (!top || score(f.stats) > score(top.stats)) ? f : top), null)
+        return best ? [{ label, slot: best.slot }] : []
+      }),
     }
   }
 
@@ -877,6 +1082,8 @@ export class BoxingSim {
         power: f.power,
         speed: f.speed,
         wins: f.wins,
+        cd: cdSnapshot(f),
+        combo: f.combo,
       })),
     }
   }

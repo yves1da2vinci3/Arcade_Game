@@ -6,8 +6,6 @@
  * le buste se redresse en partie et la tête reste face à l'adversaire.
  */
 import type { CharacterId } from '../../game/characters'
-import type { StrikeId } from '../../game/config'
-import type { Side } from '../../game/sim'
 import type { LegPose } from './moves'
 
 /**
@@ -24,12 +22,6 @@ export interface GloveTarget {
   pole: [number, number, number]
   /** Poignet : positif = gant cassé vers l'avant. */
   wx?: number
-}
-
-/** Action d'attente des portraits (écran de choix) : coup léger, uppercut ou coup du clip. */
-export interface IdleAction {
-  act: 'jab' | 'uppercut' | StrikeId
-  side: Side
 }
 
 export interface FightStyle {
@@ -53,8 +45,6 @@ export interface FightStyle {
   bounce: { freq: number; amp: number; sway: number }
   /** Marche : cadence et amplitude du pas. */
   walk: { freq: number; stride: number }
-  /** Enchaînements typiques du style, joués au hasard par les portraits du choix des persos. */
-  idle: IdleAction[][]
 }
 
 export const STYLES: Record<CharacterId, FightStyle> = {
@@ -73,11 +63,6 @@ export const STYLES: Record<CharacterId, FightStyle> = {
     crouch: -0.07,
     bounce: { freq: 4.2, amp: 0.022, sway: 0.035 },
     walk: { freq: 9, stride: 0.5 },
-    idle: [
-      [{ act: 'jab', side: 'L' }, { act: 'jab', side: 'R' }],
-      [{ act: 'jab', side: 'L' }, { act: 'uppercut', side: 'R' }],
-      [{ act: 'jab', side: 'L' }],
-    ],
   },
   // Taekwondo : de profil, mains basses, poids sur la jambe arrière, rebonds hauts et élastiques.
   nova: {
@@ -94,10 +79,6 @@ export const STYLES: Record<CharacterId, FightStyle> = {
     crouch: -0.03,
     bounce: { freq: 6.6, amp: 0.06, sway: 0 },
     walk: { freq: 12, stride: 0.6 },
-    idle: [
-      [{ act: 'frontKick', side: 'R' }],
-      [{ act: 'jab', side: 'L' }, { act: 'highKick', side: 'R' }],
-    ],
   },
   // Kickboxing : garde haute, gants aux tempes, profil léger, sautillement rapide sur l'avant du pied.
   flash: {
@@ -114,10 +95,6 @@ export const STYLES: Record<CharacterId, FightStyle> = {
     crouch: -0.03,
     bounce: { freq: 8.6, amp: 0.04, sway: 0.01 },
     walk: { freq: 13, stride: 0.55 },
-    idle: [
-      [{ act: 'jab', side: 'L' }, { act: 'jab', side: 'L' }, { act: 'jab', side: 'R' }],
-      [{ act: 'jab', side: 'L' }, { act: 'jab', side: 'R' }, { act: 'frontKick', side: 'R' }],
-    ],
   },
   // Muay-thaï : presque de face, droite et haute, garde longue, jambe avant légère (talon levé),
   // balancement rythmé d'un côté à l'autre plutôt que des rebonds.
@@ -135,10 +112,22 @@ export const STYLES: Record<CharacterId, FightStyle> = {
     crouch: -0.01,
     bounce: { freq: 2.3, amp: 0.014, sway: 0.06 },
     walk: { freq: 9.5, stride: 0.45 },
-    idle: [
-      [{ act: 'elbow', side: 'R' }],
-      [{ act: 'frontKick', side: 'L' }],
-      [{ act: 'jab', side: 'L' }, { act: 'elbow', side: 'R' }],
-    ],
+  },
+  // Capoeira : jamais immobile. À l'arrêt, la ginga (showClips.ts) remplace cette garde ; elle sert
+  // de point de départ aux coups, à la marche et à la garde haute : bas sur les appuis, pieds écartés,
+  // un bras replié devant le visage, l'autre ouvert en balancier.
+  ken: {
+    lead: { x: -0.02, y: 0.1, z: 0.34, pole: [0.6, -0.55, 0] },
+    rear: { x: -0.3, y: -0.34, z: 0.2, pole: [0.6, -0.6, -0.4] },
+    block: { x: 0.07, y: 0.24, z: 0.17, pole: [0.05, -1, 0.3] },
+    legLead: { hx: -0.22, hz: 0.2, knee: 0.5, plant: 1 },
+    legRear: { hx: 0.26, hz: 0.2, knee: 0.5, ank: 0.3, plant: 1 },
+    blade: 0.25,
+    lean: 0.2,
+    chest: 0.04,
+    headX: 0.02,
+    crouch: -0.14,
+    bounce: { freq: 3.7, amp: 0.03, sway: 0.08 },
+    walk: { freq: 10, stride: 0.6 },
   },
 }

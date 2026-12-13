@@ -249,7 +249,7 @@
 
 .moves {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: 1fr 1fr 1.35fr;
   gap: 6px;
   border-radius: 10px;
   transition: box-shadow 0.3s;
@@ -275,7 +275,6 @@
 
 .moves.active .move:nth-child(2) { animation-delay: 0.2s; }
 .moves.active .move:nth-child(3) { animation-delay: 0.4s; }
-.moves.active .move:nth-child(4) { animation-delay: 0.6s; }
 
 .guard {
   border-radius: 12px;

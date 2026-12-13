@@ -26,16 +26,18 @@ const pick = (list: string[]) => list[Math.floor(Math.random() * list.length)]
  */
 export function hitBubble(e: SimEvent, sim: BoxingSim): HitBubble | null {
   if (e.type === 'ko') return { card: e.target, text: 'K.O. !', kind: 'ko', color: sim.fighters[e.target].color }
+  // Coup final d'un combo : son nom, à la couleur du perso
+  if (e.type === 'combo') {
+    if (!e.name) return null
+    const att = sim.fighters[e.who]
+    return { card: e.who, text: `${e.name.toUpperCase()} !`, kind: 'strong', color: CHARACTERS[att.char].accent }
+  }
   if (e.type !== 'hit') return null
   const attacker = sim.fighters[e.attacker]
   if (e.blocked) return { card: e.target, text: 'BLOQUÉ', kind: 'block', color: sim.fighters[e.target].color }
-  // Coups spéciaux (front kick, high kick, coude, superman) : leur propre mot
-  if (e.word) return { card: e.attacker, text: e.word, kind: e.strong ? 'strong' : 'jab', color: attacker.color }
-  if (e.strong) {
-    // Uppercut = spéciale du perso : couleur et onomatopée propres
-    const c = CHARACTERS[e.char]
-    return { card: e.attacker, text: Math.random() < 0.65 ? c.specialWord : pick(STRONG_WORDS), kind: 'strong', color: c.accent }
-  }
-  if (Math.random() < 0.7) return { card: e.attacker, text: pick(JAB_WORDS), kind: 'jab', color: attacker.color }
+  // Techniques et spéciales : leur propre mot (la spéciale à la couleur du perso)
+  if (e.word) return { card: e.attacker, text: e.word, kind: e.strong ? 'strong' : 'jab', color: e.special ? e.color : attacker.color }
+  if (e.strong) return { card: e.attacker, text: pick(STRONG_WORDS), kind: 'strong', color: attacker.color }
+  if (Math.random() < 0.6) return { card: e.attacker, text: pick(JAB_WORDS), kind: 'jab', color: attacker.color }
   return null
 }

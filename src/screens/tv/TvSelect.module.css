@@ -345,3 +345,12 @@
     opacity: 0;
   }
 }
+
+/* Coups du perso : les deux coups de base, puis les deux techniques */
+.kit {
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.25;
+  color: var(--text-dim);
+}

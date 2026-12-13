@@ -1,5 +1,6 @@
 /**
  * Outil de développement : galerie des poses d'un boxeur (/dev/model?c=titan&view=front).
+ * ?moves=1 : tous les coups de son kit ; ?combo=i : son combo n° i joué en boucle ; ?all=i : la pose n° i pour chaque perso.
  * Sert à contrôler la déformation d'un modèle riggé (épaules, coudes, genoux), et les modèles de bonus (?bonus=1).
  */
 import { Suspense, useEffect, useMemo, useRef } from 'react'
@@ -9,7 +10,8 @@ import * as THREE from 'three'
 import { useSearchParams } from 'react-router-dom'
 import { CHARACTERS, CHARACTER_IDS, isCharacterId, type CharacterId } from '../../game/characters'
 import type { FighterState, Side } from '../../game/sim'
-import { RULES, STRIKES, type BonusType, type StrikeId } from '../../game/config'
+import type { BonusType } from '../../game/config'
+import { KITS, type MoveDef } from '../../game/kits'
 import { BoxerModel, animateRig, createBoxerMats, useBoxerRig } from '../../three/boxer/BoxerModel'
 import { BonusMesh } from '../../three/bonusModels'
 import { dancePeriod, evalDance, evalEntrance } from '../../three/boxer/showClips'
@@ -17,30 +19,67 @@ import { ENTRANCE_TIME } from '../../game/sim'
 
 const BONUS_TYPES: BonusType[] = ['gold', 'drink', 'boots']
 
-type Pose = { label: string; state: FighterState; t: number; guard?: boolean; winner?: boolean; side?: Side; strike?: StrikeId; show?: 'dance' | 'entrance' }
+type Pose = {
+  label: string
+  state: FighterState
+  t: number
+  guard?: boolean
+  winner?: boolean
+  side?: Side
+  move?: MoveDef
+  /** Combo joué en boucle, enchaîné comme en combat. */
+  combo?: MoveDef[]
+  show?: 'dance' | 'entrance'
+  /** Instant figé du coup, en secondes (planche ?strip). */
+  at?: number
+}
 
-const POSES: Pose[] = [
-  { label: 'repos', state: 'idle', t: 0 },
-  { label: 'garde', state: 'idle', t: 0, guard: true },
-  { label: 'jab G', state: 'jab', t: RULES.jab.duration / 2, side: 'L' },
-  { label: 'charge D', state: 'charge', t: RULES.uppercut.chargeTime, side: 'R' },
-  { label: 'uppercut D', state: 'uppercut', t: RULES.uppercut.duration * 0.4, side: 'R' },
-  { label: 'touché', state: 'hit', t: 0.02 },
-  { label: 'K.O.', state: 'ko', t: 1 },
-  { label: 'victoire', state: 'idle', t: 0, winner: true },
-]
+/** Instant de la dernière touche d'un coup. */
+const lastHit = (m: MoveDef) => m.hits[m.hits.length - 1].at
+
+/** Poses de base d'un perso : garde, ses deux coups de base et sa spéciale à l'impact, esquive, touché, K.O., victoire. */
+function posesOf(c: CharacterId): Pose[] {
+  const kit = KITS[c]
+  const basic = (id: string, label: string): Pose => ({ label, state: 'move', t: 0, move: kit.moves[id] })
+  return [
+    { label: 'repos', state: 'idle', t: 0 },
+    { label: 'garde', state: 'idle', t: 0, guard: true },
+    basic(kit.L, `G : ${kit.moves[kit.L].name}`),
+    basic(kit.R, `D : ${kit.moves[kit.R].name}`),
+    basic(kit.special, kit.moves[kit.special].name),
+    { label: 'esquive', state: 'dash', t: 0.1 },
+    { label: 'touché', state: 'hit', t: 0.02 },
+    { label: 'K.O.', state: 'ko', t: 1 },
+    { label: 'victoire', state: 'idle', t: 0, winner: true },
+  ]
+}
 
 /**
- * ?moves=1 : les coups spéciaux, côté droit. Avec &p=0..1 la phase est figée (&p=hit : chaque coup
+ * ?moves=1 : tous les coups du kit du perso. Avec &p=0..1 la phase est figée (&p=hit : chaque coup
  * à son instant d'impact), sinon ils bouclent.
  */
-const MOVES: Pose[] = (Object.keys(STRIKES) as StrikeId[]).map((id) => ({ label: id, state: 'strike', t: 0, side: 'R', strike: id }))
+/** ?strip=i : le coup n° i du kit décomposé en 7 instants figés, de l'appel au retour en garde. */
+function stripOf(c: CharacterId, i: number): Pose[] {
+  const moves = Object.values(KITS[c].moves)
+  const m = moves[i % moves.length]
+  const hit = m.hits[0].at
+  const end = lastHit(m)
+  const times = [0, hit * 0.45, hit * 0.8, hit, (hit + end) / 2 + (end === hit ? (m.duration - hit) * 0.25 : 0), end + (m.duration - end) * 0.55, m.duration]
+  return times.map((t, k) => ({ label: `${k === 3 ? m.name + ' · ' : ''}${t.toFixed(2)} s`, state: 'move', t: 0, move: m, at: t }))
+}
 
-function Posed({ charId, pose, x, yaw, bind, phase }: { charId: keyof typeof CHARACTERS; pose: Pose; x: number; yaw: number; bind: boolean; phase: number | 'hit' | null }) {
+const movesOf = (c: CharacterId): Pose[] => Object.values(KITS[c].moves).map((m) => ({ label: m.name, state: 'move', t: 0, move: m }))
+
+/** Os qui porte le coup, selon sa famille. */
+const STRIKE_BONE: Record<MoveDef['kind'], string> = { punch: 'hand', kick: 'foot', sweep: 'foot', elbow: 'el', knee: 'knee' }
+const probe = new THREE.Vector3()
+
+function Posed({ charId, pose, x, yaw, bind, phase, measure }: { charId: keyof typeof CHARACTERS; pose: Pose; x: number; yaw: number; bind: boolean; phase: number | 'hit' | null; measure?: boolean }) {
   const character = CHARACTERS[charId]
   const rig = useBoxerRig()
   const mats = useMemo(() => createBoxerMats(character.look), [character])
   const g = useRef<THREE.Group>(null)
+  const outer = useRef<THREE.Group>(null)
   useFrame(({ clock }, dt) => {
     if (bind) return // pose de liaison du modèle (aucune animation)
     let state = pose.state
@@ -52,22 +91,61 @@ function Posed({ charId, pose, x, yaw, bind, phase }: { charId: keyof typeof CHA
       const k = phase !== null && phase !== 'hit' ? phase : Math.min(1, (clock.elapsedTime % (ENTRANCE_TIME + 0.6)) / ENTRANCE_TIME)
       show = evalEntrance(charId, k)
     }
-    if (pose.strike) {
+    let move = pose.move
+    if (pose.combo) {
+      // Combo en boucle : chaque coup laisse la place au suivant peu après sa touche, 0,9 s de garde à la fin
+      const spans = pose.combo.map((m, i) => (i < pose.combo!.length - 1 ? lastHit(m) + 0.1 : m.duration))
+      let u = clock.elapsedTime % (spans.reduce((a, b) => a + b, 0) + 0.9)
+      move = undefined
+      state = 'idle'
+      for (let i = 0; i < spans.length; i++) {
+        if (u < spans[i]) {
+          move = pose.combo[i]
+          state = 'move'
+          stateT = u
+          break
+        }
+        u -= spans[i]
+      }
+    } else if (move) {
       // Coup en boucle (0,6 s de garde entre deux) ou figé à la phase demandée
-      const d = STRIKES[pose.strike].duration
-      stateT = phase === 'hit' ? STRIKES[pose.strike].hitAt : phase !== null ? phase * d : clock.elapsedTime % (d + 0.6)
+      const d = move.duration
+      stateT = pose.at !== undefined ? pose.at : phase === 'hit' ? lastHit(move) : phase !== null ? phase * d : clock.elapsedTime % (d + 0.6)
       if (stateT > d) state = 'idle'
     }
     animateRig(
       rig,
-      { state, stateT, side: pose.side ?? 'L', guard: !!pose.guard, moving: 0, speedBuff: false, winner: !!pose.winner, seed: 0, char: charId, strike: pose.strike, show },
+      {
+        state,
+        stateT,
+        side: move?.side ?? pose.side ?? 'L',
+        guard: !!pose.guard,
+        moving: 0,
+        speedBuff: false,
+        winner: !!pose.winner,
+        seed: 0,
+        char: charId,
+        move: state === 'move' && move ? { clip: move.clip, p: stateT / move.duration } : null,
+        show,
+      },
       0.3,
-      phase !== null ? 0.05 : Math.min(dt, 0.05),
+      phase !== null || pose.at !== undefined ? 0.05 : Math.min(dt, 0.05),
     )
     if (g.current && pose.state === 'ko') g.current.rotation.x = -Math.PI / 2.2
+    // ?measure=1 : position de l'os qui frappe dans le repère du perso (x = sa gauche, z = devant lui), lue par les scripts
+    if (measure && move && outer.current) {
+      const at = (name: string) => {
+        const b = outer.current!.getObjectByName(name)
+        if (!b) return null
+        outer.current!.worldToLocal(b.getWorldPosition(probe))
+        return [probe.x, probe.y, probe.z].map((v) => Math.round(v * 100) / 100)
+      }
+      const w = window as unknown as { __measure?: Record<string, unknown> }
+      ;(w.__measure ??= {})[pose.label] = { kind: move.kind, side: move.side, limb: at(STRIKE_BONE[move.kind] + move.side), head: at('head'), range: move.range, height: move.height }
+    }
   })
   return (
-    <group position={[x, 0, 0]} rotation-y={yaw}>
+    <group ref={outer} position={[x, 0, 0]} rotation-y={yaw}>
       <group ref={g}>
         <BoxerModel look={character.look} rig={rig} mats={mats} />
       </group>
@@ -103,15 +181,24 @@ export function DevModel() {
   const charId = isCharacterId(c) ? c : 'titan'
   const view = params.get('view') ?? 'front'
   const only = params.get('only')?.split(',').map(Number)
-  const list = params.get('moves') ? MOVES : POSES
+  const listOf = params.get('moves') ? movesOf : posesOf
+  const strip = params.get('strip')
+  const list = strip !== null ? stripOf(charId, Number(strip)) : listOf(charId)
+  const comboIdx = params.get('combo')
   const showKind = params.get('show') as 'dance' | 'entrance' | null
   /** ?all=i : la pose n° i de la liste pour chaque perso (comparer les gardes de style). */
   const all = params.get('all')
-  const lineup = !!showKind || all !== null
+  const lineup = !!showKind || all !== null || params.get('combo') !== null
   const poses = showKind
     ? CHARACTER_IDS.map((id) => ({ label: id, state: 'idle' as FighterState, t: 0, show: showKind }))
     : all !== null
-      ? CHARACTER_IDS.map((id) => ({ ...list[Number(all)], label: id }))
+      ? CHARACTER_IDS.map((id) => ({ ...listOf(id)[Number(all)], label: id }))
+      : comboIdx !== null
+        ? CHARACTER_IDS.map((id) => {
+            const kit = KITS[id]
+            const combo = kit.combos[Number(comboIdx) % kit.combos.length]
+            return { label: id, state: 'idle' as FighterState, t: 0, combo: combo.moves.map((m) => kit.moves[m]) }
+          })
       : only
       ? list.filter((_, i) => only.includes(i))
       : list
@@ -140,7 +227,7 @@ export function DevModel() {
           </Suspense>
         ) : (
           poses.map((p, i) => (
-            <Posed key={p.label} charId={lineup ? (p.label as CharacterId) : charId} pose={p} x={(i - (poses.length - 1) / 2) * 1.55} yaw={yaw} bind={!!params.get('bind')} phase={phase} />
+            <Posed key={p.label} charId={lineup ? (p.label as CharacterId) : charId} pose={p} x={(i - (poses.length - 1) / 2) * 1.55} yaw={yaw} bind={!!params.get('bind')} phase={phase} measure={!!params.get('measure')} />
           ))
         )}
       </Canvas>

@@ -243,23 +243,107 @@
   min-height: 0;
 }
 
-.moves {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 1dvw;
+/* Boutons à recharge : technique 1, technique 2, spéciale (plus large) */
+@property --cd {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
 }
 
-.moveBtn {
-  border-radius: 14px;
+.moves {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.35fr;
+  gap: 1dvw;
+  min-height: 0;
+}
+
+.cdBtn {
+  --cd: 0;
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
   border: 3px solid var(--mc);
-  background: color-mix(in srgb, var(--mc) 28%, #120816);
+  background: color-mix(in srgb, var(--mc) 30%, #120816);
   color: #fff;
   font-weight: 800;
-  font-size: clamp(9px, 2.5dvh, 13px);
+  font-size: clamp(10px, 3dvh, 15px);
   line-height: 1.05;
   letter-spacing: 0.03em;
-  padding: 0.7dvh 0.2dvw;
+  padding: 1.5dvh 0.2dvw;
   touch-action: none;
+  box-shadow: 0 0 16px color-mix(in srgb, var(--mc) 45%, transparent);
+  transition: --cd 0.12s linear, box-shadow 0.2s, border-color 0.2s, transform 0.08s;
+}
+
+.cdBtn:active {
+  transform: scale(0.95);
+}
+
+.cdSpecial {
+  border-width: 4px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--mc) 55%, #120816), color-mix(in srgb, var(--mc) 22%, #120816));
+  font-size: clamp(11px, 3.3dvh, 17px);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--mc) 70%, transparent);
+}
+
+/* Voile de recharge : il se retire dans le sens des aiguilles d'une montre */
+.cdVeil {
+  position: absolute;
+  inset: -40%;
+  background: conic-gradient(transparent calc((1 - var(--cd)) * 360deg), rgba(8, 4, 16, 0.82) 0);
+  pointer-events: none;
+}
+
+.cdCharging {
+  border-color: color-mix(in srgb, var(--mc) 40%, #2a1b3d);
+  box-shadow: none;
+}
+
+.cdCharging .cdLabel {
+  opacity: 0.45;
+}
+
+.cdLabel {
+  position: relative;
+  z-index: 1;
+}
+
+.cdLeft {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: clamp(16px, 6dvh, 28px);
+  text-shadow: 0 2px 6px #000;
+}
+
+.cdReady {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  pointer-events: none;
+  animation: cd-ready 0.45s ease-out forwards;
+}
+
+@keyframes cd-ready {
+  from {
+    opacity: 0.85;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.comboHint {
+  margin-left: 1.2em;
+  white-space: nowrap;
+}
+
+.comboHint b {
+  color: var(--text);
+  letter-spacing: 0.08em;
 }
 
 .pads {
@@ -319,39 +403,10 @@
   opacity: 0.7;
 }
 
-/* Jauge de charge (remplit le pad de bas en haut) */
-.charge {
-  position: absolute;
-  inset: auto 0 0 0;
-  height: 0;
-  background: linear-gradient(0deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.08));
-}
-
 .pad_press {
   transform: scale(0.95);
   filter: brightness(1.25);
   box-shadow: 0 0 30px var(--glow);
-}
-
-.pad_charge {
-  transform: scale(0.95);
-  box-shadow: 0 0 30px var(--glow);
-}
-
-.pad_charge .charge {
-  height: 100%;
-  transition: height 0.34s linear;
-}
-
-.pad_ready {
-  transform: scale(0.97);
-  box-shadow: 0 0 0 4px #fff, 0 0 50px var(--glow);
-  animation: shake 0.25s infinite;
-}
-
-.pad_ready .charge {
-  height: 100%;
-  background: linear-gradient(0deg, rgba(255, 220, 120, 0.7), rgba(255, 255, 255, 0.15));
 }
 
 .guard {

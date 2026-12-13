@@ -2,8 +2,6 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useSim } from '../game/SimContext'
-import { CHARACTERS } from '../game/characters'
-import { STRIKE_COLORS } from '../game/config'
 
 const MAX_SPARKS = 320
 /** Ondes de choc des coups spéciaux (pool fixe). */
@@ -24,8 +22,8 @@ interface Spark {
 }
 
 /**
- * Gerbes d'étincelles à chaque impact, et onde de choc colorée (anneau face caméra + anneau au sol)
- * pour les coups spéciaux et l'uppercut. Les onomatopées (« BAM ! »…) s'affichent sur les cartes
+ * Gerbes d'étincelles à chaque impact, à la hauteur du coup, et onde de choc colorée (anneau face caméra
+ * + anneau au sol) pour les coups lourds, les spéciales et les combos. Les onomatopées (« BAM ! »…) s'affichent sur les cartes
  * des joueurs du HUD (TvFight, src/game/hitWords.ts), pas sur le ring.
  */
 export function HitFx() {
@@ -68,22 +66,21 @@ export function HitFx() {
       shockMats[2 * i + 1].color.set(color).multiplyScalar(2)
     }
     return sim.on((e) => {
-      if (e.type === 'hit' && !e.blocked) {
-        if (e.move) shock(e.x, e.move === 'highKick' ? 1.75 : e.move === 'frontKick' ? 1.05 : 1.35, e.z, STRIKE_COLORS[e.move], e.strong ? 1.5 : 1.1)
-        else if (e.strong) shock(e.x, 1.45, e.z, CHARACTERS[e.char].accent, 1.35)
-      }
       if (e.type === 'hit') {
+        // Hauteur de l'impact à l'échelle du boxeur (un balayage frappe au sol, un coup de pied haut à la tête)
+        const y = Math.max(0.2, e.y * 1.3)
         if (e.blocked) {
-          burst(e.x, 1.25, e.z, 10, '#9be8ff', 2.5)
-        } else if (e.word) {
-          burst(e.x, 1.4, e.z, e.strong ? 36 : 16, e.strong ? '#ffb45c' : '#ffd27a', e.strong ? 5 : 3.2)
+          burst(e.x, y, e.z, 10, '#9be8ff', 2.5)
         } else if (e.strong) {
-          // Uppercut = spéciale du perso : étincelles à sa couleur
-          const c = CHARACTERS[e.char]
-          burst(e.x, 1.45, e.z, 46, c.accent, 6)
-          burst(e.x, 1.45, e.z, 18, '#ffffff', 4)
+          // Coup lourd, spéciale ou coup final d'un combo : onde de choc et étincelles à la couleur du coup
+          shock(e.x, y, e.z, e.color, e.special ? 1.6 : 1.35)
+          burst(e.x, y, e.z, e.special ? 46 : 34, e.color, e.special ? 6 : 5)
+          burst(e.x, y, e.z, 16, '#ffffff', 4)
         } else {
-          burst(e.x, 1.3, e.z, 18, '#ffd27a', 3.5)
+          // Dans un combo, chaque touche claque un peu plus fort que la précédente
+          const n = Math.min(e.combo, 5)
+          if (e.combo >= 3) shock(e.x, y, e.z, e.color, 0.85)
+          burst(e.x, y, e.z, 14 + n * 3, n >= 2 ? e.color : '#ffd27a', 3.2 + n * 0.25)
         }
       } else if (e.type === 'ko') {
         const f = sim.fighters[e.target]

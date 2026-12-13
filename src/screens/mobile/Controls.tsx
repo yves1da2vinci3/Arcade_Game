@@ -1,6 +1,5 @@
-import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Move } from 'lucide-react'
-import { RULES } from '../../game/config'
 import { vibrate } from './useController'
 import { sfx } from '../../audio/sfx'
 import styles from './MobileController.module.css'
@@ -75,74 +74,114 @@ export function Joystick({ disabled, onMove, onDash }: { disabled: boolean; onMo
   )
 }
 
-/** Pad de coup : appui court = Jab ; maintien ≥ 0,5 s puis relâche = Uppercut. */
-export function PunchPad({
-  side,
-  disabled,
-  icon,
-  label,
-  onAction,
-}: {
-  side: 'L' | 'R'
-  disabled: boolean
-  icon: ReactNode
-  label: ReactNode
-  onAction: (a: 'jab' | 'charge' | 'cancel' | 'uppercut') => void
-}) {
-  const [phase, setPhase] = useState<'idle' | 'press' | 'charge' | 'ready'>('idle')
-  const t0 = useRef(0)
-  const timers = useRef<number[]>([])
+/** Gros bouton de coup de base (GAUCHE / DROITE) : un appui = un coup ; enchaîner les deux boutons = combo. */
+export function StrikePad({ side, disabled, icon, label, hint, onPress }: { side: 'L' | 'R'; disabled: boolean; icon: ReactNode; label: ReactNode; hint: string; onPress: () => void }) {
+  const [down, setDown] = useState(false)
   const pid = useRef<number | null>(null)
-  const clear = () => {
-    timers.current.forEach((t) => window.clearTimeout(t))
-    timers.current = []
-  }
-
-  const down = (e: PointerEvent<HTMLButtonElement>) => {
-    if (disabled || pid.current !== null) return
-    pid.current = e.pointerId
-    e.currentTarget.setPointerCapture(e.pointerId)
-    t0.current = performance.now()
-    vibrate(12)
-    sfx.click()
-    onAction('jab')
-    setPhase('press')
-    timers.current.push(
-      window.setTimeout(() => {
-        onAction('charge')
-        setPhase('charge')
-      }, 160),
-      window.setTimeout(() => {
-        vibrate(25)
-        setPhase('ready')
-      }, RULES.uppercut.chargeTime * 1000),
-    )
-  }
-  const up = (e: PointerEvent<HTMLButtonElement>) => {
-    if (e.pointerId !== pid.current) return
-    pid.current = null
-    clear()
-    const held = performance.now() - t0.current
-    if (held >= RULES.uppercut.chargeTime * 1000) {
-      vibrate([20, 20, 50])
-      onAction('uppercut')
-    } else if (held >= 160) onAction('cancel')
-    setPhase('idle')
-  }
-
   return (
     <button
       type="button"
-      className={`${styles.pad} ${side === 'L' ? styles.padL : styles.padR} ${styles[`pad_${phase}`]} ${disabled ? styles.disabled : ''}`}
-      onPointerDown={down}
-      onPointerUp={up}
-      onPointerCancel={up}
+      className={`${styles.pad} ${side === 'L' ? styles.padL : styles.padR} ${down ? styles.pad_press : ''} ${disabled ? styles.disabled : ''}`}
+      onPointerDown={(e) => {
+        if (disabled || pid.current !== null) return
+        pid.current = e.pointerId
+        e.currentTarget.setPointerCapture(e.pointerId)
+        vibrate(12)
+        sfx.click()
+        setDown(true)
+        onPress()
+      }}
+      onPointerUp={(e) => {
+        if (e.pointerId !== pid.current) return
+        pid.current = null
+        setDown(false)
+      }}
+      onPointerCancel={() => {
+        pid.current = null
+        setDown(false)
+      }}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <span className={styles.charge} />
       <span className={styles.padIcon}>{icon}</span>
       <span className={styles.padLabel}>{label}</span>
-      <span className={styles.padHint}>{phase === 'ready' ? 'RELÂCHEZ : UPPERCUT !' : phase === 'charge' ? 'Charge…' : 'Tap = Jab · Maintenir = Uppercut'}</span>
+      <span className={styles.padHint}>{hint}</span>
+    </button>
+  )
+}
+
+/**
+ * Bouton à recharge (technique ou spéciale). `cd` : reste de recharge vu par la console (1 = vient de servir, 0 = prêt).
+ * Un voile se retire autour du bouton pendant la recharge ; il vibre et clignote quand le coup est de nouveau prêt.
+ */
+export function CooldownBtn({
+  lines,
+  color,
+  cd,
+  seconds,
+  special,
+  disabled,
+  onPress,
+}: {
+  lines: [string, string?]
+  color: string
+  cd: number
+  /** Durée totale de la recharge, pour afficher les secondes restantes. */
+  seconds: number
+  special?: boolean
+  disabled: boolean
+  onPress: () => void
+}) {
+  // Appui : la recharge s'affiche tout de suite, sans attendre l'instantané suivant de la console
+  const [sent, setSent] = useState(0)
+  const [ready, setReady] = useState(0)
+  const shown = Math.max(cd, sent)
+  const charging = shown > 0.01
+  const was = useRef(charging)
+  useEffect(() => {
+    if (was.current && !charging) {
+      vibrate(special ? [25, 30, 25] : 18)
+      setReady((n) => n + 1)
+    }
+    was.current = charging
+  }, [charging, special])
+  useEffect(() => {
+    if (!sent) return
+    const id = window.setTimeout(() => setSent(0), 350)
+    return () => window.clearTimeout(id)
+  }, [sent])
+  const left = Math.ceil(shown * seconds)
+  return (
+    <button
+      type="button"
+      className={`${styles.cdBtn} ${special ? styles.cdSpecial : ''} ${charging ? styles.cdCharging : ''} ${disabled ? styles.disabled : ''}`}
+      style={{ ['--mc' as string]: color, ['--cd' as string]: shown }}
+      disabled={disabled}
+      onPointerDown={(e) => {
+        e.preventDefault()
+        if (disabled) return
+        if (charging) {
+          vibrate(5)
+          return
+        }
+        vibrate(special ? [20, 20, 50] : 16)
+        sfx.click()
+        setSent(1)
+        onPress()
+      }}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <span className={styles.cdVeil} />
+      {ready > 0 && !charging && <span key={ready} className={styles.cdReady} />}
+      <span className={styles.cdLabel}>
+        {lines[0]}
+        {lines[1] && (
+          <>
+            <br />
+            {lines[1]}
+          </>
+        )}
+      </span>
+      {charging && <span className={styles.cdLeft}>{left}</span>}
     </button>
   )
 }

@@ -1,0 +1,17 @@
+/** Registre des clips de coups : un clip par `ClipId` de `game/kits.ts`. */
+import type { ClipId } from '../../../game/kits'
+import { evalClip, flattenClip, type FlatKey, type Key, type MovePose } from '../moves'
+import { BOXE } from './boxe'
+import { CAPOEIRA } from './capoeira'
+import { KICKBOXING } from './kickboxing'
+import { MUAY } from './muay'
+import { TAEKWONDO } from './taekwondo'
+
+const CLIPS: Record<ClipId, Key[]> = { ...BOXE, ...KICKBOXING, ...TAEKWONDO, ...MUAY, ...CAPOEIRA }
+
+const FLAT = Object.fromEntries(Object.entries(CLIPS).map(([id, keys]) => [id, flattenClip(keys)])) as Record<ClipId, FlatKey[]>
+
+/** Pose du clip `id` à l'instant normalisé `p` (0..1), pour un coup du côté droit. */
+export function evalMove(id: ClipId, p: number): MovePose {
+  return evalClip(FLAT[id], p)
+}

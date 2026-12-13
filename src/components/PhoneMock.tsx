@@ -1,15 +1,14 @@
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Hand, Move, Shield, Swords } from 'lucide-react'
-import { STRIKE_COLORS, type StrikeId } from '../game/config'
+import { TECH_COLORS } from '../game/kits'
 import styles from './PhoneMock.module.css'
 
 export type MockZone = 'punch' | 'moves' | 'guard' | 'move' | 'bonus' | null
 
-/** Mêmes boutons que la vraie manette (MobileController). */
-const MOVES: { id: StrikeId; label: [string, string] }[] = [
-  { id: 'frontKick', label: ['FRONT', 'KICK'] },
-  { id: 'highKick', label: ['HIGH', 'KICK'] },
-  { id: 'elbow', label: ['COUDE', ''] },
-  { id: 'superman', label: ['SUPER', 'MAN'] },
+/** Mêmes boutons que la vraie manette (MobileController) : deux techniques et la spéciale, à recharge. */
+const MOVES: { id: string; label: [string, string]; color: string }[] = [
+  { id: 't1', label: ['TECH.', '1'], color: TECH_COLORS[0] },
+  { id: 't2', label: ['TECH.', '2'], color: TECH_COLORS[1] },
+  { id: 'sp', label: ['SPÉCIALE', ''], color: '#f7c548' },
 ]
 
 /**
@@ -59,17 +58,17 @@ export function PhoneMock({ zone }: { zone: MockZone }) {
               <div className={`${styles.pad} ${styles.padL} ${on('punch')}`}>
                 <Hand size={16} />
                 <b>COUP GAUCHE</b>
-                <small>Tap = Jab · Maintenir = Uppercut</small>
+                <small>Enchaînez G / D = combo</small>
               </div>
               <div className={`${styles.pad} ${styles.padR} ${on('punch')}`}>
                 <Swords size={16} />
                 <b>COUP DROIT</b>
-                <small>Tap = Jab · Maintenir = Uppercut</small>
+                <small>Enchaînez G / D = combo</small>
               </div>
             </div>
             <div className={`${styles.moves} ${on('moves')}`}>
               {MOVES.map((m) => (
-                <div key={m.id} className={styles.move} style={{ ['--mc' as string]: STRIKE_COLORS[m.id] }}>
+                <div key={m.id} className={styles.move} style={{ ['--mc' as string]: m.color }}>
                   {m.label[0]}
                   {m.label[1] && (
                     <>

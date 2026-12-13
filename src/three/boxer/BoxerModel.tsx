@@ -6,12 +6,12 @@ import { Suspense, useMemo, useRef, type RefObject } from 'react'
 import { RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
 import type { CharacterId, CharacterLook } from '../../game/characters'
-import { STRIKES, type StrikeId } from '../../game/config'
+import type { ClipId } from '../../game/kits'
 import type { FighterState, Side } from '../../game/sim'
-import { RULES } from '../../game/config'
 import { GltfBoxer } from './GltfBoxer'
-import { BASE_POSE, evalMove, type ArmPose, type LegPose, type MovePose } from './moves'
-import { evalDance } from './showClips'
+import { BASE_POSE, type ArmPose, type LegPose, type MovePose } from './moves'
+import { evalMove } from './clips'
+import { evalDance, evalStance } from './showClips'
 import { STYLES, type GloveTarget } from './styles'
 
 type G = THREE.Group
@@ -43,12 +43,14 @@ export interface BoxerMats {
 export function createBoxerMats(look: CharacterLook): BoxerMats {
   const std = (color: string, roughness = 0.5, extra: THREE.MeshStandardMaterialParameters = {}) =>
     new THREE.MeshStandardMaterial({ color, roughness, ...extra })
+  // Mains nues (Ken) : pas de vernis de cuir
+  const bare = !!look.gloves.bare
   const glove = (color: string, metal: boolean) =>
     new THREE.MeshPhysicalMaterial({
       color,
-      roughness: metal ? 0.22 : 0.25,
+      roughness: bare ? 0.6 : metal ? 0.22 : 0.25,
       metalness: metal ? 0.9 : 0,
-      clearcoat: 1,
+      clearcoat: bare ? 0 : 1,
       clearcoatRoughness: 0.12,
     })
   return {
@@ -123,6 +125,11 @@ export interface RigDims {
   upper: number
   fore: number
   shoulderX: number
+  /** Chaîne du buste, pour la visée des bras : buste (repère du corps), poitrine (repère du buste, null si le modèle n'en a pas), épaules (repère de la poitrine). */
+  torso?: THREE.Vector3
+  chest?: THREE.Vector3 | null
+  shL?: THREE.Vector3
+  shR?: THREE.Vector3
 }
 
 /** Mesures de bras par défaut, tant que le modèle n'a pas donné les siennes. */
@@ -173,12 +180,11 @@ export function useBoxerRig(): BoxerRig {
 
 
 /** Poses de bras des actions : tangage épaule (sx), rotation de l'humérus (sy), rotation vers l'intérieur (inw), flexion coude (ex). */
-const JAB: ArmPose = { sx: -1.62, inw: 0.14, ex: -0.06 }
-const CHARGE: ArmPose = { sx: -0.3, inw: -0.05, ex: -2.15 }
-const UPPER: ArmPose = { sx: -2.75, inw: 0.3, ex: -0.55 }
 const STUN: ArmPose = { sx: -0.18, inw: -0.18, ex: -0.45 }
 const KO: ArmPose = { sx: -0.15, inw: -1.0, ex: -0.25 }
 const HIT: ArmPose = { sx: -0.65, inw: -0.1, ex: -1.3 }
+/** Esquive de Ken : bras tendu vers le sol, à l'extérieur. */
+const ESQUIVA_FLOOR: ArmPose = { sx: -0.9, inw: -0.45, ex: -0.25 }
 
 const mix = (a: ArmPose, b: ArmPose, t: number): ArmPose => ({
   sx: a.sx + (b.sx - a.sx) * t,
@@ -190,6 +196,19 @@ const mix = (a: ArmPose, b: ArmPose, t: number): ArmPose => ({
 })
 const damp = THREE.MathUtils.damp
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
+const smooth = (v: number) => {
+  const x = clamp01(v)
+  return x * x * (3 - 2 * x)
+}
+/** Écart d'angle ramené au plus court (-π..π). */
+const short = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
+const mixLeg = (a: LegPose, b: LegPose, t: number): LegPose => ({
+  hx: a.hx + (b.hx - a.hx) * t,
+  hz: a.hz + (b.hz - a.hz) * t,
+  knee: a.knee + (b.knee - a.knee) * t,
+  ank: (a.ank ?? 0) + ((b.ank ?? 0) - (a.ank ?? 0)) * t,
+  plant: (a.plant ?? 0) + ((b.plant ?? 0) - (a.plant ?? 0)) * t,
+})
 
 function applyArm(r: ArmRefs, side: Side, p: ArmPose, dt: number, lambda: number) {
   const sh = r.sh.current
@@ -288,6 +307,11 @@ export function armIK(target: THREE.Vector3, pole: THREE.Vector3, a: number, b: 
 
 const _gt = new THREE.Vector3()
 const _gp = new THREE.Vector3()
+const _at = new THREE.Vector3()
+const _as = new THREE.Vector3()
+const _qb = new THREE.Quaternion()
+const _qt = new THREE.Quaternion()
+const _qc = new THREE.Quaternion()
 
 /** Résout une cible de gant du style (repère de la poitrine, x vers la gauche du boxeur) pour un bras. */
 function solveGlove(g: GloveTarget, side: Side, dims: RigDims | null, scaleArm: number): ArmPose {
@@ -332,14 +356,18 @@ export interface RigInput {
   seed: number
   /** Perso : style de combat (garde, appuis, rebond) et danse de victoire. */
   char?: CharacterId
-  strike?: StrikeId | null
+  /** Coup en cours (état `move`) : clip joué et avancement (0..1). */
+  move?: { clip: ClipId; p: number } | null
+  /** État `hit` : durée de l'étourdissement. */
+  stunFor?: number
   /** Pose « spectacle » imposée (entrée sur le ring, danse de victoire : showClips.ts), sans miroir. */
   show?: MovePose | null
 }
 
 /**
- * Anime le squelette à partir de l'état du boxeur (jab, uppercut, garde, K.O., victoire…).
- * La garde suit le style de combat du perso (styles.ts) ; les coups spéciaux suivent les clips de `moves.ts`.
+ * Anime le squelette à partir de l'état du boxeur (coup, garde, touché, K.O., victoire…).
+ * La garde suit le style de combat du perso (styles.ts) ; les coups suivent les clips de `clips/`,
+ * raccordés à cette garde (les membres que le clip ne cite pas y restent).
  * Les pieds ancrés (`plant`) sont tenus au sol par IK pendant que le bassin bouge.
  */
 export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
@@ -347,7 +375,8 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
   const torso = rig.torso.current
   const head = rig.head.current
   if (!body || !torso || !head) return
-  const ko = f.state === 'ko'
+  // Au tapis (balayage) : même pose qu'un K.O., la racine du boxeur fait la chute
+  const ko = f.state === 'ko' || f.state === 'down'
   const char = f.char ?? 'titan'
   const st = STYLES[char]
   const gd = guardsOf(rig, char)
@@ -377,12 +406,17 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
   let bounce = ko ? 0 : (Math.sin(phase) * 0.5 + 0.5) * st.bounce.amp
   /** Jambes imposées (clip, ou appuis de la garde) ; null = marche / K.O. en cinématique directe. */
   let legs: { L: LegPose; R: LegPose } | null = f.moving > 0.08 ? null : { L: st.legLead, R: st.legRear }
-  const sideSign = f.side === 'L' ? -1 : 1
   const restArm = (side: Side) => (side === 'L' ? gd.lead : gd.rear)
+  const dims = rig.dims.current
 
   // Pose spectacle (entrée, danse) ; un vainqueur sans pose imposée danse quand même
   let show = !ko && f.show ? f.show : null
   if (!show && !ko && f.winner) show = evalDance(char, t)
+  // Garde animée du style (ginga de la capoeira) : à l'arrêt, hors garde haute
+  if (!show && f.state === 'idle' && !f.guard && f.moving <= 0.08) show = evalStance(char, t + f.seed * 0.37)
+  /** Pivot des pieds ancrés : celui du bassin en spectacle, celui de la garde pendant un coup (les hanches tournent sur des appuis fixes). */
+  let plantYaw: number | null = null
+  let inMove = false
   if (show) {
     pl = show.armB
     pr = show.armA
@@ -406,67 +440,112 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
     lambda = 22
   } else
     switch (f.state) {
-      case 'jab': {
-        const e = Math.pow(Math.sin(Math.PI * clamp01(f.stateT / RULES.jab.duration)), 0.7)
-        if (f.side === 'L') pl = mix(gd.lead, JAB, e)
-        else pr = mix(gd.rear, JAB, e)
-        twist += 0.45 * e * sideSign
-        lean += 0.16 * e
-        lambda = 40
-        break
-      }
-      case 'charge': {
-        const c = clamp01(f.stateT / RULES.uppercut.chargeTime)
-        if (f.side === 'L') pl = mix(gd.lead, CHARGE, c)
-        else pr = mix(gd.rear, CHARGE, c)
-        twist += -0.55 * c * sideSign
-        lean = st.lean + 0.1 * c
-        lift += -0.08 * c + Math.sin(t * 40) * 0.006 * c
-        break
-      }
-      case 'uppercut': {
-        const p = clamp01(f.stateT / RULES.uppercut.duration)
-        const swing = p < 0.4 ? mix(CHARGE, UPPER, p / 0.4) : mix(UPPER, restArm(f.side), (p - 0.4) / 0.6)
-        if (f.side === 'L') pl = swing
-        else pr = swing
-        const k = Math.sin(Math.PI * Math.min(1, p / 0.6))
-        twist += 0.55 * k * sideSign
-        lean = st.lean - 0.3 * k
-        lift += 0.2 * k
-        legs = null
-        lambda = 35
-        break
-      }
-      case 'strike': {
-        const id = f.strike ?? 'frontKick'
-        const m = evalMove(id, f.stateT / STRIKES[id].duration)
+      case 'move': {
+        if (!f.move) break
+        const p = clamp01(f.move.p)
+        const m = evalMove(f.move.clip, p)
         // Clips écrits pour un coup du côté droit : miroir pour le gauche
         const right = f.side === 'R'
         const mir = right ? 1 : -1
-        pl = right ? m.armB : m.armA
-        pr = right ? m.armA : m.armB
-        legs = { L: right ? m.legB : m.legA, R: right ? m.legA : m.legB }
-        lift = m.y
-        bodyYaw = m.yaw * mir
-        bodyRoll = m.roll * mir
-        lean = m.tx
-        twist = m.ty * mir
+        // Raccord à la garde en début et fin de clip
+        const w = smooth(p / 0.14) * smooth((1 - p) / 0.14)
+        // Hauteur, buste et poitrine : écarts du clip ajoutés à la posture du style
+        lift = st.crouch + m.y
+        lean = st.lean + (m.tx - BASE_POSE.tx)
         roll = m.tz * mir
-        headX = m.hx
-        headY = m.hy * mir
-        chestX = 0
-        bx = bz = bounce = 0
+        bodyRoll = m.roll * mir
+        chestX = st.chest + m.cx
+        chestY = m.cy * mir
+        chestZ = m.cz * mir
+        bx = bx * (1 - w) + m.bx * mir
+        bz = m.bz
+        bounce *= 1 - w
+        // Pivot des hanches, exprimé « côté qui frappe vers l'avant ». Bras / jambe arrière : pivot du clip tel quel,
+        // raccordé à la garde aux extrémités. Bras / jambe avant : le clip s'ajoute au profil de la garde.
+        const stance = -st.blade * mir
+        const c = right ? m.yaw + (1 - w) * short(stance - m.yaw) : stance + m.yaw * (1 - stance / 1.6)
+        const cur = body.rotation.y
+        bodyYaw = cur + short(c * mir - cur)
+        twist = right ? st.blade * 0.35 * (1 - w) + m.ty * w : st.blade * 0.35 + m.ty * mir
+        headX = st.headX + m.hx
+        // Tête : le regard voulu par le clip (somme de ses rotations), quel que soit le pivot réel du corps
+        headY = THREE.MathUtils.clamp(short((m.yaw + m.ty + m.cy + m.hy) * mir - (c * mir + twist + chestY)), -1.4, 1.4)
+
+        // Inclinaison latérale : le bassin pivote autour des hanches, pas autour du sol
+        // (sinon un coup de pied buste couché emporte les hanches loin de la cible et de la jambe d'appui)
+        const scale = dims?.scale ?? 1
+        const hipY = (dims?.hipL.y ?? 0.85) * scale
+        const yawGoal = c * mir
+        bx += hipY * Math.sin(bodyRoll) * Math.cos(yawGoal)
+        bz -= hipY * Math.sin(bodyRoll) * Math.sin(yawGoal)
+        lift += hipY * (1 - Math.cos(bodyRoll))
+
+        // Visée : cible du clip (repère du boxeur, unités du modèle) ramenée dans le repère du corps
+        _qb.setFromEuler(_E.set(0, bodyYaw, bodyRoll)).invert()
+        const aimPoint = (l: { ax?: number; ay?: number; az?: number }) =>
+          _at
+            .set((l.ax ?? 0) * mir, l.ay ?? 0, l.az ?? 0)
+            .sub(_v.set(bx, bounce + lift, bz).divideScalar(scale))
+            .applyQuaternion(_qb)
+        const arm = (a: ArmPose, side: Side) => {
+          const base = mix(a, restArm(side), clamp01(a.g ?? 0))
+          const aim = clamp01(a.aim ?? 0)
+          const sh = side === 'L' ? dims?.shL : dims?.shR
+          if (aim <= 0 || !dims?.torso || !sh) return base
+          // Épaule dans le repère du corps, sous le buste et la poitrine du clip
+          _qt.setFromEuler(_E.set(lean, twist, roll))
+          _as.copy(sh)
+          if (dims.chest) {
+            _qc.setFromEuler(_E.set(chestX, chestY, chestZ))
+            _as.applyQuaternion(_qc).add(dims.chest)
+            _qt.multiply(_qc)
+          }
+          _as.applyQuaternion(_qt).add(dims.torso)
+          aimPoint(a).sub(_as).applyQuaternion(_qt.invert())
+          // Coude : vers le bas et l'extérieur, levé à l'horizontale par `ap`
+          const up = clamp01(a.ap ?? 0)
+          _gp.set((side === 'L' ? 1 : -1) * (0.35 + up), up - 1, -0.25)
+          const ik = armIK(_at, _gp, dims.upper, dims.fore, side)
+          return mix(base, { ...ik, wx: base.wx, wz: base.wz }, aim)
+        }
+        const leg = (l: LegPose, side: Side) => {
+          const base = mixLeg(l, side === 'L' ? st.legLead : st.legRear, clamp01(l.g ?? 0))
+          const aim = clamp01(l.aim ?? 0)
+          if (aim <= 0 || !dims) return base
+          const ik = legIK(aimPoint(l).sub(side === 'L' ? dims.hipL : dims.hipR), dims.thigh, dims.shin)
+          const out = side === 'L' ? 1 : -1
+          return { ...base, hx: base.hx + short(ik.hx - base.hx) * aim, hz: base.hz + (ik.hz * out - base.hz) * aim, knee: base.knee + (ik.knee - base.knee) * aim }
+        }
+        pl = arm(right ? m.armB : m.armA, 'L')
+        pr = arm(right ? m.armA : m.armB, 'R')
+        legs = { L: leg(right ? m.legB : m.legA, 'L'), R: leg(right ? m.legA : m.legB, 'R') }
+        plantYaw = -st.blade
+        inMove = true
         lambda = 45
         break
       }
       case 'dash':
+        if (char === 'ken') {
+          // Esquiva de capoeira : très bas sur les appuis (pieds ancrés), buste couché, un bras devant le visage,
+          // l'autre vers le sol
+          lift = st.crouch - 0.34
+          lean = 0.62
+          roll = -0.22
+          headX = -0.25
+          pl = gd.block
+          pr = ESQUIVA_FLOOR
+          legs = { L: { ...st.legLead, plant: 1 }, R: { ...st.legRear, plant: 1 } }
+          lambda = 30
+          break
+        }
         lean = 0.45
         pl = gd.block
         pr = gd.blockR
         legs = null
         break
       case 'hit': {
-        const h = 1 - clamp01(f.stateT / 0.28)
+        // Sonné tant que dure l'étourdissement : la pose de recul s'efface sur la fin
+        const h = Math.pow(1 - clamp01(f.stateT / Math.max(0.28, f.stunFor ?? 0.28)), 0.6)
         pl = mix(gd.lead, HIT, h)
         pr = mix(gd.rear, HIT, h)
         lean = st.lean - 0.4 * h
@@ -503,7 +582,6 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
     }
 
   // Jambes : clip ou appuis de la garde (avec pieds ancrés), sinon marche / K.O.
-  const dims = rig.dims.current
   const legPose = (side: Side, walk: number, kneeWalk: number) => {
     const out = side === 'L' ? 1 : -1
     const lp = legs?.[side]
@@ -523,7 +601,7 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
   body.position.x = damp(body.position.x, bx, 16, dt)
   body.position.z = damp(body.position.z, bz, 16, dt)
   // Après une pirouette (entrée de Nova), revenir au tour le plus proche plutôt que de la dérouler à l'envers
-  if (!show && Math.abs(body.rotation.y) > Math.PI) body.rotation.y -= Math.PI * 2 * Math.round(body.rotation.y / (Math.PI * 2))
+  if (!show && !inMove && Math.abs(body.rotation.y) > Math.PI) body.rotation.y -= Math.PI * 2 * Math.round(body.rotation.y / (Math.PI * 2))
   body.rotation.y = damp(body.rotation.y, bodyYaw, legs ? lambda : 14, dt)
   body.rotation.z = damp(body.rotation.z, bodyRoll, legs ? lambda : 14, dt)
 
@@ -539,7 +617,7 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
       footFK(hipLocal, dims.thigh, dims.shin, hx, hz, knee, _t)
       // Talon levé (pointe au sol) : la cheville monte de la longueur de l'avant-pied
       _t.y = dims.ankleY + FOREFOOT * Math.sin(Math.max(0, g.ank))
-      _t.multiplyScalar(dims.scale).applyAxisAngle(Y_AXIS, body.rotation.y)
+      _t.multiplyScalar(dims.scale).applyAxisAngle(Y_AXIS, plantYaw ?? body.rotation.y)
       // Hanche réelle dans le repère du parent du corps
       _h.copy(hipLocal).multiplyScalar(dims.scale).applyQuaternion(body.quaternion).add(body.position)
       _v.subVectors(_t, _h).applyQuaternion(_q.copy(body.quaternion).invert()).divideScalar(dims.scale)

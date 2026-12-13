@@ -2,7 +2,8 @@
  * Messages échangés entre la console (TV), le serveur de salle et les manettes.
  * Indépendants du transport : aujourd'hui Socket.io (événement unique « msg »), demain des WebSocket bruts si besoin.
  */
-import type { ActionId, BonusType, BotLevel } from '../game/config'
+import type { BonusType, BotLevel } from '../game/config'
+import type { ActionId } from '../game/kits'
 import type { FighterState, Phase } from '../game/sim'
 import type { CharacterId } from '../game/characters'
 
@@ -76,6 +77,10 @@ export interface PlayerSnapshot {
   power: number
   speed: number
   wins: number
+  /** Reste de recharge des boutons Technique 1, Technique 2 et Spéciale (1 = vient de servir, 0 = prêt). */
+  cd: [number, number, number]
+  /** Touches d'affilée en cours (0 hors combo). */
+  combo: number
   bot?: BotLevel
   offline?: boolean
 }
@@ -104,7 +109,8 @@ export type BusMsg =
   | { t: 'host'; cmd: HostCmd }
   // Manette → console (le serveur remplace `p` par la place réelle du téléphone)
   | { t: 'input'; p: number; jx: number; jy: number; guard: boolean }
-  | { t: 'action'; p: number; a: ActionId; side: 'L' | 'R' }
+  /** Bouton d'attaque : coup de base gauche / droit, technique 1 / 2, spéciale. */
+  | { t: 'action'; p: number; a: ActionId }
   | { t: 'dash'; p: number; jx: number; jy: number }
   | { t: 'emote'; p: number; emoji: string }
   | { t: 'force'; p: number; state: ForcedState }

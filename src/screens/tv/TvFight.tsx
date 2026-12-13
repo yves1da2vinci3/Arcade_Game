@@ -119,7 +119,12 @@ interface Props {
 export function TvFight({ room, roster, entrance, onOver }: Props) {
   // Une simulation par partie : le roster est figé au lancement
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const sim = useMemo(() => new BoxingSim(roster, { entrance, roomCode: room.code }), [room.game])
+  const sim = useMemo(() => {
+    const s = new BoxingSim(roster, { entrance, roomCode: room.code })
+    // En développement : simulation accessible depuis la console (scripts de vérification)
+    if (import.meta.env.DEV) (window as unknown as { __sim?: BoxingSim }).__sim = s
+    return s
+  }, [room.game])
   const onOverRef = useRef(onOver)
   onOverRef.current = onOver
   const [snap, setSnap] = useState<StateSnapshot>(() => sim.snapshot())
@@ -151,7 +156,7 @@ export function TvFight({ room, roster, entrance, onOver }: Props) {
         if (m.t === 'input') {
           const [mx, mz] = screenToRing(m.jx, m.jy)
           sim.setInput(i, mx, mz, m.guard)
-        } else if (m.t === 'action') sim.action(i, m.a, m.side)
+        } else if (m.t === 'action') sim.action(i, m.a)
         else if (m.t === 'dash') {
           const [mx, mz] = screenToRing(m.jx, m.jy)
           sim.dash(i, mx, mz)
@@ -251,10 +256,9 @@ export function TvFight({ room, roster, entrance, onOver }: Props) {
           break
         case 'hit':
           if (e.blocked) sfx.block()
-          else if (e.move) sfx.strike(e.move)
-          else if (e.strong) sfx.uppercut(e.char)
-          else sfx.jab()
-          hype = Math.min(1, hype + (e.strong ? 0.4 : e.move ? 0.25 : 0.08))
+          else if (e.special) sfx.special(e.char)
+          else sfx.hit(e.kind, e.strong, e.combo)
+          hype = Math.min(1, hype + (e.strong ? 0.4 : e.combo >= 2 ? 0.18 : 0.08))
           break
         case 'entrance':
           sfx.cheer()

@@ -182,9 +182,16 @@
 
 .nameRow {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
+  gap: 2px 8px;
+}
+
+/* Nom complet (« Ken Nakamura ») : tient sur une ligne */
+.nameRow h1.longName {
+  font-size: clamp(18px, 6.2dvh, 30px);
+  white-space: nowrap;
 }
 
 .nameRow h1 {
@@ -269,7 +276,8 @@
 
 .thumbs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* 5 boxeurs : 3 colonnes sur 2 rangées */
+  grid-template-columns: repeat(3, 1fr);
   grid-template-rows: 1fr 1fr;
   gap: 1.4dvh 1.4dvw;
   min-height: 0;
@@ -381,4 +389,13 @@
   font-family: var(--font-body);
   font-weight: 800;
   font-size: clamp(10px, 3dvh, 13px);
+}
+
+/* Coups et combos du perso */
+.kit {
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: clamp(8px, 2.5dvh, 11px);
+  line-height: 1.3;
+  color: var(--text-dim);
 }

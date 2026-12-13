@@ -54,6 +54,29 @@ export function Boxer({ idx }: { idx: number }) {
     tag.inner.textContent = `${f0.name} · ${character.name}`
     tag.inner.style.setProperty('--c', f0.color)
   }, [tag, f0, character])
+  // Compteur de combo au-dessus du boxeur : « COMBO ×3 », puis le nom du combo sur le coup final
+  const [comboTag] = useDomLabels(1, styles.combo)
+  useEffect(() => {
+    comboTag.inner.style.setProperty('--c', character.accent)
+    return sim.on((e) => {
+      if (e.type !== 'combo' || e.who !== idx) return
+      const el = comboTag.inner
+      el.replaceChildren()
+      const count = document.createElement('span')
+      count.textContent = `COMBO ×${e.count}`
+      el.appendChild(count)
+      if (e.name) {
+        const name = document.createElement('b')
+        name.textContent = `${e.name} !`
+        el.appendChild(name)
+      }
+      el.dataset.big = e.name ? '1' : e.count >= 4 ? '1' : ''
+      // Relance l'animation d'apparition à chaque touche
+      el.classList.remove(styles.comboPop)
+      void el.offsetWidth
+      el.classList.add(styles.comboPop)
+    })
+  }, [sim, idx, comboTag, character])
   const tagPos = useMemo(() => new THREE.Vector3(), [])
   const starGeo = useMemo(() => makeStarGeometry(), [])
 
@@ -82,6 +105,8 @@ export function Boxer({ idx }: { idx: number }) {
     if (f.gone || waiting) return
 
     const ko = f.state === 'ko'
+    // Au tapis après un balayage : même chute qu'un K.O., puis il se relève
+    const down = f.state === 'down'
     const winner = (sim.phase === 'roundEnd' && sim.roundWinner === idx) || (sim.phase === 'matchEnd' && sim.matchWinner === idx)
 
     // Entrée sur le ring ou victoire : le boxeur mis en avant se tourne vers la caméra et joue son clip
@@ -108,21 +133,35 @@ export function Boxer({ idx }: { idx: number }) {
     }
     a.yaw += angleDiff(yawTarget, a.yaw) * (1 - Math.exp(-(shown ? 6 : 30) * dt))
     r.rotation.y = a.yaw
-    r.rotation.x = damp(r.rotation.x, ko ? -Math.PI / 2 + 0.06 : 0, ko ? 4.5 : 10, dt)
+    r.rotation.x = damp(r.rotation.x, ko || down ? -Math.PI / 2 + 0.06 : 0, ko ? 4.5 : 9, dt)
     const koProg = -r.rotation.x / (Math.PI / 2)
     r.position.y = 0.24 * BOXER_SCALE * koProg
     if (follow.current) follow.current.position.set(wx, 0, wz)
 
     animateRig(
       rig,
-      { state: f.state, stateT: f.stateT, side: f.side, guard: f.guard, moving: walking ? 0.75 : f.moving, speedBuff: f.speed > 0, winner, seed: idx, char: f.char, strike: f.strike, show },
+      {
+        state: f.state,
+        stateT: f.stateT,
+        side: f.side,
+        guard: f.guard,
+        moving: walking ? 0.75 : f.moving,
+        speedBuff: f.speed > 0,
+        winner,
+        seed: idx,
+        char: f.char,
+        move: f.state === 'move' && f.move ? { clip: f.move.clip, p: f.stateT / f.move.duration } : null,
+        stunFor: f.stunFor,
+        show,
+      },
       t,
       dt,
     )
     updateBoxerMats(mats, {
       flash: (f.flash / 0.16) * 1.6,
       power: f.power > 0,
-      charge: f.state === 'charge' ? clamp01(f.stateT / RULES.uppercut.chargeTime) : 0,
+      // Spéciale : les gants s'embrasent pendant l'armé, jusqu'à la touche
+      charge: f.state === 'move' && f.move?.special ? clamp01(f.stateT / f.move.hits[0].at) * (f.hitIdx < f.move.hits.length ? 1 : 0.3) : 0,
       speedBuff: f.speed > 0,
       accent: character.accent,
       t,
@@ -175,7 +214,11 @@ export function Boxer({ idx }: { idx: number }) {
       tagPos.set(0, 2.35 * BOXER_SCALE * character.look.scale, 0)
       follow.current.localToWorld(tagPos)
       if (!hideTag) placeLabel(tag.wrap, tagPos, state.camera, state.size.width, state.size.height)
+      tagPos.set(0, 2.82 * BOXER_SCALE * character.look.scale, 0)
+      follow.current.localToWorld(tagPos)
+      placeLabel(comboTag.wrap, tagPos, state.camera, state.size.width, state.size.height)
     }
+    if (hideTag) comboTag.wrap.style.visibility = 'hidden'
     const tagState = ko ? 'ko' : f.state === 'stun' ? 'stun' : f.hp <= RULES.dangerHp ? 'danger' : ''
     if (tagState !== a.lastTag) {
       a.lastTag = tagState

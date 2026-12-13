@@ -29,6 +29,8 @@ export function useController({ slot, name, color }: PadPlayer) {
     power: 0,
     speed: 0,
     wins: 0,
+    cd: [0, 0, 0.5],
+    combo: 0,
   })
   const [tv, setTv] = useState(false)
   const [phase, setPhase] = useState<string>('fight')

@@ -22,10 +22,11 @@ export const RECONNECT_GRACE = 30
 
 /** Niveau des bots ajoutés par l'hôte (mode solo, ou pour compléter une partie). */
 export type BotLevel = 'facile' | 'normal' | 'fort'
-export const BOT_LEVELS: Record<BotLevel, { label: string; think: [number, number]; attack: number; defense: number }> = {
-  facile: { label: 'Facile', think: [0.6, 1.05], attack: 0.6, defense: 0.45 },
-  normal: { label: 'Normal', think: [0.3, 0.65], attack: 1, defense: 1 },
-  fort: { label: 'Fort', think: [0.16, 0.36], attack: 1.3, defense: 1.35 },
+/** `combo` : probabilité qu'un bot aille au bout d'une suite de coups qu'il a commencée. */
+export const BOT_LEVELS: Record<BotLevel, { label: string; think: [number, number]; attack: number; defense: number; combo: number }> = {
+  facile: { label: 'Facile', think: [0.6, 1.05], attack: 0.6, defense: 0.45, combo: 0.3 },
+  normal: { label: 'Normal', think: [0.3, 0.65], attack: 1, defense: 1, combo: 0.65 },
+  fort: { label: 'Fort', think: [0.16, 0.36], attack: 1.3, defense: 1.35, combo: 0.9 },
 }
 export const BOT_NAMES = ['Rocky', 'Mira', 'Tyson', 'Zoé', 'Ali', 'Nina']
 
@@ -39,8 +40,6 @@ export const RULES = {
   ringHalf: 3.45,
   bodyRadius: 0.52,
   moveSpeed: 3.1,
-  jab: { dmg: 10, range: 1.6, cooldown: 0.3, duration: 0.22, hitAt: 0.08, stamina: 3, knockback: 1.6 },
-  uppercut: { dmg: 25, range: 1.9, chargeTime: 0.5, duration: 0.5, hitAt: 0.2, stamina: 25, knockback: 7.5 },
   guard: { reduction: 0.8, drainPerSec: 14, moveFactor: 0.45 },
   dash: { speed: 11, duration: 0.18, invuln: 0.25, cooldown: 1.5 },
   staminaRegen: 18,
@@ -50,25 +49,6 @@ export const RULES = {
   bonusDuration: 8,
   dangerHp: 20,
 }
-
-/** Coups en plus du jab / uppercut. `lunge` = distance parcourue avant l'impact. `kick` = amplitude de la jambe (0 = coup de bras). */
-export const STRIKES = {
-  frontKick: { dmg: 14, range: 1.9, cooldown: 0.5, duration: 0.4, hitAt: 0.16, stamina: 12, knockback: 3.4, lunge: 0.35, kick: 1.5, heavy: false, word: 'FRONT !' },
-  highKick: { dmg: 22, range: 2.15, cooldown: 0.9, duration: 0.55, hitAt: 0.28, stamina: 20, knockback: 5.8, lunge: 0.4, kick: 2.35, heavy: true, word: 'HIGH !' },
-  elbow: { dmg: 18, range: 1.2, cooldown: 0.45, duration: 0.3, hitAt: 0.1, stamina: 8, knockback: 2.4, lunge: 0.28, kick: 0, heavy: false, word: 'COUDE !' },
-  superman: { dmg: 30, range: 2.2, cooldown: 1.25, duration: 0.62, hitAt: 0.34, stamina: 30, knockback: 8.5, lunge: 1.7, kick: 0.45, heavy: true, word: 'SUPER !' },
-} as const
-
-export type StrikeId = keyof typeof STRIKES
-
-/** Couleur de chaque coup spécial : boutons de la manette, onde de choc à l'impact. */
-export const STRIKE_COLORS: Record<StrikeId, string> = {
-  frontKick: '#6fd8a0',
-  highKick: '#f7c548',
-  elbow: '#ff9f6b',
-  superman: '#b79bff',
-}
-export type ActionId = 'jab' | 'charge' | 'cancel' | 'uppercut' | StrikeId
 
 export type BonusType = 'gold' | 'drink' | 'boots'
 

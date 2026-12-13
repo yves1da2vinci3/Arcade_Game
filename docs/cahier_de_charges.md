@@ -65,21 +65,23 @@ Une manche se termine lorsque tous les adversaires sont K.O. À 00:00, c’est l
 
 Plusieurs joueurs peuvent prendre le même boxeur. La couleur du joueur reste celle de sa place : anneau au sol, HUD, manette.
 
-| Boxeur | Style | Force / Vitesse | Spéciale (uppercut) | Avantage |
+| Boxeur | Style | Force / Vitesse | Spéciale | Avantage |
 | --- | --- | --- | --- | --- |
 | Titan | Boxe anglaise | 95 / 55 | Coup de Tonnerre | Recul des coups ×1,3 |
 | Nova | Taekwondo | 70 / 92 | Pas de Comète | Esquive rechargée en 1 s |
 | Flash | Kickboxing | 65 / 96 | Rafale Éclair | Endurance régénérée ×1,35 |
 | Kobra | Muay-thaï | 82 / 78 | Morsure du Cobra | Garde 88 %, et +30 % de dégâts juste après un blocage réussi |
+| Ken (Ken Nakamura) | Capoeira | 74 / 88 | Meia-lua de compasso | Esquive rechargée en 1 s |
 
 Chaque style a sa garde, ses appuis et son rebond, sur le ring comme dans les portraits du choix des boxeurs. Les gardes sont définies par la position des gants (le visage reste visible au-dessus) ; les pieds sont écartés avant / arrière pour que la garde se lise aussi vue de haut :
 
 | Boxeur | Garde | Attente au choix des boxeurs |
 | --- | --- | --- |
-| Titan | Accroupi, gant avant à hauteur du menton bien devant, gant arrière sous le menton, coudes serrés. Rebond lourd | Une-deux, jab et uppercut |
-| Nova | De profil, main avant basse et longue, main arrière devant la poitrine. Rebond haut et élastique | Front kick, jab et high kick |
-| Flash | Garde haute, gants à hauteur des joues, gant avant plus loin. Sautillement rapide | Rafales de jabs, jab-direct-front kick |
-| Kobra | Presque de face, gants écartés loin devant le visage, talon avant levé. Balancement d’un côté à l’autre | Coude, teep |
+| Titan | Accroupi, gant avant à hauteur du menton bien devant, gant arrière sous le menton, coudes serrés. Rebond lourd | Ses combos |
+| Nova | De profil, main avant basse et longue, main arrière devant la poitrine. Rebond haut et élastique | Ses combos |
+| Flash | Garde haute, gants à hauteur des joues, gant avant plus loin. Sautillement rapide | Ses combos |
+| Kobra | Presque de face, gants écartés loin devant le visage, talon avant levé. Balancement d’un côté à l’autre | Ses combos |
+| Ken | Pas de garde fixe : ginga, balancement continu d’une jambe sur l’autre, un bras devant le visage, l’autre en balancier | Ses combos |
 
 Les portraits du choix des boxeurs et du podium sont cadrés en pied. Au podium, le vainqueur danse en boucle, les autres se tiennent debout, détendus.
 
@@ -99,6 +101,7 @@ Le HUD est masqué et l’image passe en bandes cinéma. Après la dernière ent
 | Nova | « Tu me vois ? Plus maintenant. » | Salut taekwondo (garde-à-vous, salut incliné), puis high kick vers la caméra |
 | Flash | « Cligne des yeux. C’est déjà fini. » | Shadow-boxing (jab, jab, direct, crochet, uppercut), puis pointe la caméra du gant |
 | Kobra | « Le cobra ne prévient qu’une fois. » | Wai Kru abrégé : à genoux, trois saluts mains jointes, puis ram muay, genou levé |
+| Ken | « Tu frappes dans le vide. Moi, je danse. » | Ginga, croissant haut, puis esquive basse tenue, une main vers le sol |
 
 **Danse de victoire.** Le vainqueur d’une manche danse 6 s, celui de la partie 11 s. La caméra passe d’un plan large à un plan rapproché, puis tourne autour de lui.
 
@@ -108,6 +111,7 @@ Le HUD est masqué et l’image passe en bandes cinéma. Après la dernière ent
 | Nova | Floss, puis coup de pied retourné et salut |
 | Flash | Ali shuffle, provocation de la tête, puis dab |
 | Kobra | Pas du cheval façon Gangnam (galop, poignets croisés), puis lasso au-dessus de la tête |
+| Ken | Ginga, roue d’un côté, ginga, roue retour, puis salut bras grands ouverts |
 
 ### 4.2. Commandes
 
@@ -116,16 +120,54 @@ Le téléphone est tenu à l’horizontale, en paysage.
 | Action | Manette | Sur la TV | Règle |
 | --- | --- | --- | --- |
 | Déplacement | Joystick gauche | Le boxeur se déplace et s’oriente dans cette direction | Vitesse constante. Les cordes et les autres boxeurs bloquent |
-| Jab | Appui court sur Coup gauche ou Coup droit | Coup de poing rapide, onomatopée | 10 PV, portée courte, recharge 0,3 s, 3 d’endurance |
-| Uppercut | Maintenir le coup 0,5 s puis relâcher, ou secouer le téléphone | Coup chargé, gros recul | 25 PV, 25 d’endurance |
-| Front kick | Bouton Front kick | Coup de pied de face, « FRONT ! » | 14 PV, 12 d’endurance |
-| High kick | Bouton High kick | Coup de pied haut, « HIGH ! » | 22 PV, gros recul, 20 d’endurance |
-| Coude | Bouton Coude | Coup de coude, « COUDE ! » | 18 PV, seulement au corps à corps, 8 d’endurance |
-| Superman punch | Bouton Superman | Le boxeur s’élance, « SUPER ! » | 30 PV, 30 d’endurance |
+| Coup de base | Bouton GAUCHE ou DROITE (le nom du coup du boxeur est écrit dessus) | Coup rapide du style du boxeur | 6 à 11 PV, 2,5 à 6 d’endurance. S’enchaînent en combos (4.2.2) |
+| Technique 1 et 2 | Deux boutons à recharge | Coup plus fort, onomatopée | 8 à 20 PV, 9 à 18 d’endurance, recharge 2,2 à 4 s |
+| Spéciale | Bouton à recharge, ou secouer le téléphone | Coup signature : arrêt sur image, gros recul | 27 à 30 PV, 24 ou 25 d’endurance, recharge 8 s. À moitié chargée au début de chaque manche |
 | Garde | Maintenir Garde | Gants levés, halo de la couleur du joueur | Réduit les dégâts de 80 % (88 % pour Kobra) et annule le recul. La garde vide l’endurance et ralentit |
 | Esquive | Pichenette du joystick | Pas de côté avec une traînée | Invulnérable 0,25 s, recharge 1,5 s (1 s pour Nova) |
 
-Chaque coup spécial alterne le côté gauche et le côté droit. Le Gant d’Or double les dégâts de tous les coups.
+Un bouton en recharge est grisé : un voile circulaire se vide et les secondes restantes s’affichent. Quand il est prêt, il flashe et le téléphone vibre. Le Gant d’Or double les dégâts de tous les coups.
+
+#### 4.2.1. Coups par boxeur
+
+Chaque boxeur a ses propres coups, selon son art martial.
+
+| Boxeur | GAUCHE | DROITE | Technique 1 | Technique 2 | Spéciale |
+| --- | --- | --- | --- | --- | --- |
+| Titan | Jab | Direct | Crochet au corps : retire 14 d’endurance | Uppercut : gros recul | Coup de Tonnerre : overhand plongeant |
+| Nova | Coup de pied avant | Circulaire | Latéral : repousse très loin | Marteau : brise la garde | Pas de Comète : circulaire puis retourné sauté (2 touches) |
+| Flash | Jab | Low kick : ralentit la cible 1,2 s | Crochet | Superman punch : s’élance de loin | Rafale Éclair : 5 touches rapides |
+| Kobra | Teep : repousse | Coude : corps à corps | Genou : retire 8 d’endurance | Middle kick | Morsure du Cobra : genou sauté |
+| Ken | Meia-lua de frente | Martelo | Rasteira : balayage | Armada : retourné | Meia-lua de compasso : mains au sol, talon en cercle |
+
+Effets particuliers :
+
+* **Brise-garde** (Marteau) : la garde n’absorbe que la moitié des dégâts et perd 22 d’endurance.
+* **Balayage** (Rasteira) : passe sous la garde. La cible tombe 0,9 s, puis reste intouchable un court instant en se relevant.
+
+#### 4.2.2. Combos
+
+Un combo est une suite de 3 appuis GAUCHE (G) / DROITE (D). Chaque appui joue un coup différent : c’est une vraie combinaison de coups, pas le même coup répété. Les 3 suites du boxeur sont rappelées en bas de sa manette et sur sa fiche.
+
+| Boxeur | Combo 1 | Combo 2 | Combo 3 |
+| --- | --- | --- | --- |
+| Titan | Le Marteau (G G D) : jab, jab, direct | Un-Deux-Trois (G D G) : jab, direct, crochet | Démolisseur (D G D) : direct, crochet, uppercut |
+| Nova | Éventail (G G D) : avant, avant, circulaire haut | La Toupie (G D D) : avant, circulaire, retourné | Expulsion (D D G) : circulaire, circulaire haut, latéral |
+| Flash | Un-Deux-Low (G G D) : jab, direct, low kick | La Feinte (G D G) : jab, low kick, crochet | Coup de Foudre (D G D) : low kick, direct, high kick |
+| Kobra | Double Tranchant (G D D) : teep, coude, coude retourné | L’Étau (D D G) : coude, genou, teep | Le Venin (G G D) : teep, middle kick, genou |
+| Ken | La Roda (G D D) : meia-lua, martelo, armada | Malandro (D G D) : martelo, queixada, bênção | Au Tapis (G G D) : meia-lua, bênção, rasteira |
+
+Règles :
+
+* Le coup suivant se lance en appuyant pendant le coup en cours ou dans les 0,28 s qui suivent. Les appuis sont mis en file (3 au plus) : pas besoin d’un rythme parfait.
+* Si un coup touche sans être bloqué, la cible est sonnée jusqu’au coup suivant de la suite : elle ne peut ni frapper, ni se mettre en garde, ni esquiver, ni bouger.
+* Si la cible était en garde, le coup est bloqué : elle n’est pas sonnée, peut riposter, et le compteur repart à zéro.
+* Le compteur « COMBO ×N » s’affiche au-dessus du boxeur à partir de 2 touches. Le nom du combo s’affiche au coup final.
+* Le coup final d’une suite complète fait ×1,6 de dégâts et un gros recul. Dans un même combo, chaque touche perd 10 % de dégâts (plancher : 60 %).
+* Après un coup final, 4 coups ou 8 touches d’affilée, la cible est repoussée et intouchable 0,5 s. Marteler un seul bouton ne fait pas de combo sans fin.
+* Les bots font aussi des combos. Ils les terminent plus ou moins souvent selon leur niveau (30 % Facile, 65 % Normal, 90 % Fort).
+
+Au podium, le titre « Roi du combo » va au plus long combo de la partie (3 touches au moins).
 
 ### 4.3. Vie et endurance
 

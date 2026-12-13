@@ -1,6 +1,6 @@
 /** Effets sonores synthétisés. Chaque recette joue à l'instant `t` sur la sortie `o`. */
 import type { CharacterId } from '../game/characters'
-import type { StrikeId } from '../game/config'
+import type { MoveKind } from '../game/kits'
 import { audio, midi, noise, sfxOut, tone, type Out } from './engine'
 
 type Recipe = (o: Out, t: number) => void
@@ -41,6 +41,12 @@ const SPECIAL: Record<CharacterId, Recipe> = {
     noise(o, t, { filter: 'highpass', freq: 5200, peak: 0.24, attack: 0.03, decay: 0.32 })
     tone(o, t, { type: 'sine', freq: 950, to: 180, glide: 0.06, peak: 0.35, decay: 0.07 })
   },
+  // Meia-lua de compasso : corde du berimbau (note qui plie) + claquement du talon
+  ken: (o, t) => {
+    tone(o, t, { type: 'sawtooth', freq: midi(57), to: midi(59), glide: 0.12, peak: 0.16, decay: 0.45 })
+    tone(o, t + 0.16, { type: 'sawtooth', freq: midi(62), to: midi(64), glide: 0.1, peak: 0.13, decay: 0.4 })
+    noise(o, t, { filter: 'bandpass', freq: 3000, q: 2, peak: 0.3, decay: 0.06 })
+  },
 }
 
 export const RECIPES = {
@@ -65,24 +71,28 @@ export const RECIPES = {
     noise(o, t, { filter: 'highpass', freq: 3000, peak: 0.3, decay: 0.03 })
   }) as Recipe,
   swing: ((o, t) => noise(o, t, { filter: 'bandpass', freq: 600, to: 2600, q: 2, peak: 0.16, attack: 0.03, decay: 0.1 })) as Recipe,
-  // Coups spéciaux portés : un « crack » sec propre à chaque coup, joué par-dessus l'impact lourd
-  strike_frontKick: ((o, t) => {
-    tone(o, t, { freq: 95, to: 40, peak: 0.9, decay: 0.3 })
-    noise(o, t, { filter: 'bandpass', freq: 900, q: 1.2, peak: 0.5, decay: 0.12 })
+  // Impacts par famille de coup, joués par-dessus le son de base
+  // Coup de pied : claquement sourd du tibia
+  hit_kick: ((o, t) => {
+    tone(o, t, { freq: 95, to: 40, peak: 0.85, decay: 0.26 })
+    noise(o, t, { filter: 'bandpass', freq: 900, q: 1.2, peak: 0.5, decay: 0.11 })
+    noise(o, t, { filter: 'highpass', freq: 2600, peak: 0.3, decay: 0.05 })
   }) as Recipe,
-  strike_highKick: ((o, t) => {
-    noise(o, t, { filter: 'highpass', freq: 2600, peak: 0.55, decay: 0.06 })
-    tone(o, t, { type: 'triangle', freq: 420, to: 90, peak: 0.45, decay: 0.2 })
-    noise(o, t + 0.05, { filter: 'lowpass', freq: 500, peak: 0.4, decay: 0.35 })
-  }) as Recipe,
-  strike_elbow: ((o, t) => {
+  // Coude : « crack » sec et aigu
+  hit_elbow: ((o, t) => {
     noise(o, t, { filter: 'bandpass', freq: 1800, q: 3, peak: 0.6, decay: 0.05 })
     tone(o, t, { type: 'square', freq: 220, to: 70, peak: 0.25, decay: 0.12 })
   }) as Recipe,
-  strike_superman: ((o, t) => {
-    tone(o, t, { freq: 70, to: 26, peak: 1, decay: 0.7 })
-    noise(o, t, { filter: 'lowpass', freq: 1600, to: 120, peak: 0.6, decay: 0.55 })
-    noise(o, t, { filter: 'highpass', freq: 3500, peak: 0.35, decay: 0.12 })
+  // Genou : coup mat dans le corps
+  hit_knee: ((o, t) => {
+    tone(o, t, { freq: 80, to: 34, peak: 1, decay: 0.32 })
+    noise(o, t, { filter: 'lowpass', freq: 700, peak: 0.55, decay: 0.16 })
+  }) as Recipe,
+  // Balayage : frottement au sol puis chute
+  hit_sweep: ((o, t) => {
+    noise(o, t, { filter: 'bandpass', freq: 2400, to: 500, q: 1.4, peak: 0.4, attack: 0.01, decay: 0.16 })
+    tone(o, t + 0.12, { freq: 70, to: 30, peak: 0.9, decay: 0.4 })
+    noise(o, t + 0.12, { filter: 'lowpass', freq: 400, peak: 0.5, decay: 0.3 })
   }) as Recipe,
   swingHeavy: ((o, t) => noise(o, t, { filter: 'bandpass', freq: 400, to: 2200, q: 1.6, peak: 0.3, attack: 0.06, decay: 0.2 })) as Recipe,
   dash: ((o, t) => noise(o, t, { filter: 'bandpass', freq: 1500, to: 300, q: 1.4, peak: 0.3, attack: 0.02, decay: 0.22 })) as Recipe,
@@ -141,6 +151,16 @@ export const RECIPES = {
   }) as Recipe,
   swell: ((o, t) => crowdRoar(o, t, 2.4, 0.32)) as Recipe,
   ...Object.fromEntries(Object.entries(SPECIAL).map(([k, fn]) => [`special_${k}`, fn])),
+  // Combo : une note par touche, de plus en plus haute (gamme pentatonique)
+  ...Object.fromEntries(
+    [0, 2, 4, 7, 9, 12, 14].map((semi, i) => [
+      `combo_${i + 2}`,
+      ((o, t) => {
+        tone(o, t, { type: 'square', freq: midi(76 + semi), peak: 0.07, decay: 0.09 })
+        tone(o, t, { type: 'triangle', freq: midi(88 + semi), peak: 0.06, decay: 0.14 })
+      }) as Recipe,
+    ]),
+  ),
 } as Record<string, Recipe>
 
 function play(name: keyof typeof RECIPES | string, delay = 0) {
@@ -150,15 +170,19 @@ function play(name: keyof typeof RECIPES | string, delay = 0) {
 }
 
 export const sfx = {
-  jab: () => play('jab'),
-  uppercut: (char: CharacterId) => {
+  /**
+   * Impact d'un coup porté : son de base (léger ou lourd), timbre de sa famille (pied, coude, genou, balayage),
+   * et dans un combo une note qui monte à chaque touche.
+   */
+  hit: (kind: MoveKind, strong: boolean, combo = 1) => {
+    play(strong ? 'heavy' : 'jab')
+    if (kind !== 'punch') play(`hit_${kind}`)
+    if (combo >= 2) play(`combo_${Math.min(combo, 8)}`)
+  },
+  /** Spéciale du perso qui touche. */
+  special: (char: CharacterId) => {
     play('heavy')
     play(`special_${char}`)
-  },
-  /** Impact d'un coup spécial (front kick, high kick, coude, superman). */
-  strike: (move: StrikeId) => {
-    play('heavy')
-    play(`strike_${move}`)
   },
   block: () => play('block'),
   swing: (strong: boolean) => play(strong ? 'swingHeavy' : 'swing'),

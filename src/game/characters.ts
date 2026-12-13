@@ -1,6 +1,6 @@
 /** Les boxeurs jouables : fiche, statistiques, bonus de gameplay et apparence 3D. */
 
-export type CharacterId = 'titan' | 'nova' | 'flash' | 'kobra'
+export type CharacterId = 'titan' | 'nova' | 'flash' | 'kobra' | 'ken'
 
 export interface CharacterLook {
   skin: string
@@ -17,7 +17,7 @@ export interface CharacterLook {
   beard?: boolean
   headwear: { kind: 'band' | 'visor' | 'hood' | 'none'; color: string }
   top: { kind: 'tank' | 'bra' | 'jacket'; color: string; trim: string; inner?: string }
-  gloves: { L: string; R: string; glow?: string; metalR?: boolean; tape?: boolean }
+  gloves: { L: string; R: string; glow?: string; metalR?: boolean; tape?: boolean; bare?: boolean }
   bottoms: { kind: 'shorts' | 'pants'; color: string; trim: string }
   boots: string
   /** Ceinture (sinon la bordure du short). */
@@ -42,14 +42,15 @@ export interface CharacterMods {
 export interface Character {
   id: CharacterId
   name: string
-  /** Style de combat (garde et animations : three/boxer/styles.ts). */
+  /** Nom complet, s'il diffère du nom court des cartes (fiche du perso). */
+  fullName?: string
+  /** Style de combat (garde et animations : three/boxer/styles.ts ; coups : game/kits.ts). */
   className: string
   tagline: string
   /** Réplique de l'entrée sur le ring (sous-titre). */
   quote: string
+  /** Nom de la spéciale (bouton à recharge longue : game/kits.ts). */
   special: string
-  /** Onomatopée et couleur de l'uppercut (la « spéciale »). */
-  specialWord: string
   accent: string
   stats: { force: number; vitesse: number }
   perk: string
@@ -70,7 +71,6 @@ export const CHARACTERS: Record<CharacterId, Character> = {
     tagline: 'Boxe anglaise • Coups dévastateurs',
     quote: "Un seul coup. C'est tout ce qu'il me faut.",
     special: 'Coup de Tonnerre',
-    specialWord: 'TONNERRE !',
     accent: '#ffd23a',
     stats: { force: 95, vitesse: 55 },
     perk: 'Recul des coups ×1,3',
@@ -99,7 +99,6 @@ export const CHARACTERS: Record<CharacterId, Character> = {
     tagline: 'Taekwondo • Esquives ultra-rapides',
     quote: "Tu me vois ? Plus maintenant.",
     special: 'Pas de Comète',
-    specialWord: 'COMÈTE !',
     accent: '#4fd8ff',
     stats: { force: 70, vitesse: 92 },
     perk: 'Esquive rechargée en 1 s',
@@ -128,7 +127,6 @@ export const CHARACTERS: Record<CharacterId, Character> = {
     tagline: 'Kickboxing • Combos en rafale',
     quote: "Cligne des yeux. C'est déjà fini.",
     special: 'Rafale Éclair',
-    specialWord: 'ÉCLAIR !',
     accent: '#ffd23a',
     stats: { force: 65, vitesse: 96 },
     perk: 'Endurance régénérée ×1,35',
@@ -155,7 +153,6 @@ export const CHARACTERS: Record<CharacterId, Character> = {
     tagline: 'Muay-thaï • Contre-attaque',
     quote: "Le cobra ne prévient qu'une fois.",
     special: 'Morsure du Cobra',
-    specialWord: 'SSSNAP !',
     accent: '#3dff9a',
     stats: { force: 82, vitesse: 78 },
     perk: 'Garde 88 % · contre +30 %',
@@ -173,6 +170,36 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       bottoms: { kind: 'shorts', color: '#1f7a3e', trim: '#121212' },
       boots: '#151515',
       model: `${import.meta.env.BASE_URL}models/kobra.glb`,
+    },
+  },
+  ken: {
+    id: 'ken',
+    name: 'Ken',
+    fullName: 'Ken Nakamura',
+    className: 'Capoeira',
+    tagline: 'Capoeira • Insaisissable',
+    quote: 'Tu frappes dans le vide. Moi, je danse.',
+    special: 'Meia-lua de compasso',
+    accent: '#ff7a3d',
+    stats: { force: 74, vitesse: 88 },
+    perk: 'Esquive rechargée en 1 s',
+    mods: { ...BASE_MODS, dmg: dmgFromForce(74), speed: speedFromVitesse(88), dashCooldown: 1.0 },
+    // Repli procédural pendant le chargement : cheveux argentés, blouson de cuir, treillis, mains nues bandées
+    look: {
+      skin: '#c98f62',
+      scale: 1.02,
+      shoulders: 1.04,
+      chest: 1.0,
+      hair: 'spiky',
+      hairColor: '#c9c9cf',
+      beard: true,
+      headwear: { kind: 'none', color: '#000000' },
+      top: { kind: 'jacket', color: '#2b2b2e', trim: '#4a4a50', inner: '#161618' },
+      gloves: { L: '#c98f62', R: '#c98f62', tape: true, bare: true },
+      bottoms: { kind: 'pants', color: '#3a3b36', trim: '#23241f' },
+      boots: '#26231f',
+      belt: '#4a3b2a',
+      model: `${import.meta.env.BASE_URL}models/ken.glb`,
     },
   },
 }

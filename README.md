@@ -42,28 +42,56 @@ Pour tester sur un seul PC : un onglet `/tv`, et un ou plusieurs onglets `/play?
 Le serveur de salle tourne dans le même process que Vite (`server/plugin.ts`, Socket.io sur `/socket.io`). La logique de salle est dans `server/room.ts` : places, hôte, étapes, reconnexion en 30 s, relais. Elle ne dépend pas du transport. Le protocole est dans `src/net/protocol.ts`, le client dans `src/net/bus.ts`. La simulation du combat (`src/game/sim.ts`) tourne sur la console.
 
 ```bash
-npm run check:room   # scénarios de la salle : pairing, solo, rejouer, reconnexion, libération à 30 s
+npm run check:room   # scénarios de la salle : pairing, solo, rejouer, reconnexion, libération à 30 s, relais des boutons
+npm run check:kits   # coups et combos des 5 boxeurs : portée, endurance, recharges, suites garanties, garde, bots
 ```
 
 ## Boxeurs
 
-| Boxeur | Style | Force / Vitesse | Spéciale (uppercut) | Bonus |
+| Boxeur | Style | Force / Vitesse | Spéciale | Bonus |
 | --- | --- | --- | --- | --- |
 | Titan | Boxe anglaise | 95 / 55 | Coup de Tonnerre | recul des coups ×1,3 |
 | Nova | Taekwondo | 70 / 92 | Pas de Comète | esquive rechargée en 1 s |
 | Flash | Kickboxing | 65 / 96 | Rafale Éclair | endurance régénérée ×1,35 |
 | Kobra | Muay-thaï | 82 / 78 | Morsure du Cobra | garde 88 % + contre +30 % juste après un blocage |
+| Ken (Ken Nakamura) | Capoeira | 74 / 88 | Meia-lua de compasso | esquive rechargée en 1 s |
 
-Chaque style a sa garde, ses appuis, son rebond et ses enchaînements d'attente dans les portraits (`src/three/boxer/styles.ts`).
+Chaque style a sa garde, ses appuis, son rebond (`src/three/boxer/styles.ts`). Ken n'a pas de garde fixe : il se balance en ginga (`evalStance`, `showClips.ts`).
+
+### Coups et combos
+
+Chaque boxeur a son propre kit de coups (`src/game/kits.ts`), selon son art martial. La manette a 5 boutons d'attaque :
+
+- **GAUCHE** et **DROITE** : les deux coups de base du boxeur ;
+- **2 techniques**, à recharge courte (2,2 à 4 s) ;
+- **1 spéciale**, à recharge longue (8 s, à moitié chargée au début de chaque manche). Secouer le téléphone la lance aussi.
+
+| Boxeur | GAUCHE | DROITE | Technique 1 | Technique 2 | Combos (G / D) |
+| --- | --- | --- | --- | --- | --- |
+| Titan | Jab | Direct | Crochet au corps (vide l'endurance) | Uppercut | Le Marteau G G D · Un-Deux-Trois G D G · Démolisseur D G D |
+| Nova | Coup de pied avant | Circulaire | Latéral (repousse loin) | Marteau (brise la garde) | Éventail G G D · La Toupie G D D · Expulsion D D G |
+| Flash | Jab | Low kick (ralentit) | Crochet | Superman punch | Un-Deux-Low G G D · La Feinte G D G · Coup de Foudre D G D |
+| Kobra | Teep | Coude | Genou (vide l'endurance) | Middle kick | Double Tranchant G D D · L'Étau D D G · Le Venin G G D |
+| Ken | Meia-lua | Martelo | Rasteira (balayage : passe la garde, fait tomber) | Armada | La Roda G D D · Malandro D G D · Au Tapis G G D |
+
+Un combo est une suite de 3 appuis GAUCHE / DROITE. Chaque appui joue un coup différent (la suite « D G D » de Titan : direct, crochet, uppercut). Règles (`src/game/sim.ts`) :
+
+- un coup non bloqué sonne la cible le temps que le coup suivant de la suite arrive : elle ne peut ni frapper, ni se mettre en garde, ni esquiver ;
+- un coup bloqué ne sonne pas : la cible peut riposter, et le compteur repart à zéro ;
+- le compteur « COMBO ×N » s'affiche au-dessus du boxeur, et le nom du combo au coup final ;
+- le coup final d'une suite complète fait ×1,6 de dégâts et un gros recul ; les touches d'un même combo perdent 10 % de dégâts chacune (plancher 60 %) ;
+- après un coup final, 4 coups ou 8 touches, la cible est repoussée et intouchable 0,5 s (pas de combo infini).
+
+`CLIP_AT` (`kits.ts`) donne l'instant d'impact de chaque clip : la simulation compte la touche à cet instant.
 
 Plusieurs joueurs peuvent prendre le même boxeur : l'anneau au sol et l'étiquette gardent la couleur du joueur.
 Les modèles 3D (`src/three/boxer/`) servent à la fois au ring et aux portraits des écrans de sélection.
 
 ### Modèles 3D (boxeurs et bonus)
 
-Les quatre boxeurs et les trois bonus utilisent des modèles 3D (`public/models/*.glb`, dans le dépôt), générés par des scripts.
+Les cinq boxeurs et les trois bonus utilisent des modèles 3D (`public/models/*.glb`, dans le dépôt), générés par des scripts.
 
-Les fichiers sources (`Titan_new/`, `Nova_lea/`, `Sam/`, `Chole/`, `Gant_or/`, `Canette/`, `Botte_eclair/`) pèsent plusieurs centaines de Mo et ne sont pas dans le dépôt (`.gitignore`). Pour reconstruire un modèle, déposer le dossier source à la racine du projet, puis lancer :
+Les fichiers sources (`Titan_new/`, `Nova_lea/`, `Sam/`, `Chole/`, `new_ken/`, `Gant_or/`, `Canette/`, `Botte_eclair/`) pèsent plusieurs centaines de Mo et ne sont pas dans le dépôt (`.gitignore`). Pour reconstruire un modèle, déposer le dossier source à la racine du projet, puis lancer :
 
 ```bash
 npm run build:models   # tout (boxeurs + bonus)
@@ -71,6 +99,7 @@ npm run build:titan
 npm run build:nova
 npm run build:flash
 npm run build:kobra
+npm run build:ken
 npm run build:bonus
 ```
 
@@ -86,6 +115,8 @@ Le script prend la géométrie et les textures du second, les poids du premier, 
 **Flash** (`scripts/build-flash.mjs`). Source : `Sam/base_basic_pbr.glb`, même format que Nova, mais déjà riggé (squelette de type Mixamo à 52 os). Le script le simplifie et réduit ses textures comme pour Nova (~1,2 Mo). Il reprend les poids d'origine, regroupés sur les articulations du jeu : ses gants touchent la veste, donc un découpage géométrique des bras ne marcherait pas. Les animations du fichier ne sont pas utilisées.
 
 **Kobra** (`scripts/build-kobra.mjs`). Source : `Chole/base_basic_pbr.glb`, même cas que Nova (texturé, sans squelette), ~1,1 Mo.
+
+**Ken** (`scripts/build-ken.mjs`). Source : `new_ken/base_basic_pbr.glb`, pose neutre, texturé, sans squelette, ~1,1 Mo. Ses manches touchent le blouson : les bras sont séparés du torse par un seuil en x (`ARM_GAP`), avec un fondu des poids sur la manche jusqu'à l'épaule. Il a les mains nues : les primitives `gloveL` / `gloveR` portent ses mains (`look.gloves.bare` retire le vernis des gants).
 
 Les scripts partagent `scripts/models/common.mjs` ; Titan et Flash passent en plus par `scripts/models/rigged.mjs`, le pipeline des sources déjà riggées. `common.mjs` couvre simplification et textures des modèles PBR, squelette calqué sur le rig procédural, poids, découpe en primitives corps / gants / bottes, export compressé meshopt. Les repères des articulations sont propres à chaque perso et relevés sur ses tranches horizontales.
 
@@ -111,16 +142,21 @@ En développement, `/dev/model?c=nova` affiche toutes les poses. Options :
 - `clay=1` (matériau gris) ;
 - `bind=1` (pose de liaison) ;
 - `bonus=1` (les trois modèles de bonus à la place des poses) ;
-- `moves=1` (front kick, high kick, coude, superman punch) avec `p=0..1` pour figer une phase, ou `p=hit` pour figer chaque coup à son impact. Sans `p`, les coups bouclent.
+- `moves=1` : tous les coups du kit du perso, avec `p=0..1` pour figer une phase, ou `p=hit` pour figer chaque coup à son impact. Sans `p`, les coups bouclent ;
+- `strip=i` : le coup n° i du kit décomposé en 7 instants, de l'appel au retour en garde ;
+- `combo=i` : chaque perso joue son combo n° i en boucle ;
+- `measure=1` (avec `moves=1&p=hit`) : écrit dans `window.__measure` la position de l'os qui frappe (repère du perso), pour vérifier qu'un coup arrive sur l'axe et à la bonne hauteur.
 
-Les coups spéciaux sont des clips de poses clés (`src/three/boxer/moves.ts`) : armé, impact calé sur l'instant où la simulation compte le coup, rétraction. Ils animent aussi les genoux, présents dans le squelette de tous les modèles (os `kneeL` / `kneeR`).
+Tous les coups sont des clips de poses clés, rangés par art martial dans `src/three/boxer/clips/` (moteur dans `moves.ts`) : armé, impact calé sur `CLIP_AT`, rétraction. Un clip est écrit pour le côté droit et mis en miroir pour le gauche. Il ne décrit que les membres qui bougent : les autres restent dans la garde du style (canal `g`).
 
-À l'impact, un coup spécial (ou l'uppercut) porté se démarque d'un jab de plusieurs façons :
+Visée : à l'impact, le membre qui frappe pointe vers une cible placée devant le boxeur (canaux `aim`, `ax`, `ay`, `az`, résolus par IK dans `animateRig`). Sans elle, un direct lancé d'une garde de profil part de travers, puisque le bassin et le buste tournent. L'inclinaison latérale du bassin pivote autour des hanches, pas du sol.
+
+À l'impact, une technique ou une spéciale portée se démarque d'un coup de base de plusieurs façons :
 
 - court arrêt sur image (`hitStopT` dans la simulation) ;
 - zoom bref de la caméra vers le point touché ;
 - onde de choc à la couleur du coup ;
-- son propre à chaque coup.
+- son par famille de coup (poing, pied, coude, genou, balayage), qui monte d'un ton à chaque touche d'un combo.
 
 Les onomatopées (« BAM ! », « BLOQUÉ », « K.O. ! ») s'affichent sur les cartes des joueurs du HUD (`src/game/hitWords.ts`), pas sur le ring.
 
@@ -129,7 +165,7 @@ Le squelette compte aussi une poitrine (`chest`), des chevilles (`footL` / `foot
 Chaque perso a une entrée sur le ring et une danse de victoire (clips dans `src/three/boxer/showClips.ts`) :
 
 - l'entrée se joue en 3 plans coupés net (`src/three/Arena.tsx`) : arrivée en contre-plongée, gros plan avec la réplique sous-titrée, geste signature avec arrêt sur image. L'habillage (bandes cinéma, sous-titre, nom, écran VS) est dans `src/screens/tv/EntranceOverlay.tsx`. L'hôte peut passer les entrées depuis sa manette ;
-- les danses sont des séquences de 4 à 6 s : running man (Titan), floss (Nova), Ali shuffle et dab (Flash), pas du cheval (Kobra).
+- les danses sont des séquences de 4 à 6 s : running man (Titan), floss (Nova), Ali shuffle et dab (Flash), pas du cheval (Kobra), ginga et roues (Ken).
 
 Pour les voir dans la galerie : `/dev/model?show=dance` ou `/dev/model?show=entrance`, avec `p=0..1` pour figer une phase. `/dev/model?all=0` montre la garde de chaque perso côte à côte (`all=i` : la pose n° i de la liste), et `cam=ring` la montre sous l'angle de la caméra du ring.
 
@@ -151,7 +187,8 @@ En développement, le bouton « Simuler état » de la manette force Normal / É
 - `server/` — serveur de salle : logique (`room.ts`), branchement Socket.io dans Vite (`plugin.ts`).
 - `src/net/` — protocole (`protocol.ts`) et client réseau (`bus.ts`).
 - `src/game/` — règles (`config.ts`) et simulation du combat (`sim.ts`, bots compris), indépendantes de React.
-- `src/game/characters.ts` — les 4 boxeurs : apparence, statistiques, bonus.
+- `src/game/characters.ts` — les 5 boxeurs : apparence, statistiques, bonus.
+- `src/game/kits.ts` — coups, boutons et combos de chaque boxeur.
 - `src/three/` — scène 3D : ring, boxeurs (`boxer/`), portraits, foule, structure, bonus, effets.
 - `src/audio/` — moteur WebAudio, effets sonores, musique.
 - `src/screens/tv/` — écrans TV (HUD à l'échelle 1920×1080).

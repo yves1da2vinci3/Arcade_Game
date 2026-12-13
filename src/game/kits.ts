@@ -1,0 +1,401 @@
+/**
+ * Kits de coups : chaque boxeur a ses propres coups, selon son art martial.
+ *
+ * Manette : 2 coups de base (GAUCHE / DROITE), 2 techniques à recharge courte, 1 spéciale à recharge longue.
+ * Les coups de base s'enchaînent en suites de 3 (« combos ») : la suite G/D choisit les coups joués,
+ * et le dernier coup d'une suite complète est majoré (cf. sim.ts).
+ *
+ * Chaque coup joue un clip d'animation (three/boxer/clips/). `CLIP_AT` donne les instants d'impact
+ * du clip (temps normalisé 0..1) : la simulation compte la touche à cet instant, quelle que soit
+ * la durée choisie pour le coup.
+ */
+import type { CharacterId } from './characters'
+
+export type Side = 'L' | 'R'
+/** Boutons d'attaque de la manette. */
+export type ActionId = 'L' | 'R' | 'T1' | 'T2' | 'SP'
+export const ACTION_IDS: ActionId[] = ['L', 'R', 'T1', 'T2', 'SP']
+/** Famille du coup : son d'impact, retour visuel. */
+export type MoveKind = 'punch' | 'kick' | 'elbow' | 'knee' | 'sweep'
+
+/** Instants d'impact de chaque clip (0..1). Les clips placent leur clé d'extension maximale ici. */
+export const CLIP_AT = {
+  // Boxe anglaise
+  jab: [0.38],
+  cross: [0.42],
+  hook: [0.45],
+  bodyHook: [0.46],
+  uppercut: [0.42],
+  overhand: [0.5],
+  // Kickboxing
+  lowKick: [0.45],
+  superman: [0.55],
+  flurry: [0.13, 0.27, 0.41, 0.55, 0.76],
+  // Taekwondo
+  snapKick: [0.42],
+  roundKick: [0.45],
+  highKick: [0.51],
+  sideKick: [0.48],
+  axeKick: [0.56],
+  backKick: [0.52],
+  tornado: [0.36, 0.62],
+  // Muay-thaï
+  teep: [0.4],
+  elbow: [0.34],
+  spinElbow: [0.52],
+  knee: [0.42],
+  midKick: [0.46],
+  flyKnee: [0.55],
+  // Capoeira
+  meiaLua: [0.48],
+  martelo: [0.45],
+  queixada: [0.48],
+  armada: [0.55],
+  rasteira: [0.45],
+  compasso: [0.56],
+} as const
+
+export type ClipId = keyof typeof CLIP_AT
+
+export interface MoveHit {
+  /** Instant de la touche (secondes depuis le début du coup). */
+  at: number
+  dmg: number
+  knockback: number
+}
+
+export interface MoveDef {
+  id: string
+  /** Nom affiché (fiche du perso, bulle du combo). */
+  name: string
+  /** Libellé du bouton de la manette, sur une ou deux lignes. */
+  label: [string, string?]
+  clip: ClipId
+  /** Membre qui frappe : les clips sont écrits pour le côté droit et mis en miroir pour le gauche. */
+  side: Side
+  kind: MoveKind
+  duration: number
+  range: number
+  hits: MoveHit[]
+  /** Distance parcourue avant la première touche. */
+  lunge: number
+  stamina: number
+  cooldown: number
+  /** Coup lourd : arrêt sur image, grosse gerbe, vibration forte de la manette. */
+  heavy: boolean
+  /** Hauteur de l'impact (mètres), pour les effets. */
+  height: number
+  color: string
+  word?: string
+  special?: boolean
+  /** Balayage : passe sous la garde et fait tomber. */
+  sweep?: boolean
+  /** Brise-garde : la garde n'absorbe que la moitié, et coûte cher en endurance. */
+  guardBreak?: boolean
+  /** Endurance retirée à la cible (coup au corps). */
+  drain?: number
+  /** Ralentit la cible (secondes) : coup dans la jambe. */
+  slow?: number
+}
+
+export interface ComboDef {
+  name: string
+  seq: Side[]
+  /** Identifiants des coups joués à chaque appui. */
+  moves: string[]
+}
+
+export interface Kit {
+  moves: Record<string, MoveDef>
+  /** Coups de base des boutons GAUCHE et DROITE. */
+  L: string
+  R: string
+  /** Techniques (recharge courte). */
+  tech: [string, string]
+  /** Spéciale (recharge longue). */
+  special: string
+  combos: ComboDef[]
+}
+
+/** Couleurs des boutons : coups de base, technique 1, technique 2. La spéciale prend la couleur du perso. */
+export const BASIC_COLOR = '#ffd27a'
+export const TECH_COLORS = ['#6fd8a0', '#ff9f6b'] as const
+
+/** Recharge de la spéciale (secondes). Elle démarre chaque manche à moitié chargée. */
+export const SPECIAL_COOLDOWN = 8
+
+interface Opts {
+  dur: number
+  dmg: number | number[]
+  range: number
+  kb: number | number[]
+  sta: number
+  cd?: number
+  lunge?: number
+  heavy?: boolean
+  h?: number
+  word?: string
+  color?: string
+  label?: [string, string?]
+  special?: boolean
+  sweep?: boolean
+  guardBreak?: boolean
+  drain?: number
+  slow?: number
+}
+
+const DEFAULT_HEIGHT: Record<MoveKind, number> = { punch: 1.4, kick: 1.2, elbow: 1.45, knee: 1.1, sweep: 0.25 }
+
+function move(id: string, name: string, clip: ClipId, side: Side, kind: MoveKind, o: Opts): MoveDef {
+  const marks = CLIP_AT[clip]
+  const at = (i: number) => +(marks[Math.min(i, marks.length - 1)] * o.dur).toFixed(3)
+  const dmg = Array.isArray(o.dmg) ? o.dmg : [o.dmg]
+  const kb = Array.isArray(o.kb) ? o.kb : dmg.map(() => o.kb as number)
+  return {
+    id,
+    name,
+    label: o.label ?? [name.toUpperCase()],
+    clip,
+    side,
+    kind,
+    duration: o.dur,
+    range: o.range,
+    hits: dmg.map((d, i) => ({ at: at(i), dmg: d, knockback: kb[i] ?? kb[kb.length - 1] })),
+    lunge: o.lunge ?? 0,
+    stamina: o.sta,
+    cooldown: o.cd ?? 0.3,
+    heavy: o.heavy ?? false,
+    height: o.h ?? DEFAULT_HEIGHT[kind],
+    color: o.color ?? BASIC_COLOR,
+    word: o.word,
+    special: o.special,
+    sweep: o.sweep,
+    guardBreak: o.guardBreak,
+    drain: o.drain,
+    slow: o.slow,
+  }
+}
+
+const kit = (list: MoveDef[], k: Omit<Kit, 'moves'>): Kit => ({ moves: Object.fromEntries(list.map((m) => [m.id, m])), ...k })
+const [T1, T2] = TECH_COLORS
+
+export const KITS: Record<CharacterId, Kit> = {
+  // Boxe anglaise : que des poings, courte portée, gros dégâts. Le corps à corps est son terrain.
+  titan: kit(
+    [
+      move('jab', 'Jab', 'jab', 'L', 'punch', { dur: 0.26, dmg: 7, range: 1.55, kb: 1, lunge: 0.1, sta: 3, cd: 0.28 }),
+      move('direct', 'Direct', 'cross', 'R', 'punch', { dur: 0.36, dmg: 11, range: 1.65, kb: 1.8, lunge: 0.2, sta: 5, cd: 0.4 }),
+      move('crochet', 'Crochet', 'hook', 'L', 'punch', { dur: 0.4, dmg: 13, range: 1.5, kb: 2.4, lunge: 0.15, sta: 6, cd: 0.4 }),
+      move('corps', 'Crochet au corps', 'bodyHook', 'R', 'punch', {
+        dur: 0.42,
+        dmg: 16,
+        range: 1.45,
+        kb: 2.2,
+        lunge: 0.25,
+        sta: 12,
+        cd: 2.5,
+        h: 1.05,
+        drain: 14,
+        word: 'AU CORPS !',
+        color: T1,
+        label: ['CROCHET', 'AU CORPS'],
+      }),
+      move('uppercut', 'Uppercut', 'uppercut', 'R', 'punch', { dur: 0.5, dmg: 20, range: 1.5, kb: 5.5, lunge: 0.2, sta: 16, cd: 3.5, heavy: true, h: 1.55, word: 'UPPERCUT !', color: T2 }),
+      move('tonnerre', 'Coup de Tonnerre', 'overhand', 'R', 'punch', {
+        dur: 0.75,
+        dmg: 30,
+        range: 2,
+        kb: 9,
+        lunge: 0.9,
+        sta: 25,
+        cd: SPECIAL_COOLDOWN,
+        heavy: true,
+        h: 1.55,
+        word: 'TONNERRE !',
+        special: true,
+        label: ['COUP DE', 'TONNERRE'],
+      }),
+    ],
+    {
+      L: 'jab',
+      R: 'direct',
+      tech: ['corps', 'uppercut'],
+      special: 'tonnerre',
+      combos: [
+        { name: 'Le Marteau', seq: ['L', 'L', 'R'], moves: ['jab', 'jab', 'direct'] },
+        { name: 'Un-Deux-Trois', seq: ['L', 'R', 'L'], moves: ['jab', 'direct', 'crochet'] },
+        { name: 'Démolisseur', seq: ['R', 'L', 'R'], moves: ['direct', 'crochet', 'uppercut'] },
+      ],
+    },
+  ),
+
+  // Taekwondo : que des coups de pied, longue portée, elle tient l'adversaire à distance.
+  nova: kit(
+    [
+      move('avant', 'Coup de pied avant', 'snapKick', 'L', 'kick', { dur: 0.34, dmg: 8, range: 1.85, kb: 1.6, lunge: 0.1, sta: 4, cd: 0.32, h: 1.15, label: ['PIED', 'AVANT'] }),
+      move('circulaire', 'Circulaire', 'roundKick', 'R', 'kick', { dur: 0.42, dmg: 11, range: 1.95, kb: 2, lunge: 0.15, sta: 6, cd: 0.42, h: 1.2 }),
+      move('haut', 'Circulaire haut', 'highKick', 'R', 'kick', { dur: 0.5, dmg: 14, range: 2.05, kb: 3, lunge: 0.2, sta: 8, cd: 0.45, h: 1.7 }),
+      move('retourne', 'Retourné', 'backKick', 'R', 'kick', { dur: 0.52, dmg: 15, range: 2.05, kb: 4, lunge: 0.2, sta: 8, cd: 0.45, h: 1.15 }),
+      move('lateral', 'Latéral', 'sideKick', 'L', 'kick', { dur: 0.44, dmg: 14, range: 2.2, kb: 7.5, lunge: 0.3, sta: 12, cd: 2.5, h: 1.2, word: 'DEHORS !', color: T1 }),
+      move('marteau', 'Marteau', 'axeKick', 'R', 'kick', { dur: 0.6, dmg: 20, range: 1.85, kb: 2.5, lunge: 0.25, sta: 16, cd: 3.5, heavy: true, h: 1.65, guardBreak: true, word: 'MARTEAU !', color: T2 }),
+      move('comete', 'Pas de Comète', 'tornado', 'R', 'kick', {
+        dur: 0.82,
+        dmg: [10, 20],
+        range: 2.25,
+        kb: [1.2, 8.5],
+        lunge: 1.2,
+        sta: 25,
+        cd: SPECIAL_COOLDOWN,
+        heavy: true,
+        h: 1.6,
+        word: 'COMÈTE !',
+        special: true,
+        label: ['PAS DE', 'COMÈTE'],
+      }),
+    ],
+    {
+      L: 'avant',
+      R: 'circulaire',
+      tech: ['lateral', 'marteau'],
+      special: 'comete',
+      combos: [
+        { name: 'Éventail', seq: ['L', 'L', 'R'], moves: ['avant', 'avant', 'haut'] },
+        { name: 'La Toupie', seq: ['L', 'R', 'R'], moves: ['avant', 'circulaire', 'retourne'] },
+        { name: 'Expulsion', seq: ['R', 'R', 'L'], moves: ['circulaire', 'haut', 'lateral'] },
+      ],
+    },
+  ),
+
+  // Kickboxing : poings et jambes mêlés, coups rapides et légers, il gagne au volume.
+  flash: kit(
+    [
+      move('jab', 'Jab', 'jab', 'L', 'punch', { dur: 0.22, dmg: 6, range: 1.5, kb: 0.9, lunge: 0.1, sta: 2.5, cd: 0.22 }),
+      move('low', 'Low kick', 'lowKick', 'R', 'kick', { dur: 0.36, dmg: 9, range: 1.75, kb: 1.2, lunge: 0.15, sta: 5, cd: 0.36, h: 0.45, slow: 1.2, label: ['LOW', 'KICK'] }),
+      move('direct', 'Direct', 'cross', 'R', 'punch', { dur: 0.3, dmg: 9, range: 1.6, kb: 1.5, lunge: 0.2, sta: 4, cd: 0.3 }),
+      move('crochet', 'Crochet', 'hook', 'L', 'punch', { dur: 0.34, dmg: 14, range: 1.5, kb: 2.6, lunge: 0.2, sta: 9, cd: 2.2, word: 'CROCHET !', color: T1 }),
+      move('high', 'High kick', 'highKick', 'R', 'kick', { dur: 0.5, dmg: 14, range: 2.05, kb: 3.5, lunge: 0.25, sta: 8, cd: 0.45, h: 1.7 }),
+      move('superman', 'Superman punch', 'superman', 'R', 'punch', { dur: 0.62, dmg: 20, range: 2.2, kb: 6, lunge: 1.5, sta: 18, cd: 4, heavy: true, h: 1.55, word: 'SUPER !', color: T2, label: ['SUPER', 'MAN'] }),
+      move('rafale', 'Rafale Éclair', 'flurry', 'R', 'punch', {
+        dur: 0.9,
+        dmg: [4, 4, 4, 4, 11],
+        range: 1.75,
+        kb: [0.3, 0.3, 0.3, 0.3, 7],
+        lunge: 0.45,
+        sta: 24,
+        cd: SPECIAL_COOLDOWN,
+        heavy: true,
+        word: 'ÉCLAIR !',
+        special: true,
+        label: ['RAFALE', 'ÉCLAIR'],
+      }),
+    ],
+    {
+      L: 'jab',
+      R: 'low',
+      tech: ['crochet', 'superman'],
+      special: 'rafale',
+      combos: [
+        { name: 'Un-Deux-Low', seq: ['L', 'L', 'R'], moves: ['jab', 'direct', 'low'] },
+        { name: 'La Feinte', seq: ['L', 'R', 'L'], moves: ['jab', 'low', 'crochet'] },
+        { name: 'Coup de Foudre', seq: ['R', 'L', 'R'], moves: ['low', 'direct', 'high'] },
+      ],
+    },
+  ),
+
+  // Muay-thaï : coudes, genoux et tibias. Elle repousse au teep puis découpe de près.
+  kobra: kit(
+    [
+      move('teep', 'Teep', 'teep', 'L', 'kick', { dur: 0.4, dmg: 8, range: 1.9, kb: 3.2, lunge: 0.15, sta: 5, cd: 0.4, h: 1.05 }),
+      move('coude', 'Coude', 'elbow', 'R', 'elbow', { dur: 0.3, dmg: 11, range: 1.3, kb: 1.4, lunge: 0.28, sta: 5, cd: 0.35 }),
+      move('retourne', 'Coude retourné', 'spinElbow', 'R', 'elbow', { dur: 0.5, dmg: 16, range: 1.4, kb: 3, lunge: 0.35, sta: 8, cd: 0.45 }),
+      move('genou', 'Genou', 'knee', 'R', 'knee', { dur: 0.4, dmg: 16, range: 1.3, kb: 1.6, lunge: 0.35, sta: 10, cd: 2.5, drain: 8, word: 'GENOU !', color: T1 }),
+      move('middle', 'Middle kick', 'midKick', 'R', 'kick', { dur: 0.48, dmg: 18, range: 1.95, kb: 4, lunge: 0.2, sta: 14, cd: 3.2, heavy: true, h: 1.15, word: 'TCHAK !', color: T2, label: ['MIDDLE', 'KICK'] }),
+      move('morsure', 'Morsure du Cobra', 'flyKnee', 'R', 'knee', {
+        dur: 0.72,
+        dmg: 30,
+        range: 2.1,
+        kb: 8,
+        lunge: 1.5,
+        sta: 25,
+        cd: SPECIAL_COOLDOWN,
+        heavy: true,
+        h: 1.5,
+        word: 'SSSNAP !',
+        special: true,
+        label: ['MORSURE', 'DU COBRA'],
+      }),
+    ],
+    {
+      L: 'teep',
+      R: 'coude',
+      tech: ['genou', 'middle'],
+      special: 'morsure',
+      combos: [
+        { name: 'Double Tranchant', seq: ['L', 'R', 'R'], moves: ['teep', 'coude', 'retourne'] },
+        { name: "L'Étau", seq: ['R', 'R', 'L'], moves: ['coude', 'genou', 'teep'] },
+        { name: 'Le Venin', seq: ['L', 'L', 'R'], moves: ['teep', 'middle', 'genou'] },
+      ],
+    },
+  ),
+
+  // Capoeira : coups de pied circulaires en rotation, balayage, toujours en mouvement.
+  ken: kit(
+    [
+      move('meialua', 'Meia-lua', 'meiaLua', 'L', 'kick', { dur: 0.4, dmg: 8, range: 1.85, kb: 1.4, lunge: 0.12, sta: 4, cd: 0.36, h: 1.5, label: ['MEIA', 'LUA'] }),
+      move('martelo', 'Martelo', 'martelo', 'R', 'kick', { dur: 0.4, dmg: 10, range: 1.9, kb: 1.8, lunge: 0.15, sta: 5, cd: 0.4, h: 1.55 }),
+      move('bencao', 'Bênção', 'teep', 'R', 'kick', { dur: 0.4, dmg: 11, range: 1.9, kb: 3.5, lunge: 0.2, sta: 6, cd: 0.4, h: 1.1 }),
+      move('queixada', 'Queixada', 'queixada', 'L', 'kick', { dur: 0.42, dmg: 11, range: 1.9, kb: 2, lunge: 0.15, sta: 6, cd: 0.4, h: 1.55 }),
+      move('rasteira', 'Rasteira', 'rasteira', 'L', 'sweep', { dur: 0.5, dmg: 8, range: 1.75, kb: 0.6, lunge: 0.3, sta: 12, cd: 4, sweep: true, word: 'AU TAPIS !', color: T1 }),
+      move('armada', 'Armada', 'armada', 'R', 'kick', { dur: 0.56, dmg: 18, range: 2, kb: 5, lunge: 0.2, sta: 14, cd: 3.2, heavy: true, h: 1.6, word: 'ARMADA !', color: T2 }),
+      move('compasso', 'Meia-lua de compasso', 'compasso', 'R', 'kick', {
+        dur: 0.8,
+        dmg: 30,
+        range: 2.15,
+        kb: 8.5,
+        lunge: 0.6,
+        sta: 25,
+        cd: SPECIAL_COOLDOWN,
+        heavy: true,
+        h: 1.5,
+        word: 'COMPASSO !',
+        special: true,
+        label: ['COMPASSO'],
+      }),
+    ],
+    {
+      L: 'meialua',
+      R: 'martelo',
+      tech: ['rasteira', 'armada'],
+      special: 'compasso',
+      combos: [
+        { name: 'La Roda', seq: ['L', 'R', 'R'], moves: ['meialua', 'martelo', 'armada'] },
+        { name: 'Malandro', seq: ['R', 'L', 'R'], moves: ['martelo', 'queixada', 'bencao'] },
+        { name: 'Au Tapis', seq: ['L', 'L', 'R'], moves: ['meialua', 'bencao', 'rasteira'] },
+      ],
+    },
+  ),
+}
+
+/** Coup déclenché par un bouton, hors suite. */
+export function buttonMove(k: Kit, a: ActionId): MoveDef {
+  const id = a === 'L' ? k.L : a === 'R' ? k.R : a === 'T1' ? k.tech[0] : a === 'T2' ? k.tech[1] : k.special
+  return k.moves[id]
+}
+
+/**
+ * Coup joué par l'appui `side` après la suite `chain`.
+ * Renvoie le coup de la suite si elle correspond au début d'un combo, sinon null (la suite repart de zéro).
+ * `combo` est renseigné quand cet appui termine un combo.
+ */
+export function chainMove(k: Kit, chain: Side[], side: Side): { move: MoveDef; combo: ComboDef | null } | null {
+  const n = chain.length
+  const hit = k.combos.find((c) => c.seq.length > n && c.seq[n] === side && chain.every((s, i) => c.seq[i] === s))
+  if (!hit) return null
+  return { move: k.moves[hit.moves[n]], combo: hit.seq.length === n + 1 ? hit : null }
+}
+
+/** Lettres affichées pour une suite (manette, fiche du perso). */
+export const seqLabel = (seq: Side[]) => seq.map((s) => (s === 'L' ? 'G' : 'D')).join(' ')
+
+/** Noms des coups de base et des techniques d'un kit (fiche du perso). */
+export const kitNames = (k: Kit): string[] => [k.L, k.R, ...k.tech].map((id) => k.moves[id].name)

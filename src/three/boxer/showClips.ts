@@ -214,11 +214,124 @@ function kobraDance(): { period: number; keys: Key[] } {
   return { period, keys: loop(timed(period, keys)) }
 }
 
+// ───────────────────────── Capoeira : ginga et roue ─────────────────────────
+
+/** Bras replié devant le visage, et bras ouvert en arrière : le balancier de la ginga. */
+const SHIELD: ArmPose = { sx: -1.3, inw: 0.78, ex: -1.4 }
+const TRAIL: ArmPose = { sx: 0.3, inw: -0.5, ex: -0.55 }
+const MID: ArmPose = { sx: -0.9, inw: 0.2, ex: -1.3 }
+/** Bras de protection baissé devant la poitrine (ginga du gros plan d'entrée : le visage reste visible). */
+const SHIELD_LOW: ArmPose = { sx: -0.7, inw: 0.6, ex: -1.5 }
+const calm = (p: P): P => ({ ...p, armA: p.armA === SHIELD ? SHIELD_LOW : p.armA, armB: p.armB === SHIELD ? SHIELD_LOW : p.armB })
+
+/**
+ * Les trois appuis de la ginga : jambe droite en arrière, pieds parallèles, jambe gauche en arrière.
+ * Le bras du côté de la jambe arrière passe devant le visage. `bx` : décalage latéral (roue de la danse).
+ */
+const GINGA = {
+  rightBack: (bx = 0): P => ({
+    y: -0.2,
+    bx: bx + 0.1,
+    yaw: -0.4,
+    tx: 0.3,
+    ty: 0.5,
+    hy: -0.1,
+    legA: F(0.55, 0.35, 0.1, 0.5),
+    legB: F(-0.25, 0.7, 0.22),
+    armA: SHIELD,
+    armB: TRAIL,
+  }),
+  parallel: (bx = 0): P => ({ y: -0.24, bx, tx: 0.22, legA: F(0, 0.6, 0.32), legB: F(0, 0.6, 0.32), armA: MID, armB: MID }),
+  leftBack: (bx = 0): P => ({
+    y: -0.2,
+    bx: bx - 0.1,
+    yaw: 0.4,
+    tx: 0.3,
+    ty: -0.5,
+    hy: 0.1,
+    legA: F(-0.25, 0.7, 0.22),
+    legB: F(0.55, 0.35, 0.1, 0.5),
+    armA: TRAIL,
+    armB: SHIELD,
+  }),
+}
+
+/** Ginga en boucle : la garde de Ken, qui ne tient jamais en place. */
+const GINGA_PERIOD = 1.7
+const GINGA_LOOP: Key[] = loop(
+  timed(GINGA_PERIOD, [
+    [0, GINGA.rightBack()],
+    [GINGA_PERIOD * 0.25, GINGA.parallel()],
+    [GINGA_PERIOD * 0.5, GINGA.leftBack()],
+    [GINGA_PERIOD * 0.75, GINGA.parallel()],
+  ]),
+)
+
+/**
+ * Aú (roue) : le corps tourne autour de l'axe avant, mains au sol, jambes écartées en l'air.
+ * Le squelette pivote au niveau du sol : `y` et `bx` compensent pour que le centre du corps
+ * reste à hauteur de hanches et avance de `travel` mètres. `from` → `to` : angle de roulis (radians).
+ */
+function au(t0: number, dur: number, from: number, to: number, bx0: number, travel: number): [number, P][] {
+  const H = 0.95
+  const steps = 8
+  const keys: [number, P][] = []
+  for (let i = 0; i <= steps; i++) {
+    const u = i / steps
+    const roll = from + (to - from) * u
+    // Avancement dans le tour (0 debout, 0.5 en appui sur les mains)
+    const turn = Math.abs(roll - from)
+    const up = Math.sin(turn / 2) ** 2
+    const air = UP(0, 0.1, 0.25 + 0.45 * up, 0.5)
+    keys.push([
+      t0 + dur * u,
+      {
+        roll,
+        y: 1.15 * (1 - Math.cos(turn)),
+        bx: bx0 + travel * u + H * Math.sin(roll),
+        tx: 0.05,
+        hx: -0.2 * up,
+        legA: air,
+        legB: air,
+        armA: { sx: -3.0 + 1.4 * (1 - up), inw: -0.25, ex: -0.1 },
+        armB: { sx: -3.0 + 1.4 * (1 - up), inw: -0.25, ex: -0.1 },
+      },
+    ])
+  }
+  return keys
+}
+
+/** Ken : ginga sur 4 temps, roue d'un côté, ginga, roue de l'autre, et salut bras ouverts. */
+function kenDance(): { period: number; keys: Key[] } {
+  const period = 6.2
+  const side = 0.7
+  const TAU = Math.PI * 2
+  const keys: [number, P][] = [
+    [0, GINGA.rightBack()],
+    [0.4, GINGA.parallel()],
+    [0.8, GINGA.leftBack()],
+    [1.2, GINGA.parallel()],
+    // Roue vers sa gauche
+    ...au(1.5, 0.95, 0, -TAU, 0, side),
+    [2.75, { ...GINGA.parallel(side), roll: -TAU }],
+    [3.15, { ...GINGA.rightBack(side), roll: -TAU }],
+    [3.55, { ...GINGA.parallel(side), roll: -TAU }],
+    // Roue retour
+    ...au(3.85, 0.95, -TAU, 0, side, -side),
+    [5.05, GINGA.parallel()],
+    // Salut : debout, bras grands ouverts, tête haute
+    [5.45, { y: 0, tx: -0.1, cx: -0.12, hx: -0.2, legA: F(0, 0.12, 0.2), legB: F(0, 0.12, 0.2), armA: { sx: -1.9, inw: -1.0, ex: -0.3 }, armB: { sx: -1.9, inw: -1.0, ex: -0.3 } }],
+    [5.9, { y: -0.02, tx: -0.12, cx: -0.14, hx: -0.22, legA: F(0, 0.14, 0.2), legB: F(0, 0.14, 0.2), armA: { sx: -2.0, inw: -1.05, ex: -0.25 }, armB: { sx: -2.0, inw: -1.05, ex: -0.25 } }],
+  ]
+  return { period, keys: loop(timed(period, keys)) }
+}
+
 const DANCES: Record<CharacterId, { period: number; keys: Key[] }> = {
   titan: titanDance(),
   nova: novaDance(),
   flash: flashDance(),
   kobra: kobraDance(),
+  ken: kenDance(),
 }
 
 // ───────────────────────── Entrées ─────────────────────────
@@ -302,6 +415,22 @@ const ENTRANCES: Record<CharacterId, Key[]> = {
     k(0.9, { y: -0.04, tx: 0.06, hx: 0.18, legA: UP(-1.4, 1.8, 0.08, 0.4), legB: F(0.04, 0.24), armA: { sx: -1.28, inw: 0.3, ex: -1.25, wx: -0.3 }, armB: { sx: -1.05, inw: 0.42, ex: -1.75 } }),
     k(1, GUARD),
   ],
+  // Ken : ginga (bras bas pendant le gros plan, pour laisser voir le visage), croissant haut,
+  // puis esquive basse tenue, une main vers le sol.
+  ken: [
+    k(0, GUARD),
+    k(0.1, GINGA.rightBack()),
+    k(0.2, GINGA.parallel()),
+    k(0.3, calm(GINGA.leftBack())),
+    k(0.4, calm(GINGA.parallel())),
+    k(0.5, calm(GINGA.rightBack())),
+    k(0.56, calm(GINGA.parallel())),
+    k(0.63, { y: 0.02, tx: -0.25, legA: UP(-2.05, 0.04, 0.1, 0), legB: F(0, 0.15, -0.05, 0.3), armA: TRAIL, armB: SHIELD }),
+    // Esquiva : très bas sur la jambe pliée, l'autre tendue sur le côté, main au sol, bras devant le visage
+    k(0.74, { y: -0.42, bx: -0.12, tx: 0.3, tz: -0.25, hx: -0.1, hy: 0.15, legA: F(0, 0.3, 0.75), legB: F(-0.1, 1.5, 0.2, 0.4), armA: SHIELD, armB: { sx: -0.35, inw: -0.45, ex: -0.1 } }),
+    k(0.9, { y: -0.44, bx: -0.12, tx: 0.32, tz: -0.26, hx: -0.1, hy: 0.15, legA: F(0, 0.3, 0.75), legB: F(-0.1, 1.5, 0.2, 0.4), armA: SHIELD, armB: { sx: -0.35, inw: -0.45, ex: -0.1 } }),
+    k(1, GUARD),
+  ],
 }
 
 // ───────────────────────── Repos (podium) ─────────────────────────
@@ -327,6 +456,14 @@ const FLAT_DANCES = Object.fromEntries(Object.entries(DANCES).map(([c, d]) => [c
   { period: number; keys: ReturnType<typeof flattenClip> }
 >
 const FLAT_ENTRANCES = Object.fromEntries(Object.entries(ENTRANCES).map(([c, keys]) => [c, flattenClip(keys)])) as Record<CharacterId, ReturnType<typeof flattenClip>>
+
+const FLAT_GINGA = flattenClip(GINGA_LOOP)
+
+/** Garde animée du style, s'il en a une (ginga de Ken) : pose au temps `t`, sinon null (garde fixe de `styles.ts`). */
+export function evalStance(char: CharacterId, t: number): MovePose | null {
+  if (char !== 'ken') return null
+  return evalClip(FLAT_GINGA, (((t / GINGA_PERIOD) % 1) + 1) % 1)
+}
 
 /** Pose de la danse de victoire du perso, au temps `t` (secondes, en boucle). */
 export function evalDance(char: CharacterId, t: number): MovePose {

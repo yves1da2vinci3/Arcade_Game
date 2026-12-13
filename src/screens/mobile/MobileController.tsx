@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { FastForward, Footprints, Hand, Maximize2, Shield, Swords, Tv, Zap } from 'lucide-react'
-import { STRIKE_COLORS, type StrikeId } from '../../game/config'
+import { KITS, TECH_COLORS, buttonMove, seqLabel, type ActionId } from '../../game/kits'
 import { CHARACTERS } from '../../game/characters'
 import { send } from '../../net/bus'
 import type { ForcedState } from '../../net/bus'
-import { GuardPad, Joystick, PunchPad } from './Controls'
+import { CooldownBtn, GuardPad, Joystick, StrikePad } from './Controls'
 import { useController, vibrate, type PadPlayer } from './useController'
 import { RotateHint } from './RotateHint'
 import { enterFullscreen } from './fullscreen'
@@ -17,12 +17,18 @@ const FORCE_CYCLE: { s: ForcedState; label: string }[] = [
   { s: 'ko', label: 'K.O.' },
 ]
 
-const MOVE_BTNS: { id: StrikeId; lines: [string, string]; color: string }[] = [
-  { id: 'frontKick', lines: ['FRONT', 'KICK'], color: STRIKE_COLORS.frontKick },
-  { id: 'highKick', lines: ['HIGH', 'KICK'], color: STRIKE_COLORS.highKick },
-  { id: 'elbow', lines: ['COUDE', ''], color: STRIKE_COLORS.elbow },
-  { id: 'superman', lines: ['SUPER', 'MAN'], color: STRIKE_COLORS.superman },
-]
+/** Libellé d'un gros bouton : nom du coup, sur une ou deux lignes. */
+const padLabel = (lines: [string, string?]) => (
+  <>
+    {lines[0]}
+    {lines[1] && (
+      <>
+        <br />
+        {lines[1]}
+      </>
+    )}
+  </>
+)
 
 const CHEERS = ['👏', '🔥', '💪', '🥊', '🎉']
 const BOOS = ['🍅', '👎', '😱', '🤡', '💤']
@@ -37,7 +43,6 @@ export function MobileController({ player }: { player: PadPlayer }) {
   const [guard, setGuard] = useState(false)
   const [forceIdx, setForceIdx] = useState(0)
   const [hitFx, setHitFx] = useState(0)
-  const moveSide = useRef<'L' | 'R'>('R')
   const stunned = me.state === 'stun'
   const ko = me.state === 'ko'
   const locked = stunned || ko
@@ -55,10 +60,9 @@ export function MobileController({ player }: { player: PadPlayer }) {
     if (flash) setHitFx(flash)
   }, [flash])
 
-  // Secouer le téléphone = uppercut (si le capteur est disponible)
+  // Secouer le téléphone = spéciale (si le capteur est disponible)
   useEffect(() => {
     let last = 0
-    let side: 'L' | 'R' = 'R'
     const onMotion = (e: DeviceMotionEvent) => {
       const a = e.acceleration
       if (!a || locked) return
@@ -66,10 +70,8 @@ export function MobileController({ player }: { player: PadPlayer }) {
       const now = performance.now()
       if (g > 22 && now - last > 700) {
         last = now
-        side = side === 'L' ? 'R' : 'L'
         vibrate([20, 20, 50])
-        send({ t: 'action', p: idx, a: 'charge', side })
-        window.setTimeout(() => send({ t: 'action', p: idx, a: 'uppercut', side }), 520)
+        send({ t: 'action', p: idx, a: 'SP' })
       }
     }
     window.addEventListener('devicemotion', onMotion)
@@ -99,7 +101,18 @@ export function MobileController({ player }: { player: PadPlayer }) {
     send({ t: 'emote', p: idx, emoji: list[Math.floor(Math.random() * list.length)] })
   }
 
-  const status = ko ? 'K.O.' : stunned ? 'Étourdi !' : danger ? 'Danger !' : guard ? 'Garde' : null
+  // Coups du perso : noms des boutons, recharges, combos
+  const kit = KITS[me.char]
+  const character = CHARACTERS[me.char]
+  const press = (a: ActionId) => send({ t: 'action', p: idx, a })
+  const cooldownBtns: { a: ActionId; color: string; special?: boolean }[] = [
+    { a: 'T1', color: TECH_COLORS[0] },
+    { a: 'T2', color: TECH_COLORS[1] },
+    { a: 'SP', color: character.accent, special: true },
+  ]
+  const down = me.state === 'down'
+
+  const status = ko ? 'K.O.' : stunned ? 'Étourdi !' : down ? 'Au tapis !' : me.combo >= 2 ? `Combo ×${me.combo}` : danger ? 'Danger !' : guard ? 'Garde' : null
 
   return (
     <div
@@ -157,60 +170,14 @@ export function MobileController({ player }: { player: PadPlayer }) {
         />
         <div className={styles.right}>
           <div className={styles.pads}>
-            <PunchPad
-              side="L"
-              disabled={locked}
-              icon={<Hand size={34} />}
-              label={
-                <>
-                  COUP
-                  <br />
-                  GAUCHE
-                </>
-              }
-              onAction={(a) => send({ t: 'action', p: idx, a, side: 'L' })}
-            />
-            <PunchPad
-              side="R"
-              disabled={locked}
-              icon={<Swords size={34} />}
-              label={
-                <>
-                  COUP
-                  <br />
-                  DROIT
-                </>
-              }
-              onAction={(a) => send({ t: 'action', p: idx, a, side: 'R' })}
-            />
+            <StrikePad side="L" disabled={locked} icon={<Hand size={30} />} label={padLabel(buttonMove(kit, 'L').label)} hint="GAUCHE" onPress={() => press('L')} />
+            <StrikePad side="R" disabled={locked} icon={<Swords size={30} />} label={padLabel(buttonMove(kit, 'R').label)} hint="DROITE" onPress={() => press('R')} />
           </div>
           <div className={styles.moves}>
-            {MOVE_BTNS.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                className={`${styles.moveBtn} ${locked ? styles.disabled : ''}`}
-                style={{ ['--mc' as string]: m.color }}
-                disabled={locked}
-                onPointerDown={(e) => {
-                  e.preventDefault()
-                  if (locked) return
-                  vibrate(16)
-                  const side = moveSide.current
-                  moveSide.current = side === 'L' ? 'R' : 'L'
-                  send({ t: 'action', p: idx, a: m.id, side })
-                }}
-                onContextMenu={(e) => e.preventDefault()}
-              >
-                {m.lines[0]}
-                {m.lines[1] && (
-                  <>
-                    <br />
-                    {m.lines[1]}
-                  </>
-                )}
-              </button>
-            ))}
+            {cooldownBtns.map((b, i) => {
+              const m = buttonMove(kit, b.a)
+              return <CooldownBtn key={b.a} lines={m.label} color={b.color} cd={me.cd[i]} seconds={m.cooldown} special={b.special} disabled={locked} onPress={() => press(b.a)} />
+            })}
           </div>
           <GuardPad
             disabled={locked}
@@ -229,7 +196,14 @@ export function MobileController({ player }: { player: PadPlayer }) {
 
       <footer className={styles.footer}>
         <span className={`${styles.link} ${tv ? styles.linkOn : ''}`}>{tv ? '● Connecté à la TV' : '○ En attente de la TV…'}</span>
-        <span className={styles.hint}>Front kick, high kick, coude, superman sous les coups</span>
+        <span className={styles.hint}>
+          Combos :{' '}
+          {kit.combos.map((c) => (
+            <span key={c.name} className={styles.comboHint}>
+              <b>{seqLabel(c.seq)}</b> {c.name}
+            </span>
+          ))}
+        </span>
         {DEV && (
           <button type="button" className={styles.simBtn} onClick={cycleForce}>
             Simuler état : <strong>{FORCE_CYCLE[forceIdx].label}</strong>

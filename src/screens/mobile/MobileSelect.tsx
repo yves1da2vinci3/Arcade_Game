@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { CheckCircle2, ChevronLeft, ChevronRight, Lock, Zap } from 'lucide-react'
+import { KITS, kitNames, seqLabel } from '../../game/kits'
 import { CHARACTERS, CHARACTER_IDS } from '../../game/characters'
 import { listen, send } from '../../net/bus'
 import { Portrait, PortraitCanvas } from '../../three/Portrait'
@@ -117,7 +118,9 @@ export function MobileSelect({ player }: { player: PadPlayer }) {
           </div>
           <div className={styles.info}>
             <div className={styles.nameRow}>
-              <h1 key={char.id}>{char.name}</h1>
+              <h1 key={char.id} className={char.fullName ? styles.longName : undefined}>
+                {char.fullName ?? char.name}
+              </h1>
               <span className={styles.className}>{char.className}</span>
             </div>
             <div className={styles.tagline}>{char.tagline}</div>
@@ -137,6 +140,11 @@ export function MobileSelect({ player }: { player: PadPlayer }) {
                 </div>
               </div>
             ))}
+            <div className={styles.kit}>
+              {kitNames(KITS[char.id]).join(' · ')}
+              <br />
+              Combos : {KITS[char.id].combos.map((c) => seqLabel(c.seq)).join('  ·  ')}
+            </div>
             <div className={styles.perk}>{char.perk}</div>
           </div>
         </section>

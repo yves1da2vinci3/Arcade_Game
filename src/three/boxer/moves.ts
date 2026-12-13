@@ -1,8 +1,9 @@
 /**
- * Clips d'animation des coups spéciaux (front kick, high kick, coude, superman punch).
+ * Moteur des clips d'animation : format des poses, interpolation.
+ * Les clips des coups sont dans `clips/` (un fichier par art martial), ceux du spectacle dans `showClips.ts`.
  *
- * Un clip est une suite de poses clés sur un temps normalisé (0 → 1 = durée du coup dans
- * `STRIKES`). La clé d'impact est placée à `hitAt / duration` : l'extension maximale tombe
+ * Un clip est une suite de poses clés sur un temps normalisé (0 → 1 = durée du coup dans le kit du perso,
+ * `game/kits.ts`). La clé d'impact est placée à l'instant `CLIP_AT` du clip : l'extension maximale tombe
  * au moment où la simulation compte le coup. Les clés sont interpolées en Catmull-Rom
  * (mouvement continu, sans arrêt à chaque clé).
  *
@@ -12,28 +13,45 @@
  * côté (abduction positive = vers l'extérieur, `inw` positif = vers l'intérieur).
  *
  * Conventions d'angles (radians), cohérentes avec `animateRig` :
- * - corps : `y` = hauteur (saut, flexion), `yaw` = pivot des hanches (positif = épaule droite
- *   vers l'avant), `roll` = inclinaison latérale ;
+ * - corps : `y` = hauteur (saut, flexion), `yaw` = pivot des hanches (positif = côté qui frappe
+ *   vers l'avant), `roll` = inclinaison latérale (négatif = penché à l'opposé du côté qui frappe) ;
  * - buste `tx` (positif = penché en avant), `ty` (rotation, même sens que yaw), `tz` ;
  * - tête `hx` (positif = menton rentré), `hy` ;
  * - jambe `hx` (négatif = jambe vers l'avant), `hz` (abduction), `knee` (positif = flexion) ;
  * - bras `sx` (négatif = levé vers l'avant), `sy` (rotation de l'humérus), `inw`, `ex` (négatif = flexion).
- *   Avec sx ≈ -π/2 et sy ≈ +π/2, le coude plie dans le plan horizontal (coup de coude).
- * Canaux ajoutés avec la colonne, les chevilles et les poignets (0 par défaut, les coups ne les utilisent pas) :
+ *   Avec sx ≈ -π/2 et sy ≈ +π/2, le coude plie dans le plan horizontal (crochet, coup de coude).
  * - bassin `bx` / `bz` : déplacement latéral / avant (mètres), transfert du poids d'une jambe à l'autre ;
  * - poitrine `cx` (positif = voûtée vers l'avant), `cy` (rotation), `cz` (inclinaison latérale) ;
  * - jambe `ank` (positif = pointe du pied vers le bas, talon levé), `plant` (0 à 1 : pied ancré au sol,
  *   la hanche et le genou sont recalculés pour qu'il ne glisse pas quand le bassin bouge) ;
  * - bras `wx` (poignet, positif = gant vers l'avant), `wz` (poignet tourné).
+ *
+ * Coups seulement (ignoré par les clips de spectacle) : `g` (0 à 1) rend un membre à la garde du style
+ * du perso (`styles.ts`). Un membre que la pose ne cite pas reste en garde (g = 1) : un direct ne décrit
+ * que le bras qui frappe, l'autre gant et les appuis restent ceux du boxeur.
+ *
+ * Visée (coups seulement) : `aim` (0 à 1) fait pointer un bras ou une jambe vers une cible placée devant
+ * le boxeur, quel que soit le pivot du bassin et du buste à cet instant. Sans elle, un direct lancé
+ * d'une garde de profil part de travers. La cible est donnée dans le repère du boxeur, en unités du
+ * modèle : `ax` = écart à l'axe du combat (positif = au-delà de l'axe, vers le côté opposé au membre),
+ * `ay` = hauteur depuis le sol, `az` = distance vers l'avant. Une cible hors d'atteinte donne un membre
+ * tendu vers elle ; une cible proche plie le coude (crochet, uppercut) ou le genou.
+ * Bras : `ap` (0 à 1) lève le coude (0 = coude en bas, 1 = coude à l'horizontale, pour un crochet).
+ * La cible d'une clé sans visée est reprise de la clé visée la plus proche (cf. `flattenClip`).
  */
-import { STRIKES, type StrikeId } from '../../game/config'
-
 export interface LegPose {
   hx: number
   hz: number
   knee: number
   ank?: number
   plant?: number
+  /** Coups : poids de l'appui de la garde du style (1 = jambe laissée en garde). */
+  g?: number
+  /** Visée de la cheville : poids et cible (cf. en-tête). */
+  aim?: number
+  ax?: number
+  ay?: number
+  az?: number
 }
 export interface ArmPose {
   sx: number
@@ -42,6 +60,14 @@ export interface ArmPose {
   ex: number
   wx?: number
   wz?: number
+  /** Coups : poids de la garde du style (1 = bras laissé en garde). */
+  g?: number
+  /** Visée du gant : poids, cible et levée du coude (cf. en-tête). */
+  aim?: number
+  ax?: number
+  ay?: number
+  az?: number
+  ap?: number
 }
 export interface MovePose {
   /** Bassin : déplacement latéral (positif = vers la gauche du perso) et vers l'avant. */
@@ -85,178 +111,30 @@ export const BASE_POSE: MovePose = {
   tz: 0,
   hx: 0,
   hy: 0,
-  legA: LEG_STANCE,
-  legB: LEG_STANCE,
-  armA: ARM_STANCE,
-  armB: ARM_STANCE,
+  legA: { ...LEG_STANCE, g: 1 },
+  legB: { ...LEG_STANCE, g: 1 },
+  armA: { ...ARM_STANCE, g: 1 },
+  armB: { ...ARM_STANCE, g: 1 },
 }
 
+/** Membre laissé à la garde du style pendant un coup. */
+export const GUARD_ARM: ArmPose = BASE_POSE.armA
+export const GUARD_LEG: LegPose = BASE_POSE.legA
+
 type Partial2<T> = { [K in keyof T]?: T[K] extends object ? Partial<T[K]> : T[K] }
-/** Pose complète à partir de la garde de base et des seuls canaux qui changent. */
+/** Pose complète à partir de la garde de base et des seuls canaux qui changent. Un membre cité quitte la garde du style (g = 0). */
 export const pose = (p: Partial2<MovePose>): MovePose => ({
   ...BASE_POSE,
   ...p,
-  legA: { ...BASE_POSE.legA, ...p.legA },
-  legB: { ...BASE_POSE.legB, ...p.legB },
-  armA: { ...BASE_POSE.armA, ...p.armA },
-  armB: { ...BASE_POSE.armB, ...p.armB },
+  legA: p.legA ? { ...BASE_POSE.legA, g: 0, ...p.legA } : BASE_POSE.legA,
+  legB: p.legB ? { ...BASE_POSE.legB, g: 0, ...p.legB } : BASE_POSE.legB,
+  armA: p.armA ? { ...BASE_POSE.armA, g: 0, ...p.armA } : BASE_POSE.armA,
+  armB: p.armB ? { ...BASE_POSE.armB, g: 0, ...p.armB } : BASE_POSE.armB,
 })
 
 export interface Key {
   at: number
   pose: MovePose
-}
-
-/** Instant d'impact normalisé d'un coup. */
-const hit = (id: StrikeId) => STRIKES[id].hitAt / STRIKES[id].duration
-
-const CLIPS: Record<StrikeId, Key[]> = {
-  // Teep : genou armé haut, jambe projetée talon en avant, buste en arrière, puis ré-armé.
-  frontKick: [
-    { at: 0, pose: BASE_POSE },
-    {
-      at: hit('frontKick') * 0.5,
-      pose: pose({ y: -0.03, tx: -0.08, yaw: 0.12, legA: { hx: -1.35, knee: 2.15 }, legB: { knee: 0.3, hx: -0.08 }, armA: { sx: -0.85, inw: 0.3, ex: -2.2 }, armB: ARM_GUARD }),
-    },
-    {
-      at: hit('frontKick'),
-      pose: pose({ y: 0.02, tx: -0.34, yaw: 0.28, hx: 0.12, legA: { hx: -1.5, knee: 0.04 }, legB: { knee: 0.12, hx: 0.05 }, armA: { sx: -0.45, inw: 0.05, ex: -1.4 }, armB: ARM_GUARD }),
-    },
-    {
-      at: 0.68,
-      pose: pose({ y: -0.02, tx: -0.12, yaw: 0.12, legA: { hx: -1.2, knee: 1.9 }, legB: { knee: 0.28 }, armA: { sx: -0.8, inw: 0.25, ex: -2.1 }, armB: ARM_GUARD }),
-    },
-    { at: 0.86, pose: pose({ legA: { hx: -0.35, knee: 0.55 }, legB: { knee: 0.22 }, armB: ARM_GUARD }) },
-    { at: 1, pose: BASE_POSE },
-  ],
-
-  // Circulaire haut : pivot sur le pied d'appui, hanches retournées, jambe claquée tendue à hauteur
-  // de tête, buste incliné à l'opposé, bras du même côté lancé en arrière en contrepoids.
-  highKick: [
-    { at: 0, pose: BASE_POSE },
-    {
-      at: hit('highKick') * 0.45,
-      pose: pose({
-        y: 0.01,
-        yaw: 0.45,
-        roll: -0.12,
-        ty: -0.15,
-        hy: -0.3,
-        legA: { hx: -0.8, hz: 0.95, knee: 2.05 },
-        legB: { knee: 0.22 },
-        armA: { sx: -0.4, inw: -0.1, ex: -1.5 },
-        armB: ARM_GUARD,
-      }),
-    },
-    {
-      at: hit('highKick'),
-      pose: pose({
-        y: 0.06,
-        yaw: 1.2,
-        roll: -0.58,
-        tx: -0.08,
-        ty: -0.55,
-        tz: -0.12,
-        hy: -0.6,
-        hx: 0.1,
-        legA: { hx: -0.75, hz: 1.75, knee: 0.06 },
-        legB: { knee: 0.1, hx: 0.05 },
-        armA: { sx: 0.55, inw: -0.55, ex: -0.35 },
-        armB: ARM_GUARD,
-      }),
-    },
-    {
-      at: 0.7,
-      pose: pose({
-        y: 0.02,
-        yaw: 1.45,
-        roll: -0.3,
-        ty: -0.6,
-        hy: -0.7,
-        legA: { hx: -0.45, hz: 0.9, knee: 1.1 },
-        legB: { knee: 0.2 },
-        armA: { sx: 0.1, inw: -0.3, ex: -1.0 },
-        armB: ARM_GUARD,
-      }),
-    },
-    { at: 0.86, pose: pose({ yaw: 0.5, ty: -0.2, hy: -0.2, legA: { hx: -0.2, hz: 0.25, knee: 0.5 }, legB: { knee: 0.25 }, armB: ARM_GUARD }) },
-    { at: 1, pose: BASE_POSE },
-  ],
-
-  // Coude horizontal : armé (buste tourné à l'opposé), puis rotation explosive du buste,
-  // bras à l'horizontale, avant-bras replié serré, menton rentré, l'autre main au menton.
-  elbow: [
-    { at: 0, pose: BASE_POSE },
-    {
-      at: hit('elbow') * 0.5,
-      pose: pose({ y: -0.03, yaw: -0.12, ty: -0.3, legA: { knee: 0.3 }, legB: { knee: 0.3, hx: -0.15 }, armA: { sx: -1.45, sy: 1.1, inw: -0.15, ex: -2.35 }, armB: ARM_GUARD }),
-    },
-    {
-      at: hit('elbow'),
-      pose: pose({
-        y: -0.05,
-        yaw: 0.3,
-        tx: 0.28,
-        ty: 0.85,
-        hx: 0.25,
-        hy: -0.45,
-        legA: { knee: 0.35, hx: -0.05 },
-        legB: { knee: 0.35, hx: -0.25 },
-        // Humérus horizontal, avant-bras replié à plat devant le buste : pointe du coude vers la cible
-        armA: { sx: -1.78, sy: 1.55, inw: 0.05, ex: -2.55 },
-        armB: { sx: -1.3, sy: 0, inw: 0.6, ex: -2.45 },
-      }),
-    },
-    {
-      at: 0.62,
-      pose: pose({ y: -0.035, yaw: 0.2, tx: 0.2, ty: 0.6, hx: 0.15, hy: -0.3, legA: { knee: 0.3 }, legB: { knee: 0.3, hx: -0.15 }, armA: { sx: -1.5, sy: 1.35, inw: 0.05, ex: -2.45 }, armB: ARM_GUARD }),
-    },
-    { at: 1, pose: BASE_POSE },
-  ],
-
-  // Superman punch : feinte de genou, ciseau (jambe lancée en arrière) qui fait décoller,
-  // direct plongeant en vol, réception genoux fléchis.
-  superman: [
-    { at: 0, pose: BASE_POSE },
-    {
-      at: hit('superman') * 0.3,
-      pose: pose({ y: -0.05, tx: 0.05, ty: -0.12, legA: { hx: -0.95, knee: 1.65 }, legB: { knee: 0.4, hx: -0.15 }, armA: { sx: -0.85, inw: 0.25, ex: -2.25 }, armB: ARM_GUARD }),
-    },
-    {
-      at: hit('superman') * 0.62,
-      pose: pose({
-        y: 0.12,
-        tx: 0.3,
-        ty: -0.25,
-        hx: 0.1,
-        legA: { hx: 0.6, knee: 0.45 },
-        legB: { hx: -0.4, knee: 0.75 },
-        armA: { sx: -0.75, inw: 0.1, ex: -2.35 },
-        armB: { sx: -1.15, inw: 0.05, ex: -0.75 },
-      }),
-    },
-    {
-      at: hit('superman'),
-      pose: pose({
-        y: 0.2,
-        yaw: 0.25,
-        tx: 0.62,
-        ty: 0.6,
-        hx: 0.2,
-        hy: -0.4,
-        legA: { hx: 0.7, knee: 0.35 },
-        legB: { hx: -0.3, knee: 0.55 },
-        armA: { sx: -1.78, sy: 0, inw: 0.06, ex: -0.04 },
-        armB: { sx: -0.95, inw: 0.55, ex: -2.4 },
-      }),
-    },
-    {
-      at: 0.74,
-      pose: pose({ y: -0.08, yaw: 0.15, tx: 0.32, ty: 0.3, legA: { hx: -0.25, knee: 0.6 }, legB: { hx: -0.3, knee: 0.65 }, armA: { sx: -1.35, inw: 0.1, ex: -1.1 }, armB: ARM_GUARD }),
-    },
-    { at: 0.9, pose: pose({ y: -0.035, tx: 0.14, legA: { knee: 0.3 }, legB: { knee: 0.3 }, armB: ARM_GUARD }) },
-    { at: 1, pose: BASE_POSE },
-  ],
 }
 
 // ───────────────────────── Interpolation ─────────────────────────
@@ -269,8 +147,8 @@ function catmull(p0: number, p1: number, p2: number, p3: number, t: number) {
 }
 
 /** Aplatit une pose en tableau de canaux (ordre fixe) et inversement. */
-const LEG = ['hx', 'hz', 'knee', 'ank', 'plant'] as const
-const ARM = ['sx', 'sy', 'inw', 'ex', 'wx', 'wz'] as const
+const LEG = ['hx', 'hz', 'knee', 'ank', 'plant', 'g', 'aim', 'ax', 'ay', 'az'] as const
+const ARM = ['sx', 'sy', 'inw', 'ex', 'wx', 'wz', 'g', 'aim', 'ax', 'ay', 'az', 'ap'] as const
 const ROOT = ['y', 'yaw', 'roll', 'tx', 'ty', 'tz', 'hx', 'hy', 'bx', 'bz', 'cx', 'cy', 'cz'] as const
 
 function flatten(p: MovePose): number[] {
@@ -296,10 +174,31 @@ function unflatten(v: number[]): MovePose {
   return { ...root, legA, legB, armA, armB }
 }
 
-type FlatKey = { at: number; v: number[] }
+export type FlatKey = { at: number; v: number[] }
 
 /** Prépare un clip pour `evalClip` (poses aplaties une fois pour toutes). */
-export const flattenClip = (keys: Key[]): FlatKey[] => keys.map((k) => ({ at: k.at, v: flatten(k.pose) }))
+export function flattenClip(keys: Key[]): FlatKey[] {
+  const flat = keys.map((k) => ({ at: k.at, v: flatten(k.pose) }))
+  // Cible de visée : une clé qui ne vise pas reprend celle de la clé visée la plus proche,
+  // pour que la cible ne dérive pas vers zéro pendant que le poids monte ou descend
+  const limbs: [number, readonly string[]][] = [
+    [ROOT.length, LEG],
+    [ROOT.length + LEG.length, LEG],
+    [ROOT.length + LEG.length * 2, ARM],
+    [ROOT.length + LEG.length * 2 + ARM.length, ARM],
+  ]
+  for (const [start, names] of limbs) {
+    const aim = start + names.indexOf('aim')
+    const aimed = flat.filter((k) => k.v[aim] > 0)
+    if (!aimed.length) continue
+    for (const k of flat) {
+      if (k.v[aim] > 0) continue
+      const near = aimed.reduce((a, b) => (Math.abs(b.at - k.at) < Math.abs(a.at - k.at) ? b : a))
+      for (let c = aim + 1; c < start + names.length; c++) k.v[c] = near.v[c]
+    }
+  }
+  return flat
+}
 
 /** Pose d'un clip à l'instant normalisé `p` (0..1). */
 export function evalClip(keys: FlatKey[], p: number): MovePose {
@@ -312,11 +211,4 @@ export function evalClip(keys: FlatKey[], p: number): MovePose {
   const k3 = keys[Math.min(keys.length - 1, i + 2)]
   const u = (t - k1.at) / (k2.at - k1.at || 1)
   return unflatten(k1.v.map((_, c) => catmull(k0.v[c], k1.v[c], k2.v[c], k3.v[c], u)))
-}
-
-const FLAT = Object.fromEntries(Object.entries(CLIPS).map(([id, keys]) => [id, flattenClip(keys)])) as Record<StrikeId, FlatKey[]>
-
-/** Pose du coup `id` à l'instant normalisé `p` (0..1), pour un coup du côté droit. */
-export function evalMove(id: StrikeId, p: number): MovePose {
-  return evalClip(FLAT[id], p)
 }
