@@ -99,8 +99,9 @@ export function Boxer({ idx }: { idx: number }) {
     // Joueur parti en cours de match : il quitte le ring. Entrées : un boxeur n'apparaît qu'à sa présentation.
     const waiting = sim.phase === 'entrance' && idx > sim.entranceWho
     r.visible = !f.gone && !waiting
-    // Pas d'étiquette de pseudo pendant les cinématiques d'entrée (placeLabel la réaffiche sinon)
-    const hideTag = sim.phase === 'entrance' || f.gone
+    // Pas d'étiquette pendant l'entrée, hors ring, au tapis (déjà « K.O. » sur la carte) ou sous un bandeau de manche
+    const hideTag =
+      sim.phase === 'entrance' || sim.phase === 'roundEnd' || sim.phase === 'matchEnd' || f.gone || f.state === 'ko' || f.state === 'down'
     if (hideTag) tag.wrap.style.visibility = 'hidden'
     if (f.gone || waiting) return
 
@@ -213,13 +214,15 @@ export function Boxer({ idx }: { idx: number }) {
     if (follow.current) {
       tagPos.set(0, 2.35 * BOXER_SCALE * character.look.scale, 0)
       follow.current.localToWorld(tagPos)
-      if (!hideTag) placeLabel(tag.wrap, tagPos, state.camera, state.size.width, state.size.height)
+      // Garde les pastilles sous les cartes HUD et au-dessus de la barre du bas
+      const pad = { top: Math.min(200, state.size.height * 0.22), bottom: Math.min(120, state.size.height * 0.14) }
+      if (!hideTag) placeLabel(tag.wrap, tagPos, state.camera, state.size.width, state.size.height, pad)
       tagPos.set(0, 2.82 * BOXER_SCALE * character.look.scale, 0)
       follow.current.localToWorld(tagPos)
-      placeLabel(comboTag.wrap, tagPos, state.camera, state.size.width, state.size.height)
+      if (!hideTag) placeLabel(comboTag.wrap, tagPos, state.camera, state.size.width, state.size.height, pad)
     }
     if (hideTag) comboTag.wrap.style.visibility = 'hidden'
-    const tagState = ko ? 'ko' : f.state === 'stun' ? 'stun' : f.hp <= RULES.dangerHp ? 'danger' : ''
+    const tagState = f.state === 'stun' ? 'stun' : f.hp <= RULES.dangerHp ? 'danger' : ''
     if (tagState !== a.lastTag) {
       a.lastTag = tagState
       tag.inner.dataset.state = tagState

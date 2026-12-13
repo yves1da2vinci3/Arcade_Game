@@ -34,15 +34,6 @@
   content: '💫 ';
 }
 
-.tag[data-state='ko'] {
-  filter: grayscale(1) brightness(0.7);
-  transform: scale(0.85);
-}
-
-.tag[data-state='ko']::before {
-  content: 'K.O. · ';
-}
-
 /* Compteur de combo au-dessus du boxeur (invisible hors animation) */
 .combo {
   display: flex;
