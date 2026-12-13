@@ -1,59 +1,113 @@
 /**
- * Canal de messages TV <-> manettes.
- * Démo locale : BroadcastChannel (onglets du même navigateur).
- * À remplacer par un transport réseau (WebSocket) sans changer les messages.
+ * Connexion au serveur de salle (Socket.io, même adresse que la page).
+ * Les écrans n'utilisent que send / listen / useRoom : le transport peut changer sans les toucher.
  */
-import type { ActionId, BonusType } from '../game/config'
-import type { FighterState, Phase } from '../game/sim'
-import type { CharacterId } from '../game/characters'
+import { useSyncExternalStore } from 'react'
+import { io, type Socket } from 'socket.io-client'
+import type { BusMsg, RoomView } from './protocol'
 
-export type ForcedState = 'normal' | 'stun' | 'danger' | 'ko'
+export type * from './protocol'
 
-export interface PlayerSnapshot {
-  name: string
-  color: string
-  char: CharacterId
-  hp: number
-  stamina: number
-  state: FighterState
-  guard: boolean
-  power: number
-  speed: number
-  wins: number
+export type NetStatus = 'connecting' | 'online' | 'offline'
+
+export interface RoomState {
+  status: NetStatus
+  role: 'console' | 'pad' | null
+  view: RoomView | null
+  /** Place du téléphone (null tant qu'il n'a pas choisi pseudo et couleur). */
+  slot: number | null
+  /** Dernière erreur du serveur (code de salle inconnu, couleur prise…). */
+  error: { code: string; msg: string } | null
 }
 
-export interface SelectPick {
-  char: CharacterId
-  locked: boolean
+let socket: Socket | null = null
+let hello: (() => BusMsg) | null = null
+const listeners = new Set<(m: BusMsg) => void>()
+const subs = new Set<() => void>()
+let state: RoomState = { status: 'connecting', role: null, view: null, slot: null, error: null }
+
+function setState(patch: Partial<RoomState>) {
+  state = { ...state, ...patch }
+  subs.forEach((f) => f())
 }
 
-export interface StateSnapshot {
-  phase: Phase
-  round: number
-  time: number
-  players: PlayerSnapshot[]
+const CONSOLE_KEY = 'arcade-console-token'
+const padKey = (room: string) => `arcade-pad-token:${room}`
+
+const store = {
+  get: (s: Storage, k: string) => {
+    try {
+      return s.getItem(k) ?? undefined
+    } catch {
+      return undefined
+    }
+  },
+  set: (s: Storage, k: string, v: string) => {
+    try {
+      s.setItem(k, v)
+    } catch {
+      /* stockage indisponible : pas de reprise de place après rechargement */
+    }
+  },
 }
 
-export type BusMsg =
-  | { t: 'input'; p: number; jx: number; jy: number; guard: boolean }
-  | { t: 'action'; p: number; a: ActionId; side: 'L' | 'R' }
-  | { t: 'dash'; p: number; jx: number; jy: number }
-  | { t: 'emote'; p: number; emoji: string }
-  | { t: 'force'; p: number; state: ForcedState }
-  | { t: 'state'; s: StateSnapshot }
-  | { t: 'pick'; p: number; char: CharacterId; locked: boolean }
-  | { t: 'select'; picks: SelectPick[]; timeLeft: number; done: boolean }
-  | { t: 'event'; p: number; kind: 'hit-dealt' | 'hit-taken' | 'hit-strong' | 'ko' | 'bonus'; bonus?: BonusType }
+function open() {
+  if (socket) return socket
+  socket = io({ path: '/socket.io', transports: ['websocket', 'polling'], reconnectionDelay: 400, reconnectionDelayMax: 2500 })
+  socket.on('connect', () => {
+    setState({ status: 'online' })
+    if (hello) socket!.emit('msg', hello())
+  })
+  socket.on('disconnect', () => setState({ status: 'offline' }))
+  socket.io.on('reconnect_attempt', () => setState({ status: 'connecting' }))
+  socket.on('msg', (m: BusMsg) => {
+    if (m.t === 'room') setState({ view: m.v })
+    else if (m.t === 'welcome') {
+      if (state.role === 'console') store.set(sessionStorage, CONSOLE_KEY, m.token)
+      else store.set(localStorage, padKey(m.code), m.token)
+      setState({ slot: m.slot, error: null })
+    } else if (m.t === 'error') setState({ error: { code: m.code, msg: m.msg } })
+    listeners.forEach((fn) => fn(m))
+  })
+  return socket
+}
 
-const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('arcade-boxe-royale') : null
+/** La TV ouvre (ou reprend, après un rechargement) sa salle. */
+export function connectConsole() {
+  if (state.role === 'console') return
+  setState({ role: 'console' })
+  hello = () => ({ t: 'hello-console', token: store.get(sessionStorage, CONSOLE_KEY) })
+  const s = open()
+  if (s.connected) s.emit('msg', hello())
+}
+
+/** Le téléphone rejoint une salle ; le même navigateur reprend sa place dans les 30 s. */
+export function connectPad(room: string) {
+  setState({ role: 'pad', error: null, view: null, slot: null })
+  hello = () => ({ t: 'hello-pad', room, token: store.get(localStorage, padKey(room)) })
+  const s = open()
+  if (s.connected) s.emit('msg', hello())
+}
 
 export function send(msg: BusMsg) {
-  channel?.postMessage(msg)
+  if (socket?.connected) socket.emit('msg', msg)
 }
 
 export function listen(fn: (msg: BusMsg) => void): () => void {
-  if (!channel) return () => {}
-  const handler = (e: MessageEvent<BusMsg>) => fn(e.data)
-  channel.addEventListener('message', handler)
-  return () => channel.removeEventListener('message', handler)
+  listeners.add(fn)
+  return () => listeners.delete(fn)
+}
+
+export function clearError() {
+  setState({ error: null })
+}
+
+export function useRoom(): RoomState {
+  return useSyncExternalStore(
+    (f) => {
+      subs.add(f)
+      return () => subs.delete(f)
+    },
+    () => state,
+  )
 }

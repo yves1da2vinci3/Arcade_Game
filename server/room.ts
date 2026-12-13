@@ -1,0 +1,408 @@
+/**
+ * Serveur de salle d'Arcade Party : places, hôte, étapes, reconnexion, relais des messages.
+ * Il ne simule pas le combat (la console s'en charge) et ne connaît pas le transport :
+ * le plugin Socket.io (server/plugin.ts) lui passe des `Peer`.
+ */
+import { BOT_NAMES, MAX_PLAYERS, PLAYER_PRESETS, RECONNECT_GRACE, type BotLevel } from '../src/game/config.ts'
+import {
+  CONSOLE_BROADCAST,
+  PAD_TO_CONSOLE,
+  type BusMsg,
+  type HostCmd,
+  type MatchResult,
+  type RosterEntry,
+  type RoomView,
+  type SlotInfo,
+  type Stage,
+} from '../src/net/protocol.ts'
+
+export interface Peer {
+  id: string
+  send(msg: BusMsg): void
+}
+
+interface Slot {
+  token: string
+  name: string
+  peer: Peer | null
+  ready: boolean
+  /** Ordre d'arrivée dans la salle (l'hôte est le plus ancien). */
+  order: number
+  lostAt: number | null
+}
+
+interface Room {
+  code: string
+  consoleToken: string
+  console: Peer | null
+  consoleLostAt: number | null
+  /** Téléphones connectés à la salle, avec ou sans place. */
+  pads: Map<string, { peer: Peer; token: string }>
+  slots: (Slot | null)[]
+  stage: Stage
+  bots: { count: number; level: BotLevel }
+  /** Le réglage des bots a été touché par l'hôte : on ne l'ajuste plus tout seul. */
+  botsTouched: boolean
+  roster: RosterEntry[]
+  quick: boolean
+  game: number
+  result: MatchResult | null
+  /** Compteur d'arrivées des téléphones. */
+  seq: number
+}
+
+/** Une salle sans console depuis ce délai est fermée. */
+const ROOM_TTL = 10 * 60
+const NAME_MAX = 14
+
+const token = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10)
+
+export class Hub {
+  rooms = new Map<string, Room>()
+  private peers = new Map<string, { room: Room; role: 'console' | 'pad' }>()
+
+  constructor(
+    private opts: {
+      /** Adresse de base pour rejoindre (ex. http://192.168.1.20:5173). */
+      baseUrl: () => string
+      now?: () => number
+    },
+  ) {}
+
+  private now() {
+    return (this.opts.now ?? Date.now)() / 1000
+  }
+
+  // ───────────────────────── Transport ─────────────────────────
+
+  message(peer: Peer, msg: BusMsg) {
+    if (!msg || typeof msg !== 'object') return
+    if (msg.t === 'hello-console') return this.helloConsole(peer, msg.token)
+    if (msg.t === 'hello-pad') return this.helloPad(peer, msg.room, msg.token)
+    const link = this.peers.get(peer.id)
+    if (!link) return
+    const room = link.room
+    if (link.role === 'console') this.fromConsole(room, msg)
+    else this.fromPad(room, peer, msg)
+  }
+
+  disconnect(peer: Peer) {
+    const link = this.peers.get(peer.id)
+    if (!link) return
+    this.peers.delete(peer.id)
+    const room = link.room
+    if (link.role === 'console') {
+      if (room.console?.id !== peer.id) return
+      room.console = null
+      room.consoleLostAt = this.now()
+    } else {
+      room.pads.delete(peer.id)
+      const s = this.slotOf(room, peer)
+      if (s) {
+        s.peer = null
+        s.lostAt = this.now()
+      }
+    }
+    this.broadcastRoom(room)
+  }
+
+  /** À appeler chaque seconde : libère les places perdues depuis plus de 30 s, ferme les salles abandonnées. */
+  tick() {
+    const now = this.now()
+    for (const room of this.rooms.values()) {
+      let changed = false
+      room.slots.forEach((s, i) => {
+        if (!s || s.lostAt === null) return
+        changed = true // le compte à rebours affiché change
+        if (now - s.lostAt < RECONNECT_GRACE) return
+        room.slots[i] = null
+        if (room.stage !== 'salon' && room.roster.some((r) => r.slot === i && !r.bot)) room.console?.send({ t: 'gone', p: i })
+      })
+      if (!room.console && room.consoleLostAt !== null && now - room.consoleLostAt > ROOM_TTL) {
+        this.rooms.delete(room.code)
+        for (const { peer } of room.pads.values()) this.peers.delete(peer.id)
+        continue
+      }
+      if (changed) {
+        this.autoBots(room)
+        this.broadcastRoom(room)
+      }
+    }
+  }
+
+  // ───────────────────────── Console ─────────────────────────
+
+  private helloConsole(peer: Peer, tok?: string) {
+    let room = tok ? [...this.rooms.values()].find((r) => r.consoleToken === tok) : undefined
+    if (room) {
+      // Console rechargée : la partie en cours est perdue, tout le monde revient au salon, les places restent.
+      if (room.console && room.console.id !== peer.id) this.peers.delete(room.console.id)
+      this.toSalon(room)
+    } else {
+      room = this.createRoom()
+    }
+    room.console = peer
+    room.consoleLostAt = null
+    this.peers.set(peer.id, { room, role: 'console' })
+    peer.send({ t: 'welcome', token: room.consoleToken, code: room.code, slot: null })
+    this.broadcastRoom(room)
+  }
+
+  private createRoom(): Room {
+    let code = ''
+    do code = String(1000 + Math.floor(Math.random() * 9000))
+    while (this.rooms.has(code))
+    const room: Room = {
+      code,
+      consoleToken: token(),
+      console: null,
+      consoleLostAt: null,
+      pads: new Map(),
+      slots: Array(MAX_PLAYERS).fill(null),
+      stage: 'salon',
+      bots: { count: 0, level: 'normal' },
+      botsTouched: false,
+      roster: [],
+      quick: false,
+      game: 0,
+      result: null,
+      seq: 0,
+    }
+    this.rooms.set(code, room)
+    return room
+  }
+
+  private fromConsole(room: Room, msg: BusMsg) {
+    if (CONSOLE_BROADCAST.has(msg.t)) {
+      for (const { peer } of room.pads.values()) peer.send(msg)
+    } else if (msg.t === 'event') {
+      room.slots[msg.p]?.peer?.send(msg)
+    } else if (msg.t === 'result') {
+      room.result = msg.r
+      this.broadcastRoom(room)
+    } else if (msg.t === 'advance') {
+      if (room.stage !== msg.from) return
+      if (room.stage === 'choix') room.stage = room.quick ? 'combat' : 'tutoriel'
+      else if (room.stage === 'tutoriel') room.stage = 'combat'
+      else if (room.stage === 'combat') room.stage = 'podium'
+      else return
+      this.broadcastRoom(room)
+    }
+  }
+
+  // ───────────────────────── Manettes ─────────────────────────
+
+  private helloPad(peer: Peer, code: string, tok?: string) {
+    const room = this.rooms.get(String(code ?? '').trim())
+    if (!room) {
+      peer.send({ t: 'error', code: 'no-room', msg: 'Aucune salle avec ce code. Vérifiez le code affiché sur la TV.' })
+      return
+    }
+    // Même navigateur dans les 30 s : il reprend sa place. Jeton déjà utilisé par une connexion vivante
+    // (deuxième onglet du même navigateur) : c'est un nouveau joueur.
+    const live = tok ? [...room.pads.values()].some((p) => p.token === tok && p.peer.id !== peer.id) : false
+    const t = tok && !live ? tok : token()
+    room.pads.set(peer.id, { peer, token: t })
+    this.peers.set(peer.id, { room, role: 'pad' })
+    const idx = room.slots.findIndex((s) => s?.token === t)
+    if (idx >= 0) {
+      const s = room.slots[idx]!
+      s.peer = peer
+      s.lostAt = null
+    }
+    peer.send({ t: 'welcome', token: t, code: room.code, slot: idx >= 0 ? idx : null })
+    this.broadcastRoom(room)
+  }
+
+  private fromPad(room: Room, peer: Peer, msg: BusMsg) {
+    const slotIdx = room.slots.findIndex((s) => s?.peer?.id === peer.id)
+    if (PAD_TO_CONSOLE.has(msg.t)) {
+      if (slotIdx < 0 || !room.console) return
+      if (!room.roster.some((r) => r.slot === slotIdx && !r.bot)) return
+      room.console.send({ ...msg, p: slotIdx } as BusMsg)
+      return
+    }
+    switch (msg.t) {
+      case 'join':
+        return this.join(room, peer, msg.name, msg.slot)
+      case 'ready':
+        if (slotIdx < 0) return
+        room.slots[slotIdx]!.ready = !!msg.ready
+        this.autoBots(room)
+        return this.broadcastRoom(room)
+      case 'bots':
+        if (!this.isHost(room, slotIdx) || room.stage !== 'salon') return
+        room.botsTouched = true
+        room.bots = {
+          count: Math.max(0, Math.min(this.maxBots(room), Math.floor(Number(msg.count) || 0))),
+          level: msg.level === 'facile' || msg.level === 'fort' ? msg.level : 'normal',
+        }
+        return this.broadcastRoom(room)
+      case 'host':
+        if (!this.isHost(room, slotIdx)) return
+        return this.hostCmd(room, msg.cmd)
+    }
+  }
+
+  private join(room: Room, peer: Peer, rawName: string, slot: number) {
+    const name = String(rawName ?? '').trim().slice(0, NAME_MAX)
+    if (!name) {
+      peer.send({ t: 'error', code: 'bad-name', msg: 'Choisissez un pseudo.' })
+      return
+    }
+    const pad = room.pads.get(peer.id)
+    if (!pad) return
+    const current = room.slots.findIndex((s) => s?.peer?.id === peer.id)
+    const free = Number.isInteger(slot) && slot >= 0 && slot < MAX_PLAYERS && (room.slots[slot] === null || current === slot)
+    const reservedByBot = room.stage !== 'salon' && room.roster.some((r) => r.slot === slot)
+    if (!free || reservedByBot) {
+      peer.send({ t: 'error', code: 'slot-taken', msg: 'Cette couleur vient d’être prise. Choisissez-en une autre.' })
+      this.broadcastRoom(room)
+      return
+    }
+    // Changement de couleur : seulement au salon, ou si le joueur ne fait pas partie du combat en cours
+    if (current >= 0 && current !== slot) {
+      if (room.stage !== 'salon' && room.roster.some((r) => r.slot === current)) return
+      const prev = room.slots[current]!
+      room.slots[current] = null
+      room.slots[slot] = { ...prev, name }
+    } else if (current === slot) {
+      room.slots[slot]!.name = name
+    } else {
+      room.slots[slot] = { token: pad.token, name, peer, ready: false, order: room.seq++, lostAt: null }
+    }
+    peer.send({ t: 'welcome', token: pad.token, code: room.code, slot })
+    this.autoBots(room)
+    this.broadcastRoom(room)
+  }
+
+  private hostCmd(room: Room, cmd: HostCmd) {
+    if (cmd === 'salon') {
+      this.toSalon(room)
+      this.broadcastRoom(room)
+      return
+    }
+    if (cmd === 'lancer') {
+      if (room.stage !== 'salon' || !this.canLaunch(room)) return
+      const humans = this.readyPlayers(room)
+      room.roster = [...humans.map((i) => this.entryOf(room, i)), ...this.botEntries(room, humans)]
+      room.quick = false
+    } else if (cmd === 'rejouer') {
+      if (room.stage !== 'podium') return
+      // Mêmes joueurs, sans ceux qui sont partis entre-temps
+      room.roster = room.roster.filter((r) => r.bot || room.slots[r.slot]).map((r) => (r.bot ? r : this.entryOf(room, r.slot)))
+      if (room.roster.length < 2 || !room.roster.some((r) => !r.bot)) {
+        this.toSalon(room)
+        this.broadcastRoom(room)
+        return
+      }
+      room.quick = true
+    }
+    room.stage = 'choix'
+    room.result = null
+    room.game += 1
+    this.broadcastRoom(room)
+  }
+
+  private toSalon(room: Room) {
+    room.stage = 'salon'
+    room.roster = []
+    room.result = null
+    room.quick = false
+  }
+
+  // ───────────────────────── Règles ─────────────────────────
+
+  private slotOf(room: Room, peer: Peer) {
+    return room.slots.find((s) => s?.peer?.id === peer.id) ?? null
+  }
+
+  /** Hôte : le premier téléphone arrivé parmi ceux qui sont connectés (sinon le premier tout court). */
+  hostSlot(room: Room) {
+    let best = -1
+    let bestScore = Infinity
+    room.slots.forEach((s, i) => {
+      if (!s) return
+      const score = s.order + (s.peer ? 0 : 1e9)
+      if (score < bestScore) {
+        bestScore = score
+        best = i
+      }
+    })
+    return best
+  }
+
+  private isHost(room: Room, slotIdx: number) {
+    return slotIdx >= 0 && this.hostSlot(room) === slotIdx
+  }
+
+  private readyPlayers(room: Room) {
+    return room.slots.flatMap((s, i) => (s && s.ready && s.peer ? [i] : []))
+  }
+
+  private maxBots(room: Room) {
+    return MAX_PLAYERS - room.slots.filter(Boolean).length
+  }
+
+  /** Il faut au moins un joueur prêt, et au moins 2 combattants en comptant les bots. */
+  canLaunch(room: Room) {
+    const ready = this.readyPlayers(room).length
+    return ready >= 1 && ready + Math.min(room.bots.count, this.maxBots(room)) >= 2
+  }
+
+  /** Tant que l'hôte n'y a pas touché : 1 bot si un seul joueur est là (mode solo), aucun sinon. */
+  private autoBots(room: Room) {
+    if (room.stage !== 'salon') return
+    room.bots.count = Math.min(room.bots.count, this.maxBots(room))
+    if (room.botsTouched) return
+    const players = room.slots.filter(Boolean).length
+    room.bots.count = players === 1 ? 1 : 0
+  }
+
+  private entryOf(room: Room, i: number): RosterEntry {
+    return { slot: i, name: room.slots[i]!.name, color: PLAYER_PRESETS[i].color }
+  }
+
+  /** Les bots prennent les couleurs libres. */
+  private botEntries(room: Room, humans: number[]): RosterEntry[] {
+    const free = room.slots.flatMap((s, i) => (s || humans.includes(i) ? [] : [i]))
+    const names = [...BOT_NAMES].sort(() => Math.random() - 0.5)
+    return free.slice(0, room.bots.count).map((slot, k) => ({ slot, name: `Bot ${names[k % names.length]}`, color: PLAYER_PRESETS[slot].color, bot: room.bots.level }))
+  }
+
+  view(room: Room): RoomView {
+    const host = this.hostSlot(room)
+    const now = this.now()
+    const slots: (SlotInfo | null)[] = room.slots.map((s, i) =>
+      s
+        ? {
+            slot: i,
+            name: s.name,
+            color: PLAYER_PRESETS[i].color,
+            ready: s.ready,
+            connected: !!s.peer,
+            host: i === host,
+            graceLeft: s.lostAt === null ? undefined : Math.max(0, Math.ceil(RECONNECT_GRACE - (now - s.lostAt))),
+          }
+        : null,
+    )
+    return {
+      code: room.code,
+      joinUrl: `${this.opts.baseUrl()}/play?room=${room.code}`,
+      stage: room.stage,
+      slots,
+      bots: room.bots,
+      roster: room.roster,
+      quick: room.quick,
+      game: room.game,
+      consoleOnline: !!room.console,
+      result: room.result,
+    }
+  }
+
+  private broadcastRoom(room: Room) {
+    const msg: BusMsg = { t: 'room', v: this.view(room) }
+    room.console?.send(msg)
+    for (const { peer } of room.pads.values()) peer.send(msg)
+  }
+}

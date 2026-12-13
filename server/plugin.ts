@@ -1,0 +1,57 @@
+/**
+ * Plugin Vite : le serveur de salle tourne dans le même process que `vite` (dev) ou `vite preview`.
+ * Transport Socket.io, isolé ici : la logique de salle (room.ts) ne voit que des `Peer`.
+ */
+import type { Server as HttpServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { networkInterfaces } from 'node:os'
+import type { Plugin } from 'vite'
+import { Server } from 'socket.io'
+import type { BusMsg } from '../src/net/protocol.ts'
+import { Hub } from './room.ts'
+
+/** IPv4 du PC sur le réseau local, pour que le QR code ne pointe pas vers localhost. */
+export function lanAddress(): string {
+  // Interfaces virtuelles (Docker, VM, VPN, partage de connexion) : en dernier recours
+  const virtual = /^(bridge|docker|veth|vmnet|vboxnet|utun|tun|tap|awdl|llw|vEthernet|br-)/i
+  const all = Object.entries(networkInterfaces()).flatMap(([name, list]) =>
+    (list ?? []).filter((a) => a.family === 'IPv4' && !a.internal).map((a) => ({ name, ip: a.address })),
+  )
+  const rank = ({ name, ip }: { name: string; ip: string }) =>
+    (virtual.test(name) ? 10 : 0) + (ip.startsWith('192.168.') ? 0 : ip.startsWith('10.') ? 1 : /^172\.(1[6-9]|2\d|3[01])\./.test(ip) ? 2 : 3)
+  return all.sort((a, b) => rank(a) - rank(b))[0]?.ip ?? 'localhost'
+}
+
+function attach(httpServer: HttpServer | null | undefined) {
+  if (!httpServer) return
+  const baseUrl = () => {
+    const addr = httpServer.address() as AddressInfo | null
+    return `http://${lanAddress()}:${addr?.port ?? 5173}`
+  }
+  const hub = new Hub({ baseUrl })
+  const io = new Server(httpServer, { path: '/socket.io', serveClient: false, cors: { origin: true } })
+  io.on('connection', (socket) => {
+    const peer = { id: socket.id, send: (m: BusMsg) => void socket.emit('msg', m) }
+    socket.on('msg', (m: BusMsg) => hub.message(peer, m))
+    socket.on('disconnect', () => hub.disconnect(peer))
+  })
+  const timer = setInterval(() => hub.tick(), 1000)
+  timer.unref()
+  httpServer.once('close', () => {
+    clearInterval(timer)
+    void io.close()
+  })
+  httpServer.once('listening', () => console.log(`\n  Arcade Party : console sur ${baseUrl()}/tv\n`))
+}
+
+export function roomServer(): Plugin {
+  return {
+    name: 'arcade-room-server',
+    configureServer(server) {
+      attach(server.httpServer as HttpServer | null)
+    },
+    configurePreviewServer(server) {
+      attach(server.httpServer as HttpServer | null)
+    },
+  }
+}

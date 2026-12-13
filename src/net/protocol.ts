@@ -1,0 +1,129 @@
+/**
+ * Messages échangés entre la console (TV), le serveur de salle et les manettes.
+ * Indépendants du transport : aujourd'hui Socket.io (événement unique « msg »), demain des WebSocket bruts si besoin.
+ */
+import type { ActionId, BonusType, BotLevel } from '../game/config'
+import type { FighterState, Phase } from '../game/sim'
+import type { CharacterId } from '../game/characters'
+
+/** Étape de la soirée : la console et chaque manette affichent l'écran de leur rôle pour cette étape. */
+export type Stage = 'salon' | 'choix' | 'tutoriel' | 'combat' | 'podium'
+
+export type ForcedState = 'normal' | 'stun' | 'danger' | 'ko'
+
+/** Une place de la salle (0 à 5), tenue par un téléphone. La couleur est celle de la place. */
+export interface SlotInfo {
+  slot: number
+  name: string
+  color: string
+  ready: boolean
+  connected: boolean
+  host: boolean
+  /** Secondes restantes avant la libération d'une place déconnectée. */
+  graceLeft?: number
+}
+
+/** Combattant de la partie en cours : un joueur, ou un bot ajouté par l'hôte. */
+export interface RosterEntry {
+  slot: number
+  name: string
+  color: string
+  bot?: BotLevel
+}
+
+export interface ResultEntry extends RosterEntry {
+  char: CharacterId
+  rank: number
+  wins: number
+  dealt: number
+  taken: number
+  kos: number
+  blocked: number
+}
+
+export interface MatchResult {
+  winner: number
+  ranking: ResultEntry[]
+  titles: { label: string; slot: number }[]
+}
+
+export interface RoomView {
+  code: string
+  /** Adresse à ouvrir sur le téléphone (IP du PC sur le Wi-Fi). */
+  joinUrl: string
+  stage: Stage
+  slots: (SlotInfo | null)[]
+  bots: { count: number; level: BotLevel }
+  /** Combattants de la partie en cours (vide au salon). */
+  roster: RosterEntry[]
+  /** Après « Rejouer » : pas de tutoriel ni de cinématique d'entrée. */
+  quick: boolean
+  /** Numéro de la partie, incrémenté à chaque lancement. */
+  game: number
+  consoleOnline: boolean
+  result: MatchResult | null
+}
+
+export interface PlayerSnapshot {
+  slot: number
+  name: string
+  color: string
+  char: CharacterId
+  hp: number
+  stamina: number
+  state: FighterState
+  guard: boolean
+  power: number
+  speed: number
+  wins: number
+  bot?: BotLevel
+  offline?: boolean
+}
+
+export interface SelectPick {
+  slot: number
+  char: CharacterId
+  locked: boolean
+}
+
+export interface StateSnapshot {
+  phase: Phase
+  round: number
+  time: number
+  players: PlayerSnapshot[]
+}
+
+export type HostCmd = 'lancer' | 'rejouer' | 'salon'
+
+export type BusMsg =
+  // Manette → serveur
+  | { t: 'hello-pad'; room: string; token?: string }
+  | { t: 'join'; name: string; slot: number }
+  | { t: 'ready'; ready: boolean }
+  | { t: 'bots'; count: number; level: BotLevel }
+  | { t: 'host'; cmd: HostCmd }
+  // Manette → console (le serveur remplace `p` par la place réelle du téléphone)
+  | { t: 'input'; p: number; jx: number; jy: number; guard: boolean }
+  | { t: 'action'; p: number; a: ActionId; side: 'L' | 'R' }
+  | { t: 'dash'; p: number; jx: number; jy: number }
+  | { t: 'emote'; p: number; emoji: string }
+  | { t: 'force'; p: number; state: ForcedState }
+  | { t: 'pick'; p: number; char: CharacterId; locked: boolean }
+  // Console → serveur
+  | { t: 'hello-console'; token?: string }
+  | { t: 'advance'; from: Stage }
+  | { t: 'result'; r: MatchResult }
+  // Console → manettes
+  | { t: 'state'; s: StateSnapshot }
+  | { t: 'select'; picks: SelectPick[]; timeLeft: number; done: boolean }
+  | { t: 'event'; p: number; kind: 'hit-dealt' | 'hit-taken' | 'hit-strong' | 'ko' | 'bonus'; bonus?: BonusType }
+  // Serveur → clients
+  | { t: 'welcome'; token: string; code: string; slot: number | null }
+  | { t: 'room'; v: RoomView }
+  | { t: 'gone'; p: number }
+  | { t: 'error'; code: 'no-room' | 'slot-taken' | 'bad-name'; msg: string }
+
+/** Ordres d'une manette relayés vers la console. */
+export const PAD_TO_CONSOLE = new Set<BusMsg['t']>(['input', 'action', 'dash', 'emote', 'force', 'pick'])
+/** Diffusions de la console vers toutes les manettes de la salle. */
+export const CONSOLE_BROADCAST = new Set<BusMsg['t']>(['state', 'select'])

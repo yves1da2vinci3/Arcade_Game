@@ -1,32 +1,49 @@
-import { lazy, Suspense, type ReactNode } from 'react'
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { Hub } from './screens/Hub'
-import { TvTutorial } from './screens/tv/TvTutorial'
-import { MobileTutorial } from './screens/mobile/MobileTutorial'
-import { MobileController } from './screens/mobile/MobileController'
 
-// Les écrans 3D embarquent Three.js : chargés à la demande pour garder la manette de jeu légère.
-const TvSelect = lazy(() => import('./screens/tv/TvSelect').then((m) => ({ default: m.TvSelect })))
-const TvFight = lazy(() => import('./screens/tv/TvFight').then((m) => ({ default: m.TvFight })))
-const MobileSelect = lazy(() => import('./screens/mobile/MobileSelect').then((m) => ({ default: m.MobileSelect })))
+// Chargés à la demande : le téléphone ne télécharge pas le code de la console (Three.js, ring 3D)
+const TvConsole = lazy(() => import('./screens/tv/TvConsole').then((m) => ({ default: m.TvConsole })))
+const PadApp = lazy(() => import('./screens/mobile/PadApp').then((m) => ({ default: m.PadApp })))
+
 // Outil de développement (galerie des poses), absent du build de production
 const DevModel = import.meta.env.DEV ? lazy(() => import('./screens/dev/DevModel').then((m) => ({ default: m.DevModel }))) : null
-
-const lazyEl = (el: ReactNode) => <Suspense fallback={null}>{el}</Suspense>
 
 export function App() {
   return (
     <Routes>
       <Route path="/" element={<Hub />} />
-      <Route path="/tv" element={<Navigate to="/tv/select?n=4" replace />} />
-      <Route path="/tv/select" element={lazyEl(<TvSelect />)} />
-      <Route path="/tv/tutorial" element={<TvTutorial />} />
-      <Route path="/tv/fight" element={lazyEl(<TvFight />)} />
-      <Route path="/play" element={<Navigate to="/play/select?p=1" replace />} />
-      <Route path="/play/select" element={lazyEl(<MobileSelect />)} />
-      <Route path="/play/tutorial" element={<MobileTutorial />} />
-      <Route path="/play/controller" element={<MobileController />} />
-      {DevModel && <Route path="/dev/model" element={lazyEl(<DevModel />)} />}
+      {/* Console : le PC branché à la TV */}
+      <Route
+        path="/tv"
+        element={
+          <Suspense fallback={null}>
+            <TvConsole />
+          </Suspense>
+        }
+      />
+      {/* Manette : chaque téléphone (/play?room=1234) */}
+      <Route
+        path="/play"
+        element={
+          <Suspense fallback={null}>
+            <PadApp />
+          </Suspense>
+        }
+      />
+      {DevModel && (
+        <Route
+          path="/dev/model"
+          element={
+            <Suspense fallback={null}>
+              <DevModel />
+            </Suspense>
+          }
+        />
+      )}
+      {/* Anciennes routes du prototype (/tv/fight, /play/controller…) */}
+      <Route path="/tv/*" element={<Navigate to="/tv" replace />} />
+      <Route path="/play/*" element={<Navigate to="/play" replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

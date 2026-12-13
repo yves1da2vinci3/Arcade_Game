@@ -1,18 +1,35 @@
 /**
  * Simulation de Boxe Royale (autorité côté TV).
  * Tourne hors de React : le rendu 3D lit l'état à chaque frame, le HUD le lit ~10 fois par seconde.
- * Les boxeurs sans manette active sont pilotés par une IA de démonstration.
+ * Seuls les bots (ajoutés par l'hôte) sont pilotés par l'IA ; un joueur qui ne touche à rien reste immobile.
  */
-import { BONUS_INFO, PLAYER_PRESETS, RULES, STRIKES, type ActionId, type BonusType, type StrikeId } from './config'
+import { BONUS_INFO, BOT_LEVELS, PLAYER_PRESETS, RULES, STRIKES, type ActionId, type BonusType, type BotLevel, type StrikeId } from './config'
 import { CHARACTERS, defaultCharacters, type CharacterId, type CharacterMods } from './characters'
+import type { MatchResult } from '../net/protocol'
 
 export type FighterState = 'idle' | 'jab' | 'charge' | 'uppercut' | 'strike' | 'dash' | 'stun' | 'hit' | 'ko'
 /** entrance : présentation des boxeurs, une seule fois en début de match. */
 export type Phase = 'entrance' | 'intro' | 'fight' | 'roundEnd' | 'matchEnd'
 export type Side = 'L' | 'R'
 
+/** Combattant à créer : place de la salle (couleur), pseudo, boxeur, et niveau s'il s'agit d'un bot. */
+export interface FighterSpec {
+  slot: number
+  name: string
+  color: string
+  char: CharacterId
+  bot?: BotLevel
+}
+
 export interface Fighter {
   idx: number
+  /** Place de la salle (0 à 5) : c'est elle qui circule sur le réseau. */
+  slot: number
+  bot: BotLevel | null
+  /** Manette déconnectée (moins de 30 s) : le boxeur reste sur place. */
+  offline: boolean
+  /** Joueur parti (plus de 30 s) : retiré du ring jusqu'à la fin du match. */
+  gone: boolean
   name: string
   color: string
   char: CharacterId
@@ -48,7 +65,6 @@ export interface Fighter {
   flash: number
   wins: number
   input: { mx: number; mz: number; guard: boolean }
-  lastHuman: number
   ai: { think: number; mx: number; mz: number; guardT: number; wantCharge: number; strafe: number }
   stats: { dealt: number; taken: number; kos: number; blocked: number }
 }
@@ -69,7 +85,17 @@ export type SimEvent =
   | { type: 'stun'; who: number }
   | { type: 'bonusSpawn'; bonus: BonusType }
   | { type: 'bonusPick'; bonus: BonusType; who: number }
-  | { type: 'phase'; phase: Phase; round: number; winner: number; reason?: 'ko' | 'time' }
+  | { type: 'phase'; phase: Phase; round: number; winner: number; reason?: 'ko' | 'time' | 'draw' }
+  /** Fin de la célébration de victoire : la console passe au podium. */
+  | { type: 'over' }
+
+/** Titres du podium : le meilleur score de chaque statistique. */
+const TITLES: [string, (s: Fighter['stats']) => number][] = [
+  ['Cogneur fou', (s) => s.dealt],
+  ['Mur de briques', (s) => s.blocked],
+  ['Intouchable', (s) => -s.taken],
+  ['Faucheur', (s) => s.kos],
+]
 
 const INTRO_TIME = 2.6
 const ROUND_END_TIME = 4.5
@@ -105,15 +131,28 @@ export class BoxingSim {
   /** Entrée en cours : index du boxeur présenté et temps écoulé dans sa présentation. */
   entranceWho = 0
   entranceT = 0
+  /** Code de la salle, affiché sur l'écran géant de la salle. */
+  roomCode = ''
+  private overSent = false
   private listeners = new Set<(e: SimEvent) => void>()
 
-  constructor(count: number, chars: CharacterId[] = defaultCharacters(count), opts: { entrance?: boolean } = {}) {
-    this.fighters = PLAYER_PRESETS.slice(0, count).map((p, idx) => ({
+  /** `roster` : les combattants, ou un nombre de joueurs sans bot (scripts de test). */
+  constructor(roster: FighterSpec[] | number, opts: { entrance?: boolean; roomCode?: string } = {}) {
+    const specs: FighterSpec[] =
+      typeof roster === 'number'
+        ? PLAYER_PRESETS.slice(0, roster).map((p, i) => ({ slot: i, name: p.name, color: p.color, char: defaultCharacters(roster)[i] }))
+        : roster
+    this.roomCode = opts.roomCode ?? ''
+    this.fighters = specs.map((p, idx) => ({
       idx,
+      slot: p.slot,
+      bot: p.bot ?? null,
+      offline: false,
+      gone: false,
       name: p.name,
       color: p.color,
-      char: chars[idx] ?? defaultCharacters(count)[idx],
-      mods: CHARACTERS[chars[idx] ?? defaultCharacters(count)[idx]].mods,
+      char: p.char,
+      mods: CHARACTERS[p.char].mods,
       counterT: 0,
       x: 0,
       z: 0,
@@ -141,7 +180,6 @@ export class BoxingSim {
       flash: 0,
       wins: 0,
       input: { mx: 0, mz: 0, guard: false },
-      lastHuman: -100,
       ai: { think: 0, mx: 0, mz: 0, guardT: 0, wantCharge: 0, strafe: 1 },
       stats: { dealt: 0, taken: 0, kos: 0, blocked: 0 },
     }))
@@ -164,8 +202,37 @@ export class BoxingSim {
     this.listeners.forEach((fn) => fn(e))
   }
 
-  isHuman(f: Fighter) {
-    return this.clock - f.lastHuman < 6
+  /** Index du combattant tenu par une place de la salle (-1 si elle ne joue pas). */
+  indexOf(slot: number) {
+    return this.fighters.findIndex((f) => f.slot === slot)
+  }
+
+  /** Manette perdue ou retrouvée : sans manette, le boxeur lâche tout et reste sur place. */
+  setOffline(i: number, offline: boolean) {
+    const f = this.fighters[i]
+    if (!f || f.bot) return
+    f.offline = offline
+    if (offline) {
+      f.input = { mx: 0, mz: 0, guard: false }
+      f.pendingCharge = null
+      if (f.state === 'charge') this.setState(f, 'idle')
+    }
+  }
+
+  /** Joueur parti depuis plus de 30 s : il quitte le ring. S'il ne reste plus de quoi départager, le match se termine. */
+  drop(i: number) {
+    const f = this.fighters[i]
+    if (!f || f.gone) return
+    f.gone = true
+    f.offline = true
+    f.hp = 0
+    f.input = { mx: 0, mz: 0, guard: false }
+    this.setState(f, 'ko')
+    if (this.phase === 'entrance' || this.phase === 'intro' || this.phase === 'fight') this.checkRoundEnd(true)
+  }
+
+  private present() {
+    return this.fighters.filter((f) => !f.gone)
   }
 
   resetRound() {
@@ -176,6 +243,11 @@ export class BoxingSim {
       f.z = Math.sin(a) * 2.3
       f.facing = Math.atan2(-f.x, -f.z)
       f.vx = f.vz = 0
+      if (f.gone) {
+        // Hors du ring : il ne gêne plus personne
+        f.x = f.z = 40
+        return
+      }
       f.hp = RULES.hp
       f.stamina = RULES.stamina
       f.state = 'idle'
@@ -204,14 +276,13 @@ export class BoxingSim {
       mx /= len
       mz /= len
     }
+    if (f.gone) return
     f.input = { mx, mz, guard }
-    f.lastHuman = this.clock
   }
 
   action(i: number, a: ActionId, side: Side) {
     const f = this.fighters[i]
-    if (!f) return
-    f.lastHuman = this.clock
+    if (!f || f.gone) return
     if (a === 'jab') this.tryJab(f, side)
     else if (a === 'charge') {
       if (f.state === 'idle') this.startCharge(f, side)
@@ -225,16 +296,14 @@ export class BoxingSim {
 
   dash(i: number, mx: number, mz: number) {
     const f = this.fighters[i]
-    if (!f) return
-    f.lastHuman = this.clock
+    if (!f || f.gone) return
     this.tryDash(f, mx, mz)
   }
 
   /** Bouton « Simuler état » de la manette (débogage UI). */
   force(i: number, s: 'normal' | 'stun' | 'danger' | 'ko') {
     const f = this.fighters[i]
-    if (!f) return
-    f.lastHuman = this.clock
+    if (!f || f.gone) return
     if (s === 'normal') {
       f.hp = RULES.hp
       f.stamina = RULES.stamina
@@ -365,6 +434,8 @@ export class BoxingSim {
       this.phaseT -= dt
       if (this.phaseT <= 0) this.nextPhase()
     }
+    // Entrée ou intro alors que des joueurs sont partis : on ne peut plus départager
+    if ((this.phase === 'entrance' || this.phase === 'intro') && this.present().length < 2) this.checkRoundEnd(true)
 
     for (const f of this.fighters) this.updateFighter(f, dt)
     this.resolveCollisions()
@@ -382,35 +453,44 @@ export class BoxingSim {
         this.round += 1
         this.resetRound()
       }
-    } else if (this.phase === 'matchEnd') {
-      this.fighters.forEach((f) => {
-        f.wins = 0
-        f.stats = { dealt: 0, taken: 0, kos: 0, blocked: 0 }
-      })
-      this.round = 1
-      this.matchWinner = -1
-      this.resetRound()
+    } else if (this.phase === 'matchEnd' && !this.overSent) {
+      // Le combat ne repart pas tout seul : la console passe au podium
+      this.overSent = true
+      this.emit({ type: 'over' })
     }
   }
 
-  private checkRoundEnd() {
+  /**
+   * Fin de manche : tous les adversaires K.O., ou 00:00 pour le plus de PV.
+   * Égalité de PV à 00:00 : manche nulle, personne ne marque (3 manches au plus).
+   * `abort` : des joueurs sont partis et il reste moins de 2 combattants.
+   */
+  private checkRoundEnd(abort = false) {
     const alive = this.fighters.filter((f) => f.state !== 'ko')
     const byKo = alive.length <= 1
-    if (!byKo && this.time > 0) return
-    const winner = byKo ? alive[0] : alive.reduce((a, b) => (b.hp > a.hp ? b : a), alive[0])
+    if (!abort && !byKo && this.time > 0) return
+    let winner: Fighter | undefined
+    if (byKo) winner = alive[0]
+    else {
+      const sorted = [...alive].sort((a, b) => b.hp - a.hp)
+      winner = sorted.length > 1 && Math.round(sorted[0].hp) === Math.round(sorted[1].hp) ? undefined : sorted[0]
+    }
     this.roundWinner = winner ? winner.idx : -1
     if (winner) {
       winner.wins += 1
       if (winner.wins >= RULES.roundsToWin) this.matchWinner = winner.idx
     }
-    if (this.round >= RULES.maxRounds && this.matchWinner < 0) {
-      const best = [...this.fighters].sort((a, b) => b.wins - a.wins || b.stats.dealt - a.stats.dealt)[0]
+    const present = this.present()
+    if (this.matchWinner < 0 && (this.round >= RULES.maxRounds || present.length < 2)) {
+      const pool = present.length ? present : this.fighters
+      const best = [...pool].sort((a, b) => b.wins - a.wins || b.stats.dealt - a.stats.dealt)[0]
       this.matchWinner = best.idx
     }
     this.phase = 'roundEnd'
     this.phaseT = ROUND_END_TIME
     this.bonus = null
-    this.emit({ type: 'phase', phase: 'roundEnd', round: this.round, winner: this.roundWinner, reason: byKo ? 'ko' : 'time' })
+    const reason = winner ? (byKo ? 'ko' : 'time') : 'draw'
+    this.emit({ type: 'phase', phase: 'roundEnd', round: this.round, winner: this.roundWinner, reason })
   }
 
   private updateBonus(dt: number) {
@@ -471,7 +551,7 @@ export class BoxingSim {
     f.speed = Math.max(0, f.speed - dt)
     f.stateT += dt
 
-    const human = this.isHuman(f)
+    const human = !f.bot
     if (!human && this.phase === 'fight') this.runAI(f, dt)
     const inp = human ? f.input : { mx: f.ai.mx, mz: f.ai.mz, guard: f.ai.guardT > 0 }
     const active = this.phase === 'fight'
@@ -665,10 +745,11 @@ export class BoxingSim {
 
   private runAI(f: Fighter, dt: number) {
     const ai = f.ai
+    const lvl = BOT_LEVELS[f.bot ?? 'normal']
     ai.guardT = Math.max(0, ai.guardT - dt)
     ai.think -= dt
     if (ai.think > 0) return
-    ai.think = rand(0.3, 0.65)
+    ai.think = rand(lvl.think[0], lvl.think[1])
 
     const near = this.nearestEnemy(f)
     if (!near) {
@@ -699,7 +780,7 @@ export class BoxingSim {
     }
 
     const threatened = d < 2.0 && (e.state === 'jab' || e.state === 'charge' || e.state === 'uppercut' || e.state === 'strike')
-    if (threatened && Math.random() < 0.55) {
+    if (threatened && Math.random() < 0.55 * lvl.defense) {
       if (Math.random() < 0.3 && f.dashCd <= 0) this.tryDash(f, -dz * ai.strafe, dx * ai.strafe)
       else ai.guardT = rand(0.35, 0.7)
     }
@@ -714,7 +795,8 @@ export class BoxingSim {
       ai.mx = -dz * ai.strafe * 0.45
       ai.mz = dx * ai.strafe * 0.45
       if (ai.guardT <= 0) {
-        const r = Math.random()
+        // Un bot facile attaque moins souvent, un bot fort plus souvent
+        const r = Math.random() / lvl.attack
         if (r < 0.28) this.tryJab(f, Math.random() < 0.5 ? 'L' : 'R')
         else if (r < 0.36 && f.stamina > 50) this.startCharge(f, 'R')
         else if (r < 0.52 && f.strikeCd <= 0) {
@@ -725,12 +807,43 @@ export class BoxingSim {
     }
   }
 
+  /** Classement de fin de match : manches gagnées, puis dégâts infligés ; les joueurs partis en dernier. */
+  result(): MatchResult {
+    const order = [...this.fighters].sort(
+      (a, b) =>
+        Number(b.idx === this.matchWinner) - Number(a.idx === this.matchWinner) ||
+        Number(a.gone) - Number(b.gone) ||
+        b.wins - a.wins ||
+        b.stats.dealt - a.stats.dealt,
+    )
+    const present = this.present()
+    return {
+      winner: this.fighters[this.matchWinner]?.slot ?? -1,
+      ranking: order.map((f, k) => ({
+        slot: f.slot,
+        name: f.name,
+        color: f.color,
+        bot: f.bot ?? undefined,
+        char: f.char,
+        rank: k + 1,
+        wins: f.wins,
+        ...f.stats,
+      })),
+      titles: present.length
+        ? TITLES.map(([label, score]) => ({ label, slot: [...present].sort((a, b) => score(b.stats) - score(a.stats))[0].slot }))
+        : [],
+    }
+  }
+
   snapshot() {
     return {
       phase: this.phase,
       round: this.round,
       time: this.time,
       players: this.fighters.map((f) => ({
+        slot: f.slot,
+        bot: f.bot ?? undefined,
+        offline: f.offline || undefined,
         name: f.name,
         color: f.color,
         char: f.char,

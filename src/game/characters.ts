@@ -180,28 +180,3 @@ export function isCharacterId(v: string): v is CharacterId {
 export function defaultCharacters(n: number): CharacterId[] {
   return Array.from({ length: n }, (_, i) => CHARACTER_IDS[i % CHARACTER_IDS.length])
 }
-
-const STORAGE_KEY = 'boxe-royale-picks'
-
-/** Lit les persos choisis : `?c=titan,nova,…`, sinon la dernière sélection, sinon les défauts. */
-export function resolveCharacters(search: string, n: number): CharacterId[] {
-  const fromUrl = (new URLSearchParams(search).get('c') ?? '').split(',').filter(isCharacterId)
-  let picks: CharacterId[] = fromUrl
-  if (picks.length === 0) {
-    try {
-      picks = (JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? '[]') as string[]).filter(isCharacterId)
-    } catch {
-      picks = []
-    }
-  }
-  const def = defaultCharacters(n)
-  return def.map((d, i) => picks[i] ?? d)
-}
-
-export function storeCharacters(picks: CharacterId[]) {
-  try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(picks))
-  } catch {
-    /* stockage indisponible : la route ?c= suffit */
-  }
-}

@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation } from 'react-router-dom'
-import { Crown, Dumbbell, Footprints, Swords, Timer, Zap } from 'lucide-react'
+import { Bot, Crown, Dumbbell, Footprints, Swords, Timer, WifiOff, Zap } from 'lucide-react'
 import { hitBubble, type HitBubble } from '../../game/hitWords'
 import { BonusIcon } from '../../components/BonusIcon'
-import { BoxingSim } from '../../game/sim'
-import { BONUS_INFO, ROOM_CODE, RULES, playerCount, screenToRing, type BonusType } from '../../game/config'
-import { listen, send, type PlayerSnapshot, type StateSnapshot } from '../../net/bus'
+import { BoxingSim, type FighterSpec } from '../../game/sim'
+import { BONUS_INFO, RULES, screenToRing, type BonusType } from '../../game/config'
+import { listen, send, type MatchResult, type PlayerSnapshot, type RoomView, type StateSnapshot } from '../../net/bus'
 import { Arena } from '../../three/Arena'
-import { CHARACTERS, resolveCharacters, type CharacterId } from '../../game/characters'
+import { CHARACTERS } from '../../game/characters'
 import { ScaledStage } from '../../components/ScaledStage'
 import { SoundToggle } from '../../components/SoundToggle'
 import { music } from '../../audio/music'
@@ -40,13 +39,6 @@ const fmt = (s: number) => {
   return `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`
 }
 
-const TITLES: [string, (p: { dealt: number; taken: number; kos: number; blocked: number }) => number][] = [
-  ['Cogneur fou', (s) => s.dealt],
-  ['Mur de briques', (s) => s.blocked],
-  ['Intouchable', (s) => -s.taken],
-  ['Faucheur', (s) => s.kos],
-]
-
 /** Affiche une onomatopée sur la carte d'un joueur (remplace la précédente, relance l'animation). */
 function playBubble(el: HTMLDivElement | null | undefined, b: HitBubble) {
   if (!el) return
@@ -59,13 +51,13 @@ function playBubble(el: HTMLDivElement | null | undefined, b: HitBubble) {
 }
 
 /** Bandeau de présentation pendant l'entrée d'un boxeur (bas de l'écran, le boxeur reste visible). */
-function EntranceCard({ p, idx }: { p: PlayerSnapshot | undefined; idx: number }) {
+function EntranceCard({ p }: { p: PlayerSnapshot | undefined }) {
   if (!p) return null
   const c = CHARACTERS[p.char]
   return (
     <div className={styles.entrance} style={{ ['--c' as string]: p.color, ['--a' as string]: c.accent }}>
       <div className={styles.entrancePlayer}>
-        J{idx + 1} • {p.name}
+        {p.bot ? 'BOT' : `J${p.slot + 1}`} • {p.name}
       </div>
       <div className={styles.entranceName}>{c.name}</div>
       <div className={styles.entranceTag}>{c.tagline}</div>
@@ -76,7 +68,7 @@ function EntranceCard({ p, idx }: { p: PlayerSnapshot | undefined; idx: number }
   )
 }
 
-function PlayerCard({ p, idx, fxRef }: { p: PlayerSnapshot; idx: number; fxRef: (el: HTMLDivElement | null) => void }) {
+function PlayerCard({ p, graceLeft, fxRef }: { p: PlayerSnapshot; graceLeft?: number; fxRef: (el: HTMLDivElement | null) => void }) {
   const prevHp = useRef(p.hp)
   const [hitKey, setHitKey] = useState(0)
   useEffect(() => {
@@ -87,14 +79,15 @@ function PlayerCard({ p, idx, fxRef }: { p: PlayerSnapshot; idx: number; fxRef: 
   const stunned = p.state === 'stun'
   const ko = p.state === 'ko'
   const danger = !ko && p.hp <= RULES.dangerHp
-  const cls = [styles.card, stunned && styles.stunned, ko && styles.ko, danger && styles.danger].filter(Boolean).join(' ')
+  const cls = [styles.card, stunned && styles.stunned, ko && styles.ko, danger && styles.danger, p.offline && styles.offline].filter(Boolean).join(' ')
   return (
     <div className={cls} style={{ ['--c' as string]: p.color }}>
       <div className={hitKey ? styles.hitShake : undefined} key={hitKey}>
         <div className={styles.cardHead}>
           <span className={styles.avatar}>{CHARACTERS[p.char].name[0]}</span>
           <span className={styles.cardName}>
-            J{idx + 1} • {p.name}
+            {p.bot && <Bot size={16} className={styles.botIcon} />}
+            {p.name}
             <small className={styles.charName}> · {CHARACTERS[p.char].name}</small>
             {stunned && <em> (Étourdi !)</em>}
           </span>
@@ -120,19 +113,32 @@ function PlayerCard({ p, idx, fxRef }: { p: PlayerSnapshot; idx: number; fxRef: 
           <div className={styles.stFill} style={{ width: `${p.stamina}%` }} />
         </div>
       </div>
+      {p.offline && (
+        <div className={styles.offlineTag}>
+          <WifiOff size={16} /> {graceLeft === undefined ? 'Parti' : `Déconnecté · ${graceLeft} s`}
+        </div>
+      )}
       {/* Onomatopée du dernier coup (« BAM ! », « BLOQUÉ »…), écrite directement dans le DOM par playBubble */}
       <div ref={fxRef} className={styles.cardFx} />
     </div>
   )
 }
 
-export function TvFight() {
-  const location = useLocation()
-  const n = playerCount(location.search)
-  const chars = resolveCharacters(location.search, n).join(',')
-  // ?entree=0 : pas de cinématique d'entrée (développement)
-  const entrance = new URLSearchParams(location.search).get('entree') !== '0'
-  const sim = useMemo(() => new BoxingSim(n, chars.split(',') as CharacterId[], { entrance }), [n, chars, entrance])
+interface Props {
+  room: RoomView
+  roster: FighterSpec[]
+  /** Cinématique d'entrée des boxeurs (pas après « Rejouer »). */
+  entrance: boolean
+  /** Fin de la célébration de victoire : classement à afficher sur le podium. */
+  onOver: (r: MatchResult) => void
+}
+
+export function TvFight({ room, roster, entrance, onOver }: Props) {
+  // Une simulation par partie : le roster est figé au lancement
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const sim = useMemo(() => new BoxingSim(roster, { entrance, roomCode: room.code }), [room.game])
+  const onOverRef = useRef(onOver)
+  onOverRef.current = onOver
   const [snap, setSnap] = useState<StateSnapshot>(() => sim.snapshot())
   const [toast, setToast] = useState<Toast | null>(null)
   const [banner, setBanner] = useState<Banner | null>(null)
@@ -156,16 +162,22 @@ export function TvFight() {
   useEffect(
     () =>
       listen((m) => {
+        if (m.t !== 'input' && m.t !== 'action' && m.t !== 'dash' && m.t !== 'force' && m.t !== 'emote' && m.t !== 'gone') return
+        // Le réseau parle en places de salle (0 à 5), la simulation en index de combattant
+        const i = sim.indexOf(m.p)
+        if (i < 0) return
         if (m.t === 'input') {
           const [mx, mz] = screenToRing(m.jx, m.jy)
-          sim.setInput(m.p, mx, mz, m.guard)
-        } else if (m.t === 'action') sim.action(m.p, m.a, m.side)
+          sim.setInput(i, mx, mz, m.guard)
+        } else if (m.t === 'action') sim.action(i, m.a, m.side)
         else if (m.t === 'dash') {
           const [mx, mz] = screenToRing(m.jx, m.jy)
-          sim.dash(m.p, mx, mz)
-        } else if (m.t === 'force') sim.force(m.p, m.state)
+          sim.dash(i, mx, mz)
+        } else if (m.t === 'force') {
+          if (import.meta.env.DEV) sim.force(i, m.state)
+        } else if (m.t === 'gone') sim.drop(i)
         else if (m.t === 'emote') {
-          const f = sim.fighters[m.p]
+          const f = sim.fighters[i]
           if (!f) return
           const id = ids.current++
           setEmotes((l) => [...l.slice(-20), { id, emoji: m.emoji, color: f.color, x: 8 + Math.random() * 84 }])
@@ -174,6 +186,14 @@ export function TvFight() {
       }),
     [sim],
   )
+
+  // Manettes perdues (moins de 30 s) : le boxeur reste sur place
+  useEffect(() => {
+    sim.fighters.forEach((f, i) => {
+      if (f.bot || f.gone) return
+      sim.setOffline(i, !room.slots[f.slot]?.connected)
+    })
+  }, [sim, room.slots])
 
   // Événements de jeu → toasts, bannières, retours haptiques des manettes
   useEffect(() => {
@@ -198,12 +218,14 @@ export function TvFight() {
       } else if (e.type === 'bonusPick') {
         const f = sim.fighters[e.who]
         showToast({ text: `${f.name} attrape ${BONUS_INFO[e.bonus].label} !`, bonus: e.bonus }, 2500)
-        send({ t: 'event', p: e.who, kind: 'bonus', bonus: e.bonus })
+        send({ t: 'event', p: f.slot, kind: 'bonus', bonus: e.bonus })
       } else if (e.type === 'hit') {
-        send({ t: 'event', p: e.attacker, kind: 'hit-dealt' })
-        send({ t: 'event', p: e.target, kind: e.strong && !e.blocked ? 'hit-strong' : 'hit-taken' })
+        send({ t: 'event', p: sim.fighters[e.attacker].slot, kind: 'hit-dealt' })
+        send({ t: 'event', p: sim.fighters[e.target].slot, kind: e.strong && !e.blocked ? 'hit-strong' : 'hit-taken' })
       } else if (e.type === 'ko') {
-        send({ t: 'event', p: e.target, kind: 'ko' })
+        send({ t: 'event', p: sim.fighters[e.target].slot, kind: 'ko' })
+      } else if (e.type === 'over') {
+        onOverRef.current(sim.result())
       } else if (e.type === 'entrance') {
         setPresented(e.who)
       } else if (e.type === 'phase') {
@@ -214,8 +236,8 @@ export function TvFight() {
           const w = sim.fighters[e.winner]
           showBanner(
             {
-              title: e.reason === 'ko' ? 'K.O. !' : 'TEMPS !',
-              sub: w ? `${w.name} remporte la manche ${e.round}` : 'Égalité',
+              title: e.reason === 'ko' ? 'K.O. !' : e.reason === 'draw' ? 'ÉGALITÉ !' : 'TEMPS !',
+              sub: w ? `${w.name} remporte la manche ${e.round}` : 'Manche nulle : personne ne marque',
               tone: e.reason === 'ko' ? 'ko' : 'time',
               color: w?.color,
             },
@@ -300,13 +322,6 @@ export function TvFight() {
   }, [sim])
 
   const urgent = snap.phase === 'fight' && snap.time <= 10
-  const titles =
-    banner?.tone === 'win'
-      ? TITLES.map(([label, score]) => {
-          const best = [...sim.fighters].sort((a, b) => score(b.stats) - score(a.stats))[0]
-          return { label, name: best.name, color: best.color }
-        })
-      : []
 
   return (
     <div className={styles.root}>
@@ -317,7 +332,7 @@ export function TvFight() {
       <ScaledStage className={styles.hud}>
         <div className={styles.cards}>
           {snap.players.map((p, i) => (
-            <PlayerCard key={i} p={p} idx={i} fxRef={(el) => void (cardFx.current[i] = el)} />
+            <PlayerCard key={i} p={p} graceLeft={room.slots[p.slot]?.graceLeft} fxRef={(el) => void (cardFx.current[i] = el)} />
           ))}
         </div>
 
@@ -332,22 +347,12 @@ export function TvFight() {
           <SoundToggle inline />
         </div>
 
-        {presented >= 0 && <EntranceCard key={presented} p={snap.players[presented]} idx={presented} />}
+        {presented >= 0 && <EntranceCard key={presented} p={snap.players[presented]} />}
 
         {banner && (
           <div key={banner.id} className={`${styles.banner} ${styles[`banner_${banner.tone}`]}`} style={{ ['--c' as string]: banner.color ?? '#b18cff' }}>
             <div className={styles.bannerTitle}>{banner.title}</div>
             {banner.sub && <div className={styles.bannerSub}>{banner.tone === 'win' && <Crown size={44} />} {banner.sub}</div>}
-            {titles.length > 0 && (
-              <div className={styles.titles}>
-                {titles.map((t) => (
-                  <div key={t.label} className={styles.titleChip} style={{ ['--c' as string]: t.color }}>
-                    <span>{t.label}</span>
-                    <strong>{t.name}</strong>
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
         )}
 
@@ -373,8 +378,8 @@ export function TvFight() {
         <div className={styles.bottomBar}>
           <div className={styles.room}>
             <Swords size={20} />
-            Salle <strong>{ROOM_CODE}</strong>
-            <span className={styles.roomHint}>Rejoindre : ouvrez /play sur votre téléphone</span>
+            Salle <strong>{room.code}</strong>
+            <span className={styles.roomHint}>{room.joinUrl.replace(/^https?:\/\//, '')}</span>
           </div>
           <div className={styles.wins}>
             <Timer size={18} />

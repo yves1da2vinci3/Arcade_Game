@@ -72,6 +72,9 @@ export function Boxer({ idx }: { idx: number }) {
     const a = anim.current
     const r = root.current
     if (!r) return
+    // Joueur parti en cours de match : il quitte le ring
+    r.visible = !f.gone
+    if (f.gone) return
 
     const ko = f.state === 'ko'
     const winner = (sim.phase === 'roundEnd' && sim.roundWinner === idx) || (sim.phase === 'matchEnd' && sim.matchWinner === idx)

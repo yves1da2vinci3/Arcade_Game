@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { SpotLight } from '@react-three/drei'
 import * as THREE from 'three'
-import { ROOM_CODE } from '../game/config'
+import { useSim } from '../game/SimContext'
 import { segmentMatrix } from './Ring'
 import { fontsReady, makeNeonSign, makeScreenTexture } from './textures'
 
@@ -168,6 +168,7 @@ export function Rig() {
 
 /** Salle : murs, enseignes néon, écrans géants (repère monde, face caméra). */
 export function Venue() {
+  const roomCode = useSim().roomCode || '----'
   return (
     <group>
       {[0, 1, 2, 3].map((side) => (
@@ -186,7 +187,7 @@ export function Venue() {
       <NeonSign kind="glove" color="#ff4fd8" pos={[18.2, 6.4, 2]} rot={-Math.PI / 2} size={[3.2, 3.2]} />
 
       <Jumbotron pos={[-11.5, 6.6, -16.8]} rot={0.3} title="MÊLÉE" sub="GÉNÉRALE" a="#ff4fd8" b="#5b2bff" />
-      <Jumbotron pos={[11.5, 6.6, -16.8]} rot={-0.3} title="SALLE" sub={ROOM_CODE} a="#22d3ee" b="#7c3aed" />
+      <Jumbotron pos={[11.5, 6.6, -16.8]} rot={-0.3} title="SALLE" sub={roomCode} a="#22d3ee" b="#7c3aed" />
       <Jumbotron pos={[-16.8, 6.6, 4]} rot={Math.PI / 2 - 0.3} title="LIVE" sub="● REC" a="#f97316" b="#db2777" />
       <Jumbotron pos={[16.8, 6.6, 4]} rot={-Math.PI / 2 + 0.3} title="K.O. ?" sub="FAITES DU BRUIT" a="#10b981" b="#2563eb" />
     </group>

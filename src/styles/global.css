@@ -79,3 +79,7 @@ a { color: inherit; }
   60% { transform: translate(-3px, 0) rotate(-0.5deg); }
   80% { transform: translate(3px, 1px) rotate(0.5deg); }
 }
+
+/* Icône de chargement */
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }

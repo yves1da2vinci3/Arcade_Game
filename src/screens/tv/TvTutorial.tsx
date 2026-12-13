@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
 import { Flame, Hand, Move, Shield, Smartphone, Timer, Zap } from 'lucide-react'
-import { BONUS_INFO, PLAYER_PRESETS, playerCount, type BonusType } from '../../game/config'
+import { BONUS_INFO, type BonusType } from '../../game/config'
+import type { RosterEntry } from '../../net/bus'
 import { BonusIcon } from '../../components/BonusIcon'
 import { PhoneMock, type MockZone } from '../../components/PhoneMock'
 import { ScaledStage, useCountdown } from '../../components/ScaledStage'
@@ -18,15 +18,11 @@ const STEPS: { zone: MockZone; title: string; text: string; color: string; Icon:
   { zone: 'bonus', title: 'Attrapez les bonus sur le ring', text: 'Dernier boxeur debout remporte la manche !', color: '#F7C548', Icon: Zap },
 ]
 
-export function TvTutorial() {
-  const location = useLocation()
-  const navigate = useNavigate()
-  const n = playerCount(location.search)
-  const stay = new URLSearchParams(location.search).has('stay')
-  const chars = new URLSearchParams(location.search).get('c')
-  const count = useCountdown(stay ? 99 : 5, () => {
+export function TvTutorial({ roster, onDone }: { roster: RosterEntry[]; onDone: () => void }) {
+  const n = roster.length
+  const count = useCountdown(5, () => {
     sfx.gong()
-    navigate(`/tv/fight?n=${n}${chars ? `&c=${chars}` : ''}`)
+    onDone()
   })
   const [step, setStep] = useState(0)
   const [ready, setReady] = useState(0)
@@ -117,8 +113,8 @@ export function TvTutorial() {
         <footer className={styles.footer}>
           <span>Boxeurs prêts sur le ring :</span>
           <div className={styles.pills}>
-            {PLAYER_PRESETS.slice(0, n).map((p, i) => (
-              <span key={p.name} className={`${styles.pill} ${i < ready ? styles.pillReady : ''}`} style={{ ['--c' as string]: p.color }}>
+            {roster.map((p, i) => (
+              <span key={p.slot} className={`${styles.pill} ${i < ready ? styles.pillReady : ''}`} style={{ ['--c' as string]: p.color }}>
                 {p.name} • {i < ready ? 'Prêt' : '…'}
               </span>
             ))}

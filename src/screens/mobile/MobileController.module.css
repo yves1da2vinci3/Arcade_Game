@@ -585,3 +585,38 @@
 .koEmojis button:active {
   transform: scale(0.88);
 }
+
+/* Entrée des boxeurs : la manette attend le gong, le spectacle est sur la TV */
+.waitOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.8dvh;
+  padding: 4dvh 8dvw;
+  text-align: center;
+  background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--c) 30%, #1f1233), rgba(10, 5, 18, 0.97));
+  color: var(--c);
+}
+
+.waitTitle {
+  font-family: var(--font-display);
+  font-size: clamp(32px, 14dvh, 72px);
+  font-weight: 700;
+  color: #fff;
+}
+
+.waitSub {
+  max-width: 520px;
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: clamp(13px, 4dvh, 20px);
+  color: var(--text-dim);
+}
+
+.waitSub b {
+  color: var(--c);
+}

@@ -1,29 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLocation } from 'react-router-dom'
-import { PLAYER_PRESETS, RULES } from '../../game/config'
-import { resolveCharacters } from '../../game/characters'
+import { RULES } from '../../game/config'
 import { listen, send, type BusMsg, type ForcedState, type PlayerSnapshot } from '../../net/bus'
 
-export function usePlayerIndex() {
-  const p = Number(new URLSearchParams(useLocation().search).get('p'))
-  return Number.isFinite(p) && p >= 1 && p <= PLAYER_PRESETS.length ? p - 1 : 0
+/** Joueur tenu par ce téléphone : place de la salle, pseudo, couleur. */
+export interface PadPlayer {
+  slot: number
+  name: string
+  color: string
 }
 
 const vibrate = (pattern: number | number[]) => {
   if ('vibrate' in navigator) navigator.vibrate(pattern)
 }
 
-/**
- * État vu par la manette : suit la TV si elle est ouverte (BroadcastChannel),
- * sinon fonctionne en autonome pour prévisualiser l'interface.
- */
-export function useController(idx: number) {
-  const preset = PLAYER_PRESETS[idx]
+/** État vu par la manette : son boxeur dans les instantanés de la console (10 par seconde). */
+export function useController({ slot, name, color }: PadPlayer) {
   const [me, setMe] = useState<PlayerSnapshot>({
-    name: preset.name,
-    color: preset.color,
-    char: resolveCharacters('', idx + 1)[idx],
-    hp: 84,
+    slot,
+    name,
+    color,
+    char: 'titan',
+    hp: 100,
     stamina: 100,
     state: 'idle',
     guard: false,
@@ -40,11 +37,11 @@ export function useController(idx: number) {
     const off = listen((m: BusMsg) => {
       if (m.t === 'state') {
         lastState.current = performance.now()
-        const p = m.s.players[idx]
+        const p = m.s.players.find((x) => x.slot === slot)
         if (p) setMe(p)
         setPhase(m.s.phase)
         setTv(true)
-      } else if (m.t === 'event' && m.p === idx) {
+      } else if (m.t === 'event' && m.p === slot) {
         if (m.kind === 'hit-dealt') vibrate(15)
         else if (m.kind === 'hit-taken') {
           vibrate(45)
@@ -63,21 +60,10 @@ export function useController(idx: number) {
       off()
       window.clearInterval(id)
     }
-  }, [idx])
+  }, [slot])
 
-  /** Bouton « Simuler état » : pilote la TV si connectée, sinon l'aperçu local. */
-  const force = (s: ForcedState) => {
-    if (tv) {
-      send({ t: 'force', p: idx, state: s })
-      return
-    }
-    setMe((m) => ({
-      ...m,
-      hp: s === 'normal' ? 84 : s === 'danger' ? 15 : s === 'ko' ? 0 : m.hp,
-      stamina: s === 'stun' ? 0 : 100,
-      state: s === 'stun' ? 'stun' : s === 'ko' ? 'ko' : 'idle',
-    }))
-  }
+  /** Bouton « Simuler état » (développement uniquement) : pilote la console. */
+  const force = (s: ForcedState) => send({ t: 'force', p: slot, state: s })
 
   return { me, tv, phase, flash, force, danger: me.state !== 'ko' && me.hp <= RULES.dangerHp }
 }

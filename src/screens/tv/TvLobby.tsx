@@ -1,0 +1,161 @@
+import { useEffect, useState } from 'react'
+import QRCode from 'qrcode'
+import { Bot, Check, Crown, Gamepad2, Smartphone, Users, WifiOff } from 'lucide-react'
+import { BOT_LEVELS, MAX_PLAYERS, PLAYER_PRESETS } from '../../game/config'
+import type { NetStatus, RoomView } from '../../net/bus'
+import { ScaledStage } from '../../components/ScaledStage'
+import { SoundToggle } from '../../components/SoundToggle'
+import { music } from '../../audio/music'
+import { sfx } from '../../audio/sfx'
+import styles from './TvLobby.module.css'
+
+/** Places occupées par les bots dans le salon : les premières couleurs libres. */
+export function lobbyBotSlots(view: RoomView) {
+  return view.slots.flatMap((s, i) => (s ? [] : [i])).slice(0, view.bots.count)
+}
+
+function useQr(url: string) {
+  const [src, setSrc] = useState<string | null>(null)
+  useEffect(() => {
+    let alive = true
+    QRCode.toDataURL(url, { margin: 1, width: 420, errorCorrectionLevel: 'M', color: { dark: '#170b28', light: '#ffffff' } })
+      .then((d) => alive && setSrc(d))
+      .catch(() => alive && setSrc(null))
+    return () => {
+      alive = false
+    }
+  }, [url])
+  return src
+}
+
+/** Salon de la console : code et QR code pour rejoindre, places des joueurs, état de l'hôte. */
+export function TvLobby({ view, status }: { view: RoomView; status: NetStatus }) {
+  const qr = useQr(view.joinUrl)
+  const bots = lobbyBotSlots(view)
+  const players = view.slots.filter((s) => s !== null)
+  const ready = players.filter((s) => s.ready && s.connected)
+  const host = players.find((s) => s.host)
+  const fighters = ready.length + bots.length
+  const canLaunch = ready.length >= 1 && fighters >= 2
+
+  useEffect(() => {
+    music.play('select')
+  }, [])
+
+  // Petit son quand un joueur arrive ou se dit prêt
+  const [counts, setCounts] = useState({ p: players.length, r: ready.length })
+  useEffect(() => {
+    if (players.length > counts.p) sfx.lock()
+    else if (ready.length > counts.r) sfx.hover()
+    if (players.length !== counts.p || ready.length !== counts.r) setCounts({ p: players.length, r: ready.length })
+  }, [players.length, ready.length, counts])
+
+  let hint: string
+  if (!host) hint = 'Scannez le QR code avec votre téléphone pour rejoindre la partie.'
+  else if (canLaunch) hint = `${host.name} peut lancer la partie depuis son téléphone !`
+  else if (ready.length === 0) hint = 'Choisissez un pseudo et une couleur, puis appuyez sur Prêt.'
+  else hint = 'Un joueur seul ? L’hôte ajoute un bot depuis son téléphone, ou un ami rejoint la partie.'
+
+  return (
+    <div className={styles.root}>
+      <div className={styles.bgGrid} />
+      <ScaledStage>
+        <header className={styles.header}>
+          <div className={styles.brand}>
+            <div className={styles.logo}>
+              <Gamepad2 size={38} />
+            </div>
+            <div>
+              <div className={styles.kicker}>Arcade Party • Salon</div>
+              <h1 className={styles.title}>Boxe Royale</h1>
+            </div>
+          </div>
+          <div className={styles.headerRight}>
+            {status !== 'online' && (
+              <span className={styles.net}>
+                <WifiOff size={20} /> Reconnexion au serveur…
+              </span>
+            )}
+            <SoundToggle inline />
+          </div>
+        </header>
+
+        <main className={styles.main}>
+          <section className={styles.join}>
+            <div className={styles.qrWrap}>{qr ? <img src={qr} alt="QR code pour rejoindre" className={styles.qr} /> : <div className={styles.qr} />}</div>
+            <div className={styles.codeLabel}>Code de la salle</div>
+            <div className={styles.code}>
+              {view.code.split('').map((d, i) => (
+                <span key={i}>{d}</span>
+              ))}
+            </div>
+            <div className={styles.url}>{view.joinUrl.replace(/^https?:\/\//, '')}</div>
+            <ol className={styles.steps}>
+              <li>
+                <Smartphone size={22} /> Même Wi-Fi que ce PC, puis scannez le QR code
+              </li>
+              <li>
+                <Users size={22} /> Pseudo, couleur, puis <b>Prêt</b>
+              </li>
+              <li>
+                <Crown size={22} /> Le premier arrivé est l’hôte : il lance la partie
+              </li>
+            </ol>
+          </section>
+
+          <section className={styles.slots}>
+            {Array.from({ length: MAX_PLAYERS }, (_, i) => {
+              const s = view.slots[i]
+              const color = PLAYER_PRESETS[i].color
+              const isBot = !s && bots.includes(i)
+              const state = s ? (!s.connected ? 'lost' : s.ready ? 'ready' : 'wait') : isBot ? 'bot' : 'free'
+              return (
+                <article key={i} className={`${styles.slot} ${styles[`slot_${state}`]}`} style={{ ['--c' as string]: color }}>
+                  <div className={styles.slotRing}>{s ? s.name[0]?.toUpperCase() : isBot ? <Bot size={40} /> : i + 1}</div>
+                  <div className={styles.slotBody}>
+                    <div className={styles.slotName}>
+                      {s ? s.name : isBot ? `Bot · ${BOT_LEVELS[view.bots.level].label}` : 'Place libre'}
+                      {s?.host && (
+                        <span className={styles.hostChip}>
+                          <Crown size={16} /> Hôte
+                        </span>
+                      )}
+                    </div>
+                    <div className={styles.slotState}>
+                      {state === 'ready' && (
+                        <>
+                          <Check size={20} /> Prêt
+                        </>
+                      )}
+                      {state === 'wait' && 'Se prépare…'}
+                      {state === 'lost' && (
+                        <>
+                          <WifiOff size={18} /> Déconnecté · place gardée {s?.graceLeft ?? 0} s
+                        </>
+                      )}
+                      {state === 'bot' && 'Ajouté par l’hôte'}
+                      {state === 'free' && 'En attente d’un téléphone'}
+                    </div>
+                  </div>
+                </article>
+              )
+            })}
+          </section>
+        </main>
+
+        <footer className={`${styles.footer} ${canLaunch ? styles.footerGo : ''}`}>
+          <span className={styles.count}>
+            <b>{fighters}</b> combattant{fighters > 1 ? 's' : ''} prêt{fighters > 1 ? 's' : ''}
+            {bots.length > 0 && (
+              <em>
+                {' '}
+                (dont {bots.length} bot{bots.length > 1 ? 's' : ''})
+              </em>
+            )}
+          </span>
+          <span className={styles.hint}>{hint}</span>
+        </footer>
+      </ScaledStage>
+    </div>
+  )
+}

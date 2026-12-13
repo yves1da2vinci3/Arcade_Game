@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { Footprints, Hand, Maximize2, Shield, Swords, Zap } from 'lucide-react'
+import { Footprints, Hand, Maximize2, Shield, Swords, Tv, Zap } from 'lucide-react'
 import { STRIKE_COLORS, type StrikeId } from '../../game/config'
+import { CHARACTERS } from '../../game/characters'
 import { send } from '../../net/bus'
 import type { ForcedState } from '../../net/bus'
 import { GuardPad, Joystick, PunchPad } from './Controls'
-import { useController, usePlayerIndex, vibrate } from './useController'
+import { useController, vibrate, type PadPlayer } from './useController'
 import { RotateHint } from './RotateHint'
 import styles from './MobileController.module.css'
 
@@ -25,9 +26,12 @@ const MOVE_BTNS: { id: StrikeId; lines: [string, string]; color: string }[] = [
 const CHEERS = ['👏', '🔥', '💪', '🥊', '🎉']
 const BOOS = ['🍅', '👎', '😱', '🤡', '💤']
 
-export function MobileController() {
-  const idx = usePlayerIndex()
-  const { me, tv, flash, force, danger } = useController(idx)
+/** Bouton de débogage « Simuler état » : seulement en développement. */
+const DEV = import.meta.env.DEV
+
+export function MobileController({ player }: { player: PadPlayer }) {
+  const idx = player.slot
+  const { me, tv, phase, flash, force, danger } = useController(player)
   const input = useRef({ jx: 0, jy: 0, guard: false })
   const [guard, setGuard] = useState(false)
   const [forceIdx, setForceIdx] = useState(0)
@@ -108,7 +112,7 @@ export function MobileController() {
       <header className={styles.header}>
         <div className={styles.who}>
           <span className={styles.avatar}>{me.name[0]}</span>
-          J{idx + 1} • {me.name}
+          {me.name} · {CHARACTERS[me.char].name}
         </div>
         <div className={styles.bars}>
           <div className={styles.lifeRow}>
@@ -223,12 +227,24 @@ export function MobileController() {
       </main>
 
       <footer className={styles.footer}>
-        <span className={`${styles.link} ${tv ? styles.linkOn : ''}`}>{tv ? '● Connecté à la TV' : '○ Aperçu (TV non connectée)'}</span>
+        <span className={`${styles.link} ${tv ? styles.linkOn : ''}`}>{tv ? '● Connecté à la TV' : '○ En attente de la TV…'}</span>
         <span className={styles.hint}>Front kick, high kick, coude, superman sous les coups</span>
-        <button type="button" className={styles.simBtn} onClick={cycleForce}>
-          Simuler état : <strong>{FORCE_CYCLE[forceIdx].label}</strong>
-        </button>
+        {DEV && (
+          <button type="button" className={styles.simBtn} onClick={cycleForce}>
+            Simuler état : <strong>{FORCE_CYCLE[forceIdx].label}</strong>
+          </button>
+        )}
       </footer>
+
+      {phase === 'entrance' && (
+        <div className={styles.waitOverlay}>
+          <Tv size={46} />
+          <div className={styles.waitTitle}>Regardez la TV !</div>
+          <div className={styles.waitSub}>
+            Entrée des boxeurs sur le ring. Vous êtes <b>{CHARACTERS[me.char].name}</b>, la manette s’active au gong.
+          </div>
+        </div>
+      )}
 
       {stunned && (
         <div className={styles.stunOverlay}>
@@ -257,9 +273,11 @@ export function MobileController() {
               </button>
             ))}
           </div>
-          <button type="button" className={styles.simBtn} onClick={cycleForce}>
-            Simuler état : <strong>{FORCE_CYCLE[forceIdx].label}</strong>
-          </button>
+          {DEV && (
+            <button type="button" className={styles.simBtn} onClick={cycleForce}>
+              Simuler état : <strong>{FORCE_CYCLE[forceIdx].label}</strong>
+            </button>
+          )}
         </div>
       )}
     </div>

@@ -267,6 +267,34 @@
   filter: grayscale(0.9) brightness(0.65);
 }
 
+/* Manette perdue : carte en pointillés, badge du temps restant avant libération de la place */
+.offline {
+  border-style: dashed;
+}
+
+.offlineTag {
+  position: absolute;
+  top: -14px;
+  right: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #2a1830;
+  border: 2px solid var(--danger);
+  color: #ffd6dc;
+  font: 700 15px var(--font-display);
+  letter-spacing: 0.02em;
+  animation: pulse-red 1.2s infinite;
+}
+
+.botIcon {
+  vertical-align: -2px;
+  margin-right: 6px;
+  color: var(--c);
+}
+
 /* ───────── Chrono ───────── */
 /* Chrono central + pastille son */
 .timerRow {

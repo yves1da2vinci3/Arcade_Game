@@ -1,7 +1,7 @@
-# Arcade Party — Boxe Royale (prototype UI)
+# Arcade Party — Boxe Royale
 
 Plateforme de party games en local : la TV affiche le jeu, les téléphones servent de manettes.
-Ce prototype couvre l'interface du jeu **Boxe Royale** (voir `docs/cahier_de_charges.md`).
+Le jeu **Boxe Royale** se joue de bout en bout, du pairing au podium, de 1 à 6 joueurs (voir `docs/cahier_de_charges.md`).
 
 <p align="center">
   <img src="docs/images/ring.jpg" alt="Mêlée sur le ring" width="900">
@@ -20,22 +20,30 @@ Ce prototype couvre l'interface du jeu **Boxe Royale** (voir `docs/cahier_de_cha
 
 ```bash
 npm install
-npm run dev
+npm run dev      # développement
+npm start        # build de production + serveur, même principe
 ```
 
-Ouvrir http://localhost:5173 : le hub liste tous les écrans.
+1. Sur le PC branché à la TV, ouvrir http://localhost:5173/tv en plein écran. La console crée une salle et affiche son code et un QR code. L'adresse du QR code est l'IP du PC sur le Wi-Fi.
+2. Sur chaque téléphone, sur le même Wi-Fi : scanner le QR code (ou ouvrir `/play` et saisir le code), puis choisir un pseudo et une couleur, puis appuyer sur **Prêt**.
+3. Le premier téléphone arrivé est l'hôte. Il lance la partie depuis son téléphone. Seul, il ajoute un ou plusieurs bots (Facile / Normal / Fort).
 
-| Route | Écran |
+Pour tester sur un seul PC : un onglet `/tv`, et un ou plusieurs onglets `/play?room=<code>`. Chaque onglet est un joueur différent.
+
+| Route | Rôle |
 | --- | --- |
-| `/tv/select?n=4` | TV — « Choisissez votre Boxeur » (20 s), puis tutoriel |
-| `/tv/tutorial?n=4` | TV — tutoriel 5 s, puis bascule sur le combat |
-| `/tv/fight?n=4&c=titan,nova,flash,kobra` | TV — entrée des boxeurs, ring 3D (Three.js), HUD, bonus, K.O. (`n` = 2 à 6 joueurs, `c` = boxeurs, `entree=0` sans cinématique d'entrée) |
-| `/play/select?p=1` | Manette — choix du boxeur (paysage), puis tutoriel |
-| `/play/tutorial?p=1` | Manette — prise en main (paysage), puis bascule sur la manette |
-| `/play/controller?p=1` | Manette — joystick, coups, garde, états (`p` = numéro du joueur) |
+| `/` | Accueil : ouvrir la console ou rejoindre |
+| `/tv` | Console (TV) : salon, choix du boxeur, tutoriel, ring 3D, podium |
+| `/play?room=1234` | Manette (téléphone) : rejoindre, prêt, choix, tutoriel, commandes, podium |
+| `/dev/model` | Galerie des poses (développement uniquement) |
 
-Ajouter `&stay` aux routes de tutoriel pour bloquer le compte à rebours.
-Sans `c`, le combat reprend les choix de la dernière sélection (`sessionStorage`), sinon un boxeur par défaut.
+### Réseau
+
+Le serveur de salle tourne dans le même process que Vite (`server/plugin.ts`, Socket.io sur `/socket.io`). La logique de salle est dans `server/room.ts` : places, hôte, étapes, reconnexion en 30 s, relais. Elle ne dépend pas du transport. Le protocole est dans `src/net/protocol.ts`, le client dans `src/net/bus.ts`. La simulation du combat (`src/game/sim.ts`) tourne sur la console.
+
+```bash
+npm run check:room   # scénarios de la salle : pairing, solo, rejouer, reconnexion, libération à 30 s
+```
 
 ## Boxeurs
 
@@ -122,20 +130,16 @@ Musique et effets sont synthétisés en direct (WebAudio, aucun fichier) : `src/
 Le navigateur bloque le son jusqu'au premier geste : sur la TV, cliquer la pastille « Cliquez pour activer le son ».
 Touche **M** ou la même pastille pour couper / remettre le son (choix mémorisé).
 
-## Tester TV + manette ensemble
+## Tester TV + manette sur un seul PC
 
-Ouvrir `/tv/select?n=4` et `/play/select?p=1` dans **deux fenêtres** du même navigateur
-(pas deux onglets : un onglet caché met le rendu en pause). La manette choisit puis pilote le boxeur J1 ;
-les autres joueurs sont tenus par une IA de démonstration (choix et combat).
-Le bouton « Simuler état » de la manette force Normal / Étourdi / Danger / K.O.
-
-La liaison passe pour l'instant par `BroadcastChannel` (`src/net/bus.ts`).
-Pour jouer avec de vrais téléphones, il faudra remplacer ce transport par un serveur WebSocket ;
-les messages restent les mêmes.
+Ouvrir `/tv` dans une fenêtre, puis `/play?room=<code>` dans une **autre fenêtre** : un onglet caché met le rendu en pause. Un joueur seul ajoute un bot depuis le salon de sa manette.
+En développement, le bouton « Simuler état » de la manette force Normal / Étourdi / Danger / K.O. Il n'apparaît pas dans le build de production.
 
 ## Structure
 
-- `src/game/` — règles (`config.ts`) et simulation du combat (`sim.ts`), indépendantes de React.
+- `server/` — serveur de salle : logique (`room.ts`), branchement Socket.io dans Vite (`plugin.ts`).
+- `src/net/` — protocole (`protocol.ts`) et client réseau (`bus.ts`).
+- `src/game/` — règles (`config.ts`) et simulation du combat (`sim.ts`, bots compris), indépendantes de React.
 - `src/game/characters.ts` — les 4 boxeurs : apparence, statistiques, bonus.
 - `src/three/` — scène 3D : ring, boxeurs (`boxer/`), portraits, foule, structure, bonus, effets.
 - `src/audio/` — moteur WebAudio, effets sonores, musique.

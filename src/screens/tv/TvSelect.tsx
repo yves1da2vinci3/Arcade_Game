@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
-import { Lock, Sparkles, Zap } from 'lucide-react'
-import { PLAYER_PRESETS, playerCount } from '../../game/config'
-import { CHARACTERS, CHARACTER_IDS, defaultCharacters, storeCharacters } from '../../game/characters'
-import { listen, send, type SelectPick } from '../../net/bus'
+import { Bot, Lock, Sparkles, Zap } from 'lucide-react'
+import { CHARACTERS, CHARACTER_IDS, defaultCharacters, type CharacterId } from '../../game/characters'
+import { listen, send, type RosterEntry, type SelectPick } from '../../net/bus'
 import { ScaledStage } from '../../components/ScaledStage'
 import { SoundToggle } from '../../components/SoundToggle'
 import { Portrait, PortraitCanvas } from '../../three/Portrait'
@@ -12,8 +10,6 @@ import { sfx } from '../../audio/sfx'
 import styles from './TvSelect.module.css'
 
 const SELECT_TIME = 20
-/** Sans message d'une manette depuis ce délai, l'IA de démo choisit à sa place. */
-const HUMAN_TIMEOUT = 4000
 
 function StatBar({ label, value, color }: { label: string; value: number; color: string }) {
   return (
@@ -29,29 +25,39 @@ function StatBar({ label, value, color }: { label: string; value: number; color:
   )
 }
 
-export function TvSelect() {
-  const location = useLocation()
-  const navigate = useNavigate()
-  const n = playerCount(location.search)
-  const [picks, setPicks] = useState<SelectPick[]>(() => defaultCharacters(n).map((char) => ({ char, locked: false })))
+interface Props {
+  roster: RosterEntry[]
+  /** Choix de la partie précédente (« Rejouer »), sinon un boxeur différent par joueur. */
+  initial?: CharacterId[]
+  /** Tout le monde a verrouillé (ou temps écoulé) : boxeurs dans l'ordre du roster. */
+  onDone: (chars: CharacterId[]) => void
+}
+
+export function TvSelect({ roster, initial, onDone }: Props) {
+  const n = roster.length
+  const [picks, setPicks] = useState<SelectPick[]>(() => {
+    const def = defaultCharacters(n)
+    return roster.map((r, i) => ({ slot: r.slot, char: initial?.[i] ?? def[i], locked: false }))
+  })
   const [timeLeft, setTimeLeft] = useState(SELECT_TIME)
   const [lockFx, setLockFx] = useState<number[]>(() => Array(n).fill(0))
   const picksRef = useRef(picks)
   picksRef.current = picks
-  const humanAt = useRef<number[]>(Array(n).fill(-Infinity))
-  const aiLockAt = useRef<number[]>(Array.from({ length: n }, () => 3 + Math.random() * 9))
+  const onDoneRef = useRef(onDone)
+  onDoneRef.current = onDone
+  const aiLockAt = useRef<number[]>(Array.from({ length: n }, () => 2 + Math.random() * 5))
   const started = useRef(performance.now())
   const doneRef = useRef(false)
-  const [done, setDone] = useState<string[] | null>(null)
+  const [done, setDone] = useState<CharacterId[] | null>(null)
 
-  const update = (p: number, next: SelectPick) => {
+  const update = (p: number, next: Omit<SelectPick, 'slot'>) => {
     const prev = picksRef.current[p]
     if (!prev || (prev.char === next.char && prev.locked === next.locked)) return
     if (next.locked && !prev.locked) {
       sfx.lock()
       setLockFx((l) => l.map((v, i) => (i === p ? v + 1 : v)))
     } else if (next.char !== prev.char) sfx.hover()
-    setPicks((list) => list.map((x, i) => (i === p ? next : x)))
+    setPicks((list) => list.map((x, i) => (i === p ? { ...x, ...next } : x)))
   }
 
   useEffect(() => {
@@ -62,22 +68,21 @@ export function TvSelect() {
   useEffect(
     () =>
       listen((m) => {
-        if (m.t !== 'pick' || m.p >= n || doneRef.current) return
-        humanAt.current[m.p] = performance.now()
-        update(m.p, { char: m.char, locked: m.locked })
+        if (m.t !== 'pick' || doneRef.current) return
+        const i = roster.findIndex((r) => r.slot === m.p && !r.bot)
+        if (i >= 0) update(i, { char: m.char, locked: m.locked })
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [n],
+    [roster],
   )
 
-  // IA de démo pour les joueurs sans manette
+  // Les bots choisissent au hasard, puis verrouillent
   useEffect(() => {
     const id = window.setInterval(() => {
       if (doneRef.current) return
-      const now = performance.now()
-      const elapsed = (now - started.current) / 1000
+      const elapsed = (performance.now() - started.current) / 1000
       picksRef.current.forEach((p, i) => {
-        if (p.locked || now - humanAt.current[i] < HUMAN_TIMEOUT) return
+        if (p.locked || !roster[i].bot) return
         if (elapsed >= aiLockAt.current[i]) update(i, { ...p, locked: true })
         else if (Math.random() < 0.45) update(i, { char: CHARACTER_IDS[Math.floor(Math.random() * CHARACTER_IDS.length)], locked: false })
       })
@@ -107,7 +112,6 @@ export function TvSelect() {
     if (!allLocked) return
     doneRef.current = true
     const chars = picksRef.current.map((p) => p.char)
-    storeCharacters(chars)
     sfx.bell(2)
     setDone(chars)
   }, [allLocked, timeLeft])
@@ -115,9 +119,9 @@ export function TvSelect() {
   // Passage au tutoriel (effet séparé : le tic du chrono ne doit pas annuler le délai)
   useEffect(() => {
     if (!done) return
-    const id = window.setTimeout(() => navigate(`/tv/tutorial?n=${n}&c=${done.join(',')}`), 1800)
+    const id = window.setTimeout(() => onDoneRef.current(done as CharacterId[]), 1800)
     return () => window.clearTimeout(id)
-  }, [done, n, navigate])
+  }, [done])
 
   // Diffusion aux manettes (5 Hz)
   useEffect(() => {
@@ -155,7 +159,7 @@ export function TvSelect() {
 
         <main className={styles.cards} style={{ ['--n' as string]: n }}>
           {picks.map((p, i) => {
-            const player = PLAYER_PRESETS[i]
+            const player = roster[i]
             const c = CHARACTERS[p.char]
             return (
               <article
@@ -167,7 +171,7 @@ export function TvSelect() {
                   <Portrait className={styles.portrait} charId={p.char} seed={i} celebrate={lockFx[i]} framing="bust" />
                   <div className={styles.portraitMask} />
                   <span className={styles.playerChip}>
-                    J{i + 1} • {player.name}
+                    {player.bot ? <Bot size={14} /> : `J${player.slot + 1} •`} {player.name}
                   </span>
                   <span className={styles.dots}>
                     {CHARACTER_IDS.map((id) => (

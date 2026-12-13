@@ -1,106 +1,153 @@
-Voici le **Cahier des Charges Fonctionnel (CCF)** complet de l'application, structuré pour guider le développement et le design, avec un focus approfondi sur le jeu **Boxe Royale 2D** (tel qu'illustré précédemment).
+# Cahier des charges — Arcade Party, volet Boxe Royale
 
----
+Le PC branché à la télévision est la console. Les téléphones sont uniquement des manettes. Rien à installer : tout passe par le navigateur, sur le même Wi-Fi.
 
-## 1. Présentation Générale du Projet
+La console affiche un seul écran à la fois : salon, choix du boxeur, tutoriel, ring ou podium. Chaque téléphone affiche l’écran de la même étape, version manette. Le ring n’est jamais affiché sur un téléphone.
 
-### 1.1. Vision et Concept
+Cette version couvre Boxe Royale de bout en bout, du pairing jusqu’au podium. Elle se joue de 1 à 6 joueurs : un joueur seul affronte des bots (§ 4.6). Le quiz et le rail shooter réutiliseront plus tard la même salle. Ils ne font pas partie de cette livraison.
 
-Développement d'une plateforme web de **Party Games multijoueurs en local** (type *AirConsole* / *Jackbox*), conçue pour animer les soirées en salon.
+## 1. Rôles
 
-* **Écran Hôte (TV / PC en 16:9) :** Sert d'écran central d'affichage (lobby, scène de jeu, scores, classements).
-* **Contrôleurs (Smartphones des joueurs) :** Chaque joueur utilise son propre téléphone via un navigateur web (aucune application à installer) comme manette tactile et gyroscopique.
-* **Nombre de joueurs :** 2 à 6 joueurs simultanés sur le même réseau Wi-Fi local.
+| Appareil | Rôle | Ce qu’il affiche |
+| --- | --- | --- |
+| PC branché à la TV, page `/tv` en 16:9 | Console. Une seule par salle. | Salon, choix, tutoriel, ring 3D, podium |
+| Téléphone, 1 à 6 | Manette. | Rejoindre, prêt, choix du boxeur, tutoriel, commandes, K.O., podium. L’hôte a en plus les bots et les boutons de fin |
+| Le même PC | Serveur de salle | Rien. Il ne dessine pas et ne calcule pas les coups |
 
-### 1.2. Catalogue de Jeux (MVP)
+La simulation du combat tourne sur la console. Les manettes envoient des ordres. Le serveur fait passer les messages. Il indique aussi aux deux côtés l’étape en cours, pour que les interfaces changent ensemble.
 
-La plateforme embarque 3 mini-jeux complémentaires :
+## 2. Salle et pairing
 
-1. **Boxe Royale (Mêlée Générale 2D)** — *Jeu phare détaillé ci-dessous.*
-2. **Quiz en Temps Réel** — Jeu de rapidité et de culture générale avec buzzer mobile.
-3. **Rail Shooter Arcade (FPS sur rails)** — Jeu de tir coopératif où le téléphone sert de viseur laser gyroscopique.
+À l’ouverture de la console, le serveur crée une salle avec un code à 4 chiffres et un QR code. L’adresse du QR code est celle du PC sur le Wi-Fi (`http://192.168.x.x:5173/play?room=4821`), pas `localhost`.
 
----
+Sur le téléphone :
 
-## 2. Fonctionnalités Transversales (Plateforme)
+1. Le joueur scanne le QR code ou saisit le code.
+2. Il choisit un pseudo et une couleur parmi les places libres.
+3. Il appuie sur **Prêt**.
 
-### 2.1. Système de Connexion et Lobby
+Le premier téléphone connecté est l’hôte. Lui seul lance la partie, règle les bots, relance un combat et revient au salon. Le lancement demande au moins 1 joueur prêt et au moins 2 combattants, bots compris. Le maximum est de 6 combattants.
 
-* **Création de salle :** À l'ouverture sur la TV, génération automatique d'un **code de salle unique à 4 chiffres** (ex. `4821`) et d'un **QR Code** dynamique pointant vers l'URL locale.
-* **Rejoindre une partie :** Le joueur scanne le QR Code ou saisit le code sur son téléphone, choisit un **pseudo**, sélectionne une **couleur/avatar** parmi les places disponibles, et appuie sur **« Prêt »**.
-* **Attribution automatique de l'hôte :** Le premier joueur connecté devient l'hôte (il contrôle la navigation dans les menus, le choix du jeu et le lancement de la partie).
-* **Gestion des déconnexions :** Si un téléphone passe en veille ou perd brièvement le réseau, sa session est conservée pendant 30 secondes pour permettre une reconnexion instantanée sans casser la partie.
+Si un téléphone passe en veille ou perd le réseau, sa place est gardée 30 secondes. Le même navigateur reprend la même place, sur l’écran de l’étape en cours. Au-delà de 30 secondes, la place se libère et le boxeur quitte le ring. La partie continue avec les combattants restants s’il en reste au moins 2. Sinon, le match se termine et passe au podium.
 
-### 2.2. Boucle de Jeu Globale
+Si l’hôte perd le réseau, le téléphone arrivé juste après lui prend la main. L’hôte la récupère à son retour.
 
-1. **Lobby TV** (attente des joueurs + choix du jeu).
-2. **Écran Tutoriel (5 secondes)** : Affichage sur TV et Mobile de la prise en main du téléphone pour le jeu sélectionné.
-3. **Session de jeu** (en 1 à 3 manches selon le jeu).
-4. **Podium & Statistiques** : Classement final sur la TV avec titres honorifiques (ex. *« Cogneur fou »*, *« Intouchable »*) et options sur le mobile de l'hôte (*Rejouer*, *Changer de jeu*, *Retour au Lobby*).
+Le nombre de joueurs n’est plus un paramètre d’adresse. Une place vide n’est jamais tenue par une IA à l’insu des joueurs : seul l’hôte peut ajouter des bots, et il le fait explicitement.
 
----
+## 3. Déroulé d’une partie
 
-## 3. Spécifications Fonctionnelles Détaillées : Volet « Boxe Royale 2D »
+Les deux interfaces changent en même temps.
 
-### 3.1. Principe et Règles du Jeu
+| Étape | Console (TV) | Téléphone |
+| --- | --- | --- |
+| Salon | Code, QR code, places des joueurs et des bots, qui est prêt | Pseudo, couleur, **Prêt**. L’hôte règle les bots et a **Lancer** dès que 2 combattants sont prêts |
+| Choix | Un boxeur par combattant, avec le compte à rebours (20 s) | Faire défiler les boxeurs et verrouiller le sien |
+| Tutoriel | Prise en main, 5 secondes | Les mêmes gestes, téléphone à l’horizontale |
+| Entrée | Chaque boxeur est présenté sur le ring | « Regardez la TV », puis la manette s’active au gong |
+| Combat | Ring, HUD, bonus, K.O. | Joystick, coups, garde |
+| K.O. d’un joueur | Le boxeur est au tapis | Ses commandes se verrouillent : **Encourager** ou **Huer** |
+| Fin de manche | Vainqueur de la manche, puis la suivante tant que la partie n’a pas de vainqueur | La manette revient pour la manche suivante |
+| Podium | Classement, titres, statistiques. Le combat ne repart pas tout seul | Rang et statistiques du joueur. L’hôte voit **Rejouer** et **Retour au salon** |
 
-* **Type :** Combat en arène 2D (vue de dessus inclinée / isométrique arcade) en **mêlée générale (Chacun pour soi)**.
-* **Objectif :** Être le dernier boxeur debout sur le ring à la fin du temps imparti (90 secondes par manche). Le premier joueur à remporter **2 manches sur 3** gagne la partie.
-* **Conditions de victoire d'une manche :**
-* Tous les adversaires sont K.O. (Points de Vie à 0).
-* À la fin du chronomètre (00:00), le joueur ayant le plus de Points de Vie (HP) remporte la manche.
+**Rejouer** relance une partie avec les mêmes combattants. Le choix du boxeur est conservé, le tutoriel et la cinématique d’entrée sont sautés. **Retour au salon** renvoie tout le monde à l’écran d’attente, toujours prêts, pour relancer.
 
+Un téléphone qui rejoint pendant une partie, ou qui n’était pas prêt au lancement, attend : « Partie en cours, vous jouerez la prochaine ».
 
+## 4. Boxe Royale
 
-### 3.2. Mécaniques de Gameplay et Commandes (Smartphone vs TV)
+Mêlée générale, chacun pour soi. Vue de dessus inclinée, ring en 3D. Une manche dure 90 secondes. Le premier à gagner 2 manches remporte la partie, en 3 manches au plus.
 
-| Action | Interaction sur Smartphone (Manette) | Résultat sur Écran TV | Règles & Paramètres |
+Une manche se termine lorsque tous les adversaires sont K.O. À 00:00, c’est le combattant qui a le plus de points de vie qui l’emporte. En cas d’égalité de points de vie, la manche est nulle : personne ne la marque, et on en joue une autre dans la limite de 3. Après 3 manches sans vainqueur, la partie revient au combattant qui a gagné le plus de manches. En cas d’égalité, elle revient à celui qui a infligé le plus de dégâts.
+
+### 4.1. Boxeurs
+
+Plusieurs joueurs peuvent prendre le même boxeur. La couleur du joueur reste celle de sa place : anneau au sol, HUD, manette.
+
+| Boxeur | Force / Vitesse | Spéciale (uppercut) | Avantage |
 | --- | --- | --- | --- |
-| **Déplacement** | **Joystick virtuel gauche** (glisser le pouce) | Le boxeur se déplace sur le ring et s'oriente dans la direction du mouvement. | Vitesse constante. Collision bloquante avec les cordes du ring et les autres joueurs. |
-| **Coup Direct (Jab)** | **Appui court** sur le bouton d'attaque (droite) | Le boxeur donne un coup de poing rapide devant lui (animation + onomatopée *« BAM! »*). | Portée courte, dégâts faibles (10 HP), cooldown très court (0.3s). |
-| **Coup Puissant (Uppercut)** | **Appui maintenu (0.5s) puis relâché** ou secousse du téléphone | Coup chargé avec effet visuel lumineux qui projette l'adversaire en arrière (*knockback*). | Portée moyenne, dégâts élevés (25 HP), consomme de l'endurance (Stamina). |
-| **Garde / Blocage** | **Maintenir le bouton Bouclier** | Le boxeur lève ses gants et s'entoure d'un halo protecteur de sa couleur. | Réduit les dégâts reçus de **80 %** et annule le recul. Consomme l'endurance tant qu'il est maintenu. |
-| **Esquive (Dash)** | **Balayage rapide (Swipe)** ou inclinaison brusque du téléphone | Le boxeur effectue un pas de côté ultra-rapide avec une traînée visuelle. | Invulnérabilité pendant 0.25s. Cooldown de 1.5s. |
+| Titan | 95 / 55 | Coup de Tonnerre | Recul des coups ×1,3 |
+| Nova | 70 / 92 | Pas de Comète | Esquive rechargée en 1 s |
+| Flash | 65 / 96 | Rafale Éclair | Endurance régénérée ×1,35 |
+| Kobra | 82 / 78 | Morsure du Cobra | Garde 88 %, et +30 % de dégâts juste après un blocage réussi |
 
-### 3.3. Gestion des Ressources du Boxeur
+### 4.2. Commandes
 
-* **Points de Vie (HP) :** 100 HP au début de chaque manche. Affichés sur le HUD supérieur de la TV et en arrière-plan sur l'écran du smartphone (l'écran du téléphone vire au rouge clignotant sous 20 HP).
-* **Endurance (Stamina / MP) :** Jauge de 100 points qui se régénère automatiquement au repos. Si la jauge tombe à 0, le boxeur est **étourdi (Stun)** pendant 1.5 seconde (étoiles au-dessus de la tête, impossible d'attaquer ou de bloquer).
+Le téléphone est tenu à l’horizontale, en paysage.
 
-### 3.4. Système de Bonus (Power-Ups) sur le Ring
+| Action | Manette | Sur la TV | Règle |
+| --- | --- | --- | --- |
+| Déplacement | Joystick gauche | Le boxeur se déplace et s’oriente dans cette direction | Vitesse constante. Les cordes et les autres boxeurs bloquent |
+| Jab | Appui court sur Coup gauche ou Coup droit | Coup de poing rapide, onomatopée | 10 PV, portée courte, recharge 0,3 s, 3 d’endurance |
+| Uppercut | Maintenir le coup 0,5 s puis relâcher, ou secouer le téléphone | Coup chargé, gros recul | 25 PV, 25 d’endurance |
+| Front kick | Bouton Front kick | Coup de pied de face, « FRONT ! » | 14 PV, 12 d’endurance |
+| High kick | Bouton High kick | Coup de pied haut, « HIGH ! » | 22 PV, gros recul, 20 d’endurance |
+| Coude | Bouton Coude | Coup de coude, « COUDE ! » | 18 PV, seulement au corps à corps, 8 d’endurance |
+| Superman punch | Bouton Superman | Le boxeur s’élance, « SUPER ! » | 30 PV, 30 d’endurance |
+| Garde | Maintenir Garde | Gants levés, halo de la couleur du joueur | Réduit les dégâts de 80 % (88 % pour Kobra) et annule le recul. La garde vide l’endurance et ralentit |
+| Esquive | Pichenette du joystick | Pas de côté avec une traînée | Invulnérable 0,25 s, recharge 1,5 s (1 s pour Nova) |
 
-Toutes les 15 secondes, un objet bonus apparaît au centre du ring (ex. *Gant d'Or* comme sur le visuel) :
+Chaque coup spécial alterne le côté gauche et le côté droit. Le Gant d’Or double les dégâts de tous les coups.
 
-* **Gant d'Or (Super Force) :** Double les dégâts des coups pendant 8 secondes.
-* **Boisson Énergisante (Soin) :** Restaure immédiatement +30 HP.
-* **Bottes Éclair (Vitesse) :** Augmente la vitesse de déplacement de 40 % pendant 8 secondes.
+### 4.3. Vie et endurance
 
-### 3.5. Interface et Retours Sensoriels (Feedback)
+* **Vie :** 100 au début de chaque manche. Sous 20 PV, la manette clignote en rouge.
+* **Endurance :** 100. Elle remonte au repos. À 0, le boxeur est étourdi 1,5 s : des étoiles tournent au-dessus de sa tête et il ne peut ni attaquer ni se mettre en garde. Il revient avec 35 d’endurance.
 
-* **Sur TV :**
-* Bandeau supérieur fixe : Avatar, Pseudo, Barre de HP et d'Endurance de chaque joueur, Chronomètre central (`01:24 - Manche 1/3`).
-* Indicateurs en bas de page : Rappel discret du code de salle (`4821`) et tableau des manches gagnées par joueur.
-* Effets visuels : Tremblement léger de la caméra (*screen shake*) lors d'un K.O. ou d'un coup puissant.
+### 4.4. Bonus
 
+Toutes les 15 secondes, un bonus apparaît au centre du ring. Un seul à la fois. Le premier boxeur qui le touche le prend.
 
-* **Sur Smartphone :**
-* **Retour haptique (Vibrations) :** Vibration courte quand le joueur porte un coup ; vibration longue et forte lorsqu'il encaisse un coup puissant ou tombe K.O.
-* **Mode K.O. :** Lorsqu'un joueur est éliminé avant la fin de la manche, ses commandes se verrouillent et son téléphone affiche un bouton **« Encourager / Huer »** permettant d'envoyer des émojis animés sur le bord du ring sur la TV.
+| Bonus | Effet |
+| --- | --- |
+| Gant d’Or | Dégâts ×2 pendant 8 s |
+| Boisson énergisante | +30 PV immédiatement |
+| Bottes Éclair | Vitesse +40 % pendant 8 s |
 
+### 4.5. Retours
 
+Sur la TV :
 
----
+* bandeau de chaque combattant : pseudo, boxeur, vie, endurance, badge BOT, badge « Déconnecté · 23 s » ;
+* chronomètre central (`01:24`, manche 1/3) ;
+* code et adresse de la salle ;
+* manches gagnées ;
+* secousse de caméra sur un coup puissant ou un K.O. ;
+* onomatopées à l’impact.
 
-## 4. Spécifications des Deux Autres Jeux (Résumé Fonctionnel)
+Sur le téléphone :
 
-### 4.1. Quiz en Temps Réel
+* vibration courte quand le joueur touche ;
+* vibration longue quand il encaisse un coup puissant ou tombe K.O. ;
+* en K.O., ses émojis partent sur le bord du ring, sur la TV ;
+* l’écran reste allumé pendant la soirée (Wake Lock), pour limiter les déconnexions dues à la veille ;
+* un bandeau signale une coupure réseau ou une TV déconnectée.
 
-* **TV :** Affiche la question, le chronomètre (15s), les illustrations éventuelles et le statut des joueurs (en réflexion / a répondu).
-* **Mobile :** Affiche 4 gros boutons colorés (A, B, C, D) avec formes géométriques. Plus la réponse est rapide, plus le score attribué est élevé (de 500 à 1000 points).
+Le son de la TV démarre au premier geste sur la console. La touche **M** le coupe.
 
-### 4.2. Rail Shooter Arcade (FPS Coopératif)
+### 4.6. Mode solo et bots
 
-* **TV :** Caméra 3D avançant automatiquement dans un décor (vagues de cibles/robots). Chaque joueur contrôle un **viseur coloré** à l'écran.
-* **Mobile :** Le joueur pointe son téléphone vers la TV (gyroscope). Un gros bouton central sert de gâchette de tir, un bouton de recalibrage recentre le viseur, et secouer le téléphone recharge l'arme.
+* Au salon, l’hôte règle le nombre de bots (0 à 5, dans la limite des places libres) et leur niveau : Facile, Normal ou Fort.
+* Avec un seul joueur, 1 bot est proposé par défaut : on peut jouer seul. Avec 2 joueurs ou plus, aucun bot par défaut.
+* Un bot prend une couleur libre et un nom (« Bot Rocky », « Bot Mira »…). Il choisit son boxeur au hasard et le verrouille vite.
+* Le niveau règle la vitesse de réaction du bot, son agressivité et sa défense (garde, esquive).
+* Un joueur humain qui ne touche pas à sa manette reste immobile : l’IA ne pilote que les bots.
 
----
+## 5. Serveur de salle
+
+Le serveur de salle est un processus sur le même PC que la console : il est intégré au serveur de Vite, en `npm run dev` comme en `npm start`. Le transport est Socket.io (événement unique `msg`). Le passage à des WebSocket bruts reste possible si le besoin se fait sentir : le protocole est indépendant du transport (`src/net/protocol.ts`). Le serveur ne simule pas le combat.
+
+* Une console par salle. Un téléphone qui rejoint obtient une place de 0 à 5, c’est-à-dire une couleur.
+* Les ordres des manettes (`pick`, `input`, `action`, `dash`, `emote`) vont à la console. Le serveur y inscrit lui-même la place du téléphone.
+* L’état du combat et les événements vont aux téléphones, chacun pour sa propre interface.
+* Les changements d’étape (`salon`, `choix`, `tutoriel`, `combat`, `podium`) sont envoyés aux deux, et chacun affiche l’écran de son rôle.
+* L’hôte envoie `lancer`, `rejouer`, `salon` et le réglage des bots.
+* La reconnexion en moins de 30 secondes réutilise la même place. Un jeton est gardé par le navigateur.
+* Si la console est rechargée, elle retrouve la même salle. Les places sont gardées, et tout le monde revient au salon.
+
+La salle reste sur le réseau local. Le code à 4 chiffres est le seul accès. Ce n’est pas une partie ouverte sur Internet.
+
+## 6. Hors de cette version
+
+* Quiz en temps réel et rail shooter : même principe console / manettes, plus tard.
+* Comptes, classement en ligne, partie hors du Wi-Fi.
+* Les clips d’animation exportés depuis Tripo. Les coups sont animés par le jeu sur les modèles déjà en place.

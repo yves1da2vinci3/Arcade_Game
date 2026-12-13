@@ -1,0 +1,99 @@
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { Tv, WifiOff } from 'lucide-react'
+import { clearError, connectPad, useRoom } from '../../net/bus'
+import { MobileCode, MobileJoin } from './MobileJoin'
+import { MobileLobby } from './MobileLobby'
+import { MobilePodium } from './MobilePodium'
+import { MobileTutorial } from './MobileTutorial'
+import { MobileController } from './MobileController'
+import type { PadPlayer } from './useController'
+import { PadMessage } from './PadMessage'
+import styles from './Pad.module.css'
+
+// Le choix du boxeur affiche des portraits 3D : Three.js chargé à la demande
+const MobileSelect = lazy(() => import('./MobileSelect').then((m) => ({ default: m.MobileSelect })))
+
+/** Garde l'écran allumé pendant la soirée : la veille est la première cause de déconnexion. */
+function useWakeLock(on: boolean) {
+  useEffect(() => {
+    if (!on || !('wakeLock' in navigator)) return
+    let lock: WakeLockSentinel | null = null
+    let alive = true
+    const request = () => {
+      if (document.visibilityState !== 'visible') return
+      navigator.wakeLock
+        .request('screen')
+        .then((l) => {
+          if (alive) lock = l
+          else void l.release()
+        })
+        .catch(() => undefined)
+    }
+    request()
+    document.addEventListener('visibilitychange', request)
+    return () => {
+      alive = false
+      document.removeEventListener('visibilitychange', request)
+      void lock?.release()
+    }
+  }, [on])
+}
+
+/**
+ * La manette (téléphone) : une seule page, qui affiche l'écran du rôle pour l'étape donnée par le serveur.
+ * Le ring n'est jamais affiché ici.
+ */
+export function PadApp() {
+  const [params, setParams] = useSearchParams()
+  const room = (params.get('room') ?? '').trim()
+  const { view, slot, status, error } = useRoom()
+  const [attempt, setAttempt] = useState(0)
+  const [editing, setEditing] = useState(false)
+
+  useEffect(() => {
+    if (room) connectPad(room)
+  }, [room, attempt])
+  useWakeLock(!!view)
+
+  if (!room || error?.code === 'no-room')
+    return (
+      <MobileCode
+        initial={room}
+        error={room ? error?.msg : undefined}
+        onSubmit={(code) => {
+          clearError()
+          setParams({ room: code }, { replace: true })
+          setAttempt((a) => a + 1)
+        }}
+      />
+    )
+
+  if (!view) return <PadMessage title="Connexion à la salle…" text={`Salle ${room}`} />
+
+  const mine = slot !== null ? view.slots[slot] : null
+  if (slot === null || !mine || editing) return <MobileJoin view={view} slot={mine ? slot : null} error={error?.msg} onDone={() => setEditing(false)} />
+
+  const player: PadPlayer = { slot, name: mine.name, color: mine.color }
+  const inMatch = view.roster.some((r) => r.slot === slot && !r.bot)
+
+  let screen
+  if (view.stage === 'salon') screen = <MobileLobby view={view} player={player} onEdit={() => setEditing(true)} />
+  else if (!inMatch)
+    screen = <PadMessage title="Partie en cours" text="Vous jouerez la prochaine ! Restez sur cette page." icon={<Tv size={40} />} color={player.color} />
+  else if (view.stage === 'choix') screen = <MobileSelect key={view.game} player={player} />
+  else if (view.stage === 'tutoriel') screen = <MobileTutorial player={player} />
+  else if (view.stage === 'combat') screen = <MobileController key={view.game} player={player} />
+  else screen = <MobilePodium view={view} player={player} />
+
+  return (
+    <>
+      <Suspense fallback={<PadMessage title="Chargement…" color={player.color} />}>{screen}</Suspense>
+      {(status !== 'online' || !view.consoleOnline) && (
+        <div className={styles.netBanner}>
+          <WifiOff size={16} /> {status !== 'online' ? 'Connexion perdue, reconnexion…' : 'La TV est déconnectée…'}
+        </div>
+      )}
+    </>
+  )
+}

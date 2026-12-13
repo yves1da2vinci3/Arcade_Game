@@ -1,0 +1,145 @@
+/**
+ * Test de fumée du serveur de salle (server/room.ts) : pairing, hôte, étapes, relais, reconnexion, mode solo.
+ * Lancer : npm run check:room
+ */
+import { Hub, type Peer } from '../server/room'
+import type { BusMsg, RoomView } from '../src/net/protocol'
+import { BoxingSim } from '../src/game/sim'
+
+function assert(cond: unknown, msg: string) {
+  if (!cond) throw new Error(`ÉCHEC : ${msg}`)
+}
+
+let clock = 0
+const hub = new Hub({ baseUrl: () => 'http://192.168.1.20:5173', now: () => clock * 1000 })
+
+class FakePeer implements Peer {
+  inbox: BusMsg[] = []
+  constructor(public id: string) {}
+  send(m: BusMsg) {
+    this.inbox.push(m)
+  }
+  last<T extends BusMsg['t']>(t: T) {
+    return [...this.inbox].reverse().find((m) => m.t === t) as Extract<BusMsg, { t: T }> | undefined
+  }
+  view(): RoomView {
+    return this.last('room')!.v
+  }
+  say(m: BusMsg) {
+    hub.message(this, m)
+  }
+}
+
+// ── Console : création de la salle ──
+const tv = new FakePeer('tv')
+tv.say({ t: 'hello-console' })
+const code = tv.last('welcome')!.code
+assert(/^\d{4}$/.test(code), 'code à 4 chiffres')
+assert(tv.view().joinUrl === `http://192.168.1.20:5173/play?room=${code}`, 'adresse LAN dans le QR code')
+
+// ── Mauvais code ──
+const lost = new FakePeer('lost')
+lost.say({ t: 'hello-pad', room: '0000' === code ? '1111' : '0000' })
+assert(lost.last('error')?.code === 'no-room', 'code inconnu refusé')
+
+// ── Mode solo : un seul téléphone ──
+const a = new FakePeer('a')
+a.say({ t: 'hello-pad', room: code })
+const tokenA = a.last('welcome')!.token
+a.say({ t: 'join', name: 'Lucas', slot: 2 })
+assert(a.last('welcome')!.slot === 2, 'place choisie attribuée')
+assert(tv.view().slots[2]?.host, 'premier téléphone = hôte')
+assert(tv.view().bots.count === 1, 'un joueur seul : 1 bot proposé par défaut')
+a.say({ t: 'host', cmd: 'lancer' })
+assert(tv.view().stage === 'salon', 'pas de lancement sans joueur prêt')
+a.say({ t: 'ready', ready: true })
+a.say({ t: 'host', cmd: 'lancer' })
+let v = tv.view()
+assert(v.stage === 'choix', 'solo + 1 bot : lancement autorisé')
+assert(v.roster.length === 2 && v.roster.filter((r) => r.bot).length === 1, 'roster : le joueur et son bot')
+assert(v.roster.find((r) => r.bot)!.slot !== 2, 'le bot prend une couleur libre')
+
+// Relais : les ordres de la manette arrivent à la console avec la vraie place
+a.say({ t: 'pick', p: 5, char: 'nova', locked: true })
+assert(tv.last('pick')?.p === 2, 'le serveur impose la place réelle')
+tv.say({ t: 'select', picks: [], timeLeft: 12, done: false })
+assert(a.last('select')?.timeLeft === 12, 'diffusion de la console vers les manettes')
+
+tv.say({ t: 'advance', from: 'choix' })
+assert(tv.view().stage === 'tutoriel', 'choix → tutoriel')
+tv.say({ t: 'advance', from: 'choix' })
+assert(tv.view().stage === 'tutoriel', 'advance périmé ignoré')
+tv.say({ t: 'advance', from: 'tutoriel' })
+assert(tv.view().stage === 'combat', 'tutoriel → combat')
+
+// La simulation tourne sur la console : un combat solo contre un bot se termine
+const sim = new BoxingSim(
+  tv.view().roster.map((r, i) => ({ ...r, char: i ? 'titan' : 'kobra' })),
+  { entrance: false },
+)
+let over = false
+sim.on((e) => {
+  if (e.type === 'over') over = true
+})
+for (let i = 0; i < 30 * 60 * 6 && !over; i++) sim.step(1 / 30)
+assert(over, 'le match contre le bot se termine (le joueur immobile perd)')
+assert(sim.phase === 'matchEnd', 'pas de relance automatique après la victoire')
+const result = sim.result()
+assert(result.ranking[0].bot, 'le bot gagne contre un joueur immobile')
+tv.say({ t: 'result', r: result })
+tv.say({ t: 'advance', from: 'combat' })
+assert(a.view().stage === 'podium' && a.view().result?.winner === result.winner, 'podium et résultat sur le téléphone')
+
+// Rejouer : mêmes joueurs, sans tutoriel
+a.say({ t: 'host', cmd: 'rejouer' })
+v = a.view()
+assert(v.stage === 'choix' && v.quick && v.game === 2, 'rejouer → choix, mode rapide')
+tv.say({ t: 'advance', from: 'choix' })
+assert(tv.view().stage === 'combat', 'rejouer : tutoriel sauté')
+a.say({ t: 'host', cmd: 'salon' })
+assert(tv.view().stage === 'salon' && tv.view().roster.length === 0, 'retour au salon')
+
+// ── Deuxième joueur, hôte, reconnexion ──
+const b = new FakePeer('b')
+b.say({ t: 'hello-pad', room: code })
+b.say({ t: 'join', name: 'Léa', slot: 2 })
+assert(b.last('error')?.code === 'slot-taken', 'couleur déjà prise refusée')
+b.say({ t: 'join', name: 'Léa', slot: 0 })
+b.say({ t: 'ready', ready: true })
+assert(tv.view().bots.count === 0, 'à deux joueurs : plus de bot par défaut')
+b.say({ t: 'host', cmd: 'lancer' })
+assert(tv.view().stage === 'salon', 'seul l’hôte lance')
+a.say({ t: 'host', cmd: 'lancer' })
+assert(tv.view().stage === 'choix' && tv.view().roster.length === 2, 'deux humains, sans bot')
+tv.say({ t: 'advance', from: 'choix' })
+tv.say({ t: 'advance', from: 'tutoriel' })
+
+// Veille de 10 s : même navigateur, même place
+hub.disconnect(a)
+clock += 10
+hub.tick()
+assert(tv.view().slots[2]?.connected === false && tv.view().slots[2]?.graceLeft === 20, 'place gardée, compte à rebours')
+assert(tv.view().slots[0]?.host, 'l’hôte suivant prend la main pendant la coupure')
+const a2 = new FakePeer('a2')
+a2.say({ t: 'hello-pad', room: code, token: tokenA })
+assert(a2.last('welcome')!.slot === 2 && tv.view().slots[2]?.connected, 'reprise de la place en moins de 30 s')
+assert(tv.view().slots[2]?.host, 'le premier arrivé redevient l’hôte')
+
+// Deuxième onglet avec le même jeton : nouveau joueur, pas de vol de place
+const a3 = new FakePeer('a3')
+a3.say({ t: 'hello-pad', room: code, token: tokenA })
+assert(a3.last('welcome')!.slot === null && a3.last('welcome')!.token !== tokenA, 'jeton déjà utilisé : nouvelle identité')
+
+// Coupure de plus de 30 s : place libérée, la console est prévenue
+hub.disconnect(b)
+clock += 31
+hub.tick()
+assert(tv.view().slots[0] === null, 'place libérée après 30 s')
+assert(tv.last('gone')?.p === 0, 'console prévenue du départ')
+
+// Console rechargée : même salle, retour au salon, places gardées
+const tv2 = new FakePeer('tv2')
+tv2.say({ t: 'hello-console', token: tv.last('welcome')!.token })
+assert(tv2.last('welcome')!.code === code && tv2.view().stage === 'salon' && tv2.view().slots[2], 'console reprise sur la même salle')
+
+console.log('check-room : tous les scénarios passent ✔')

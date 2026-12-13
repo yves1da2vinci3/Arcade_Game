@@ -15,9 +15,19 @@ export const PLAYER_PRESETS: PlayerPreset[] = [
   { name: 'Inès', color: '#FF9F6B' },
 ]
 
-export const ROOM_CODE = '4821'
 export const MIN_PLAYERS = 2
 export const MAX_PLAYERS = 6
+/** Une place perdue (veille, réseau) est gardée ce nombre de secondes. */
+export const RECONNECT_GRACE = 30
+
+/** Niveau des bots ajoutés par l'hôte (mode solo, ou pour compléter une partie). */
+export type BotLevel = 'facile' | 'normal' | 'fort'
+export const BOT_LEVELS: Record<BotLevel, { label: string; think: [number, number]; attack: number; defense: number }> = {
+  facile: { label: 'Facile', think: [0.6, 1.05], attack: 0.6, defense: 0.45 },
+  normal: { label: 'Normal', think: [0.3, 0.65], attack: 1, defense: 1 },
+  fort: { label: 'Fort', think: [0.16, 0.36], attack: 1.3, defense: 1.35 },
+}
+export const BOT_NAMES = ['Rocky', 'Mira', 'Tyson', 'Zoé', 'Ali', 'Nina']
 
 export const RULES = {
   roundTime: 90,
@@ -78,9 +88,4 @@ export function screenToRing(jx: number, jy: number): [number, number] {
   const c = Math.cos(RING_ROT)
   const s = Math.sin(RING_ROT)
   return [wx * c - wz * s, wx * s + wz * c]
-}
-
-export function playerCount(search: string): number {
-  const n = Number(new URLSearchParams(search).get('n'))
-  return Number.isFinite(n) && n >= MIN_PLAYERS ? Math.min(MAX_PLAYERS, Math.floor(n)) : 4
 }

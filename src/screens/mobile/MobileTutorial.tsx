@@ -1,8 +1,6 @@
-import { useLocation, useNavigate } from 'react-router-dom'
 import { Footprints, Hand, Move, Shield, Smartphone } from 'lucide-react'
-import { PLAYER_PRESETS } from '../../game/config'
 import { useCountdown } from '../../components/ScaledStage'
-import { usePlayerIndex } from './useController'
+import type { PadPlayer } from './useController'
 import { RotateHint } from './RotateHint'
 import styles from './MobileTutorial.module.css'
 
@@ -13,22 +11,19 @@ const ROWS = [
   { Icon: Footprints, color: '#F7C548', bg: '#5c4314', title: 'Coups spéciaux', text: 'Front kick · high kick · coude · superman punch' },
 ]
 
-export function MobileTutorial() {
-  const idx = usePlayerIndex()
-  const navigate = useNavigate()
-  const p = PLAYER_PRESETS[idx]
-  const stay = new URLSearchParams(useLocation().search).has('stay')
-  const n = useCountdown(stay ? 99 : 5, () => navigate(`/play/controller?p=${idx + 1}`))
+/** Prise en main pendant le tutoriel de la TV ; la manette s'affiche quand la console passe au combat. */
+export function MobileTutorial({ player: p }: { player: PadPlayer }) {
+  const n = useCountdown(5)
 
   return (
     <div className={styles.root} style={{ ['--c' as string]: p.color }}>
       <RotateHint />
       <header className={styles.top}>
         <span className={styles.pill}>
-          J{idx + 1} • {p.name}
+          {p.name}
         </span>
         <span className={styles.count}>
-          <b key={n}>{String(Math.min(n, 99)).padStart(2, '0')}</b> s
+          <b key={n}>{String(n).padStart(2, '0')}</b> s
         </span>
       </header>
 
