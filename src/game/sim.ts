@@ -146,9 +146,9 @@ const TITLES: [string, (s: Fighter['stats']) => number][] = [
 ]
 
 const INTRO_TIME = 2.6
-/** Fin de manche et fin de match : le vainqueur a le temps de danser (danses de 4 à 6 s). */
-export const ROUND_END_TIME = 6
-export const MATCH_END_TIME = 11
+/** Fin de manche et fin de match : courte pose du vainqueur, puis enchaînement. */
+export const ROUND_END_TIME = 3.2
+export const MATCH_END_TIME = 4.5
 /** Durée de l'entrée d'un boxeur à 2 combattants (cinématique façon arcade : marche, réplique, signature). */
 export const ENTRANCE_TIME = 6
 /** Durée de l'entrée d'un boxeur selon le nombre de combattants : plus court quand ils sont nombreux. */

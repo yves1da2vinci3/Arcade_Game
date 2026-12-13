@@ -230,11 +230,11 @@ export function TvFight({ room, roster, entrance, onOver }: Props) {
               tone: e.reason === 'ko' ? 'ko' : 'time',
               color: w?.color,
             },
-            4300,
+            2800,
           )
         } else if (e.phase === 'matchEnd') {
           const w = sim.fighters[e.winner]
-          showBanner({ title: 'VICTOIRE !', sub: w?.name, tone: 'win', color: w?.color }, 7800)
+          showBanner({ title: 'VICTOIRE !', sub: w?.name, tone: 'win', color: w?.color }, 4000)
         }
       }
     })

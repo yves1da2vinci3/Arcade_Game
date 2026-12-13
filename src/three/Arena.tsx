@@ -123,15 +123,14 @@ function CameraRig({ fx }: { fx: Fx }) {
       const f = sim.fighters[spot.idx]
       ringToWorld(f.x, 0, f.z, st.target)
       const T = st.target
-      // Victoire : plan large, puis rapproché, puis travelling circulaire. Le boxeur reste dans le tiers
-      // droit, à côté du bandeau de victoire.
+      // Victoire : plan large court, puis rapproché. Le boxeur reste dans le tiers droit, à côté du bandeau.
       const total = sim.phase === 'matchEnd' ? MATCH_END_TIME : ROUND_END_TIME
       const e = total - sim.phaseT
-      const a = e < 3 ? -0.15 : -0.15 + (e - 3) * 0.22
-      const r = e < 1.4 ? 6.6 : 4.1
-      wantPos = st.want.set(T.x + Math.sin(a) * r - 0.6, e < 1.4 ? 3.2 : 2.3, T.z + Math.cos(a) * r)
-      wantLook = st.wantLook.set(T.x - Math.cos(a) * (e < 1.4 ? 1.3 : 0.9), e < 1.4 ? 1.5 : 1.55, T.z + Math.sin(a) * 0.9)
-      lam = 2.2
+      const a = e < 1.6 ? -0.15 : -0.15 + (e - 1.6) * 0.35
+      const r = e < 0.9 ? 6.6 : 4.1
+      wantPos = st.want.set(T.x + Math.sin(a) * r - 0.6, e < 0.9 ? 3.2 : 2.3, T.z + Math.cos(a) * r)
+      wantLook = st.wantLook.set(T.x - Math.cos(a) * (e < 0.9 ? 1.3 : 0.9), e < 0.9 ? 1.5 : 1.55, T.z + Math.sin(a) * 0.9)
+      lam = 3.2
     }
     // Coupe franche à chaque changement de plan d'entrée
     if (shot && shot !== st.shot) {
