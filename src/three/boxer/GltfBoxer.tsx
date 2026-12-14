@@ -17,11 +17,11 @@ import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
-import { CHARACTERS, type CharacterLook } from '../../game/characters'
+import { CHARACTERS, PATIN_LOOK, type CharacterLook } from '../../game/characters'
 import type { BoxerMats, BoxerRig, RigDims } from './BoxerModel'
 
 // Préchargement dès que la scène 3D est chargée
-for (const c of Object.values(CHARACTERS)) if (c.look.model) useGLTF.preload(c.look.model)
+for (const look of [...Object.values(CHARACTERS).map((c) => c.look), PATIN_LOOK]) if (look.model) useGLTF.preload(look.model)
 
 const DOWN = new THREE.Vector3(0, -1, 0)
 const q = new THREE.Quaternion()

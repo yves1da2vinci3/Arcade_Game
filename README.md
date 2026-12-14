@@ -121,7 +121,7 @@ Les modèles 3D (`src/three/boxer/`) servent à la fois au ring et aux portraits
 
 ### Entraînement et esquives
 
-Au salon, en mode Boxe, l'hôte a un bouton **Entraînement**. Il ouvre une partie sans manche ni podium : l'hôte et un deuxième joueur prêt au plus, face au **patin**, un mannequin sur le gabarit de Titan.
+Au salon, en mode Boxe, l'hôte a un bouton **Entraînement**. Il ouvre une partie sans manche ni podium : l'hôte et un deuxième joueur prêt au plus, face au **patin** : un mannequin de frappe en cuir noir capitonné (modèle `pantin.glb`), qui reprend le kit, la garde et l'esquive de Titan.
 
 - **Choix des boxeurs** : se fait sur la TV et les téléphones, puis le ring s'ouvre directement, sans tutoriel ni cinématique d'entrée.
 - **Patin** :
@@ -175,7 +175,7 @@ Pour tester au clavier, sans téléphone : `/dev/train?char=nova&diff=vive` (dé
 
 Les huit boxeurs et les trois bonus utilisent des modèles 3D (`public/models/*.glb`, dans le dépôt), générés par des scripts.
 
-Les fichiers sources (`Titan/`, `New_Nova/`, `FLash/`, `Kobra_new/`, `New_Ken/`, `Mantis_Koffi/`, `LOTUS (Mei-Lin)/`, `JinSOO/`, `Gant_or/`, `Canette/`, `Botte_eclair/`) pèsent plusieurs centaines de Mo et ne sont pas dans le dépôt (`.gitignore`). Pour reconstruire un modèle, déposer le dossier source à la racine du projet, puis lancer :
+Les fichiers sources (`Titan/`, `New_Nova/`, `FLash/`, `Kobra_new/`, `New_Ken/`, `Mantis_Koffi/`, `LOTUS (Mei-Lin)/`, `JinSOO/`, `Pantin/`, `Gant_or/`, `Canette/`, `Botte_eclair/`) pèsent plusieurs centaines de Mo et ne sont pas dans le dépôt (`.gitignore`). Pour reconstruire un modèle, déposer le dossier source à la racine du projet, puis lancer :
 
 ```bash
 npm run build:models   # tout (boxeurs + bonus)
@@ -187,6 +187,7 @@ npm run build:ken
 npm run build:mantis
 npm run build:lotus
 npm run build:jinsoo
+npm run build:pantin
 npm run build:bonus
 ```
 
@@ -213,6 +214,8 @@ Ces deux extraits sont cuits avec `once` (joués une fois, sans fondu de bouclag
 - `GltfBoxer` joue l'animation à `p × durée`. D'un coup capturé à l'autre (piège), l'animation précédente reste figée sous le fondu.
 
 La troisième animation (marche avant) n'est pas utilisée : la garde et la marche ivres sont procédurales, et sa danse de victoire aussi (`jinsooDance` : gourde levée, gorgée, titubation, hoquet, salut).
+
+**Patin** (`scripts/build-pantin.mjs`). Source : `Pantin/base_basic_pbr.glb`, le mannequin du mode Entraînement. Il est déjà riggé (squelette de type Mixamo à 52 os, sans os `Chest` comme Ken) et n'a pas d'animation. ~1 Mo. `PATIN_LOOK` (`characters.ts`) le désigne, et `GltfBoxer` le précharge avec les boxeurs.
 
 Les scripts partagent `scripts/models/common.mjs` ; les huit boxeurs passent en plus par `scripts/models/rigged.mjs`, le pipeline des sources déjà riggées. `common.mjs` couvre simplification et textures des modèles PBR, squelette calqué sur le rig procédural, poids, découpe en primitives corps / gants / bottes, export compressé meshopt. Les repères des articulations sont propres à chaque perso et relevés sur ses tranches horizontales.
 

@@ -330,22 +330,24 @@ export const CHARACTERS: Record<CharacterId, Character> = {
 }
 
 /**
- * Patin d'entraînement : mannequin de gym en bois clair, crâne lisse, tenue grise neutre.
- * Modèle procédural (pas de glTF), sur le gabarit de Titan dont il reprend le kit et la garde.
+ * Patin d'entraînement : mannequin de frappe en cuir noir capitonné, cibles blanches et numéros, liserés
+ * rouges et fauves (modèle glTF construit par scripts/build-pantin.mjs). Il reprend le kit, la garde et
+ * l'esquive de Titan. Les couleurs ci-dessous servent au modèle procédural affiché pendant le chargement.
  */
 export const PATIN_LOOK: CharacterLook = {
-  skin: '#c9a77a',
+  skin: '#b98a5a',
   scale: 1.04,
   shoulders: 1.1,
   chest: 1.05,
   hair: 'bald',
-  hairColor: '#c9a77a',
-  headwear: { kind: 'none', color: '#8a8f98' },
-  top: { kind: 'tank', color: '#8a8f98', trim: '#d8cdb8' },
-  gloves: { L: '#6f747c', R: '#6f747c' },
-  bottoms: { kind: 'shorts', color: '#5d6168', trim: '#d8cdb8' },
-  boots: '#4a4d52',
-  belt: '#d8cdb8',
+  hairColor: '#1a1718',
+  headwear: { kind: 'none', color: '#1a1718' },
+  top: { kind: 'tank', color: '#1c1a1b', trim: '#c0392b' },
+  gloves: { L: '#1c1a1b', R: '#1c1a1b' },
+  bottoms: { kind: 'shorts', color: '#1c1a1b', trim: '#b98a5a' },
+  boots: '#141213',
+  belt: '#d9b23a',
+  model: `${import.meta.env.BASE_URL}models/pantin.glb`,
 }
 
 export const CHARACTER_IDS = Object.keys(CHARACTERS) as CharacterId[]
