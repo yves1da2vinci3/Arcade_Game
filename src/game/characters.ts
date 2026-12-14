@@ -125,6 +125,7 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       bottoms: { kind: 'shorts', color: '#16a3b8', trim: '#0d2630' },
       boots: '#e8f6ff',
       model: `${import.meta.env.BASE_URL}models/nova.glb`,
+      danceClip: 'dance',
     },
   },
   flash: {

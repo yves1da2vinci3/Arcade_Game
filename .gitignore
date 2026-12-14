@@ -6,7 +6,7 @@ dist
 # Sources 3D (lourdes) : gardées en local pour relancer `npm run build:models`, pas dans le dépôt.
 # Les modèles du jeu générés à partir d'elles sont dans public/models/.
 Titan_new/
-Nova_lea/
+New_Nova/
 Sam/
 Chole/
 new_ken/

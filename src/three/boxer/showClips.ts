@@ -9,7 +9,7 @@
  * à la verticale ; `inw` négatif écarte le bras sur le côté (double biceps : sx -1.57, inw -1.3),
  * `inw` positif le ramène devant le corps (bras croisés). `hy` positif tourne la tête vers sa gauche.
  */
-import type { CharacterId } from '../../game/characters'
+import { CHARACTERS, type CharacterId } from '../../game/characters'
 import { ARM_GUARD, evalClip, flattenClip, pose, type ArmPose, type Key, type LegPose, type MovePose } from './moves'
 
 type P = Parameters<typeof pose>[0]
@@ -382,22 +382,21 @@ function kenDance(): { period: number; keys: Key[] } {
 }
 
 /**
- * Mantis : sa vraie danse est le flare de son modèle glTF (`look.danceClip`, joué par GltfBoxer).
- * Ces poses restent debout, à plat (ni pivot ni décalage du bassin) pour ne pas déplacer le flare,
- * et servent de repli au modèle procédural pendant le chargement : mains en prière, tête qui pivote.
+ * Danse portée par le modèle glTF (`look.danceClip` : flare de Mantis, twerk de Nova, jouée par GltfBoxer).
+ * Le rig garde alors cette pose : debout, à plat, ni pivot ni décalage du bassin, pour ne pas déplacer
+ * la danse du modèle. Elle sert aussi de repli au modèle procédural pendant le chargement.
  */
-function mantisDance(): { period: number; keys: Key[] } {
+function modelDanceBase(): { period: number; keys: Key[] } {
   const period = 2.4
-  const pray: ArmPose = { sx: -0.85, inw: 0.95, ex: -1.95 }
-  const base: P = { y: 0, legA: F(0, 0.18, 0.1), legB: F(0, 0.18, 0.1), armA: pray, armB: pray }
+  const base: P = { y: 0, legA: F(0, 0.18, 0.1), legB: F(0, 0.18, 0.1), armA: HIP_HAND, armB: HIP_HAND }
   return {
     period,
     keys: loop(
       timed(period, [
         [0, base],
-        [0.6, { ...base, hy: 0.35, cz: -0.05 }],
+        [0.6, { ...base, hy: 0.3 }],
         [1.2, base],
-        [1.8, { ...base, hy: -0.35, cz: 0.05 }],
+        [1.8, { ...base, hy: -0.3 }],
       ]),
     ),
   }
@@ -409,8 +408,11 @@ const DANCES: Record<CharacterId, { period: number; keys: Key[] }> = {
   flash: flashDance(),
   kobra: kobraDance(),
   ken: kenDance(),
-  mantis: mantisDance(),
+  mantis: modelDanceBase(),
 }
+
+/** Pose du rig pendant une danse portée par le modèle glTF. */
+const MODEL_DANCE = modelDanceBase()
 
 // ───────────────────────── Entrées ─────────────────────────
 
@@ -572,10 +574,15 @@ export function evalRest(t: number): MovePose {
   })
 }
 
-const FLAT_DANCES = Object.fromEntries(Object.entries(DANCES).map(([c, d]) => [c, { period: d.period, keys: flattenClip(d.keys) }])) as Record<
-  CharacterId,
-  { period: number; keys: ReturnType<typeof flattenClip> }
->
+/** Danse jouée par le rig : celle du perso, ou la pose neutre si son modèle porte sa propre danse (le floss de Nova reste en repli). */
+const danceOf = (c: CharacterId) => (CHARACTERS[c].look.danceClip ? MODEL_DANCE : DANCES[c])
+
+const FLAT_DANCES = Object.fromEntries(
+  Object.keys(DANCES).map((c) => {
+    const d = danceOf(c as CharacterId)
+    return [c, { period: d.period, keys: flattenClip(d.keys) }]
+  }),
+) as Record<CharacterId, { period: number; keys: ReturnType<typeof flattenClip> }>
 const FLAT_ENTRANCES = Object.fromEntries(Object.entries(ENTRANCES).map(([c, keys]) => [c, flattenClip(keys)])) as Record<CharacterId, ReturnType<typeof flattenClip>>
 
 const FLAT_GINGA = flattenClip(GINGA_LOOP)
@@ -599,7 +606,7 @@ export function evalDance(char: CharacterId, t: number): MovePose {
 }
 
 /** Durée d'une boucle de la danse du perso (secondes). */
-export const dancePeriod = (char: CharacterId) => DANCES[char].period
+export const dancePeriod = (char: CharacterId) => danceOf(char).period
 
 /**
  * Pose du clip d'entrée du perso, à l'instant normalisé `p` de toute l'entrée (0..1).

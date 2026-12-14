@@ -1,6 +1,6 @@
 /**
- * Pipeline des personnages déjà riggés (squelette de type Mixamo) : Flash (Sam/), Titan (Titan_new/)
- * et Mantis (Mantis_Koffi/).
+ * Pipeline des personnages déjà riggés (squelette de type Mixamo) : Flash (Sam/), Titan (Titan_new/),
+ * Mantis (Mantis_Koffi/) et Nova (New_Nova/).
  *
  * Étapes :
  *   1. simplification (tête plus dense) en gardant texture et poids d'origine ;
@@ -23,6 +23,8 @@ export function gameBone(name) {
   const side = /^(Left|L_)/.test(name) ? 'L' : /^(Right|R_)/.test(name) ? 'R' : ''
   // Lames de Mantis : fixées sur l'avant-bras (leur parent dans le fichier source)
   if (/MantisBlade$/.test(name)) return 'el' + side
+  // Os de bassin de Nova (New_Nova), parents des cuisses : ils restent au bassin
+  if (/^Hip_[LR]$/.test(name)) return 'body'
   if (name === 'Hips') return 'body'
   if (name === 'Spine') return 'torso'
   if (/^Spine\d/.test(name) || name === 'Chest' || /Shoulder$/.test(name)) return 'chest'
@@ -49,7 +51,8 @@ export function gameBone(name) {
  * @param {number} [o.height]    hauteur finale (1,9)
  * @param {number} [o.totalTris] triangles visés (52 000)
  * @param {number} [o.headTris]  dont tête (16 000)
- * @param {{ from: string, as: string }} [o.bakeClip] animation du fichier source à recibler sur le squelette du jeu
+ * @param {{ from: string, as: string, start?: number, end?: number, blend?: number }} [o.bakeClip] animation du fichier
+ *   source à recibler sur le squelette du jeu ; `start` / `end` (s) n'en gardent qu'un extrait, bouclé (cf. bakeAnimation)
  */
 export async function buildRigged(o) {
   const { name, src, skinSrc = src, out, headFrac, gloveBelow, bootTop, cutBelow, height = 1.9, totalTris = 52000, headTris = 16000, bakeClip } = o
@@ -72,21 +75,23 @@ export async function buildRigged(o) {
     if (a.length !== b.length || a.some((v, i) => Math.abs(v - b[i]) > 1e-6)) throw new Error(`${skinSrc} et ${src} n'ont pas les mêmes sommets`)
   }
 
-  // Influences d'origine : jusqu'à 3 jeux de 4 (JOINTS_n / WEIGHTS_n) → 12 par sommet
-  const J12 = new Float32Array(nv0 * 12)
-  const W12 = new Float32Array(nv0 * 12)
+  // Influences d'origine : tous les jeux de 4 présents (JOINTS_n / WEIGHTS_n), 12 ou 16 par sommet selon le fichier
+  let sets = 0
+  while (skinPrim.getAttribute(`JOINTS_${sets}`) && skinPrim.getAttribute(`WEIGHTS_${sets}`)) sets++
+  const INF = 4 * sets
+  const JN = new Float32Array(nv0 * INF)
+  const WN = new Float32Array(nv0 * INF)
   {
     const j = [], w = []
-    for (let set = 0; set < 3; set++) {
+    for (let set = 0; set < sets; set++) {
       const ja = skinPrim.getAttribute(`JOINTS_${set}`)
       const wa = skinPrim.getAttribute(`WEIGHTS_${set}`)
-      if (!ja || !wa) continue
       for (let v = 0; v < nv0; v++) {
         ja.getElement(v, j)
         wa.getElement(v, w) // getElement renvoie des poids normalisés (0 à 1) quel que soit le stockage
         for (let k = 0; k < 4; k++) {
-          J12[12 * v + 4 * set + k] = j[k]
-          W12[12 * v + 4 * set + k] = w[k]
+          JN[INF * v + 4 * set + k] = j[k]
+          WN[INF * v + 4 * set + k] = w[k]
         }
       }
     }
@@ -96,7 +101,7 @@ export async function buildRigged(o) {
     headFrac,
     headTris,
     totalTris,
-    extra: { J: { array: J12, size: 12 }, W: { array: W12, size: 12 } },
+    extra: { J: { array: JN, size: INF }, W: { array: WN, size: INF } },
     log,
   })
 
@@ -144,10 +149,10 @@ export async function buildRigged(o) {
   const share = new Float64Array(bones.length)
   for (let i = 0; i < nv; i++) {
     const acc = new Map()
-    for (let k = 0; k < 12; k++) {
-      const w = extra.W[12 * i + k]
+    for (let k = 0; k < INF; k++) {
+      const w = extra.W[INF * i + k]
       if (w > 0) {
-        const b = map[extra.J[12 * i + k]]
+        const b = map[extra.J[INF * i + k]]
         acc.set(b, (acc.get(b) ?? 0) + w)
       }
     }
@@ -244,12 +249,29 @@ function sampleAt(sampler, t, size) {
  *     normalisé, ramenée dans ce repère (`norm`) ;
  *   - si un poignet, une cheville ou des orteils passent sous le sol (ou à moins de FLOOR_GAP),
  *     tout le clip est relevé d'autant : les mains se posent sur le ring sans s'y enfoncer.
+ * Extrait (`start` / `end`, secondes) : seul ce passage est gardé, et il boucle. Sur ses `blend`
+ * dernières secondes, chaque articulation glisse vers la pose qui précède `start` dans la source :
+ * la dernière clé rejoint la première sans à-coup.
  */
 /** Hauteur minimale des poignets et chevilles au-dessus du sol pendant un clip cuit (épaisseur de la main). */
 const FLOOR_GAP = 0.03
 const FLOOR_JOINTS = ['LeftHand', 'RightHand', 'LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase']
 
-function bakeAnimation(doc, { from, as }, bones, norm, log) {
+const smooth01 = (x) => {
+  const t = Math.min(1, Math.max(0, x))
+  return t * t * (3 - 2 * t)
+}
+
+/** Mélange de deux valeurs d'articulation (quaternions renormalisés, au plus court). */
+function mixValue(a, b, w) {
+  if (a.length === 4 && a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0) b = b.map((v) => -v)
+  const r = a.map((v, k) => v + (b[k] - v) * w)
+  if (a.length !== 4) return r
+  const n = Math.hypot(...r) || 1
+  return r.map((v) => v / n)
+}
+
+function bakeAnimation(doc, { from, as, start, end, blend = 0.3 }, bones, norm, log) {
   const root = doc.getRoot()
   const anim = root.listAnimations().find((a) => a.getName() === from)
   if (!anim) throw new Error(`animation absente : ${from} (présentes : ${root.listAnimations().map((a) => a.getName()).join(', ')})`)
@@ -264,16 +286,25 @@ function bakeAnimation(doc, { from, as }, bones, norm, log) {
     tracks.set(`${c.getTargetNode().getName()}.${c.getTargetPath()}`, c.getSampler())
     for (const t of c.getSampler().getInput().getArray()) timeSet.add(+t.toFixed(5))
   }
-  const times = [...timeSet].sort((a, b) => a - b)
+  let times = [...timeSet].sort((a, b) => a - b)
+  const extract = start !== undefined && end !== undefined
+  if (extract) times = [start, ...times.filter((t) => t > start + 1e-4 && t < end - 1e-4), end]
+  const span = extract ? end - start : 0
+  /** Poids du fondu de bouclage à l'instant t (0 hors des `blend` dernières secondes de l'extrait). */
+  const loopW = (t) => (extract ? smooth01((t - (end - blend)) / blend) : 0)
 
   const local = (node, t) => {
-    const tr = tracks.get(`${node.getName()}.translation`)
-    const ro = tracks.get(`${node.getName()}.rotation`)
-    const sc = tracks.get(`${node.getName()}.scale`)
+    const w = loopW(t)
+    const val = (path, size, rest) => {
+      const tr = tracks.get(`${node.getName()}.${path}`)
+      if (!tr) return rest
+      const a = sampleAt(tr, t, size)
+      return w > 0 ? mixValue(a, sampleAt(tr, t - span, size), w) : a
+    }
     return new Matrix4().compose(
-      new Vector3(...(tr ? sampleAt(tr, t, 3) : node.getTranslation())),
-      new Quaternion(...(ro ? sampleAt(ro, t, 4) : node.getRotation())),
-      new Vector3(...(sc ? sampleAt(sc, t, 3) : node.getScale())),
+      new Vector3(...val('translation', 3, node.getTranslation())),
+      new Quaternion(...val('rotation', 4, node.getRotation())),
+      new Vector3(...val('scale', 3, node.getScale())),
     )
   }
   const byName = new Map(joints.map((j) => [j.getName(), j]))
@@ -323,7 +354,7 @@ function bakeAnimation(doc, { from, as }, bones, norm, log) {
   for (let f = 0; f < times.length; f++) bodyT[3 * f + 1] += lift
   const t0 = times[0]
   const ys = Array.from({ length: times.length }, (_, f) => bodyT[3 * f + 1])
-  log(`animation « ${from} » → « ${as} » : ${times.length} clés sur ${(times[times.length - 1] - t0).toFixed(2)} s, racine de ${Math.min(...ys).toFixed(2)} à ${Math.max(...ys).toFixed(2)} m, relevé de ${lift.toFixed(3)} m`)
+  log(`animation « ${from} »${extract ? ` (${start} → ${end} s, bouclé)` : ''} → « ${as} » : ${times.length} clés sur ${(times[times.length - 1] - t0).toFixed(2)} s, racine de ${Math.min(...ys).toFixed(2)} à ${Math.max(...ys).toFixed(2)} m, relevé de ${lift.toFixed(3)} m`)
   return {
     name: as,
     times: Float32Array.from(times, (t) => t - t0),
