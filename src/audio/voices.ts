@@ -24,12 +24,21 @@ function load(char: CharacterId, line: VoiceLine): Promise<AudioBuffer | null> {
   if (p) return p
   p = (async () => {
     const ctx = audio.ensure()
-    if (!ctx) return null
+    if (!ctx) {
+      // Pas d'AudioContext encore : ne pas figer un échec dans le cache
+      cache.delete(key)
+      return null
+    }
     try {
       const res = await fetch(url(char, line))
-      if (!res.ok) return null
+      if (!res.ok) {
+        // Fichier absent (souvent avant `build:voices`) : retenter au prochain appel
+        cache.delete(key)
+        return null
+      }
       return await ctx.decodeAudioData(await res.arrayBuffer())
     } catch {
+      cache.delete(key)
       return null
     }
   })()
