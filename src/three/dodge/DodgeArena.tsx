@@ -9,6 +9,9 @@ import type { DodgeSim } from '../../game/dodge/sim'
 import { BonusMesh } from '../bonusModels'
 import { placeLabel, useDomLabels } from '../domLabels'
 import { Court, DodgeCrowd } from './Court'
+import { BallMesh } from './BallMesh'
+import { ballOf } from '../../game/dodge/balls'
+import type { BallId } from '../../game/dodge/types'
 import { DodgePlayer } from './DodgePlayer'
 import { DodgeCtx, useDodge, type DodgeFx } from './context'
 import styles from './DodgeArena.module.css'
@@ -16,8 +19,8 @@ import styles from './DodgeArena.module.css'
 export type { DodgeFx }
 
 
-const CAM_POS = new THREE.Vector3(0, 11.2, 11.6)
-const LOOK_AT = new THREE.Vector3(0, 0, 0.7)
+const CAM_POS = new THREE.Vector3(0, 15, 15.5)
+const LOOK_AT = new THREE.Vector3(0, 0, -0.9)
 
 function SimDriver() {
   const { sim } = useDodge()
@@ -54,29 +57,39 @@ function Lights() {
         color="#fff1e6"
         castShadow
         shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-9}
-        shadow-camera-right={9}
-        shadow-camera-top={7}
-        shadow-camera-bottom={-7}
+        shadow-camera-left={-12}
+        shadow-camera-right={12}
+        shadow-camera-top={9}
+        shadow-camera-bottom={-9}
         shadow-camera-near={1}
-        shadow-camera-far={34}
+        shadow-camera-far={40}
         shadow-bias={-0.0004}
         shadow-normalBias={0.02}
       />
-      <pointLight position={[-9, 3.5, -5]} intensity={70} distance={20} color="#ff4fd8" />
-      <pointLight position={[9, 3.5, -5]} intensity={70} distance={20} color="#3fd0ff" />
-      <pointLight position={[0, 3, 6]} intensity={30} distance={14} color="#b48cff" />
+      <pointLight position={[-12, 3.5, -6]} intensity={90} distance={24} color="#ff4fd8" />
+      <pointLight position={[12, 3.5, -6]} intensity={90} distance={24} color="#3fd0ff" />
+      <pointLight position={[0, 3, 8]} intensity={40} distance={18} color="#b48cff" />
     </>
   )
 }
 
-/** Balles néon : orange en jeu, rouge feu et plus grosses en Super-Tir. Traînée en vol. */
+/** Repli pendant le chargement du modèle de balle : sphère orange. */
+function BallFallback() {
+  return (
+    <mesh castShadow>
+      <sphereGeometry args={[DODGE.ballRadius, 24, 16]} />
+      <meshStandardMaterial color="#ffb21f" emissive="#ffb21f" emissiveIntensity={1.1} roughness={0.35} toneMapped={false} />
+    </mesh>
+  )
+}
+
+/** Balles de la partie (modèle 3D choisi au salon), plus grosses et brûlantes en Super-Tir. Traînée en vol. */
 function Ball({ idx }: { idx: number }) {
-  const { sim, hands } = useDodge()
+  const { sim, hands, ball } = useDodge()
+  const info = ballOf(ball)
   const ref = useRef<THREE.Group>(null)
-  const mat = useRef<THREE.MeshStandardMaterial>(null)
-  const col = useMemo(() => ({ base: new THREE.Color('#ffb21f'), sup: new THREE.Color('#ff3d1f') }), [])
-  useFrame(({ clock }) => {
+  const heat = useRef(0)
+  useFrame(() => {
     const b = sim.balls[idx]
     const g = ref.current
     if (!g) return
@@ -86,23 +99,20 @@ function Ball({ idx }: { idx: number }) {
     const hand = b.state === 'held' ? hands[b.owner] : null
     if (hand) g.position.copy(hand)
     else g.position.set(b.x, b.y, b.z)
-    const s = b.super ? 1.35 : 1
-    g.scale.setScalar(s)
+    g.scale.setScalar(b.super ? 1.35 : 1)
+    heat.current = b.super && b.state === 'flying' ? 1 : 0
     if (b.state === 'flying') g.rotation.x += 0.4
     else if (b.state === 'ground') g.rotation.z = -b.x / DODGE.ballRadius
-    if (mat.current) {
-      mat.current.color.copy(b.super ? col.sup : col.base)
-      mat.current.emissive.copy(b.super ? col.sup : col.base)
-      mat.current.emissiveIntensity = b.state === 'flying' ? 2.6 : 1.1 + Math.sin(clock.elapsedTime * 4 + idx) * 0.25
-    }
   })
   return (
     <group ref={ref}>
-      <Trail width={1.4} length={5} color="#ff9a2e" attenuation={(w) => w * w} decay={2}>
-        <mesh castShadow>
-          <sphereGeometry args={[DODGE.ballRadius, 24, 16]} />
-          <meshStandardMaterial ref={mat} roughness={0.35} toneMapped={false} />
-        </mesh>
+      <Trail width={1.4} length={5} color={info.trail} attenuation={(w) => w * w} decay={2}>
+        <group>
+          <Suspense fallback={<BallFallback />}>
+            {/* un peu plus grosse qu'en collision : lisible de loin sur la TV */}
+            <BallMesh id={ball} heat={heat} radius={DODGE.ballRadius * 1.25} />
+          </Suspense>
+        </group>
       </Trail>
     </group>
   )
@@ -180,7 +190,10 @@ function Labels() {
       l.wrap.style.opacity = p.state === 'out' ? '0.35' : '1'
       placeLabel(l.wrap, v.set(p.x, 2.35, p.z), camera, size.width, size.height, pad)
     })
-    const grounds = sim.phase === 'play' ? sim.balls.filter((b) => b.state === 'ground') : []
+    // « Libre » seulement pour une balle au sol loin de tout joueur actif (sinon, elle va être ramassée)
+    const active = sim.players.filter((p) => p.state !== 'out' && !p.gone)
+    const lonely = (b: { x: number; z: number }) => active.every((p) => Math.hypot(p.x - b.x, p.z - b.z) > 2.5)
+    const grounds = sim.phase === 'play' ? sim.balls.filter((b) => b.state === 'ground' && lonely(b)) : []
     free.forEach((l, i) => {
       const b = grounds[i]
       if (!b) {
@@ -257,8 +270,8 @@ function Scene() {
 }
 
 /** Gymnase néon de Dodgeball Royale, vue ¾. La simulation avance ici, à chaque image. */
-export function DodgeArena({ sim, fx }: { sim: DodgeSim; fx: DodgeFx }) {
-  const value = useMemo(() => ({ sim, fx, hands: sim.players.map(() => null) }), [sim, fx])
+export function DodgeArena({ sim, fx, ball = 'classic' }: { sim: DodgeSim; fx: DodgeFx; ball?: BallId }) {
+  const value = useMemo(() => ({ sim, fx, ball, hands: sim.players.map(() => null) }), [sim, fx, ball])
   return (
     <Canvas
       shadows
@@ -267,7 +280,8 @@ export function DodgeArena({ sim, fx }: { sim: DodgeSim; fx: DodgeFx }) {
       gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}
     >
       <color attach="background" args={['#0b0614']} />
-      <fog attach="fog" args={['#0b0614', 22, 46]} />
+      {/* Le brouillard fait reculer la foule ; le terrain (25 m de la caméra au plus) reste net */}
+      <fog attach="fog" args={['#0b0614', 25, 42]} />
       <DodgeCtx.Provider value={value}>
         <Suspense fallback={null}>
           <Scene />

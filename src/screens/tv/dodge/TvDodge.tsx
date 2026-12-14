@@ -91,7 +91,7 @@ interface Props {
 export function TvDodge({ room, roster, onOver }: Props) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const sim = useMemo(() => {
-    const s = new DodgeSim(roster, { roomCode: room.code })
+    const s = new DodgeSim(roster, { roomCode: room.code, ball: room.dodge.ball })
     if (import.meta.env.DEV) (window as unknown as { __dodge?: DodgeSim }).__dodge = s
     return s
   }, [room.game])
@@ -261,7 +261,7 @@ export function TvDodge({ room, roster, onOver }: Props) {
   return (
     <div className={styles.root}>
       <div className={styles.canvas}>
-        <DodgeArena sim={sim} fx={fx} />
+        <DodgeArena sim={sim} fx={fx} ball={room.dodge.ball} />
       </div>
 
       <ScaledStage className={styles.hud}>

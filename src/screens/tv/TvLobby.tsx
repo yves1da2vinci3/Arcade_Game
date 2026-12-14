@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import { Bot, Check, Crown, Gamepad2, Heart, Smartphone, Sparkles, Timer, Users, WifiOff } from 'lucide-react'
 import { GameIcon } from '../../components/GameIcon'
+import { BallSwatch } from '../../components/BallSwatch'
+import { ballOf } from '../../game/dodge/balls'
 import { BOT_LEVELS, MAX_PLAYERS, PLAYER_PRESETS } from '../../game/config'
 import type { NetStatus, RoomView } from '../../net/bus'
 import { GAMES, gameOf } from '../../game/games'
@@ -115,43 +117,42 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
             {GAMES.map((g) => {
               const on = g.id === view.mode
               return (
-                <article
-                  key={g.id}
-                  className={`${styles.game} ${on ? styles.gameOn : ''}`}
-                  style={{ ['--a' as string]: g.accent, ...(g.id === 'quiz' && on ? { ['--bg' as string]: `url(${theme.src})` } : {}) }}
-                >
-                  <div className={styles.gameIcon}>
-                    <GameIcon id={g.id} size={40} />
+                <article key={g.id} className={`${styles.game} ${on ? styles.gameOn : ''}`} style={{ ['--a' as string]: g.accent }}>
+                  <div className={styles.gameCover}>
+                    <img src={g.cover} alt="" />
+                    <span className={styles.gameCoverIcon}>
+                      <GameIcon id={g.id} size={28} />
+                    </span>
+                    {on && <span className={styles.gameChip}>Sélectionné</span>}
                   </div>
                   <div className={styles.gameBody}>
-                    <div className={styles.gameName}>
-                      {g.name}
-                      {on && <span className={styles.gameChip}>Sélectionné</span>}
+                    <div className={styles.gameName}>{g.name}</div>
+                    <div className={styles.gameMeta}>
+                      <span>{g.players}</span>
+                      <span>{g.controls}</span>
                     </div>
                     {g.id === 'quiz' && on ? (
                       <div className={styles.gameSettings}>
                         <span>
-                          <Sparkles size={18} /> {theme.name}
+                          <Sparkles size={16} /> {theme.name}
                         </span>
-                        <span>{view.quiz.count} questions</span>
+                        <span>{view.quiz.count} Q</span>
                         <span>
-                          <Timer size={18} /> {view.quiz.duration} s
+                          <Timer size={16} /> {view.quiz.duration} s
                         </span>
-                        {view.quiz.specials && <span>Spéciales</span>}
                       </div>
                     ) : g.id === 'dodge' && on ? (
                       <div className={styles.gameSettings}>
                         <span>
-                          <Heart size={18} /> 3 vies
+                          <Heart size={16} /> 3 vies
                         </span>
-                        <span>4 lanceurs</span>
                         <span>
-                          <Timer size={18} /> 90 s · 2 manches gagnantes
+                          <BallSwatch id={view.dodge.ball} size={18} /> {ballOf(view.dodge.ball).name}
                         </span>
                       </div>
-                    ) : (
-                      <div className={styles.gameTag}>{on ? `${g.tagline} · ${g.players}` : g.players}</div>
-                    )}
+                    ) : on ? (
+                      <div className={styles.gameTag}>{g.tagline}</div>
+                    ) : null}
                   </div>
                 </article>
               )

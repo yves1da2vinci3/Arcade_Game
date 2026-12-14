@@ -3,7 +3,7 @@ import { Bot, Crown, Medal, Trophy } from 'lucide-react'
 import type { RoomView } from '../../../net/bus'
 import { launcherOf } from '../../../game/dodge/launchers'
 import { DODGE } from '../../../game/dodge/config'
-import type { DodgeResultEntry } from '../../../game/dodge/types'
+import type { BallId, DodgeResultEntry } from '../../../game/dodge/types'
 import { LauncherPortrait3D, LauncherPortraitCanvas } from '../../../three/dodge/LauncherPortrait3D'
 import { ScaledStage } from '../../../components/ScaledStage'
 import { SoundToggle } from '../../../components/SoundToggle'
@@ -13,11 +13,11 @@ import styles from './TvDodgeScreens.module.css'
 /** Ordre d'affichage des marches : 2e, 1er, 3e. */
 const STEP_ORDER = [1, 0, 2]
 
-function Step({ e }: { e: DodgeResultEntry }) {
+function Step({ e, ball }: { e: DodgeResultEntry; ball: BallId }) {
   return (
     <div className={`${styles.step} ${styles[`step${e.rank}`] ?? ''}`} style={{ ['--c' as string]: e.color, ['--a' as string]: launcherOf(e.launcher).accent }}>
       <div className={styles.stepPortrait}>
-        <LauncherPortrait3D id={e.launcher} className={styles.stepImg} iconSize={40} seed={e.slot} mood={e.rank === 1 ? 'win' : 'rest'} />
+        <LauncherPortrait3D id={e.launcher} className={styles.stepImg} iconSize={40} seed={e.slot} mood={e.rank === 1 ? 'win' : 'rest'} ball={ball} />
         {e.rank === 1 && <Crown className={styles.stepCrown} size={60} fill="currentColor" />}
       </div>
       <div className={styles.stepName}>
@@ -69,7 +69,7 @@ export function TvDodgePodium({ view }: { view: RoomView }) {
         <main className={styles.podMain}>
           <section className={styles.podium}>
             {top.map((e) => (
-              <Step key={e.slot} e={e} />
+              <Step key={e.slot} e={e} ball={view.dodge.ball} />
             ))}
           </section>
 

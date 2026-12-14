@@ -3,6 +3,16 @@
 export type LauncherId = 'blaze' | 'vortex' | 'spark' | 'tank'
 export const LAUNCHER_IDS: LauncherId[] = ['blaze', 'vortex', 'spark', 'tank']
 
+/** Balle de la partie, choisie par l'hôte au salon (fiches dans balls.ts). */
+export type BallId = 'classic' | 'lightning'
+export const BALL_IDS: BallId[] = ['classic', 'lightning']
+
+/** Réglages de Dodgeball Royale (salon). */
+export interface DodgeSettings {
+  ball: BallId
+}
+export const DEFAULT_DODGE_SETTINGS: DodgeSettings = { ball: 'classic' }
+
 export interface DodgePick {
   slot: number
   launcher: LauncherId

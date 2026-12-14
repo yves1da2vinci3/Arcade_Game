@@ -7,7 +7,7 @@ import type { ActionId } from '../game/kits'
 import type { FighterState, Phase } from '../game/sim'
 import type { CharacterId } from '../game/characters'
 import type { AvatarId, QuizAvatarPick, QuizResult, QuizSettings, QuizStateMsg } from '../game/quiz/types'
-import type { DodgePick, DodgeResult, DodgeSnapshot, LauncherId } from '../game/dodge/types'
+import type { DodgePick, DodgeResult, DodgeSettings, DodgeSnapshot, LauncherId } from '../game/dodge/types'
 
 /** Jeu choisi par l'hôte au salon. */
 export type GameMode = 'boxe' | 'quiz' | 'dodge'
@@ -61,6 +61,8 @@ export interface RoomView {
   /** Jeu de la soirée (Boxe Royale, Quiz Éclair ou Dodgeball Royale). */
   mode: GameMode
   quiz: QuizSettings
+  /** Réglages de Dodgeball Royale (balle de la partie). */
+  dodge: DodgeSettings
   slots: (SlotInfo | null)[]
   bots: { count: number; level: BotLevel }
   /** Combattants de la partie en cours (vide au salon). */
@@ -117,9 +119,10 @@ export type BusMsg =
   | { t: 'ready'; ready: boolean }
   | { t: 'bots'; count: number; level: BotLevel }
   | { t: 'host'; cmd: HostCmd }
-  /** Hôte, au salon : choix du jeu et réglages du quiz. */
+  /** Hôte, au salon : choix du jeu, réglages du quiz et du dodgeball. */
   | { t: 'mode'; mode: GameMode }
   | { t: 'quiz:settings'; s: Partial<QuizSettings> }
+  | { t: 'dodge:settings'; s: Partial<DodgeSettings> }
   // Manette → console (le serveur remplace `p` par la place réelle du téléphone)
   | { t: 'input'; p: number; jx: number; jy: number; guard: boolean }
   /** Bouton d'attaque : coup de base gauche / droit, technique 1 / 2, spéciale. */

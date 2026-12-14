@@ -98,6 +98,7 @@ export function TvConsole() {
         <TvDodgeSelect
           key={game}
           roster={roster}
+          ball={view.dodge.ball}
           initial={view.quick ? roster.map((r) => lastLauncher.current.get(r.slot)) : undefined}
           onDone={(l) => {
             roster.forEach((r, i) => lastLauncher.current.set(r.slot, l[i]))

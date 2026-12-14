@@ -9,10 +9,11 @@ import { Suspense, useEffect, useMemo, useRef, type CSSProperties } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { PerspectiveCamera, View } from '@react-three/drei'
 import * as THREE from 'three'
-import { DODGE } from '../../game/dodge/config'
 import { launcherOf } from '../../game/dodge/launchers'
-import type { LauncherId } from '../../game/dodge/types'
+import type { BallId, LauncherId } from '../../game/dodge/types'
 import { LauncherPortrait } from '../../components/LauncherPortrait'
+import { BallMesh } from './BallMesh'
+import { trick, type Trick } from './ballTricks'
 import { palmWorld, setArm, setRot, useLauncherRig } from './launcherRig'
 
 export type LauncherFraming = 'full' | 'bust'
@@ -25,7 +26,9 @@ const FRAMING: Record<LauncherFraming, { pos: [number, number, number]; look: nu
   bust: { pos: [0.25, 1.75, 2.9], look: 1.4, fov: 26 },
 }
 
-type ArmPose = [number, number, number, number]
+const UP = new THREE.Vector3(0, 1, 0)
+/** Balle des portraits : plus petite que sur le terrain, pour tenir dans la main. */
+const PORTRAIT_BALL = 0.11
 
 function LauncherScene({
   id,
@@ -33,19 +36,21 @@ function LauncherScene({
   seed,
   celebrate,
   mood,
+  ballId,
 }: {
   id: LauncherId
   framing: LauncherFraming
   seed: number
   celebrate: number
   mood: LauncherMood
+  ballId: BallId
 }) {
   const rig = useLauncherRig(id)
   const l = launcherOf(id)
   const model = useRef<THREE.Group>(null)
-  const ball = useRef<THREE.Mesh>(null)
+  const ball = useRef<THREE.Group>(null)
   const cam = useRef<THREE.PerspectiveCamera>(null)
-  const palm = useMemo(() => new THREE.Vector3(), [])
+  const tmp = useMemo(() => ({ a: new THREE.Vector3(), b: new THREE.Vector3() }), [])
   const f = FRAMING[framing]
   const st = useRef({ cheer: 0, swap: 1 })
 
@@ -71,46 +76,63 @@ function LauncherScene({
       c.lookAt(0, f.look, 0)
     }
 
+    // Geste de balle propre au lanceur ; la célébration (verrouillage, vainqueur) passe devant
     const cheer = mood === 'win' || s.cheer > 0
-    const breathe = Math.sin(t * 2)
-    let L: ArmPose = [0.05, 0, 0.14 + breathe * 0.02, -0.4]
-    let R: ArmPose = [-0.35, 0, -0.2, -1.35 + breathe * 0.04]
-    let lean = 0.05 + breathe * 0.012
+    let tr: Trick = trick(id, t)
     let hop = 0
     if (cheer) {
       // Balle brandie au-dessus de la tête, poing gauche qui pompe
       const pump = Math.sin(t * 9)
-      R = [-2.6, 0, -0.12, -0.85]
-      L = [-0.55 - pump * 0.25, 0, 0.35, -1.75]
-      lean = -0.05
+      tr = {
+        pose: { L: [-0.55 - pump * 0.25, 0, 0.35, -1.75], R: [-2.6, 0, -0.12, -0.85], lean: -0.05, twist: 0, knee: 0.1, headX: -0.1 },
+        ball: { mode: 'handR' },
+        spin: 2,
+      }
       hop = Math.abs(Math.sin(t * 4.5)) * 0.05
     }
-    setRot(rig.torso, lean * 0.5, Math.sin(t * 0.7) * 0.05)
-    setRot(rig.chest, lean * 0.5)
-    setRot(rig.head, -lean * 0.4 + Math.sin(t * 0.9) * 0.03, Math.sin(t * 0.5) * 0.08)
-    // Appui un peu décalé sur une jambe, genoux souples
-    setRot(rig.legL, -0.06, 0, 0.03)
-    setRot(rig.legR, -0.02, 0, -0.03)
-    setRot(rig.kneeL, 0.1)
-    setRot(rig.kneeR, 0.05)
-    setRot(rig.footL, -0.04)
-    setRot(rig.footR, -0.02)
-    setArm(rig.armL, ...L)
-    setArm(rig.armR, ...R)
+    const { pose } = tr
+    const breathe = Math.sin(t * 2) * 0.012
+    setRot(rig.torso, (pose.lean + breathe) * 0.5, pose.twist * 0.4 + Math.sin(t * 0.7) * 0.03)
+    setRot(rig.chest, (pose.lean + breathe) * 0.5, pose.twist * 0.6)
+    setRot(rig.head, pose.headX - pose.lean * 0.4, -pose.twist * 0.4 + Math.sin(t * 0.5) * 0.06)
+    // Genoux fléchis selon le geste, appui un peu décalé ; pieds à plat
+    const hipL = -0.06 - pose.knee * 0.5
+    const hipR = -0.02 - pose.knee * 0.5
+    const kneeL = 0.1 + pose.knee
+    const kneeR = 0.05 + pose.knee
+    setRot(rig.legL, hipL, 0, 0.03)
+    setRot(rig.legR, hipR, 0, -0.03)
+    setRot(rig.kneeL, kneeL)
+    setRot(rig.kneeR, kneeR)
+    setRot(rig.footL, -(hipL + kneeL))
+    setRot(rig.footR, -(hipR + kneeR))
+    setArm(rig.armL, ...pose.L)
+    setArm(rig.armR, ...pose.R)
 
     const g = model.current
-    if (g) {
-      const pop = 1 - s.swap
-      g.scale.setScalar(0.85 + 0.15 * (1 - Math.pow(1 - pop, 3)))
-      g.position.y = hop
-      g.rotation.y = 0.3 + Math.sin(t * 0.6) * 0.15 - s.swap * 1.2
-      g.updateWorldMatrix(true, true)
-    }
+    if (!g) return
+    const pop = 1 - s.swap
+    const scale = 0.85 + 0.15 * (1 - Math.pow(1 - pop, 3))
+    g.scale.setScalar(scale)
+    // l'accroupi abaisse le corps (les pieds restent au sol)
+    g.position.y = hop - pose.knee * 0.12
+    g.rotation.y = 0.3 + Math.sin(t * 0.6) * 0.15 - s.swap * 1.2
+    g.updateWorldMatrix(true, true)
+
     const b = ball.current
-    if (b) {
-      b.position.copy(palmWorld(rig.armR, DODGE.ballRadius, palm))
-      b.rotation.y += dt * 1.5
+    if (!b) return
+    const r = PORTRAIT_BALL * scale
+    const p = tr.ball
+    if (p.mode === 'onHandR') b.position.copy(rig.armR.hand.getWorldPosition(tmp.a).addScaledVector(UP, r + 0.08 * scale))
+    else if (p.mode === 'local') b.position.copy(g.localToWorld(tmp.a.set(...p.pos)))
+    else if (p.mode !== 'toss') b.position.copy(palmWorld(p.mode === 'handR' ? rig.armR : rig.armL, r, tmp.a))
+    else {
+      const from = palmWorld(p.from === 'R' ? rig.armR : rig.armL, r, tmp.a)
+      const to = palmWorld(p.to === 'R' ? rig.armR : rig.armL, r, tmp.b)
+      b.position.lerpVectors(from, to, p.q).addScaledVector(UP, 4 * p.peak * scale * p.q * (1 - p.q))
     }
+    b.scale.setScalar(scale)
+    b.rotation.y += dt * tr.spin
   })
 
   return (
@@ -124,10 +146,11 @@ function LauncherScene({
       <group ref={model}>
         <primitive object={rig.root} />
       </group>
-      <mesh ref={ball}>
-        <sphereGeometry args={[DODGE.ballRadius, 24, 16]} />
-        <meshStandardMaterial color="#ffb21f" emissive="#ff9a1f" emissiveIntensity={0.6} roughness={0.35} />
-      </mesh>
+      <group ref={ball}>
+        <Suspense fallback={null}>
+          <BallMesh id={ballId} radius={PORTRAIT_BALL} />
+        </Suspense>
+      </group>
     </>
   )
 }
@@ -145,6 +168,7 @@ export function LauncherPortrait3D({
   seed = 0,
   celebrate = 0,
   mood = 'rest',
+  ball = 'classic',
 }: {
   id: LauncherId
   className?: string
@@ -154,6 +178,8 @@ export function LauncherPortrait3D({
   seed?: number
   celebrate?: number
   mood?: LauncherMood
+  /** Balle de la partie, avec laquelle le lanceur fait son geste. */
+  ball?: BallId
 }) {
   if (!launcherOf(id).model) return <LauncherPortrait id={id} className={className} iconSize={iconSize} />
   return (
@@ -162,7 +188,7 @@ export function LauncherPortrait3D({
         <LauncherPortrait id={id} bare style={{ position: 'absolute', inset: 0 }} />
         <View style={{ position: 'absolute', inset: 0 }}>
           <Suspense fallback={null}>
-            <LauncherScene id={id} framing={framing} seed={seed} celebrate={celebrate} mood={mood} />
+            <LauncherScene id={id} framing={framing} seed={seed} celebrate={celebrate} mood={mood} ballId={ball} />
           </Suspense>
         </View>
       </div>

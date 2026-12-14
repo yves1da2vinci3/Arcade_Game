@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Bot, Volleyball } from 'lucide-react'
 import { listen, send, type RosterEntry } from '../../../net/bus'
 import { LAUNCHERS, launcherOf } from '../../../game/dodge/launchers'
-import { LAUNCHER_IDS, type DodgePick, type LauncherId } from '../../../game/dodge/types'
+import { LAUNCHER_IDS, type BallId, type DodgePick, type LauncherId } from '../../../game/dodge/types'
 import { LauncherPortrait3D, LauncherPortraitCanvas } from '../../../three/dodge/LauncherPortrait3D'
 import { ScaledStage } from '../../../components/ScaledStage'
 import { SoundToggle } from '../../../components/SoundToggle'
@@ -28,13 +28,15 @@ function Bar({ label, value, color }: { label: string; value: number; color: str
 
 interface Props {
   roster: RosterEntry[]
+  /** Balle de la partie : chaque lanceur fait son geste avec elle. */
+  ball: BallId
   /** Lanceurs de la partie précédente (« Rejouer »). */
   initial?: (LauncherId | undefined)[]
   onDone: (launchers: LauncherId[]) => void
 }
 
 /** Choix du lanceur : 20 s, verrouillage automatique à 0, l'hôte peut passer l'attente. */
-export function TvDodgeSelect({ roster, initial, onDone }: Props) {
+export function TvDodgeSelect({ roster, ball, initial, onDone }: Props) {
   const n = roster.length
   const [picks, setPicks] = useState<DodgePick[]>(() => roster.map((r, i) => ({ slot: r.slot, launcher: initial?.[i] ?? LAUNCHER_IDS[i % LAUNCHER_IDS.length], locked: false })))
   const [timeLeft, setTimeLeft] = useState(PICK_TIME)
@@ -167,7 +169,7 @@ export function TvDodgeSelect({ roster, initial, onDone }: Props) {
             return (
               <article key={r.slot} className={`${styles.card} ${p.locked ? styles.cardLocked : ''}`} style={{ ['--c' as string]: r.color, ['--a' as string]: l.accent }}>
                 <div className={styles.portraitWrap}>
-                  <LauncherPortrait3D id={p.launcher} className={styles.portrait} iconSize={n > 4 ? 44 : 60} seed={i} celebrate={lockFx[i]} />
+                  <LauncherPortrait3D id={p.launcher} className={styles.portrait} iconSize={n > 4 ? 44 : 60} seed={i} celebrate={lockFx[i]} ball={ball} />
                   <div className={styles.portraitMask} />
                   <span className={styles.chip}>
                     {r.bot ? <Bot size={14} /> : `J${r.slot + 1} •`} {r.bot ? r.name : l.name}

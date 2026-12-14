@@ -2,6 +2,9 @@ import { Bot, Check, Crown, Minus, Pencil, Play, Plus } from 'lucide-react'
 import { GameIcon } from '../../components/GameIcon'
 import { BOT_LEVELS, MAX_PLAYERS, type BotLevel } from '../../game/config'
 import { GAMES, gameOf } from '../../game/games'
+import { BALLS } from '../../game/dodge/balls'
+import { BALL_IDS, type DodgeSettings } from '../../game/dodge/types'
+import { BallSwatch } from '../../components/BallSwatch'
 import { THEMES } from '../../game/quiz/catalog'
 import { QUIZ_BED_INFO, QUIZ_COUNTS, QUIZ_DURATIONS, type QuizSettings } from '../../game/quiz/types'
 import { send, type RoomView } from '../../net/bus'
@@ -10,12 +13,16 @@ import styles from './Pad.module.css'
 
 const LEVELS = Object.keys(BOT_LEVELS) as BotLevel[]
 
-/** Hôte : choix du jeu, puis réglages du quiz (thème, questions, durée, ambiance). */
+/** Hôte : choix du jeu, puis réglages du quiz (thème, questions, durée, ambiance) ou du dodgeball (balle). */
 function GamePicker({ view }: { view: RoomView }) {
   const quiz = view.quiz
   const set = (s: Partial<QuizSettings>) => {
     vibrate(10)
     send({ t: 'quiz:settings', s })
+  }
+  const setDodge = (s: Partial<DodgeSettings>) => {
+    vibrate(10)
+    send({ t: 'dodge:settings', s })
   }
   return (
     <>
@@ -85,6 +92,33 @@ function GamePicker({ view }: { view: RoomView }) {
             <input type="checkbox" checked={quiz.specials} onChange={(e) => set({ specials: e.target.checked })} />
             <span>Question spéciale</span>
           </label>
+        </div>
+      )}
+      {view.mode === 'dodge' && (
+        <div className={styles.quizPanel}>
+          <div>
+            <div className={styles.optLabel}>Balle de la partie</div>
+            <div className={styles.balls}>
+              {BALL_IDS.map((id) => {
+                const b = BALLS[id]
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    className={view.dodge.ball === id ? styles.ballOn : undefined}
+                    style={{ ['--a' as string]: b.accent }}
+                    onClick={() => setDodge({ ball: id })}
+                  >
+                    <BallSwatch id={id} size={34} />
+                    <span>
+                      <b>{b.name}</b>
+                      <em>{b.effect}</em>
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
         </div>
       )}
     </>

@@ -7,12 +7,40 @@ export interface GameInfo {
   tagline: string
   players: string
   accent: string
+  /** Jaquette salon TV (carte « Choisir un jeu »). */
+  cover: string
+  /** Indication manette, affichée sous la carte. */
+  controls: string
 }
 
 export const GAMES: GameInfo[] = [
-  { id: 'boxe', name: 'Boxe Royale', tagline: 'Combat arcade en 3D, chacun pour soi', players: '2 à 6 combattants', accent: '#f07b3f' },
-  { id: 'quiz', name: 'Quiz Éclair', tagline: 'Questions sur la TV, réponses A–D sur le téléphone', players: '1 à 6 joueurs', accent: '#b18cff' },
-  { id: 'dodge', name: 'Dodgeball Royale', tagline: 'Balle au prisonnier : tirez, esquivez, attrapez', players: '2 à 6 lanceurs', accent: '#3fc8ff' },
+  {
+    id: 'boxe',
+    name: 'Boxe Royale',
+    tagline: 'Combat arcade en 3D, chacun pour soi',
+    players: '2–6 J',
+    accent: '#f07b3f',
+    cover: '/lobby/boxe.jpg',
+    controls: 'Paysage • Joystick',
+  },
+  {
+    id: 'quiz',
+    name: 'Quiz Éclair',
+    tagline: 'Questions sur la TV, réponses A–D sur le téléphone',
+    players: '1–6 J',
+    accent: '#b18cff',
+    cover: '/lobby/quiz.jpg',
+    controls: 'Portrait • A–D',
+  },
+  {
+    id: 'dodge',
+    name: 'Dodgeball Royale',
+    tagline: 'Balle au prisonnier : tirez, esquivez, attrapez',
+    players: '2–6 J',
+    accent: '#3fc8ff',
+    cover: '/lobby/dodge.jpg',
+    controls: 'Paysage • Joystick',
+  },
 ]
 
 export const gameOf = (id: GameMode) => GAMES.find((g) => g.id === id) ?? GAMES[0]

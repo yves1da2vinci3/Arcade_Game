@@ -4,7 +4,7 @@
  * le plugin Socket.io (server/plugin.ts) lui passe des `Peer`.
  */
 import { BOT_NAMES, MAX_PLAYERS, PLAYER_PRESETS, RECONNECT_GRACE, type BotLevel } from '../src/game/config.ts'
-import type { DodgeResult } from '../src/game/dodge/types.ts'
+import { BALL_IDS, DEFAULT_DODGE_SETTINGS, type DodgeResult, type DodgeSettings } from '../src/game/dodge/types.ts'
 import { DEFAULT_QUIZ_SETTINGS, QUIZ_BEDS, QUIZ_COUNTS, QUIZ_DURATIONS, THEME_IDS, type QuizResult, type QuizSettings } from '../src/game/quiz/types.ts'
 import {
   CONSOLE_BROADCAST,
@@ -45,6 +45,7 @@ interface Room {
   stage: Stage
   mode: GameMode
   quiz: QuizSettings
+  dodge: DodgeSettings
   quizResult: QuizResult | null
   dodgeResult: DodgeResult | null
   bots: { count: number; level: BotLevel }
@@ -170,6 +171,7 @@ export class Hub {
       stage: 'salon',
       mode: 'boxe',
       quiz: { ...DEFAULT_QUIZ_SETTINGS },
+      dodge: { ...DEFAULT_DODGE_SETTINGS },
       quizResult: null,
       dodgeResult: null,
       bots: { count: 0, level: 'normal' },
@@ -273,6 +275,11 @@ export class Hub {
         if (QUIZ_DURATIONS.includes(s.duration as never)) q.duration = s.duration!
         if (typeof s.specials === 'boolean') q.specials = s.specials
         if (QUIZ_BEDS.includes(s.bed as never)) q.bed = s.bed!
+        return this.broadcastRoom(room)
+      }
+      case 'dodge:settings': {
+        if (!this.isHost(room, slotIdx) || room.stage !== 'salon' || !msg.s || typeof msg.s !== 'object') return
+        if (BALL_IDS.includes(msg.s.ball as never)) room.dodge.ball = msg.s.ball!
         return this.broadcastRoom(room)
       }
       case 'skip':
@@ -441,6 +448,7 @@ export class Hub {
       stage: room.stage,
       mode: room.mode,
       quiz: room.quiz,
+      dodge: room.dodge,
       slots,
       bots: room.bots,
       roster: room.roster,

@@ -703,6 +703,55 @@
   box-shadow: 0 0 12px rgba(247, 197, 72, 0.45);
 }
 
+.balls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.balls button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 6px 10px;
+  border-radius: var(--radius-s);
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  background: #1f1233;
+  color: var(--text-dim);
+  text-align: left;
+  opacity: 0.7;
+  cursor: pointer;
+}
+
+.balls button > span:last-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.balls b {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 15px;
+  color: #fff;
+}
+
+.balls em {
+  font-family: var(--font-body);
+  font-style: normal;
+  font-weight: 700;
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.balls .ballOn {
+  opacity: 1;
+  border-color: var(--a);
+  background: color-mix(in srgb, var(--a) 16%, #1f1233);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--a) 40%, transparent);
+}
+
 .toggle {
   display: flex;
   align-items: center;

@@ -2,14 +2,14 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { CheckCircle2, ChevronLeft, ChevronRight, FastForward, Lock } from 'lucide-react'
 import { listen, send } from '../../../net/bus'
 import { LAUNCHERS } from '../../../game/dodge/launchers'
-import { LAUNCHER_IDS } from '../../../game/dodge/types'
+import { LAUNCHER_IDS, type BallId } from '../../../game/dodge/types'
 import { LauncherPortrait3D, LauncherPortraitCanvas } from '../../../three/dodge/LauncherPortrait3D'
 import { sfx } from '../../../audio/sfx'
 import { vibrate, type PadPlayer } from '../useController'
 import styles from './MobileDodge.module.css'
 
 /** Choix du lanceur sur le téléphone : défiler (flèches ou glisser), puis verrouiller. La TV tient le chrono. */
-export function MobileDodgeSelect({ player }: { player: PadPlayer }) {
+export function MobileDodgeSelect({ player, ball }: { player: PadPlayer; ball: BallId }) {
   const [cur, setCur] = useState(0)
   const [locked, setLocked] = useState(false)
   const [tvTime, setTvTime] = useState<number | null>(null)
@@ -82,7 +82,7 @@ export function MobileDodgeSelect({ player }: { player: PadPlayer }) {
         <button type="button" className={styles.arrow} onClick={() => change(-1)} disabled={locked} aria-label="Précédent">
           <ChevronLeft size={30} />
         </button>
-        <LauncherPortrait3D id={l.id} className={styles.selPortrait} iconSize={44} celebrate={locked ? 1 : 0} />
+        <LauncherPortrait3D id={l.id} className={styles.selPortrait} iconSize={44} celebrate={locked ? 1 : 0} ball={ball} />
         <div className={styles.selInfo}>
           <h1>{l.name}</h1>
           <p>{l.tagline}</p>

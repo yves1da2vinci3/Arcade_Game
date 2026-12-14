@@ -97,7 +97,7 @@ export function PadApp() {
     else if (view.stage === 'podium') screen = <MobileQuizPodium view={view} player={player} />
     else screen = <MobileQuizPad key={view.game} player={player} />
   } else if (view.mode === 'dodge') {
-    if (view.stage === 'choix') screen = <MobileDodgeSelect key={view.game} player={player} />
+    if (view.stage === 'choix') screen = <MobileDodgeSelect key={view.game} player={player} ball={view.dodge.ball} />
     else if (view.stage === 'tutoriel') screen = <MobileDodgeTutorial player={player} />
     else if (view.stage === 'podium') screen = <MobileDodgePodium view={view} player={player} />
     else screen = <MobileDodgePad key={view.game} player={player} />

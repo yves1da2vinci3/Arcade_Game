@@ -4,9 +4,9 @@
  * Repère du terrain : x vers la droite de l'écran, z vers la caméra (le haut de l'écran est -z).
  */
 import type { BotLevel } from '../config'
-import { ballCount, DODGE, DODGE_BOTS } from './config'
+import { BALL_RULES, ballCount, DODGE, DODGE_BOTS } from './config'
 import { launcherOf, type LauncherMods } from './launchers'
-import type { DodgePhase, DodgePlayerState, DodgeResult, DodgeSnapshot, LauncherId } from './types'
+import type { BallId, DodgePhase, DodgePlayerState, DodgeResult, DodgeSnapshot, LauncherId } from './types'
 
 export interface DodgeSpec {
   slot: number
@@ -112,10 +112,13 @@ export class DodgeSim {
   private listeners = new Set<(e: DodgeEvent) => void>()
   private overSent = false
 
-  constructor(roster: DodgeSpec[], opts: { roomCode?: string } = {}) {
+  constructor(roster: DodgeSpec[], opts: { roomCode?: string; ball?: BallId } = {}) {
     this.roomCode = opts.roomCode ?? ''
+    // La balle de la partie module la vitesse des tirs et la fenêtre d'attrape de tous les joueurs
+    const ball = BALL_RULES[opts.ball ?? 'classic']
     this.players = roster.map((r, idx) => {
-      const mods = launcherOf(r.launcher).mods
+      const base = launcherOf(r.launcher).mods
+      const mods = { ...base, ballSpeed: base.ballSpeed * ball.speedMul, catchWindow: base.catchWindow * ball.catchMul }
       return {
         ...r,
         idx,
