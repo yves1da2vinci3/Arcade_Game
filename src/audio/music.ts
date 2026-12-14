@@ -1,10 +1,15 @@
 /**
- * Musique synthwave générée en temps réel (séquenceur au 1/16e, planification anticipée).
- * Pistes : « select » (posée), « fight » (intense, monte en tension), « victory » (jingle).
+ * Musique synthétisée en temps réel (séquenceur au 1/16e, planification anticipée).
+ * Boxe : « select », « fight », « victory ».
+ * Quiz : quatre lits (studio / nuit / pixel / pulse) dont le mood suit l'étape.
  */
 import { audio, midi, noise, tone, type Out } from './engine'
+import type { QuizBed } from '../game/quiz/types'
 
 export type TrackName = 'select' | 'fight' | 'victory'
+export type QuizMood = 'salon' | 'question' | 'rush' | 'reveal' | 'podium'
+
+type PlayName = TrackName | `quiz_${QuizBed}`
 
 interface Track {
   bpm: number
@@ -18,7 +23,7 @@ interface Track {
 }
 
 interface Voice {
-  name: TrackName
+  name: PlayName
   track: Track
   out: Out
   send: Out
@@ -44,10 +49,10 @@ function hat(o: Out, t: number, open: boolean, peak = 0.08) {
   noise(o, t, { filter: 'highpass', freq: 7500, peak, decay: open ? 0.14 : 0.035 })
 }
 
-function bass(o: Out, t: number, note: number, dur: number, cutoff: number, peak = 0.32) {
+function bass(o: Out, t: number, note: number, dur: number, cutoff: number, peak = 0.32, type: OscillatorType = 'sawtooth') {
   const ctx = o.ctx
   const osc = ctx.createOscillator()
-  osc.type = 'sawtooth'
+  osc.type = type
   osc.frequency.value = midi(note)
   const f = ctx.createBiquadFilter()
   f.type = 'lowpass'
@@ -90,7 +95,7 @@ function pluck(o: Out, t: number, note: number, peak = 0.06, type: OscillatorTyp
   tone(o, t, { type, freq: midi(note), peak, attack: 0.003, decay: 0.16 })
 }
 
-// ───────────────────────── Pistes ─────────────────────────
+// ───────────────────────── Pistes boxe ─────────────────────────
 
 const ARP = [0, 1, 2, 1, 0, 2, 1, 2, 0, 1, 2, 1, 2, 1, 0, 2]
 
@@ -159,12 +164,176 @@ const TRACKS: Record<TrackName, Track> = {
   },
 }
 
+// ───────────────────────── Lits quiz ─────────────────────────
+
+interface QuizBedDef {
+  bpm: number
+  chords: number[][]
+  bassType: OscillatorType
+  pluckType: OscillatorType
+  padPeak: number
+  kickPeak: number
+  snarePeak: number
+  hatPeak: number
+  bassPeak: number
+  pluckPeak: number
+  cutoff: number
+}
+
+const QUIZ_DEFS: Record<QuizBed, QuizBedDef> = {
+  /** Jeu télé lumineux, majeur. */
+  studio: {
+    bpm: 108,
+    chords: [
+      [60, 64, 67],
+      [65, 69, 72],
+      [67, 71, 74],
+      [65, 69, 72],
+    ],
+    bassType: 'sawtooth',
+    pluckType: 'triangle',
+    padPeak: 0.045,
+    kickPeak: 0.75,
+    snarePeak: 0.22,
+    hatPeak: 0.055,
+    bassPeak: 0.3,
+    pluckPeak: 0.05,
+    cutoff: 520,
+  },
+  /** Lo-fi posé. */
+  nuit: {
+    bpm: 92,
+    chords: [
+      [57, 60, 64],
+      [53, 57, 60],
+      [55, 58, 62],
+      [52, 55, 60],
+    ],
+    bassType: 'triangle',
+    pluckType: 'sine',
+    padPeak: 0.055,
+    kickPeak: 0.55,
+    snarePeak: 0.12,
+    hatPeak: 0.03,
+    bassPeak: 0.26,
+    pluckPeak: 0.035,
+    cutoff: 280,
+  },
+  /** Carrés 8-bit. */
+  pixel: {
+    bpm: 120,
+    chords: [
+      [62, 66, 69],
+      [57, 61, 64],
+      [59, 62, 66],
+      [55, 59, 62],
+    ],
+    bassType: 'square',
+    pluckType: 'square',
+    padPeak: 0.02,
+    kickPeak: 0.7,
+    snarePeak: 0.2,
+    hatPeak: 0.07,
+    bassPeak: 0.22,
+    pluckPeak: 0.06,
+    cutoff: 900,
+  },
+  /** Électronique tendue. */
+  pulse: {
+    bpm: 118,
+    chords: [
+      [56, 59, 63],
+      [58, 61, 65],
+      [51, 54, 58],
+      [53, 56, 60],
+    ],
+    bassType: 'sawtooth',
+    pluckType: 'sawtooth',
+    padPeak: 0.038,
+    kickPeak: 0.85,
+    snarePeak: 0.28,
+    hatPeak: 0.08,
+    bassPeak: 0.34,
+    pluckPeak: 0.04,
+    cutoff: 640,
+  },
+}
+
+const MOOD_TEMPO: Record<QuizMood, number> = {
+  salon: 0.92,
+  question: 1,
+  rush: 1.1,
+  reveal: 0.88,
+  podium: 1.05,
+}
+
+function quizStep(bed: QuizBed, v: Voice, bar: number, s: number, t: number) {
+  const def = QUIZ_DEFS[bed]
+  const mood = music.quizMood
+  const chord = def.chords[bar % def.chords.length]
+  const root = chord[0] - 24
+  const sixteenth = 60 / (def.bpm * music.quizTempo) / 4
+  const drums = mood === 'salon' ? 0.25 : mood === 'reveal' ? 0.15 : mood === 'rush' ? 1.25 : mood === 'podium' ? 0.7 : 1
+  const bassOn = mood !== 'reveal'
+  const arpOn = mood === 'question' || mood === 'rush' || mood === 'podium'
+  const padPeak = def.padPeak * (mood === 'reveal' ? 0.35 : mood === 'salon' ? 1.15 : 1)
+
+  if (drums > 0.2) {
+    if (s % 4 === 0) kick(v.out, t, def.kickPeak * Math.min(1, drums))
+    if ((s === 4 || s === 12) && drums > 0.5) snare(v.out, t, def.snarePeak * drums)
+    if (mood === 'rush' && (s === 6 || s === 14)) snare(v.out, t, def.snarePeak * 0.55)
+    if (s % 2 === 0 || mood === 'rush') hat(v.out, t, s % 4 === 2, def.hatPeak * (mood === 'rush' ? 1.4 : drums))
+  } else if (s === 0) {
+    kick(v.out, t, def.kickPeak * 0.45)
+  }
+
+  if (bassOn && (s === 0 || s === 6 || s === 10 || (mood === 'rush' && s % 2 === 0))) {
+    bass(v.out, t, root + (s % 4 === 2 ? 12 : 0), sixteenth * (mood === 'rush' ? 1.4 : 2.6), def.cutoff, def.bassPeak, def.bassType)
+  }
+
+  if (arpOn && s % 2 === 0) pluck(v.send, t, chord[ARP[s]] + 12, def.pluckPeak * (mood === 'rush' ? 1.2 : 1), def.pluckType)
+  else if (mood === 'salon' && (s === 0 || s === 8)) pluck(v.send, t, chord[0] + 12, def.pluckPeak * 0.7, def.pluckType)
+
+  if (s === 0) pad(v.out, t, chord, sixteenth * 16, padPeak)
+
+  if (mood === 'podium' && bar === 0 && s < 8) {
+    const run = [chord[0], chord[1], chord[2], chord[0] + 12, chord[1] + 12, chord[2] + 12, chord[0] + 19]
+    if (s < run.length) pluck(v.out, t, run[s] + 12, 0.07, def.pluckType)
+  }
+}
+
+function makeQuizTrack(bed: QuizBed): Track {
+  const def = QUIZ_DEFS[bed]
+  return {
+    bpm: def.bpm,
+    loop: true,
+    chords: def.chords,
+    step(v, bar, s, t) {
+      quizStep(bed, v, bar, s, t)
+    },
+  }
+}
+
+const QUIZ_TRACKS = {
+  quiz_studio: makeQuizTrack('studio'),
+  quiz_nuit: makeQuizTrack('nuit'),
+  quiz_pixel: makeQuizTrack('pixel'),
+  quiz_pulse: makeQuizTrack('pulse'),
+} as const satisfies Record<`quiz_${QuizBed}`, Track>
+
+function resolveTrack(name: PlayName): Track {
+  if (name.startsWith('quiz_')) return QUIZ_TRACKS[name as `quiz_${QuizBed}`]
+  return TRACKS[name as TrackName]
+}
+
 // ───────────────────────── Lecteur ─────────────────────────
 
 class MusicPlayer {
   intensity = 0
+  quizMood: QuizMood = 'salon'
+  quizTempo = 1
   private voices: Voice[] = []
-  private desired: TrackName | null = null
+  private desired: PlayName | null = null
   private timer: number | null = null
 
   constructor() {
@@ -174,6 +343,17 @@ class MusicPlayer {
   }
 
   play(name: TrackName) {
+    this.desired = name
+    this.quizTempo = 1
+    if (this.voices.some((v) => v.name === name && !v.dying)) return
+    this.start(name)
+  }
+
+  /** Lit quiz + mood d'étape. Change de lit seulement si besoin ; le mood s'applique tout de suite. */
+  quiz(bed: QuizBed, mood: QuizMood) {
+    this.quizMood = mood
+    this.quizTempo = MOOD_TEMPO[mood]
+    const name: PlayName = `quiz_${bed}`
     this.desired = name
     if (this.voices.some((v) => v.name === name && !v.dying)) return
     this.start(name)
@@ -198,7 +378,7 @@ class MusicPlayer {
     }
   }
 
-  private start(name: TrackName) {
+  private start(name: PlayName) {
     const ctx = audio.ensure()
     if (!ctx || ctx.state !== 'running') return
     this.fadeAll()
@@ -206,8 +386,7 @@ class MusicPlayer {
     gain.gain.setValueAtTime(0.0001, ctx.currentTime)
     gain.gain.linearRampToValueAtTime(1, ctx.currentTime + 0.6)
     gain.connect(audio.music)
-    // écho rythmique pour l'arpège
-    const track = TRACKS[name]
+    const track = resolveTrack(name)
     const delay = ctx.createDelay(1)
     delay.delayTime.value = (60 / track.bpm) * 0.75
     const fb = ctx.createGain()
@@ -228,8 +407,9 @@ class MusicPlayer {
     if (!ctx || ctx.state !== 'running') return
     const horizon = ctx.currentTime + 0.12
     for (const v of this.voices) {
-      const sixteenth = 60 / v.track.bpm / 4
-      if (v.next < ctx.currentTime - 0.2) v.next = ctx.currentTime + 0.02 // rattrapage après une pause
+      const bpm = v.name.startsWith('quiz_') ? v.track.bpm * this.quizTempo : v.track.bpm
+      const sixteenth = 60 / bpm / 4
+      if (v.next < ctx.currentTime - 0.2) v.next = ctx.currentTime + 0.02
       while (v.next < horizon) {
         if (!v.track.loop && v.step >= (v.track.length ?? 16)) {
           v.dying = true
@@ -240,7 +420,6 @@ class MusicPlayer {
         v.next += sixteenth
       }
     }
-    // Retire les pistes éteintes
     this.voices = this.voices.filter((v) => {
       const dead = v.dying && (v.gain.gain.value < 0.002 || (!v.track.loop && v.next < ctx.currentTime - 2))
       if (dead) v.gain.disconnect()

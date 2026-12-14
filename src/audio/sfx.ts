@@ -161,6 +161,29 @@ export const RECIPES = {
     noise(o, t, { filter: 'highpass', freq: 5200, peak: 0.12, decay: 0.5 })
   }) as Recipe,
   swell: ((o, t) => crowdRoar(o, t, 2.4, 0.32)) as Recipe,
+  // Quiz Éclair : sons TV, sans foule de ring
+  quizClick: ((o, t) => {
+    tone(o, t, { type: 'sine', freq: 1180, to: 720, peak: 0.11, decay: 0.05 })
+    tone(o, t, { type: 'triangle', freq: 640, peak: 0.06, decay: 0.07 })
+  }) as Recipe,
+  quizTick: ((o, t) => tone(o, t, { type: 'sine', freq: 740, peak: 0.1, decay: 0.1 })) as Recipe,
+  quizTickUrgent: ((o, t) => {
+    tone(o, t, { type: 'sine', freq: 980, peak: 0.12, decay: 0.12 })
+    tone(o, t + 0.06, { type: 'sine', freq: 1240, peak: 0.1, decay: 0.14 })
+  }) as Recipe,
+  quizCorrect: ((o, t) => {
+    ;[72, 76, 79, 84].forEach((n, i) => tone(o, t + i * 0.05, { type: 'sine', freq: midi(n), peak: 0.12, decay: 0.28 }))
+    tone(o, t, { type: 'triangle', freq: midi(60), peak: 0.08, decay: 0.4 })
+  }) as Recipe,
+  quizWrong: ((o, t) => {
+    tone(o, t, { type: 'triangle', freq: 220, to: 90, glide: 0.35, peak: 0.22, decay: 0.45 })
+    noise(o, t, { filter: 'lowpass', freq: 480, peak: 0.18, decay: 0.35 })
+  }) as Recipe,
+  quizSpecial: ((o, t) => {
+    ;[67, 71, 74, 79, 86].forEach((n, i) => tone(o, t + i * 0.07, { type: 'triangle', freq: midi(n), peak: 0.1, decay: 0.35 }))
+    noise(o, t, { filter: 'highpass', freq: 5000, peak: 0.08, attack: 0.15, decay: 0.5 })
+  }) as Recipe,
+  quizWhoosh: ((o, t) => noise(o, t, { filter: 'bandpass', freq: 500, to: 2800, q: 1.1, peak: 0.14, attack: 0.05, decay: 0.18 })) as Recipe,
   ...Object.fromEntries(Object.entries(SPECIAL).map(([k, fn]) => [`special_${k}`, fn])),
   // Combo : une note par touche, de plus en plus haute (gamme pentatonique)
   ...Object.fromEntries(
@@ -215,6 +238,14 @@ export const sfx = {
   whoosh: () => play('whoosh'),
   slam: () => play('slam'),
   swell: () => play('swell'),
+  /** Quiz : réponse verrouillée. */
+  quizClick: () => play('quizClick'),
+  /** Quiz : compte à rebours (2 = dernière seconde). */
+  quizTick: (level: 1 | 2 = 1) => play(level === 2 ? 'quizTickUrgent' : 'quizTick'),
+  quizCorrect: () => play('quizCorrect'),
+  quizWrong: () => play('quizWrong'),
+  quizSpecial: () => play('quizSpecial'),
+  quizWhoosh: () => play('quizWhoosh'),
 }
 
 // ───────────────────────── Ambiance de foule (continue) ─────────────────────────

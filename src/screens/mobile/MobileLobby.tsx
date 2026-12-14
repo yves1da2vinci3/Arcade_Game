@@ -2,7 +2,7 @@ import { Bot, Brain, Check, Crown, Minus, Pencil, Play, Plus, Swords } from 'luc
 import { BOT_LEVELS, MAX_PLAYERS, type BotLevel } from '../../game/config'
 import { GAMES, gameOf } from '../../game/games'
 import { THEMES } from '../../game/quiz/catalog'
-import { QUIZ_COUNTS, QUIZ_DURATIONS, type QuizSettings } from '../../game/quiz/types'
+import { QUIZ_BED_INFO, QUIZ_COUNTS, QUIZ_DURATIONS, type QuizSettings } from '../../game/quiz/types'
 import { send, type RoomView } from '../../net/bus'
 import { vibrate, type PadPlayer } from './useController'
 import styles from './Pad.module.css'
@@ -57,6 +57,13 @@ function GamePicker({ view }: { view: RoomView }) {
             {QUIZ_DURATIONS.map((n) => (
               <button key={n} type="button" className={quiz.duration === n ? styles.levelOn : undefined} onClick={() => set({ duration: n })}>
                 {n} s
+              </button>
+            ))}
+          </div>
+          <div className={styles.levels}>
+            {QUIZ_BED_INFO.map((b) => (
+              <button key={b.id} type="button" className={quiz.bed === b.id ? styles.levelOn : undefined} onClick={() => set({ bed: b.id })}>
+                {b.name}
               </button>
             ))}
           </div>

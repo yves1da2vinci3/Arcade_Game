@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Bot, Lock, Smile } from 'lucide-react'
 import { listen, send, type RosterEntry } from '../../../net/bus'
 import { AVATARS, avatarOf } from '../../../game/quiz/catalog'
-import { AVATAR_IDS, type AvatarId, type QuizAvatarPick } from '../../../game/quiz/types'
+import { AVATAR_IDS, type AvatarId, type QuizAvatarPick, type QuizBed } from '../../../game/quiz/types'
 import { ScaledStage } from '../../../components/ScaledStage'
 import { SoundToggle } from '../../../components/SoundToggle'
 import { music } from '../../../audio/music'
@@ -16,11 +16,12 @@ interface Props {
   roster: RosterEntry[]
   /** Avatars de la partie précédente (« Rejouer »). */
   initial?: (AvatarId | undefined)[]
+  bed: QuizBed
   onDone: (avatars: AvatarId[]) => void
 }
 
 /** Choix des mascottes : 20 s, verrouillage automatique à 0, l'hôte peut passer l'attente. */
-export function TvQuizAvatars({ roster, initial, onDone }: Props) {
+export function TvQuizAvatars({ roster, initial, bed, onDone }: Props) {
   const n = roster.length
   const [picks, setPicks] = useState<QuizAvatarPick[]>(() =>
     roster.map((r, i) => ({ slot: r.slot, avatar: initial?.[i] ?? AVATAR_IDS[(r.slot * 2 + i) % AVATAR_IDS.length], locked: false })),
@@ -52,8 +53,8 @@ export function TvQuizAvatars({ roster, initial, onDone }: Props) {
   }
 
   useEffect(() => {
-    music.play('select')
-  }, [])
+    music.quiz(bed, 'salon')
+  }, [bed])
 
   // Manettes : choix, verrouillage, et « Passer » de l'hôte
   useEffect(
@@ -92,7 +93,7 @@ export function TvQuizAvatars({ roster, initial, onDone }: Props) {
     return () => window.clearInterval(id)
   }, [])
   useEffect(() => {
-    if (timeLeft > 0 && timeLeft <= 5) sfx.beep(timeLeft === 1 ? 2 : 1)
+    if (timeLeft > 0 && timeLeft <= 5) sfx.quizTick(timeLeft === 1 ? 2 : 1)
   }, [timeLeft])
 
   const allLocked = picks.every((p) => p.locked)
@@ -105,7 +106,7 @@ export function TvQuizAvatars({ roster, initial, onDone }: Props) {
     }
     if (!allLocked) return
     doneRef.current = true
-    sfx.bell(2)
+    sfx.quizCorrect()
     setDone(picksRef.current.map((p) => p.avatar))
   }, [allLocked, timeLeft])
 

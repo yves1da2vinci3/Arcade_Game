@@ -44,8 +44,9 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
   const theme = themeOf(view.quiz.theme)
 
   useEffect(() => {
-    music.play('select')
-  }, [])
+    if (quiz) music.quiz(view.quiz.bed, 'salon')
+    else music.play('select')
+  }, [quiz, view.quiz.bed])
 
   // Petit son quand un joueur arrive ou se dit prêt
   const [counts, setCounts] = useState({ p: players.length, r: ready.length })

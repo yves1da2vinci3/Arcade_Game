@@ -54,6 +54,7 @@ export function TvConsole() {
         <TvQuizAvatars
           key={game}
           roster={roster}
+          bed={view.quiz.bed}
           initial={view.quick ? roster.map((r) => lastAvatar.current.get(r.slot)) : undefined}
           onDone={(a) => {
             roster.forEach((r, i) => lastAvatar.current.set(r.slot, a[i]))
@@ -62,7 +63,7 @@ export function TvConsole() {
           }}
         />
       )
-    else if (view.stage === 'podium') screen = <TvQuizPodium view={view} />
+    else if (view.stage === 'podium') screen = <TvQuizPodium view={view} bed={view.quiz.bed} />
     else {
       // Console rechargée en plein choix : mascottes par défaut
       const picked = avatars?.game === game ? avatars.avatars : roster.map((r) => lastAvatar.current.get(r.slot) ?? 'fox')

@@ -123,8 +123,9 @@ export function TvQuiz({ roster, settings, quick, onOver }: Props) {
     s.volWinner = null
     s.bots = new Map(s.players.filter((p) => p.bot).map((p) => [p.slot, botPlan(p.bot!, duration, s.questions[q].correct)]))
     setPhase('question', q)
-    if (s.special?.index === q) sfx.swell()
-    else sfx.whoosh()
+    music.quiz(settings.bed, 'question')
+    if (s.special?.index === q) sfx.quizSpecial()
+    else sfx.quizWhoosh()
   }
 
   const reveal = () => {
@@ -150,8 +151,9 @@ export function TvQuiz({ roster, settings, quick, onOver }: Props) {
       s.gained.set(p.slot, (s.gained.get(p.slot) ?? 0) + VOL_BONUS)
       s.volWinner = p.slot
     }
-    if (right.length) sfx.cheer()
-    else sfx.gong()
+    music.quiz(settings.bed, 'reveal')
+    if (right.length) sfx.quizCorrect()
+    else sfx.quizWrong()
     setPhase('reveal')
   }
 
@@ -164,7 +166,7 @@ export function TvQuiz({ roster, settings, quick, onOver }: Props) {
 
   // Pioche des questions
   useEffect(() => {
-    music.play('select')
+    music.quiz(settings.bed, 'salon')
     let alive = true
     loadQuestions(settings.theme).then((pool) => {
       if (!alive) return
@@ -174,7 +176,7 @@ export function TvQuiz({ roster, settings, quick, onOver }: Props) {
       if (!s.questions.length) setPhase('empty')
       else if (quick) setPhase('transition', -1)
       else {
-        sfx.swell()
+        sfx.quizSpecial()
         setPhase('intro')
       }
     })
@@ -195,7 +197,7 @@ export function TvQuiz({ roster, settings, quick, onOver }: Props) {
         const choice = Math.floor(Number(m.choice))
         if (!(choice >= 0 && choice < 4)) return
         s.answers.set(m.p, { choice, elapsed: Math.min(duration, elapsed()) })
-        sfx.click()
+        sfx.quizClick()
         broadcast()
         setFrame((f) => f + 1)
       }),
@@ -220,7 +222,10 @@ export function TvQuiz({ roster, settings, quick, onOver }: Props) {
           const left = Math.ceil(duration - t)
           if (left !== lastSec) {
             lastSec = left
-            if (left > 0 && left <= 5) sfx.beep(left === 1 ? 2 : 1)
+            if (left > 0 && left <= 5) {
+              music.quiz(settings.bed, 'rush')
+              sfx.quizTick(left === 1 ? 2 : 1)
+            }
           }
           const all = s.players.every((p) => s.gone.has(p.slot) || s.answers.has(p.slot))
           if (t >= duration || all) reveal()
@@ -228,8 +233,10 @@ export function TvQuiz({ roster, settings, quick, onOver }: Props) {
         }
         case 'reveal':
           if (t >= REVEAL) {
-            if (s.q + 1 < s.questions.length) setPhase('transition')
-            else finish()
+            if (s.q + 1 < s.questions.length) {
+              music.quiz(settings.bed, 'salon')
+              setPhase('transition')
+            } else finish()
           }
           break
         case 'transition':

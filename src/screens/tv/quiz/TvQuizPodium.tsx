@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { Bot, Crown, Medal, Trophy } from 'lucide-react'
 import type { RoomView } from '../../../net/bus'
 import { avatarOf } from '../../../game/quiz/catalog'
-import type { QuizResultEntry } from '../../../game/quiz/types'
+import type { QuizBed, QuizResultEntry } from '../../../game/quiz/types'
 import { ScaledStage } from '../../../components/ScaledStage'
 import { SoundToggle } from '../../../components/SoundToggle'
 import { music } from '../../../audio/music'
@@ -30,11 +30,11 @@ function Step({ e }: { e: QuizResultEntry }) {
 const pct = (e: QuizResultEntry) => (e.total ? Math.round((e.good / e.total) * 100) : 0)
 
 /** Podium du quiz : classement, titres, stats. La partie ne repart pas toute seule. */
-export function TvQuizPodium({ view }: { view: RoomView }) {
+export function TvQuizPodium({ view, bed }: { view: RoomView; bed: QuizBed }) {
   const r = view.quizResult
   useEffect(() => {
-    music.play('victory')
-  }, [])
+    music.quiz(bed, 'podium')
+  }, [bed])
 
   const host = view.slots.find((s) => s?.host)
   const ranking = r?.ranking ?? []

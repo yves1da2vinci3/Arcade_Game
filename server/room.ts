@@ -4,7 +4,7 @@
  * le plugin Socket.io (server/plugin.ts) lui passe des `Peer`.
  */
 import { BOT_NAMES, MAX_PLAYERS, PLAYER_PRESETS, RECONNECT_GRACE, type BotLevel } from '../src/game/config.ts'
-import { DEFAULT_QUIZ_SETTINGS, QUIZ_COUNTS, QUIZ_DURATIONS, THEME_IDS, type QuizResult, type QuizSettings } from '../src/game/quiz/types.ts'
+import { DEFAULT_QUIZ_SETTINGS, QUIZ_BEDS, QUIZ_COUNTS, QUIZ_DURATIONS, THEME_IDS, type QuizResult, type QuizSettings } from '../src/game/quiz/types.ts'
 import {
   CONSOLE_BROADCAST,
   type GameMode,
@@ -266,6 +266,7 @@ export class Hub {
         if (QUIZ_COUNTS.includes(s.count as never)) q.count = s.count!
         if (QUIZ_DURATIONS.includes(s.duration as never)) q.duration = s.duration!
         if (typeof s.specials === 'boolean') q.specials = s.specials
+        if (QUIZ_BEDS.includes(s.bed as never)) q.bed = s.bed!
         return this.broadcastRoom(room)
       }
       case 'skip':
