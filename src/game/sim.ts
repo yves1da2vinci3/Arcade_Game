@@ -720,9 +720,10 @@ export class BoxingSim {
       // Suite : le coup de base suivant part dès que la touche est comptée, sans attendre la fin du geste
       const m = f.move
       // Piège de l'ivrogne : GAUCHE qui a touché s'annule vers le coup de pied volant qui fait tomber, entre
-      // 60 et 85 % du geste (appui plus tôt : il attend dans le tampon que la fenêtre s'ouvre)
+      // 60 et 85 % du geste (appui plus tôt : il attend dans le tampon que la fenêtre s'ouvre). Un combo qui
+      // continue par DROITE (pied ivre au milieu de « Retour de bâton ») passe avant.
       const trap = kit.moves.piege
-      if (f.mods.trap && trap && m && a === 'R' && m.id === kit.L && f.landed && f.hitIdx >= m.hits.length) {
+      if (f.mods.trap && trap && m && a === 'R' && m.id === kit.L && f.landed && f.hitIdx >= m.hits.length && !chainMove(kit, f.chain, a)) {
         const p = f.stateT / m.duration
         if (p < TRAP_FROM || p > TRAP_TO || f.stamina < trap.stamina) return false
         this.startMove(f, trap, [...f.chain, a], null)

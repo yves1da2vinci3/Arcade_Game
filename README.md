@@ -81,7 +81,7 @@ Chaque boxeur a son propre kit de coups (`src/game/kits.ts`), selon son art mart
 | Ken | Seiken-zuki | Gyaku-zuki | Ashi-barai (balayage : passe la garde, fait tomber) | Ushiro-mawashi-geri | Sanbon G D D · Kumite D G D · Osu G G D |
 | Mantis | Griffe | Taille | Crochet de mante (accroche la garde : brise-garde) | Envol de la mante | La Prière G G D · Coupe-Vent G D G · Fauchage D G D |
 | Lotus | Poing en chaîne | Déviation (Pak Sao) | Balayage bas (fait tomber) | Kotegaeshi (projection : passe la garde, fait tomber) | Lien Wan Kuen G G G · Fleur de Lotus D G D · Mains Collantes G D G |
-| Jin-Soo | Coup de pied ivre | Coup de pied volant (élan de 1,4 m) | Roulade ivre (balayage : fait tomber) | Tête de l'ivrogne (brise-garde) | La Gourde qui roule G G G · Sourire de l'ivrogne G G D · Retour de bâton D G D |
+| Jin-Soo | Coup de pied ivre | Coupe de vin (crochet montant) | Roulade ivre (balayage : fait tomber) | Coup de pied volant (élan de 1,4 m, fait tomber) | La Gourde qui roule G G G · Sourire de l'ivrogne G G D · Retour de bâton D G D |
 
 Mantis frappe avec les lames fixées sur ses avant-bras : ses coups forment la famille `slash` (son d'impact métallique). Ses clips sont dans `clips/mantis.ts`.
 
@@ -92,12 +92,12 @@ Lotus a ses clips dans `clips/wingchun.ts`. Sa triple paume montre trois poussé
 
 La spéciale enchaîne six poings en chaîne puis une projection qui fait tomber (`MoveHit.down`, option `downLast` de `move()`).
 
-Jin-Soo (Zui Quan) a ses clips dans `clips/drunken.ts`. Ses deux coups de base sont joués par la mocap de son modèle (`look.moveClips`, voir plus bas) ; leurs clips de poses ne servent que de repli. Mécaniques de l'ivresse (`sim.ts`) :
+Jin-Soo (Zui Quan) a ses clips dans `clips/drunken.ts`. Poings et pieds alternent : GAUCHE donne un coup de pied, DROITE un poing, et chaque combo mêle les deux. Ses deux coups de pied (coup de pied ivre, coup de pied volant) sont joués par la mocap de son modèle (`look.moveClips`, voir plus bas) ; leurs clips de poses ne servent que de repli. Le coup de pied volant n'est pas un coup de base : c'est la technique T2, la fin de « Sourire de l'ivrogne » et le coup du piège. Mécaniques de l'ivresse (`sim.ts`) :
 - **tangage** (`mods.sway`) : le buste tangue sur une période de 2,6 s (`Fighter.swayT`, `swayLean`). Le rendu lit la même horloge, donc ce qu'on voit est ce que la sim compte ;
 - **esquive passive** : au repos, sans garde, penché en arrière (un tiers du temps environ), les coups hauts (hauteur ≥ 1,3, hors balayage et spéciale) passent dans le vide. La riposte s'ouvre, et la manette affiche « Esquivé ! » ;
 - **marche titubante** : la vitesse oscille entre 0,8× et 1,2× ;
 - **contre** (`mods.counterHit`) : +20 % sur un adversaire en plein démarrage de coup (mot « CONTRE ! ») ;
-- **piège de l'ivrogne** (`mods.trap`) : si GAUCHE touche, DROITE pressé entre 60 et 85 % du coup l'annule vers le coup de pied volant, qui fait alors tomber (coup `piege` du kit). Pressé plus tôt, l'appui attend dans le tampon que la fenêtre s'ouvre. Aucun combo ne commence par G D. Lancé seul, le coup de pied volant ne fait pas tomber.
+- **piège de l'ivrogne** (`mods.trap`) : si GAUCHE touche, DROITE pressé entre 60 et 85 % du coup l'annule vers le coup de pied volant, qui fait alors tomber (coup `piege` du kit). Pressé plus tôt, l'appui attend dans le tampon que la fenêtre s'ouvre. Aucun combo ne commence par G D, et un combo qui continue par DROITE passe avant le piège (le pied ivre au milieu de « Retour de bâton »). En fin de combo, le coup de pied volant ne fait pas tomber.
 
 Un combo est une suite de 3 appuis GAUCHE / DROITE. Chaque appui joue un coup différent (la suite « D G D » de Titan : direct, crochet, uppercut). Règles (`src/game/sim.ts`) :
 
@@ -207,7 +207,7 @@ npm run build:bonus
 
 **Jin-Soo** (`scripts/build-jinsoo.mjs`). Source : `JinSOO/base_basic_pbr.glb`, déjà riggé (squelette de type Mixamo à 55 os, avec `Hip_L` / `Hip_R` et des orteils `LeftToeBase` / `RightToeBase`). ~1,1 Mo. Deux de ses trois animations sont reciblées et jouées **en combat** :
 - `human_000059` (coup de pied sur place, extrait 0,30 → 1,12 s), devenu `drunkKick`, pour GAUCHE ;
-- `human_000018` (coup de pied sauté, extrait 0 → 1 s), devenu `flyingKick`, pour DROITE. Ses 2,6 m d'avancée sont retirés (`inPlace`) : c'est l'élan du coup dans la sim qui fait avancer le boxeur.
+- `human_000018` (coup de pied sauté, extrait 0 → 1 s), devenu `flyingKick`, pour la technique T2, la fin de « Sourire de l'ivrogne » et le piège. Ses 2,6 m d'avancée sont retirés (`inPlace`) : c'est l'élan du coup dans la sim qui fait avancer le boxeur.
 
 Ces deux extraits sont cuits avec `once` (joués une fois, sans fondu de bouclage). Le log du build donne l'instant où une cheville est le plus en avant du bassin ; `npm run build:jinsoo -- --trace` détaille la course des chevilles image par image. Les impacts de `CLIP_AT` (0,40 et 0,37) en viennent. La durée des coups suit à peu près les vitesses de la fiche (×1,25 et ×1,1). Pendant le coup :
 - `animateRig` met `rig.clip` sur l'avancement du coup (`p`), avec un fondu d'entrée sec (0,08 s) et un retour en garde en 0,2 s. Il ramène aussi le bassin du rig au neutre, puisque la mocap porte la racine ;

@@ -1,14 +1,13 @@
 /**
  * Zui Quan, boxe de l'homme ivre (Jin-Soo) : le buste part en arrière avant chaque coup (il tangue, on croit
  * qu'il tombe), puis tout repart d'un coup sec. Mains en coupe, comme s'il tenait un bol de vin.
- * - coup de pied ivre (`drunkKick`) et coup de pied volant (`flyingKick`) : ces deux coups sont joués par
+ * - coup de pied ivre (`drunkKick`) et coup de pied volant (`flyingKick`) : ces deux coups de pied sont joués par
  *   la mocap du modèle (look.moveClips) ; ces poses en sont le repli (modèle procédural, portraits) et
  *   suivent la même chronologie (impact au pied le plus haut) ;
  * - coupe de vin (`cupStrike`) : crochet montant, main en coupe, sorti d'un penché en arrière ;
  * - chute de l'ivrogne (`drunkFall`) : il se laisse tomber en arrière, une main vers le sol, et fauche à
  *   hauteur de genou (fin de combo, et roulade ivre en balayage) ;
  * - gourde fracassée (`gourdSmash`) : les deux mains montent au-dessus de la tête et s'abattent ;
- * - tête de l'ivrogne (`drunkLurch`) : grand penché en arrière, puis embardée épaule et tête la première ;
  * - Les Huit Immortels (`eightImmortals`, spéciale) : une gorgée, sept frappes en coupe alternées en
  *   tanguant, puis un coup de pied sauté.
  */
@@ -45,7 +44,7 @@ function immortalStrikes(): Key[] {
   })
 }
 
-export const DRUNKEN: Record<'drunkKick' | 'flyingKick' | 'cupStrike' | 'drunkFall' | 'gourdSmash' | 'drunkLurch' | 'eightImmortals', Key[]> = {
+export const DRUNKEN: Record<'drunkKick' | 'flyingKick' | 'cupStrike' | 'drunkFall' | 'gourdSmash' | 'eightImmortals', Key[]> = {
   // Coup de pied ivre (repli de la mocap) : le buste part en arrière, la jambe arrière monte d'un trait à la tête.
   drunkKick: [
     START,
@@ -158,29 +157,6 @@ export const DRUNKEN: Record<'drunkKick' | 'flyingKick' | 'cupStrike' | 'drunkFa
       armB: { sx: -1.3, inw: 0.5, ex: -0.35 },
     }),
     k(0.7, { tx: 0.3, y: -0.08, hx: 0.12, bz: 0.06, armA: { sx: -1.0, inw: 0.4, ex: -0.8 }, armB: { sx: -1.0, inw: 0.45, ex: -0.8 } }),
-    END,
-  ],
-
-  // Tête de l'ivrogne : il boit, part loin en arrière, puis l'embardée l'envoie épaule et tête la première.
-  drunkLurch: [
-    START,
-    k(0.2, { tx: -0.3, roll: 0.15, y: -0.02, hx: -0.15, armA: FLING, armB: CUP_MOUTH }),
-    k(0.34, { tx: -0.1, roll: 0.05, y: -0.06, yaw: 0.1, armA: { sx: -0.4, inw: 0.2, ex: -1.2 }, armB: CUP_MOUTH }),
-    k(hitAt('drunkLurch'), {
-      tx: 0.5,
-      yaw: 0.35,
-      ty: 0.3,
-      roll: -0.1,
-      hx: 0.35,
-      y: -0.1,
-      bz: 0.15,
-      armA: { sx: -0.9, sy: 0.6, inw: 0.6, ex: -1.8 },
-      armB: { sx: -1.2, inw: 0.5, ex: -2.0 },
-      legA: { hx: -0.5, hz: 0.1, knee: 0.6, plant: 1 },
-      legB: SUP(0, -0.1, 0.2),
-    }),
-    k(0.66, { tx: 0.35, roll: 0.1, y: -0.06, yaw: 0.2, bz: 0.1, armA: { sx: -0.8, inw: 0.4, ex: -1.6 }, armB: CUP_MOUTH }),
-    k(0.82, { tx: 0.1, roll: -0.05, yaw: 0.05, armB: CUP_MOUTH }),
     END,
   ],
 
