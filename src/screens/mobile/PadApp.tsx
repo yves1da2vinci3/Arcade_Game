@@ -18,6 +18,11 @@ const MobileSelect = lazy(() => import('./MobileSelect').then((m) => ({ default:
 const MobileQuizAvatar = lazy(() => import('./quiz/MobileQuizAvatar').then((m) => ({ default: m.MobileQuizAvatar })))
 const MobileQuizPad = lazy(() => import('./quiz/MobileQuizPad').then((m) => ({ default: m.MobileQuizPad })))
 const MobileQuizPodium = lazy(() => import('./quiz/MobileQuizPodium').then((m) => ({ default: m.MobileQuizPodium })))
+// Dodgeball Royale
+const MobileDodgeSelect = lazy(() => import('./dodge/MobileDodgeSelect').then((m) => ({ default: m.MobileDodgeSelect })))
+const MobileDodgeTutorial = lazy(() => import('./dodge/MobileDodgeTutorial').then((m) => ({ default: m.MobileDodgeTutorial })))
+const MobileDodgePad = lazy(() => import('./dodge/MobileDodgePad').then((m) => ({ default: m.MobileDodgePad })))
+const MobileDodgePodium = lazy(() => import('./dodge/MobileDodgePodium').then((m) => ({ default: m.MobileDodgePodium })))
 
 /** Garde l'écran allumé pendant la soirée : la veille est la première cause de déconnexion. */
 function useWakeLock(on: boolean) {
@@ -91,6 +96,11 @@ export function PadApp() {
     if (view.stage === 'choix') screen = <MobileQuizAvatar key={view.game} player={player} />
     else if (view.stage === 'podium') screen = <MobileQuizPodium view={view} player={player} />
     else screen = <MobileQuizPad key={view.game} player={player} />
+  } else if (view.mode === 'dodge') {
+    if (view.stage === 'choix') screen = <MobileDodgeSelect key={view.game} player={player} />
+    else if (view.stage === 'tutoriel') screen = <MobileDodgeTutorial player={player} />
+    else if (view.stage === 'podium') screen = <MobileDodgePodium view={view} player={player} />
+    else screen = <MobileDodgePad key={view.game} player={player} />
   } else if (view.stage === 'choix') screen = <MobileSelect key={view.game} player={player} />
   else if (view.stage === 'tutoriel') screen = <MobileTutorial player={player} />
   else if (view.stage === 'combat') screen = <MobileController key={view.game} player={player} />

@@ -8,17 +8,18 @@
     "build": "tsc --noEmit && vite build",
     "start": "vite build && vite preview --host",
     "preview": "vite preview --host",
-    "check:room": "node --input-type=module -e \"import { createServer } from 'vite'; const s = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' }); try { await s.ssrLoadModule('/scripts/check-room.ts') } finally { await s.close() }\"",
-    "check:kits": "node --input-type=module -e \"import { createServer } from 'vite'; const s = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' }); try { await s.ssrLoadModule('/scripts/check-kits.ts') } finally { await s.close() }\"",
-    "check:motion": "node --input-type=module -e \"import { createServer } from 'vite'; const s = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' }); try { await s.ssrLoadModule('/scripts/check-motion.ts') } finally { await s.close() }\"",
+    "check:room": "node --input-type=module -e \"import { createServer } from 'vite'; const s = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error', cacheDir: 'node_modules/.vite-check' }); try { await s.ssrLoadModule('/scripts/check-room.ts') } finally { await s.close() }\"",
+    "check:kits": "node --input-type=module -e \"import { createServer } from 'vite'; const s = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error', cacheDir: 'node_modules/.vite-check' }); try { await s.ssrLoadModule('/scripts/check-kits.ts') } finally { await s.close() }\"",
+    "check:motion": "node --input-type=module -e \"import { createServer } from 'vite'; const s = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error', cacheDir: 'node_modules/.vite-check' }); try { await s.ssrLoadModule('/scripts/check-motion.ts') } finally { await s.close() }\"",
     "build:titan": "node scripts/build-titan.mjs",
     "build:nova": "node scripts/build-nova.mjs",
     "build:flash": "node scripts/build-flash.mjs",
     "build:kobra": "node scripts/build-kobra.mjs",
     "build:ken": "node scripts/build-ken.mjs",
+    "build:launchers": "node scripts/build-launchers.mjs",
     "build:bonus": "node scripts/build-bonus.mjs",
     "build:voices": "node scripts/build-voices.mjs",
-    "build:models": "npm run build:titan && npm run build:nova && npm run build:flash && npm run build:kobra && npm run build:ken && npm run build:bonus"
+    "build:models": "npm run build:titan && npm run build:nova && npm run build:flash && npm run build:kobra && npm run build:ken && npm run build:launchers && npm run build:bonus"
   },
   "dependencies": {
     "@fontsource/fredoka": "^5.3.1",

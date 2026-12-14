@@ -1,0 +1,38 @@
+import { useMemo } from 'react'
+import type { RoomView } from '../../net/bus'
+import { DEFAULT_QUIZ_SETTINGS } from '../../game/quiz/types'
+import { PLAYER_PRESETS } from '../../game/config'
+import { LAUNCHER_IDS } from '../../game/dodge/types'
+import { TvDodge } from '../tv/dodge/TvDodge'
+import { TvDodgeSelect } from '../tv/dodge/TvDodgeSelect'
+
+/**
+ * Outil de développement : une manche de Dodgeball entre 4 bots, sans salle ni téléphone (/dev/dodge).
+ * ?n=2..6 : nombre de bots ; ?screen=select : écran de choix des lanceurs.
+ */
+export function DevDodge() {
+  const n = Math.max(2, Math.min(6, Number(new URLSearchParams(location.search).get('n')) || 4))
+  const roster = useMemo(
+    () => PLAYER_PRESETS.slice(0, n).map((p, i) => ({ slot: i, name: p.name, color: p.color, launcher: LAUNCHER_IDS[i % 4], bot: 'normal' as const })),
+    [n],
+  )
+  const room: RoomView = {
+    code: '0000',
+    joinUrl: 'http://localhost:5173/play?room=0000',
+    stage: 'combat',
+    mode: 'dodge',
+    quiz: DEFAULT_QUIZ_SETTINGS,
+    slots: Array(6).fill(null),
+    bots: { count: n, level: 'normal' },
+    roster,
+    quick: false,
+    game: 1,
+    consoleOnline: true,
+    result: null,
+    quizResult: null,
+    dodgeResult: null,
+  }
+  if (new URLSearchParams(location.search).get('screen') === 'select')
+    return <TvDodgeSelect roster={roster} onDone={(l) => console.log('[dodge] choix', l)} />
+  return <TvDodge room={room} roster={roster} onOver={(r) => console.log('[dodge] fin', r)} />
+}

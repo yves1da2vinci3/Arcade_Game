@@ -7,9 +7,10 @@ import type { ActionId } from '../game/kits'
 import type { FighterState, Phase } from '../game/sim'
 import type { CharacterId } from '../game/characters'
 import type { AvatarId, QuizAvatarPick, QuizResult, QuizSettings, QuizStateMsg } from '../game/quiz/types'
+import type { DodgePick, DodgeResult, DodgeSnapshot, LauncherId } from '../game/dodge/types'
 
 /** Jeu choisi par l'hôte au salon. */
-export type GameMode = 'boxe' | 'quiz'
+export type GameMode = 'boxe' | 'quiz' | 'dodge'
 
 /** Étape de la soirée : la console et chaque manette affichent l'écran de leur rôle pour cette étape. */
 export type Stage = 'salon' | 'choix' | 'tutoriel' | 'combat' | 'quiz' | 'podium'
@@ -57,7 +58,7 @@ export interface RoomView {
   /** Adresse à ouvrir sur le téléphone (IP du PC sur le Wi-Fi). */
   joinUrl: string
   stage: Stage
-  /** Jeu de la soirée (Boxe Royale ou Quiz Éclair). */
+  /** Jeu de la soirée (Boxe Royale, Quiz Éclair ou Dodgeball Royale). */
   mode: GameMode
   quiz: QuizSettings
   slots: (SlotInfo | null)[]
@@ -71,6 +72,7 @@ export interface RoomView {
   consoleOnline: boolean
   result: MatchResult | null
   quizResult: QuizResult | null
+  dodgeResult: DodgeResult | null
 }
 
 export interface PlayerSnapshot {
@@ -131,18 +133,26 @@ export type BusMsg =
   | { t: 'quiz:pick'; p: number; avatar: AvatarId; locked: boolean }
   /** `q` : index de la question visée (une réponse en retard sur la question suivante est ignorée). */
   | { t: 'quiz:answer'; p: number; q: number; choice: number }
+  | { t: 'dodge:pick'; p: number; launcher: LauncherId; locked: boolean }
+  /** Posture d'attrape (mains vides). */
+  | { t: 'dodge:catch'; p: number }
+  /** Bouton Lancer : appui (début de charge) et relâcher (tir). La console mesure la charge. */
+  | { t: 'dodge:throw'; p: number; act: 'press' | 'release' }
   // Console → serveur
   /** `resume` : même page, reconnectée après une coupure réseau (la partie en cours continue). */
   | { t: 'hello-console'; token?: string; resume?: boolean }
   | { t: 'advance'; from: Stage }
   | { t: 'result'; r: MatchResult }
   | { t: 'quiz:result'; r: QuizResult }
+  | { t: 'dodge:result'; r: DodgeResult }
   // Console → manettes
   | { t: 'state'; s: StateSnapshot }
   | { t: 'select'; picks: SelectPick[]; timeLeft: number; done: boolean }
   | { t: 'quiz:avatars'; picks: QuizAvatarPick[]; timeLeft: number; done: boolean }
   | { t: 'quiz:state'; s: QuizStateMsg }
-  | { t: 'event'; p: number; kind: 'hit-dealt' | 'hit-taken' | 'hit-strong' | 'ko' | 'bonus'; bonus?: BonusType }
+  | { t: 'dodge:select'; picks: DodgePick[]; timeLeft: number; done: boolean }
+  | { t: 'dodge:state'; s: DodgeSnapshot }
+  | { t: 'event'; p: number; kind: 'hit-dealt' | 'hit-taken' | 'hit-strong' | 'ko' | 'bonus' | 'catch' | 'caught' | 'charged'; bonus?: BonusType }
   // Serveur → clients
   | { t: 'welcome'; token: string; code: string; slot: number | null }
   | { t: 'room'; v: RoomView }
@@ -150,6 +160,6 @@ export type BusMsg =
   | { t: 'error'; code: 'no-room' | 'slot-taken' | 'bad-name'; msg: string }
 
 /** Ordres d'une manette relayés vers la console. */
-export const PAD_TO_CONSOLE = new Set<BusMsg['t']>(['input', 'action', 'dash', 'emote', 'force', 'pick', 'quiz:pick', 'quiz:answer'])
+export const PAD_TO_CONSOLE = new Set<BusMsg['t']>(['input', 'action', 'dash', 'emote', 'force', 'pick', 'quiz:pick', 'quiz:answer', 'dodge:pick', 'dodge:catch', 'dodge:throw'])
 /** Diffusions de la console vers toutes les manettes de la salle. */
-export const CONSOLE_BROADCAST = new Set<BusMsg['t']>(['state', 'select', 'quiz:avatars', 'quiz:state'])
+export const CONSOLE_BROADCAST = new Set<BusMsg['t']>(['state', 'select', 'quiz:avatars', 'quiz:state', 'dodge:select', 'dodge:state'])

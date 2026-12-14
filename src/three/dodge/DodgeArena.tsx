@@ -1,0 +1,278 @@
+import { Suspense, useEffect, useMemo, useRef } from 'react'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { Environment, Lightformer, Trail } from '@react-three/drei'
+import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
+import { ToneMappingMode } from 'postprocessing'
+import * as THREE from 'three'
+import { DODGE } from '../../game/dodge/config'
+import type { DodgeSim } from '../../game/dodge/sim'
+import { BonusMesh } from '../bonusModels'
+import { placeLabel, useDomLabels } from '../domLabels'
+import { Court, DodgeCrowd } from './Court'
+import { DodgePlayer } from './DodgePlayer'
+import { DodgeCtx, useDodge, type DodgeFx } from './context'
+import styles from './DodgeArena.module.css'
+
+export type { DodgeFx }
+
+
+const CAM_POS = new THREE.Vector3(0, 11.2, 11.6)
+const LOOK_AT = new THREE.Vector3(0, 0, 0.7)
+
+function SimDriver() {
+  const { sim } = useDodge()
+  useFrame((_, dt) => sim.step(dt), -1)
+  return null
+}
+
+function CameraRig() {
+  const { fx } = useDodge()
+  const camera = useThree((s) => s.camera)
+  useFrame(({ clock }, dt) => {
+    const t = clock.elapsedTime
+    fx.shake = Math.max(0, fx.shake - dt * 2.4)
+    fx.hype = Math.max(0.25, fx.hype - dt * 0.3)
+    const s = fx.shake * fx.shake * 0.35
+    camera.position.set(
+      CAM_POS.x + Math.sin(t * 0.17) * 0.5 + (Math.random() - 0.5) * s,
+      CAM_POS.y + Math.sin(t * 0.23) * 0.15 + (Math.random() - 0.5) * s,
+      CAM_POS.z + (Math.random() - 0.5) * s,
+    )
+    camera.lookAt(LOOK_AT)
+  })
+  return null
+}
+
+function Lights() {
+  return (
+    <>
+      <ambientLight intensity={0.4} color="#7a5ab8" />
+      <hemisphereLight args={['#9a7bff', '#160b29', 0.75]} />
+      <directionalLight
+        position={[2, 14, 7]}
+        intensity={2}
+        color="#fff1e6"
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-9}
+        shadow-camera-right={9}
+        shadow-camera-top={7}
+        shadow-camera-bottom={-7}
+        shadow-camera-near={1}
+        shadow-camera-far={34}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.02}
+      />
+      <pointLight position={[-9, 3.5, -5]} intensity={70} distance={20} color="#ff4fd8" />
+      <pointLight position={[9, 3.5, -5]} intensity={70} distance={20} color="#3fd0ff" />
+      <pointLight position={[0, 3, 6]} intensity={30} distance={14} color="#b48cff" />
+    </>
+  )
+}
+
+/** Balles néon : orange en jeu, rouge feu et plus grosses en Super-Tir. Traînée en vol. */
+function Ball({ idx }: { idx: number }) {
+  const { sim, hands } = useDodge()
+  const ref = useRef<THREE.Group>(null)
+  const mat = useRef<THREE.MeshStandardMaterial>(null)
+  const col = useMemo(() => ({ base: new THREE.Color('#ffb21f'), sup: new THREE.Color('#ff3d1f') }), [])
+  useFrame(({ clock }) => {
+    const b = sim.balls[idx]
+    const g = ref.current
+    if (!g) return
+    g.visible = !!b
+    if (!b) return
+    // Balle tenue : dans la main du modèle s'il la donne, sinon à la position du moteur
+    const hand = b.state === 'held' ? hands[b.owner] : null
+    if (hand) g.position.copy(hand)
+    else g.position.set(b.x, b.y, b.z)
+    const s = b.super ? 1.35 : 1
+    g.scale.setScalar(s)
+    if (b.state === 'flying') g.rotation.x += 0.4
+    else if (b.state === 'ground') g.rotation.z = -b.x / DODGE.ballRadius
+    if (mat.current) {
+      mat.current.color.copy(b.super ? col.sup : col.base)
+      mat.current.emissive.copy(b.super ? col.sup : col.base)
+      mat.current.emissiveIntensity = b.state === 'flying' ? 2.6 : 1.1 + Math.sin(clock.elapsedTime * 4 + idx) * 0.25
+    }
+  })
+  return (
+    <group ref={ref}>
+      <Trail width={1.4} length={5} color="#ff9a2e" attenuation={(w) => w * w} decay={2}>
+        <mesh castShadow>
+          <sphereGeometry args={[DODGE.ballRadius, 24, 16]} />
+          <meshStandardMaterial ref={mat} roughness={0.35} toneMapped={false} />
+        </mesh>
+      </Trail>
+    </group>
+  )
+}
+
+function Boots() {
+  const { sim } = useDodge()
+  const ref = useRef<THREE.Group>(null)
+  useFrame(({ clock }) => {
+    const g = ref.current
+    if (!g) return
+    const b = sim.bonus
+    g.visible = !!b && sim.phase === 'play'
+    if (!b) return
+    g.position.set(b.x, 0.55 + Math.sin(clock.elapsedTime * 3) * 0.12, b.z)
+    g.rotation.y = clock.elapsedTime * 1.6
+  })
+  return (
+    <group ref={ref}>
+      <Suspense fallback={null}>
+        <BonusMesh type="boots" size={0.75} />
+      </Suspense>
+      <mesh rotation-x={-Math.PI / 2} position-y={-0.5}>
+        <ringGeometry args={[0.45, 0.6, 40]} />
+        <meshBasicMaterial color="#f7c548" toneMapped={false} transparent opacity={0.8} />
+      </mesh>
+    </group>
+  )
+}
+
+/**
+ * Étiquettes DOM : pseudo au-dessus de chaque joueur, « Libre » sur les balles au sol,
+ * « Bottes Éclair • 3s » sur le bonus, et « POW ! » à chaque impact.
+ */
+function Labels() {
+  const { sim } = useDodge()
+  const camera = useThree((s) => s.camera)
+  const size = useThree((s) => s.size)
+  const names = useDomLabels(sim.players.length, styles.name)
+  const free = useDomLabels(5, styles.free)
+  const bonus = useDomLabels(1, styles.bonus)
+  const pows = useDomLabels(4, styles.pow)
+  const powState = useRef(pows.map(() => ({ x: 0, z: 0, t: -1 })))
+  const v = useMemo(() => new THREE.Vector3(), [])
+
+  useEffect(() => {
+    sim.players.forEach((p, i) => {
+      names[i].inner.textContent = p.name
+      names[i].inner.style.setProperty('--c', p.color)
+    })
+    free.forEach((l) => (l.inner.textContent = 'Libre'))
+    bonus[0].inner.textContent = 'Bottes Éclair • 3s'
+  }, [sim, names, free, bonus])
+
+  useEffect(() => {
+    let k = 0
+    return sim.on((e) => {
+      if (e.type !== 'hit' && e.type !== 'catch') return
+      const slot = k++ % pows.length
+      const words = e.type === 'catch' ? ['ATTRAPÉ !', 'INTERCEPTÉ !'] : e.super ? ['BOOM !', 'KABOOM !'] : ['POW !', 'BAM !', 'PAF !']
+      const l = pows[slot]
+      l.inner.textContent = words[Math.floor(Math.random() * words.length)]
+      l.inner.style.setProperty('--tilt', `${(Math.random() - 0.5) * 16}deg`)
+      l.inner.classList.remove(styles.powPlay)
+      void l.inner.offsetWidth
+      l.inner.classList.add(styles.powPlay)
+      powState.current[slot] = { x: e.x, z: e.z, t: 0 }
+    })
+  }, [sim, pows])
+
+  useFrame((_, dt) => {
+    const pad = { top: 120, bottom: 20 }
+    sim.players.forEach((p, i) => {
+      const l = names[i]
+      l.wrap.style.opacity = p.state === 'out' ? '0.35' : '1'
+      placeLabel(l.wrap, v.set(p.x, 2.35, p.z), camera, size.width, size.height, pad)
+    })
+    const grounds = sim.phase === 'play' ? sim.balls.filter((b) => b.state === 'ground') : []
+    free.forEach((l, i) => {
+      const b = grounds[i]
+      if (!b) {
+        l.wrap.style.visibility = 'hidden'
+        return
+      }
+      placeLabel(l.wrap, v.set(b.x, 0.75, b.z), camera, size.width, size.height, pad)
+    })
+    const bo = sim.bonus
+    if (bo && sim.phase === 'play') placeLabel(bonus[0].wrap, v.set(bo.x, 1.45, bo.z), camera, size.width, size.height, pad)
+    else bonus[0].wrap.style.visibility = 'hidden'
+    pows.forEach((l, i) => {
+      const s = powState.current[i]
+      if (s.t < 0) {
+        l.wrap.style.visibility = 'hidden'
+        return
+      }
+      s.t += dt
+      if (s.t > 0.9) s.t = -1
+      placeLabel(l.wrap, v.set(s.x, 2 + s.t * 0.8, s.z), camera, size.width, size.height, pad)
+    })
+  })
+  return null
+}
+
+function Shake() {
+  const { sim, fx } = useDodge()
+  useEffect(
+    () =>
+      sim.on((e) => {
+        if (e.type === 'hit') {
+          fx.shake = Math.max(fx.shake, e.super ? 0.9 : 0.45)
+          fx.hype = Math.min(1, fx.hype + (e.super ? 0.5 : 0.2))
+        } else if (e.type === 'out' || e.type === 'catch') {
+          fx.shake = Math.max(fx.shake, 0.7)
+          fx.hype = 1
+        } else if (e.type === 'phase' && e.phase !== 'intro') fx.hype = 1
+      }),
+    [sim, fx],
+  )
+  return null
+}
+
+function Scene() {
+  const { sim } = useDodge()
+  return (
+    <>
+      <SimDriver />
+      <CameraRig />
+      <Shake />
+      <Lights />
+      <Environment resolution={256} environmentIntensity={0.45}>
+        <Lightformer form="rect" intensity={3} color="#ff4fd8" position={[-7, 4, -5]} scale={[9, 1.5, 1]} />
+        <Lightformer form="rect" intensity={3} color="#3fd0ff" position={[7, 4, -5]} scale={[9, 1.5, 1]} />
+        <Lightformer form="circle" intensity={4} color="#ffffff" position={[0, 9, 0]} rotation-x={Math.PI / 2} scale={5} />
+      </Environment>
+      <Court />
+      <DodgeCrowd />
+      {sim.players.map((p) => (
+        <DodgePlayer key={p.idx} idx={p.idx} launcher={p.launcher} />
+      ))}
+      {sim.balls.map((b) => (
+        <Ball key={`${sim.round}-${b.idx}`} idx={b.idx} />
+      ))}
+      <Boots />
+      <Labels />
+      <EffectComposer multisampling={4}>
+        <Bloom mipmapBlur intensity={1.1} luminanceThreshold={1} luminanceSmoothing={0.2} radius={0.75} />
+        <Vignette offset={0.25} darkness={0.7} />
+        <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+      </EffectComposer>
+    </>
+  )
+}
+
+/** Gymnase néon de Dodgeball Royale, vue ¾. La simulation avance ici, à chaque image. */
+export function DodgeArena({ sim, fx }: { sim: DodgeSim; fx: DodgeFx }) {
+  const value = useMemo(() => ({ sim, fx, hands: sim.players.map(() => null) }), [sim, fx])
+  return (
+    <Canvas
+      shadows
+      dpr={[1, 1.75]}
+      camera={{ position: CAM_POS.toArray(), fov: 42, near: 0.1, far: 120 }}
+      gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}
+    >
+      <color attach="background" args={['#0b0614']} />
+      <fog attach="fog" args={['#0b0614', 22, 46]} />
+      <DodgeCtx.Provider value={value}>
+        <Suspense fallback={null}>
+          <Scene />
+        </Suspense>
+      </DodgeCtx.Provider>
+    </Canvas>
+  )
+}

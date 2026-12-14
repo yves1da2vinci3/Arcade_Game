@@ -208,9 +208,8 @@
 
 /* Sélection du jeu (l'hôte choisit sur son téléphone) */
 .games {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 22px;
+  display: flex;
+  gap: 18px;
 }
 
 .game {
@@ -218,9 +217,11 @@
   overflow: hidden;
   display: flex;
   align-items: center;
-  gap: 22px;
+  flex: 1;
+  min-width: 0;
+  gap: 18px;
   height: 140px;
-  padding: 0 28px;
+  padding: 0 22px;
   border-radius: var(--radius-l);
   border: 3px solid rgba(127, 108, 158, 0.45);
   background: rgba(20, 11, 34, 0.7);
@@ -239,6 +240,7 @@
 }
 
 .gameOn {
+  flex: 2.1;
   opacity: 1;
   filter: none;
   transform: scale(1.01);
@@ -250,9 +252,9 @@
 .gameIcon {
   position: relative;
   flex: none;
-  width: 84px;
-  height: 84px;
-  border-radius: 22px;
+  width: 72px;
+  height: 72px;
+  border-radius: 20px;
   display: grid;
   place-items: center;
   background: linear-gradient(145deg, color-mix(in srgb, var(--a) 80%, #fff), color-mix(in srgb, var(--a) 80%, #000));
@@ -268,9 +270,12 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  font-size: 38px;
+  font-size: 32px;
   font-weight: 700;
   color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .gameChip {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
-import { Bot, Brain, Check, Crown, Gamepad2, Smartphone, Sparkles, Swords, Timer, Users, WifiOff } from 'lucide-react'
+import { Bot, Check, Crown, Gamepad2, Heart, Smartphone, Sparkles, Timer, Users, WifiOff } from 'lucide-react'
+import { GameIcon } from '../../components/GameIcon'
 import { BOT_LEVELS, MAX_PLAYERS, PLAYER_PRESETS } from '../../game/config'
 import type { NetStatus, RoomView } from '../../net/bus'
 import { GAMES, gameOf } from '../../game/games'
@@ -113,7 +114,6 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
           <section className={styles.games}>
             {GAMES.map((g) => {
               const on = g.id === view.mode
-              const Icon = g.id === 'quiz' ? Brain : Swords
               return (
                 <article
                   key={g.id}
@@ -121,7 +121,7 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
                   style={{ ['--a' as string]: g.accent, ...(g.id === 'quiz' && on ? { ['--bg' as string]: `url(${theme.src})` } : {}) }}
                 >
                   <div className={styles.gameIcon}>
-                    <Icon size={40} />
+                    <GameIcon id={g.id} size={40} />
                   </div>
                   <div className={styles.gameBody}>
                     <div className={styles.gameName}>
@@ -139,10 +139,18 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
                         </span>
                         {view.quiz.specials && <span>Spéciales</span>}
                       </div>
-                    ) : (
-                      <div className={styles.gameTag}>
-                        {g.tagline} · {g.players}
+                    ) : g.id === 'dodge' && on ? (
+                      <div className={styles.gameSettings}>
+                        <span>
+                          <Heart size={18} /> 3 vies
+                        </span>
+                        <span>4 lanceurs</span>
+                        <span>
+                          <Timer size={18} /> 90 s · 2 manches gagnantes
+                        </span>
                       </div>
+                    ) : (
+                      <div className={styles.gameTag}>{on ? `${g.tagline} · ${g.players}` : g.players}</div>
                     )}
                   </div>
                 </article>

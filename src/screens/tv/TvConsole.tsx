@@ -3,6 +3,7 @@ import { Loader2 } from 'lucide-react'
 import { defaultCharacters, type CharacterId } from '../../game/characters'
 import { connectConsole, send, useRoom } from '../../net/bus'
 import type { AvatarId } from '../../game/quiz/types'
+import { LAUNCHER_IDS, type LauncherId } from '../../game/dodge/types'
 import { TvLobby } from './TvLobby'
 import styles from './TvLobby.module.css'
 
@@ -15,6 +16,11 @@ const TvPodium = lazy(() => import('./TvPodium').then((m) => ({ default: m.TvPod
 const TvQuizAvatars = lazy(() => import('./quiz/TvQuizAvatars').then((m) => ({ default: m.TvQuizAvatars })))
 const TvQuiz = lazy(() => import('./quiz/TvQuiz').then((m) => ({ default: m.TvQuiz })))
 const TvQuizPodium = lazy(() => import('./quiz/TvQuizPodium').then((m) => ({ default: m.TvQuizPodium })))
+// Dodgeball Royale
+const TvDodgeSelect = lazy(() => import('./dodge/TvDodgeSelect').then((m) => ({ default: m.TvDodgeSelect })))
+const TvDodgeTutorial = lazy(() => import('./dodge/TvDodgeTutorial').then((m) => ({ default: m.TvDodgeTutorial })))
+const TvDodge = lazy(() => import('./dodge/TvDodge').then((m) => ({ default: m.TvDodge })))
+const TvDodgePodium = lazy(() => import('./dodge/TvDodgePodium').then((m) => ({ default: m.TvDodgePodium })))
 
 function Waiting({ text }: { text: string }) {
   return (
@@ -39,6 +45,9 @@ export function TvConsole() {
   /** Mascottes du quiz, par partie, et dernière mascotte de chaque place (pour « Rejouer »). */
   const [avatars, setAvatars] = useState<{ game: number; avatars: AvatarId[] } | null>(null)
   const lastAvatar = useRef(new Map<number, AvatarId>())
+  /** Lanceurs du dodgeball, par partie, et dernier lanceur de chaque place. */
+  const [launchers, setLaunchers] = useState<{ game: number; launchers: LauncherId[] } | null>(null)
+  const lastLauncher = useRef(new Map<number, LauncherId>())
 
   useEffect(() => connectConsole(), [])
 
@@ -76,6 +85,40 @@ export function TvConsole() {
           onOver={(r) => {
             send({ t: 'quiz:result', r })
             send({ t: 'advance', from: 'quiz' })
+          }}
+        />
+      )
+    }
+    return <Suspense fallback={<Waiting text="Chargement…" />}>{screen}</Suspense>
+  }
+
+  if (view.mode === 'dodge' && view.stage !== 'salon') {
+    if (view.stage === 'choix')
+      screen = (
+        <TvDodgeSelect
+          key={game}
+          roster={roster}
+          initial={view.quick ? roster.map((r) => lastLauncher.current.get(r.slot)) : undefined}
+          onDone={(l) => {
+            roster.forEach((r, i) => lastLauncher.current.set(r.slot, l[i]))
+            setLaunchers({ game, launchers: l })
+            send({ t: 'advance', from: 'choix' })
+          }}
+        />
+      )
+    else if (view.stage === 'tutoriel') screen = <TvDodgeTutorial key={game} roster={roster} onDone={() => send({ t: 'advance', from: 'tutoriel' })} />
+    else if (view.stage === 'podium') screen = <TvDodgePodium view={view} />
+    else {
+      // Console rechargée en plein choix : lanceurs par défaut
+      const picked = launchers?.game === game ? launchers.launchers : roster.map((r, i) => lastLauncher.current.get(r.slot) ?? LAUNCHER_IDS[i % LAUNCHER_IDS.length])
+      screen = (
+        <TvDodge
+          key={game}
+          room={view}
+          roster={roster.map((r, i) => ({ ...r, launcher: picked[i] }))}
+          onOver={(r) => {
+            send({ t: 'dodge:result', r })
+            send({ t: 'advance', from: 'combat' })
           }}
         />
       )

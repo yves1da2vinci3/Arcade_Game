@@ -1,0 +1,690 @@
+/* Dodgeball Royale sur la TV (calque 1920×1080) : choix du lanceur, tutoriel, podium. */
+
+.root {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 55% 50% at 12% 15%, rgba(63, 200, 255, 0.16), transparent 70%),
+    radial-gradient(ellipse 50% 50% at 90% 90%, rgba(255, 79, 216, 0.12), transparent 70%),
+    linear-gradient(180deg, #160a28, #0c0617);
+  font-family: var(--font-display);
+  color: var(--text);
+}
+
+.bgDots {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(108, 207, 240, 0.1) 1.5px, transparent 1.5px);
+  background-size: 34px 34px;
+  mask-image: radial-gradient(ellipse at center, #000 30%, transparent 85%);
+}
+
+/* ───────── En-tête ───────── */
+.header {
+  position: absolute;
+  top: 40px;
+  left: 64px;
+  right: 64px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.logo {
+  width: 76px;
+  height: 76px;
+  border-radius: 22px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg, #8fe3ff, #2a9fd6);
+  color: #0d1a2a;
+  box-shadow: 0 0 30px rgba(63, 200, 255, 0.45);
+}
+
+.kicker {
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 18px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--stamina);
+}
+
+.title {
+  margin: 0;
+  font-size: 62px;
+  line-height: 1.05;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 0 40px rgba(63, 200, 255, 0.4);
+}
+
+.headerRight {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.timer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 34px;
+  border-radius: 999px;
+  border: 3px solid var(--stamina);
+  background: rgba(16, 9, 28, 0.88);
+  box-shadow: 0 0 30px rgba(91, 192, 235, 0.25);
+}
+
+.timer span {
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 24px;
+  color: var(--text);
+}
+
+.timer b {
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: 56px;
+  line-height: 1;
+  color: var(--stamina);
+  animation: tick 0.35s ease-out;
+}
+
+.timer em {
+  font-style: normal;
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: 34px;
+  color: var(--stamina);
+}
+
+.timer svg {
+  color: var(--stamina);
+}
+
+.timerHot {
+  border-color: var(--danger);
+}
+
+.timerHot b,
+.timerHot em {
+  color: #ff8a9a;
+}
+
+@keyframes tick {
+  from {
+    transform: scale(1.3);
+  }
+}
+
+/* ───────── Choix du lanceur ───────── */
+.cards {
+  position: absolute;
+  top: 178px;
+  left: 64px;
+  right: 64px;
+  bottom: 56px;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 30px;
+  justify-content: center;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 30px;
+  border: 4px solid var(--c);
+  background: linear-gradient(180deg, #24123c, #1a0d2c);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45), 0 0 30px color-mix(in srgb, var(--c) 25%, transparent);
+  transition: box-shadow 0.3s, transform 0.3s;
+}
+
+.cardLocked {
+  transform: translateY(-6px);
+  box-shadow: 0 26px 60px rgba(0, 0, 0, 0.5), 0 0 50px color-mix(in srgb, var(--c) 55%, transparent);
+}
+
+.portraitWrap {
+  position: relative;
+  flex: 0 0 47%;
+}
+
+.portrait {
+  position: absolute;
+  inset: 0;
+  animation: pop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.92);
+    opacity: 0.4;
+  }
+}
+
+.portraitMask {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 60%, #24123c);
+  pointer-events: none;
+}
+
+.chip {
+  position: absolute;
+  top: 18px;
+  left: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: var(--c);
+  color: #170b28;
+  font-weight: 700;
+  font-size: 20px;
+}
+
+/* En haut à droite, face à la puce du joueur : le personnage 3D occupe le centre et le bas. */
+.dots {
+  position: absolute;
+  top: 26px;
+  right: 18px;
+  display: flex;
+  gap: 8px;
+}
+
+.dots i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.dots .dotOn {
+  width: 30px;
+  border-radius: 999px;
+  background: var(--a);
+  box-shadow: 0 0 10px var(--a);
+}
+
+.lockFlash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.7), transparent 70%);
+  animation: flash 0.6s ease-out forwards;
+  pointer-events: none;
+}
+
+@keyframes flash {
+  to {
+    opacity: 0;
+  }
+}
+
+.body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 30px 26px;
+}
+
+.name {
+  margin: 0;
+  font-size: 46px;
+  font-weight: 700;
+  color: #fff;
+  animation: pop 0.3s ease-out;
+}
+
+.tagline {
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 20px;
+  color: var(--text-dim);
+}
+
+.perk {
+  align-self: flex-start;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 2px solid color-mix(in srgb, var(--a) 70%, transparent);
+  color: color-mix(in srgb, var(--a) 70%, #fff);
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 16px;
+}
+
+.bars {
+  display: grid;
+  gap: 12px;
+  margin-top: auto;
+}
+
+.barHead {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 18px;
+  color: var(--text-dim);
+}
+
+.barHead b {
+  font-family: var(--font-display);
+  font-size: 26px;
+  color: #fff;
+}
+
+.barTrack {
+  height: 12px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: rgba(61, 42, 92, 0.7);
+  overflow: hidden;
+}
+
+.barTrack i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s;
+}
+
+.status {
+  margin-top: 14px;
+  padding: 10px 0;
+  border-radius: 999px;
+  background: rgba(120, 84, 30, 0.55);
+  color: #ffd27a;
+  text-align: center;
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 17px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.statusOn {
+  background: rgba(31, 110, 71, 0.75);
+  color: #9ff5c8;
+}
+
+/* ───────── Tutoriel ───────── */
+.kickoff span {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 30px;
+}
+
+.tutoCards {
+  position: absolute;
+  top: 180px;
+  left: 64px;
+  right: 64px;
+  bottom: 150px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 40px;
+}
+
+.tutoCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding: 0 56px;
+  border-radius: 34px;
+  border: 3px solid color-mix(in srgb, var(--k) 60%, transparent);
+  background: linear-gradient(180deg, #23123a, #1a0d2c);
+  text-align: center;
+  animation: rise 0.5s cubic-bezier(0.2, 1.2, 0.4, 1) backwards;
+  transition: transform 0.35s, box-shadow 0.35s, border-color 0.35s;
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(30px);
+    opacity: 0;
+  }
+}
+
+.tutoFocus {
+  border-color: var(--k);
+  transform: translateY(-8px);
+  box-shadow: 0 0 50px color-mix(in srgb, var(--k) 35%, transparent);
+}
+
+.tutoIcon {
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 5px solid var(--k);
+  background: color-mix(in srgb, var(--k) 22%, #1f1233);
+  color: var(--k);
+  box-shadow: 0 0 40px color-mix(in srgb, var(--k) 40%, transparent);
+}
+
+.tutoCard h2 {
+  margin: 0;
+  font-size: 46px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.tutoCard p {
+  margin: 0;
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 26px;
+  line-height: 1.4;
+  color: var(--text-dim);
+}
+
+.tutoFoot {
+  position: absolute;
+  left: 64px;
+  right: 64px;
+  bottom: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 26px;
+  border-top: 2px solid var(--panel-border);
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 26px;
+  color: var(--text-dim);
+}
+
+.tutoFoot > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pills {
+  display: flex;
+  gap: 14px;
+}
+
+.pills i {
+  padding: 8px 22px;
+  border-radius: 999px;
+  font-style: normal;
+  background: color-mix(in srgb, var(--c) 18%, #1a0d2c);
+  border: 2px dashed color-mix(in srgb, var(--c) 50%, transparent);
+  color: var(--text-dim);
+  font-size: 22px;
+}
+
+.pills .pillOk {
+  border-style: solid;
+  background: color-mix(in srgb, var(--c) 45%, #1a0d2c);
+  color: #fff;
+}
+
+/* ───────── Podium ───────── */
+.podMain {
+  position: absolute;
+  top: 190px;
+  left: 64px;
+  right: 64px;
+  bottom: 150px;
+  display: grid;
+  grid-template-columns: 1fr 840px;
+  gap: 48px;
+}
+
+.podium {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 24px;
+}
+
+.step {
+  width: 270px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  animation: rise 0.6s cubic-bezier(0.2, 1.2, 0.4, 1) backwards;
+}
+
+.step1 {
+  animation-delay: 0.5s;
+}
+
+.step2 {
+  animation-delay: 0.2s;
+}
+
+.stepPortrait {
+  position: relative;
+}
+
+.stepImg {
+  width: 190px;
+  height: 230px;
+  border-radius: 26px;
+  border: 5px solid var(--c);
+  box-shadow: 0 0 40px color-mix(in srgb, var(--c) 50%, transparent);
+}
+
+.step1 .stepImg {
+  width: 220px;
+  height: 270px;
+}
+
+.stepCrown {
+  position: absolute;
+  top: -56px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--gold);
+  filter: drop-shadow(0 0 20px rgba(247, 197, 72, 0.8));
+}
+
+.stepName {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 34px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.stepSub {
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 18px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--a);
+}
+
+.stepBlock {
+  width: 100%;
+  height: 140px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 22px 22px 0 0;
+  border: 3px solid var(--c);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 40%, #22143a), #170b28);
+}
+
+.stepBlock b {
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: 80px;
+  line-height: 1;
+  color: #fff;
+}
+
+.step1 .stepBlock {
+  height: 210px;
+  border-color: var(--gold);
+}
+
+.step2 .stepBlock {
+  height: 170px;
+}
+
+.winDots {
+  display: flex;
+  gap: 8px;
+}
+
+.winDots i {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 3px solid var(--gold);
+}
+
+.winDots .winOn {
+  background: var(--gold);
+  box-shadow: 0 0 10px var(--gold);
+}
+
+.podSide {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.titles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  border-radius: var(--radius-m);
+  border: 2px solid color-mix(in srgb, var(--c) 70%, transparent);
+  background: color-mix(in srgb, var(--c) 12%, #1a0d2c);
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 20px;
+  color: var(--text-dim);
+}
+
+.titleRow svg {
+  flex: none;
+  color: var(--gold);
+}
+
+.titleRow strong {
+  margin-left: auto;
+  font-family: var(--font-display);
+  font-size: 22px;
+  color: #fff;
+}
+
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 8px;
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 22px;
+}
+
+.table th {
+  text-align: left;
+  padding: 0 14px;
+  font-size: 16px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-mute);
+}
+
+.table td {
+  padding: 12px 14px;
+  background: rgba(31, 18, 51, 0.85);
+}
+
+.table td:first-child {
+  border-radius: 14px 0 0 14px;
+  border-left: 5px solid var(--c);
+}
+
+.table td:last-child {
+  border-radius: 0 14px 14px 0;
+}
+
+.table small {
+  color: var(--text-mute);
+  font-size: 16px;
+}
+
+.tdRank {
+  font-family: var(--font-mono);
+  color: var(--gold);
+}
+
+.tdName {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-display);
+  font-size: 24px;
+  color: #fff;
+}
+
+.tdName i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 8px var(--c);
+}
+
+.footer {
+  position: absolute;
+  left: 64px;
+  right: 64px;
+  bottom: 44px;
+  height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border-radius: 999px;
+  border: 3px solid var(--panel-border-hi);
+  background: rgba(16, 9, 28, 0.88);
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 26px;
+  color: var(--text-dim);
+}
+
+.footer svg {
+  color: var(--gold);
+}
+
+.footer b {
+  color: #fff;
+}

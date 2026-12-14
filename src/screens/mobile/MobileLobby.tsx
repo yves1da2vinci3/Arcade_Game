@@ -1,4 +1,5 @@
-import { Bot, Brain, Check, Crown, Minus, Pencil, Play, Plus, Swords } from 'lucide-react'
+import { Bot, Check, Crown, Minus, Pencil, Play, Plus } from 'lucide-react'
+import { GameIcon } from '../../components/GameIcon'
 import { BOT_LEVELS, MAX_PLAYERS, type BotLevel } from '../../game/config'
 import { GAMES, gameOf } from '../../game/games'
 import { THEMES } from '../../game/quiz/catalog'
@@ -20,7 +21,6 @@ function GamePicker({ view }: { view: RoomView }) {
     <>
       <div className={styles.gamePick}>
         {GAMES.map((g) => {
-          const Icon = g.id === 'quiz' ? Brain : Swords
           return (
             <button
               key={g.id}
@@ -32,7 +32,7 @@ function GamePicker({ view }: { view: RoomView }) {
                 send({ t: 'mode', mode: g.id })
               }}
             >
-              <Icon size={18} /> {g.name}
+              <GameIcon id={g.id} size={18} /> {g.name.split(' ')[0]}
             </button>
           )
         })}

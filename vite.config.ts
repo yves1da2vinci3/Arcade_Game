@@ -9,4 +9,9 @@ export default defineConfig({
   preview: { host: true, port: 5173 },
   // Le bloc Three.js (~940 kB) est chargé à la demande par les écrans 3D.
   build: { chunkSizeWarningLimit: 1100 },
+  // Pré-bundle Three.js dès le démarrage : sinon Vite le découvre au premier écran 3D chargé à la demande,
+  // ré-optimise en cours de route et les modules déjà demandés répondent 504 (Outdated Optimize Dep).
+  optimizeDeps: {
+    include: ['three', '@react-three/fiber', '@react-three/drei', '@react-three/postprocessing', 'postprocessing'],
+  },
 })

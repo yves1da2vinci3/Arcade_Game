@@ -4,6 +4,7 @@
  * le plugin Socket.io (server/plugin.ts) lui passe des `Peer`.
  */
 import { BOT_NAMES, MAX_PLAYERS, PLAYER_PRESETS, RECONNECT_GRACE, type BotLevel } from '../src/game/config.ts'
+import type { DodgeResult } from '../src/game/dodge/types.ts'
 import { DEFAULT_QUIZ_SETTINGS, QUIZ_BEDS, QUIZ_COUNTS, QUIZ_DURATIONS, THEME_IDS, type QuizResult, type QuizSettings } from '../src/game/quiz/types.ts'
 import {
   CONSOLE_BROADCAST,
@@ -45,6 +46,7 @@ interface Room {
   mode: GameMode
   quiz: QuizSettings
   quizResult: QuizResult | null
+  dodgeResult: DodgeResult | null
   bots: { count: number; level: BotLevel }
   /** Le réglage des bots a été touché par l'hôte : on ne l'ajuste plus tout seul. */
   botsTouched: boolean
@@ -169,6 +171,7 @@ export class Hub {
       mode: 'boxe',
       quiz: { ...DEFAULT_QUIZ_SETTINGS },
       quizResult: null,
+      dodgeResult: null,
       bots: { count: 0, level: 'normal' },
       botsTouched: false,
       roster: [],
@@ -191,6 +194,9 @@ export class Hub {
       this.broadcastRoom(room)
     } else if (msg.t === 'quiz:result') {
       room.quizResult = msg.r
+      this.broadcastRoom(room)
+    } else if (msg.t === 'dodge:result') {
+      room.dodgeResult = msg.r
       this.broadcastRoom(room)
     } else if (msg.t === 'advance') {
       if (room.stage !== msg.from) return
@@ -256,7 +262,7 @@ export class Hub {
         return this.hostCmd(room, msg.cmd)
       case 'mode':
         if (!this.isHost(room, slotIdx) || room.stage !== 'salon') return
-        room.mode = msg.mode === 'quiz' ? 'quiz' : 'boxe'
+        room.mode = msg.mode === 'quiz' || msg.mode === 'dodge' ? msg.mode : 'boxe'
         return this.broadcastRoom(room)
       case 'quiz:settings': {
         if (!this.isHost(room, slotIdx) || room.stage !== 'salon' || !msg.s || typeof msg.s !== 'object') return
@@ -272,7 +278,7 @@ export class Hub {
       case 'skip':
         // Combat : passer les cinématiques. Quiz : passer l'attente des avatars.
         if (!this.isHost(room, slotIdx) || !room.console) return
-        if (room.stage !== 'combat' && !(room.stage === 'choix' && room.mode === 'quiz')) return
+        if (room.stage !== 'combat' && !(room.stage === 'choix' && room.mode !== 'boxe')) return
         room.console.send({ t: 'skip', p: slotIdx })
         return
     }
@@ -335,6 +341,7 @@ export class Hub {
     room.stage = 'choix'
     room.result = null
     room.quizResult = null
+    room.dodgeResult = null
     room.game += 1
     this.broadcastRoom(room)
   }
@@ -344,6 +351,7 @@ export class Hub {
     room.roster = []
     room.result = null
     room.quizResult = null
+    room.dodgeResult = null
     room.quick = false
   }
 
@@ -441,6 +449,7 @@ export class Hub {
       consoleOnline: !!room.console,
       result: room.result,
       quizResult: room.quizResult,
+      dodgeResult: room.dodgeResult,
     }
   }
 
