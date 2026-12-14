@@ -98,7 +98,7 @@ Les modèles 3D (`src/three/boxer/`) servent à la fois au ring et aux portraits
 
 Les six boxeurs et les trois bonus utilisent des modèles 3D (`public/models/*.glb`, dans le dépôt), générés par des scripts.
 
-Les fichiers sources (`Titan_new/`, `New_Nova/`, `Sam/`, `Chole/`, `new_ken/`, `Mantis_Koffi/`, `Gant_or/`, `Canette/`, `Botte_eclair/`) pèsent plusieurs centaines de Mo et ne sont pas dans le dépôt (`.gitignore`). Pour reconstruire un modèle, déposer le dossier source à la racine du projet, puis lancer :
+Les fichiers sources (`Titan_new/`, `New_Nova/`, `Sam/`, `Chole/`, `New_Ken/`, `Mantis_Koffi/`, `Gant_or/`, `Canette/`, `Botte_eclair/`) pèsent plusieurs centaines de Mo et ne sont pas dans le dépôt (`.gitignore`). Pour reconstruire un modèle, déposer le dossier source à la racine du projet, puis lancer :
 
 ```bash
 npm run build:models   # tout (boxeurs + bonus)
@@ -124,11 +124,11 @@ Le script prend la géométrie et les textures du second, les poids du premier, 
 
 **Kobra** (`scripts/build-kobra.mjs`). Source : `Chole/base_basic_pbr.glb`, le personnage seul, texturé en PBR mais sans squelette : le script lui en ajoute un et calcule ses poids. Il le simplifie (52 k triangles) en gardant ses textures, réduites (~1,1 Mo).
 
-**Ken** (`scripts/build-ken.mjs`). Source : `new_ken/base_basic_pbr.glb`, pose neutre, texturé, sans squelette, ~1,1 Mo. Ses manches touchent le blouson : les bras sont séparés du torse par un seuil en x (`ARM_GAP`), avec un fondu des poids sur la manche jusqu'à l'épaule. Il a les mains nues : les primitives `gloveL` / `gloveR` portent ses mains (`look.gloves.bare` retire le vernis des gants).
+**Ken** (`scripts/build-ken.mjs`). Source : `New_Ken/base_basic_pbr.glb`, texturé en PBR et déjà riggé : squelette de type Mixamo à 52 os (pas d'os `Chest`, `Spine2` porte le cou et les épaules), 8 influences par sommet. Le script reprend ses poids d'origine (pipeline de Flash). Son salut (`human_000052`, boucle de 2,8 s) est reciblé et écrit sous le nom `dance`. Il a les mains nues : les primitives `gloveL` / `gloveR` portent ses mains (`look.gloves.bare` retire le vernis des gants). ~1 Mo.
 
 **Mantis** (`scripts/build-mantis.mjs`). Source : `Mantis_Koffi/base_basic_pbr.glb`, déjà riggé comme Flash (squelette de type Mixamo à 55 os), ~1 Mo. Les lames `L_MantisBlade` / `R_MantisBlade` suivent l'avant-bras. Le fichier contient aussi un flare de breakdance (`human_000017`, boucle de 1 s). Le script le recible sur le squelette du jeu et l'écrit dans `mantis.glb` sous le nom `dance` (`bakeClip` dans `rigged.mjs`). Il relève le clip si une main ou un pied passe sous le sol.
 
-Les scripts partagent `scripts/models/common.mjs` ; Titan, Flash, Mantis et Nova passent en plus par `scripts/models/rigged.mjs`, le pipeline des sources déjà riggées. `common.mjs` couvre simplification et textures des modèles PBR, squelette calqué sur le rig procédural, poids, découpe en primitives corps / gants / bottes, export compressé meshopt. Les repères des articulations sont propres à chaque perso et relevés sur ses tranches horizontales.
+Les scripts partagent `scripts/models/common.mjs` ; Titan, Flash, Mantis, Nova et Ken passent en plus par `scripts/models/rigged.mjs`, le pipeline des sources déjà riggées. `common.mjs` couvre simplification et textures des modèles PBR, squelette calqué sur le rig procédural, poids, découpe en primitives corps / gants / bottes, export compressé meshopt. Les repères des articulations sont propres à chaque perso et relevés sur ses tranches horizontales.
 
 **Bonus** (`scripts/build-bonus.mjs`). Sources :
 
@@ -195,8 +195,8 @@ Le squelette compte aussi une poitrine (`chest`), des chevilles (`footL` / `foot
 Chaque perso a une entrée sur le ring et une danse de victoire (clips dans `src/three/boxer/showClips.ts`) :
 
 - l'entrée se joue en 3 plans coupés net (`src/three/Arena.tsx`) : arrivée en contre-plongée, gros plan avec la réplique sous-titrée, geste signature avec arrêt sur image. L'habillage (bandes cinéma, sous-titre, nom, écran VS) est dans `src/screens/tv/EntranceOverlay.tsx`. L'hôte peut passer les entrées depuis sa manette ;
-- les danses sont des séquences de 4 à 6 s : running man (Titan), Ali shuffle et dab (Flash), pas du cheval (Kobra), kata, mae-geri sauté et salut « Osu » (Ken) ;
-- Mantis danse un flare de breakdance, Nova un twerk. Ce ne sont pas des clips de poses : ce sont les animations de leurs modèles (`look.danceClip`). `animateRig` les déclenche par `rig.clip`, avec un fondu, et `GltfBoxer` les applique sur les os du modèle. Pendant ce temps, le rig reste dans une pose neutre (`evalDance`). Le floss de Nova reste en repli dans `showClips.ts`.
+- les danses sont des séquences de 4 à 6 s : running man (Titan), Ali shuffle et dab (Flash), pas du cheval (Kobra) ;
+- Mantis danse un flare de breakdance, Nova un twerk, et Ken salue (main au front). Ce ne sont pas des clips de poses : ce sont les animations de leurs modèles (`look.danceClip`). `animateRig` les déclenche par `rig.clip`, avec un fondu, et `GltfBoxer` les applique sur les os du modèle. Pendant ce temps, le rig reste dans une pose neutre (`evalDance`). Le floss de Nova et le kata de Ken (mae-geri sauté, salut « Osu ») restent en repli dans `showClips.ts`.
 
 Pour les voir dans la galerie : `/dev/model?show=dance` ou `/dev/model?show=entrance`, avec `p=0..1` pour figer une phase. `/dev/model?all=0` montre la garde de chaque perso côte à côte (`all=i` : la pose n° i de la liste), et `cam=ring` la montre sous l'angle de la caméra du ring.
 

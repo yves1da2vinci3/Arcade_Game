@@ -209,6 +209,7 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       boots: '#26231f',
       belt: '#4a3b2a',
       model: `${import.meta.env.BASE_URL}models/ken.glb`,
+      danceClip: 'dance',
     },
   },
   mantis: {
