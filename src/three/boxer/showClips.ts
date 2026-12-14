@@ -381,6 +381,61 @@ function kenDance(): { period: number; keys: Key[] } {
   return { period, keys: loop(timed(period, keys)) }
 }
 
+/** Wing Chun (Lotus) : main avant tendue sur la ligne centrale (man sao), main arrière devant le sternum (wu sao). */
+const MAN_SAO: ArmPose = { sx: -1.45, inw: 0.35, ex: -0.5, wx: -0.3 }
+const WU_SAO: ArmPose = { sx: -1.15, inw: 0.55, ex: -1.55, wx: -0.4 }
+/** Poing vertical tendu sur la ligne centrale. */
+const CHAIN: ArmPose = { sx: -1.55, inw: 0.34, ex: -0.05 }
+/** Salut poing-paume (bao quan li) : poing droit dans la paume gauche, devant la poitrine. */
+const SALUTE_FIST: ArmPose = { sx: -1.15, inw: 0.85, ex: -1.7 }
+const SALUTE_PALM: ArmPose = { sx: -1.15, inw: 0.95, ex: -1.6, wx: -0.5 }
+/** Mains de nuage (tai-chi) : main haute qui passe devant le visage, main basse qui balaie devant le ventre. */
+const CLOUD_HI: ArmPose = { sx: -1.6, sy: 0.4, inw: 0.8, ex: -0.9, wx: -0.3 }
+const CLOUD_LO: ArmPose = { sx: -0.6, inw: 0.6, ex: -0.8, wx: -0.2 }
+/** Garde Wing Chun : genoux fléchis et rentrés, main avant gauche (membre B) tendue. */
+const LOTUS_READY: P = { y: -0.06, legA: F(-0.12, 0.5, 0.06), legB: F(0.12, 0.5, 0.06), armA: WU_SAO, armB: MAN_SAO }
+
+/**
+ * Lotus (Wing Chun & Aïkido) : mains de nuage du tai-chi d'un côté puis de l'autre, rafale de poings en chaîne,
+ * posture de la grue sur une jambe, puis salut poing-paume et inclinaison.
+ */
+function lotusDance(): { period: number; keys: Key[] } {
+  const period = 6
+  const cloud = (side: 1 | -1): P => ({
+    y: -0.1,
+    bx: side * 0.06,
+    yaw: side * 0.3,
+    ty: side * 0.15,
+    hy: side * -0.2,
+    legA: F(0, 0.55, 0.12),
+    legB: F(0, 0.55, 0.12),
+    armA: side > 0 ? CLOUD_HI : CLOUD_LO,
+    armB: side > 0 ? CLOUD_LO : CLOUD_HI,
+  })
+  const punch = (a: boolean): P => ({ ...LOTUS_READY, tx: 0.12, bz: 0.04, armA: a ? CHAIN : WU_SAO, armB: a ? WU_SAO : CHAIN })
+  const keys: [number, P][] = [
+    [0, LOTUS_READY],
+    [0.6, cloud(1)],
+    [1.2, cloud(-1)],
+    [1.8, cloud(1)],
+    [2.4, cloud(-1)],
+    [2.75, LOTUS_READY],
+    [2.9, punch(true)],
+    [3.05, punch(false)],
+    [3.2, punch(true)],
+    [3.35, punch(false)],
+    [3.5, punch(true)],
+    // La grue : sur la jambe gauche, genou droit levé, une main haute, l'autre basse en crochet
+    [3.9, { y: 0.02, tx: 0.04, legA: UP(-1.1, 1.6, 0.06, 0.4), legB: F(0.02, 0.2), armA: { sx: -2.6, inw: -0.2, ex: -0.4, wx: 0.6 }, armB: { sx: -0.4, inw: -0.3, ex: -0.3, wx: -0.6 } }],
+    [4.4, { y: 0.02, tx: 0.04, legA: UP(-1.15, 1.65, 0.06, 0.4), legB: F(0.02, 0.22), armA: { sx: -2.65, inw: -0.2, ex: -0.4, wx: 0.6 }, armB: { sx: -0.4, inw: -0.3, ex: -0.3, wx: -0.6 } }],
+    // Salut poing-paume et inclinaison
+    [4.85, { ...STAND, armA: SALUTE_FIST, armB: SALUTE_PALM }],
+    [5.2, { ...STAND, tx: 0.3, cx: 0.1, hx: 0.2, armA: SALUTE_FIST, armB: SALUTE_PALM }],
+    [5.6, { ...STAND, armA: SALUTE_FIST, armB: SALUTE_PALM }],
+  ]
+  return { period, keys: loop(timed(period, keys)) }
+}
+
 /**
  * Danse portée par le modèle glTF (`look.danceClip` : flare de Mantis, twerk de Nova, jouée par GltfBoxer).
  * Le rig garde alors cette pose : debout, à plat, ni pivot ni décalage du bassin, pour ne pas déplacer
@@ -409,6 +464,7 @@ const DANCES: Record<CharacterId, { period: number; keys: Key[] }> = {
   kobra: kobraDance(),
   ken: kenDance(),
   mantis: modelDanceBase(),
+  lotus: lotusDance(),
 }
 
 /** Pose du rig pendant une danse portée par le modèle glTF. */
@@ -533,6 +589,24 @@ const ENTRANCES: Record<CharacterId, Key[]> = {
     // Signature (arrêt sur image) : sur la jambe gauche, genou droit levé, crochets dressés
     k(0.7, { y: -0.04, tx: 0.08, hx: 0.12, legA: UP(-1.2, 1.9, 0.08, 0.5), legB: F(0.04, 0.35), armA: MANTIS_HI, armB: MANTIS_LO }),
     k(0.92, { y: -0.05, tx: 0.09, hx: 0.13, legA: UP(-1.25, 1.95, 0.08, 0.5), legB: F(0.04, 0.37), armA: MANTIS_HI, armB: MANTIS_LO }),
+    k(1, GUARD),
+  ],
+  // Lotus : salut poing-paume et inclinaison, regard sur la caméra pour la réplique, puis ouverture
+  // man sao / wu sao et rafale de poings en chaîne. Signature : garde Wing Chun tenue, paume avant tendue.
+  lotus: [
+    k(0, GUARD),
+    k(0.08, { ...STAND, armA: SALUTE_FIST, armB: SALUTE_PALM }),
+    k(0.17, { ...STAND, tx: 0.35, cx: 0.1, hx: 0.22, armA: SALUTE_FIST, armB: SALUTE_PALM }),
+    k(0.26, { ...STAND, armA: SALUTE_FIST, armB: SALUTE_PALM }),
+    // Regard droit sur la caméra pendant la réplique
+    k(0.37, { ...STAND, hx: -0.04, armA: SALUTE_FIST, armB: SALUTE_PALM }),
+    k(0.52, { ...STAND, hx: -0.06, armA: SALUTE_FIST, armB: SALUTE_PALM }),
+    k(0.57, { ...LOTUS_READY, tx: 0.1, bz: 0.04, armA: CHAIN, armB: WU_SAO }),
+    k(0.61, { ...LOTUS_READY, tx: 0.1, bz: 0.04, armA: WU_SAO, armB: CHAIN }),
+    k(0.65, { ...LOTUS_READY, tx: 0.1, bz: 0.04, armA: CHAIN, armB: WU_SAO }),
+    // Signature (arrêt sur image) : garde Wing Chun, paume avant tendue sur la ligne centrale
+    k(0.7, { ...LOTUS_READY, hx: 0.04, armA: WU_SAO, armB: { ...MAN_SAO, ex: -0.15, wx: -0.8 } }),
+    k(0.92, { ...LOTUS_READY, hx: 0.05, armA: WU_SAO, armB: { ...MAN_SAO, ex: -0.15, wx: -0.8 } }),
     k(1, GUARD),
   ],
 }

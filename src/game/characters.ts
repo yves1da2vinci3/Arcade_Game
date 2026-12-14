@@ -1,6 +1,6 @@
 /** Les boxeurs jouables : fiche, statistiques, bonus de gameplay et apparence 3D. */
 
-export type CharacterId = 'titan' | 'nova' | 'flash' | 'kobra' | 'ken' | 'mantis'
+export type CharacterId = 'titan' | 'nova' | 'flash' | 'kobra' | 'ken' | 'mantis' | 'lotus'
 
 export interface CharacterLook {
   skin: string
@@ -44,6 +44,11 @@ export interface CharacterMods {
   counterBonus: number
   /** La fenêtre de contre (counterBonus) s'ouvre aussi à la fin d'une esquive, pas seulement après un blocage. */
   dashCounter: boolean
+  /**
+   * Mains collantes (Lotus) : une garde levée depuis peu dévie le coup (aucun dégât, l'attaquant est sonné,
+   * riposte ouverte) ; un coup lourd est retourné en projection.
+   */
+  parry: boolean
 }
 
 export interface Character {
@@ -68,7 +73,7 @@ export interface Character {
 const dmgFromForce = (f: number) => 0.55 + f * 0.0055
 const speedFromVitesse = (v: number) => 0.6 + v * 0.005
 
-const BASE_MODS = { knockback: 1, dashCooldown: 1.5, staminaRegen: 1, guardReduction: 0.8, counterBonus: 0, dashCounter: false }
+const BASE_MODS = { knockback: 1, dashCooldown: 1.5, staminaRegen: 1, guardReduction: 0.8, counterBonus: 0, dashCounter: false, parry: false }
 
 export const CHARACTERS: Record<CharacterId, Character> = {
   titan: {
@@ -243,6 +248,37 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       boots: '#2f7a45',
       model: `${import.meta.env.BASE_URL}models/mantis.glb`,
       danceClip: 'dance',
+    },
+  },
+  lotus: {
+    id: 'lotus',
+    name: 'Lotus',
+    fullName: 'Mei-Lin',
+    className: 'Wing Chun & Aïkido',
+    tagline: 'Wing Chun & Aïkido • Dévie et projette',
+    quote: 'Ta force sera ta chute.',
+    special: 'Tourbillon du Dragon Blanc',
+    accent: '#ff3b5c',
+    stats: { force: 70, vitesse: 90 },
+    // Elle ne bloque pas en force : elle dévie d'un geste circulaire et retourne l'élan de l'adversaire
+    perk: 'Mains collantes : garde au bon moment = coup dévié et riposte ; coup lourd = projection',
+    mods: { ...BASE_MODS, dmg: dmgFromForce(70), speed: speedFromVitesse(90), guardReduction: 0.85, counterBonus: 0.3, parry: true },
+    // Repli procédural pendant le chargement : haut sans manches blanc et cramoisi, pantalon de kung-fu noir,
+    // bandes aux poignets, chaussons noirs, tresse haute
+    look: {
+      skin: '#e3bf9a',
+      scale: 0.97,
+      shoulders: 0.9,
+      chest: 0.94,
+      hair: 'braid',
+      hairColor: '#141012',
+      headwear: { kind: 'none', color: '#141012' },
+      top: { kind: 'tank', color: '#f4f1ea', trim: '#c8102e' },
+      gloves: { L: '#f4f1ea', R: '#f4f1ea', tape: true, bare: true },
+      bottoms: { kind: 'pants', color: '#16151a', trim: '#c8102e' },
+      boots: '#111114',
+      belt: '#d4a537',
+      model: `${import.meta.env.BASE_URL}models/lotus.glb`,
     },
   },
 }

@@ -25,6 +25,8 @@ export function gameBone(name) {
   if (/MantisBlade$/.test(name)) return 'el' + side
   // Os de bassin de Nova (New_Nova), parents des cuisses : ils restent au bassin
   if (/^Hip_[LR]$/.test(name)) return 'body'
+  // Orteils nommés par suffixe (Lotus, LOTUS (Mei-Lin)) : ils suivent la cheville
+  if (/^Toe_[LR]$/.test(name)) return 'foot' + name.slice(-1)
   if (name === 'Hips') return 'body'
   if (name === 'Spine') return 'torso'
   if (/^Spine\d/.test(name) || name === 'Chest' || /Shoulder$/.test(name)) return 'chest'

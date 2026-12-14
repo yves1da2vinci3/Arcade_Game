@@ -57,6 +57,7 @@ npm run check:motion # fluidité des coups de pied et des combos (animation jou�
 | Kobra | Muay-thaï | 82 / 78 | Fureur du Cobra | garde 88 % + riposte +30 % juste après un blocage ou une esquive |
 | Ken (Ken Nakamura) | Karaté full contact (Kyokushin) | 82 / 80 | Ichigeki | garde de fer : bloque 85 % des dégâts |
 | Mantis (Kofi) | Mante religieuse (Tang Lang Quan) | 75 / 98 | Ciseaux de la Mante | riposte : +35 % au coup qui suit une esquive |
+| Lotus (Mei-Lin) | Wing Chun & Aïkido | 70 / 90 | Tourbillon du Dragon Blanc | mains collantes : garde levée au bon moment = coup dévié + riposte, coup lourd = projection |
 
 Chaque style a sa garde, ses appuis, son rebond (`src/three/boxer/styles.ts`).
 
@@ -78,8 +79,16 @@ Chaque boxeur a son propre kit de coups (`src/game/kits.ts`), selon son art mart
 | Kobra | Jab | Teep | Clinch du Cobra (2 genoux, brise-garde, vide l'endurance) | Coude retourné | La Morsure Rapide G G D · Tempête de Coudes G D G · Brise-Côtes D G D |
 | Ken | Seiken-zuki | Gyaku-zuki | Ashi-barai (balayage : passe la garde, fait tomber) | Ushiro-mawashi-geri | Sanbon G D D · Kumite D G D · Osu G G D |
 | Mantis | Griffe | Taille | Crochet de mante (accroche la garde : brise-garde) | Envol de la mante | La Prière G G D · Coupe-Vent G D G · Fauchage D G D |
+| Lotus | Poing en chaîne | Déviation (Pak Sao) | Balayage bas (fait tomber) | Kotegaeshi (projection : passe la garde, fait tomber) | Lien Wan Kuen G G G · Fleur de Lotus D G D · Mains Collantes G D G |
 
 Mantis frappe avec les lames fixées sur ses avant-bras : ses coups forment la famille `slash` (son d'impact métallique). Ses clips sont dans `clips/mantis.ts`.
+
+Lotus a ses clips dans `clips/wingchun.ts`. Sa triple paume montre trois poussées mais ne compte qu'une touche (la dernière), pour que le coup final d'un combo garde sa majoration. Les mains collantes (`mods.parry`, `parry()` dans `sim.ts`) :
+- un coup reçu dans les 0,4 s qui suivent la levée de la garde est dévié : aucun dégât, l'attaquant est sonné 0,35 s et la fenêtre de riposte de Lotus s'ouvre ;
+- si ce coup est lourd (hors spéciale), l'attaquant est projeté au sol et prend 8 dégâts ;
+- un balayage passe toujours ; une garde tenue plus longtemps bloque normalement (85 %).
+
+La spéciale enchaîne six poings en chaîne puis une projection qui fait tomber (`MoveHit.down`, option `downLast` de `move()`).
 
 Un combo est une suite de 3 appuis GAUCHE / DROITE. Chaque appui joue un coup différent (la suite « D G D » de Titan : direct, crochet, uppercut). Règles (`src/game/sim.ts`) :
 
@@ -128,6 +137,7 @@ Au salon, en mode Boxe, l'hôte a un bouton **Entraînement**. Il ouvre une part
 | Kobra | Esquive muay, jambe chargée |
 | Ken | Irimi en diagonale |
 | Mantis | Plongée basse, crochets levés |
+| Lotus | Tenkan : pivot circulaire, bassin bas, bras avant en arc |
 
 S'y ajoutent :
 - des images rémanentes à la couleur du perso ;
@@ -153,9 +163,9 @@ Pour tester au clavier, sans téléphone : `/dev/train?char=nova&diff=vive` (dé
 
 ### Modèles 3D (boxeurs et bonus)
 
-Les six boxeurs et les trois bonus utilisent des modèles 3D (`public/models/*.glb`, dans le dépôt), générés par des scripts.
+Les sept boxeurs et les trois bonus utilisent des modèles 3D (`public/models/*.glb`, dans le dépôt), générés par des scripts.
 
-Les fichiers sources (`Titan/`, `New_Nova/`, `FLash/`, `Kobra_new/`, `New_Ken/`, `Mantis_Koffi/`, `Gant_or/`, `Canette/`, `Botte_eclair/`) pèsent plusieurs centaines de Mo et ne sont pas dans le dépôt (`.gitignore`). Pour reconstruire un modèle, déposer le dossier source à la racine du projet, puis lancer :
+Les fichiers sources (`Titan/`, `New_Nova/`, `FLash/`, `Kobra_new/`, `New_Ken/`, `Mantis_Koffi/`, `LOTUS (Mei-Lin)/`, `Gant_or/`, `Canette/`, `Botte_eclair/`) pèsent plusieurs centaines de Mo et ne sont pas dans le dépôt (`.gitignore`). Pour reconstruire un modèle, déposer le dossier source à la racine du projet, puis lancer :
 
 ```bash
 npm run build:models   # tout (boxeurs + bonus)
@@ -165,6 +175,7 @@ npm run build:flash
 npm run build:kobra
 npm run build:ken
 npm run build:mantis
+npm run build:lotus
 npm run build:bonus
 ```
 
@@ -180,7 +191,9 @@ npm run build:bonus
 
 **Mantis** (`scripts/build-mantis.mjs`). Source : `Mantis_Koffi/base_basic_pbr.glb`, déjà riggé comme Flash (squelette de type Mixamo à 55 os), ~1 Mo. Les lames `L_MantisBlade` / `R_MantisBlade` suivent l'avant-bras. Le fichier contient aussi un flare de breakdance (`human_000017`, boucle de 1 s). Le script le recible sur le squelette du jeu et l'écrit dans `mantis.glb` sous le nom `dance` (`bakeClip` dans `rigged.mjs`). Il relève le clip si une main ou un pied passe sous le sol.
 
-Les scripts partagent `scripts/models/common.mjs` ; les six boxeurs passent en plus par `scripts/models/rigged.mjs`, le pipeline des sources déjà riggées. `common.mjs` couvre simplification et textures des modèles PBR, squelette calqué sur le rig procédural, poids, découpe en primitives corps / gants / bottes, export compressé meshopt. Les repères des articulations sont propres à chaque perso et relevés sur ses tranches horizontales.
+**Lotus** (`scripts/build-lotus.mjs`). Source : `LOTUS (Mei-Lin)/base_basic_pbr.glb`, déjà riggée (squelette de type Mixamo à 55 os, avec `Hip_L` / `Hip_R` et des orteils `Toe_L` / `Toe_R`, qui suivent la cheville). Ses bandes de poignet sont portées par les primitives des gants, ses chaussons par celles des bottes. L'animation du fichier n'est pas utilisée : sa danse de victoire est procédurale (`lotusDance` dans `showClips.ts` : mains en nuage, poings en chaîne, posture de la grue, salut). ~1,2 Mo.
+
+Les scripts partagent `scripts/models/common.mjs` ; les sept boxeurs passent en plus par `scripts/models/rigged.mjs`, le pipeline des sources déjà riggées. `common.mjs` couvre simplification et textures des modèles PBR, squelette calqué sur le rig procédural, poids, découpe en primitives corps / gants / bottes, export compressé meshopt. Les repères des articulations sont propres à chaque perso et relevés sur ses tranches horizontales.
 
 **Bonus** (`scripts/build-bonus.mjs`). Sources :
 

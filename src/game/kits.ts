@@ -62,6 +62,14 @@ export const CLIP_AT = {
   mantisLeap: [0.55],
   mantisCross: [0.5],
   mantisScissor: [0.3, 0.42, 0.54, 0.74],
+  // Wing Chun & Aïkido (Lotus)
+  chainPunch: [0.36],
+  palmStrike: [0.42],
+  pakSao: [0.48],
+  // Trois paumes visibles, une seule touche comptée (la dernière) : le coup final d'un combo garde sa majoration
+  palmTriple: [0.6],
+  kotegaeshi: [0.52],
+  dragonWhirl: [0.22, 0.3, 0.38, 0.46, 0.54, 0.62, 0.84],
   // Capoeira (en réserve pour un futur perso, cf. CAPOEIRA_KIT)
   meiaLua: [0.55],
   martelo: [0.55],
@@ -78,6 +86,8 @@ export interface MoveHit {
   at: number
   dmg: number
   knockback: number
+  /** Cette touche fait tomber la cible, comme un balayage (projection finale d'une spéciale), sans passer la garde. */
+  down?: boolean
 }
 
 export interface MoveDef {
@@ -158,6 +168,8 @@ interface Opts {
   guardBreak?: boolean
   drain?: number
   slow?: number
+  /** La dernière touche fait tomber (projection). */
+  downLast?: boolean
 }
 
 const DEFAULT_HEIGHT: Record<MoveKind, number> = { punch: 1.4, kick: 1.2, elbow: 1.45, knee: 1.1, sweep: 0.25, slash: 1.35 }
@@ -176,7 +188,7 @@ function move(id: string, name: string, clip: ClipId, side: Side, kind: MoveKind
     kind,
     duration: o.dur,
     range: o.range,
-    hits: dmg.map((d, i) => ({ at: at(i), dmg: d, knockback: kb[i] ?? kb[kb.length - 1] })),
+    hits: dmg.map((d, i) => ({ at: at(i), dmg: d, knockback: kb[i] ?? kb[kb.length - 1], ...(o.downLast && i === dmg.length - 1 ? { down: true } : {}) })),
     lunge: o.lunge ?? 0,
     stamina: o.sta,
     cooldown: o.cd ?? 0.3,
@@ -471,6 +483,61 @@ export const KITS: Record<CharacterId, Kit> = {
         { name: 'La Prière', seq: ['L', 'L', 'R'], moves: ['griffe', 'revers', 'taille'] },
         { name: 'Coupe-Vent', seq: ['L', 'R', 'L'], moves: ['griffe', 'taille', 'patte'] },
         { name: 'Fauchage', seq: ['R', 'L', 'R'], moves: ['taille', 'patte', 'croix'] },
+      ],
+    },
+  ),
+
+  // Wing Chun & Aïkido : poings en chaîne sur la ligne centrale, paumes au plexus, et l'élan adverse retourné
+  // en projection. Sa garde dévie au lieu de bloquer (mods.parry, sim.ts).
+  lotus: kit(
+    [
+      move('chaine', 'Poing en chaîne', 'chainPunch', 'L', 'punch', { dur: 0.22, dmg: 6, range: 1.5, kb: 0.8, lunge: 0.12, sta: 2.5, cd: 0.22, h: 1.3, label: ['POING', 'EN CHAÎNE'] }),
+      // Pak sao : la main avant écarte la garde d'un geste circulaire, l'autre frappe dans l'ouverture
+      move('deviation', 'Déviation', 'pakSao', 'R', 'punch', { dur: 0.34, dmg: 9, range: 1.55, kb: 1.8, lunge: 0.2, sta: 4, cd: 0.34, h: 1.35 }),
+      move('paumes', 'Triple paume', 'palmTriple', 'R', 'punch', { dur: 0.6, dmg: 11, range: 1.5, kb: 2.5, lunge: 0.25, sta: 7, cd: 0.42, h: 1.15, drain: 6 }),
+      move('fauche', 'Fauche', 'ashiBarai', 'L', 'sweep', { dur: 0.46, dmg: 8, range: 1.6, kb: 0.6, lunge: 0.3, sta: 7, cd: 0.45, sweep: true }),
+      move('dragon', 'Paume du dragon', 'palmStrike', 'R', 'punch', { dur: 0.42, dmg: 14, range: 1.6, kb: 4.5, lunge: 0.3, sta: 8, cd: 0.45, heavy: true, h: 1.2 }),
+      move('balayage', 'Balayage bas', 'ashiBarai', 'L', 'sweep', { dur: 0.46, dmg: 8, range: 1.65, kb: 0.6, lunge: 0.3, sta: 12, cd: 4, sweep: true, word: 'AU SOL !', color: T1, label: ['BALAYAGE', 'BAS'] }),
+      move('kotegaeshi', 'Kotegaeshi', 'kotegaeshi', 'R', 'sweep', {
+        dur: 0.62,
+        dmg: 14,
+        range: 1.4,
+        kb: 1,
+        lunge: 0.35,
+        sta: 14,
+        cd: 4,
+        heavy: true,
+        sweep: true,
+        h: 1.0,
+        word: 'PROJECTION !',
+        color: T2,
+        label: ['PROJECTION', 'KOTEGAESHI'],
+      }),
+      move('tourbillon', 'Tourbillon du Dragon Blanc', 'dragonWhirl', 'R', 'punch', {
+        dur: 1.4,
+        dmg: [3, 3, 3, 3, 3, 3, 14],
+        range: 1.8,
+        kb: [0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 7],
+        lunge: 0.8,
+        sta: 25,
+        cd: SPECIAL_COOLDOWN,
+        heavy: true,
+        h: 1.3,
+        downLast: true,
+        word: 'DRAGON BLANC !',
+        special: true,
+        label: ['TOURBILLON', 'DU DRAGON'],
+      }),
+    ],
+    {
+      L: 'chaine',
+      R: 'deviation',
+      tech: ['balayage', 'kotegaeshi'],
+      special: 'tourbillon',
+      combos: [
+        { name: 'Lien Wan Kuen', seq: ['L', 'L', 'L'], moves: ['chaine', 'chaine', 'paumes'] },
+        { name: 'Fleur de Lotus', seq: ['R', 'L', 'R'], moves: ['deviation', 'paumes', 'fauche'] },
+        { name: 'Mains Collantes', seq: ['L', 'R', 'L'], moves: ['chaine', 'deviation', 'dragon'] },
       ],
     },
   ),

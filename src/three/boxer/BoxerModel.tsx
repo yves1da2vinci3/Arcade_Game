@@ -559,6 +559,21 @@ function dashSig(id: DashId, s: number, p: number, st: (typeof STYLES)[Character
           R: { ...st.legRear, hz: st.legRear.hz + 0.28, knee: st.legRear.knee + 0.25, plant: 1 },
         },
       }
+    case 'lotus':
+      // Tenkan d'aïkido : pivot circulaire sur les appuis, bassin bas, le bras avant balaie en arc pour
+      // accompagner le coup qui passe ; la tête reste sur l'adversaire
+      return {
+        lift: -0.12,
+        lean: 0.1,
+        roll: -s * 0.1,
+        bodyRoll: 0,
+        yaw: s * 1.3,
+        bx: s * 0.06,
+        bz: 0,
+        headX: 0,
+        arms: [{ sx: -1.3, sy: 0.6, inw: -0.4, ex: -0.5 }, gd.rear],
+        legs: planted,
+      }
     default:
       // Esquiva de capoeira : très bas sur les appuis, buste couché, un bras devant le visage, l'autre vers le sol
       return { lift: -0.34, lean: 0.62 - st.lean, roll: -0.22, bodyRoll: 0, yaw: 0, bx: 0, bz: 0, headX: -0.25 - st.headX, arms: [gd.block, ESQUIVA_FLOOR], legs: planted }

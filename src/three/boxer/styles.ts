@@ -53,9 +53,10 @@ export interface FightStyle {
 
 /**
  * Signatures d'esquive : pas chassé lourd (titan), petit saut pivoté (nova), slip arrière-latéral (flash),
- * esquive muay jambe chargée (kobra), irimi en diagonale (ken), plongée de la mante (mantis), esquiva de capoeira.
+ * esquive muay jambe chargée (kobra), irimi en diagonale (ken), plongée de la mante (mantis), tenkan d'aïkido
+ * (lotus), esquiva de capoeira.
  */
-export type DashId = 'titan' | 'nova' | 'flash' | 'kobra' | 'ken' | 'mantis' | 'esquiva'
+export type DashId = 'titan' | 'nova' | 'flash' | 'kobra' | 'ken' | 'mantis' | 'lotus' | 'esquiva'
 
 export const STYLES: Record<CharacterId, FightStyle> = {
   // Boxe anglaise, poids lourd : accroupi, coudes serrés au corps, menton rentré, épaules roulées.
@@ -171,6 +172,25 @@ export const STYLES: Record<CharacterId, FightStyle> = {
     walk: { freq: 11, stride: 0.55 },
     footwork: { len: 0.46, lift: 0.03, dip: 0.03 },
     dash: 'mantis',
+  },
+  // Wing Chun (Lotus) : presque de face, tout sur la ligne centrale. Main avant tendue devant le sternum
+  // (man sao), main arrière juste derrière elle (wu sao), coudes bas. Genoux fléchis et rentrés
+  // (yee jee kim yeung ma), poids au centre ; elle se déplace en pas glissés, sans rebond.
+  lotus: {
+    lead: { x: 0.03, y: -0.1, z: 0.46, pole: [0.1, -1, -0.15] },
+    rear: { x: 0.0, y: -0.04, z: 0.27, pole: [0.15, -1, -0.1] },
+    block: { x: 0.07, y: 0.24, z: 0.17, pole: [0.05, -1, 0.3] },
+    legLead: { hx: -0.14, hz: 0.06, knee: 0.5, plant: 1 },
+    legRear: { hx: 0.12, hz: 0.07, knee: 0.5, ank: 0.1, plant: 1 },
+    blade: 0.18,
+    lean: 0.02,
+    chest: 0,
+    headX: 0.06,
+    crouch: -0.07,
+    bounce: { freq: 2, amp: 0.008, sway: 0.015 },
+    walk: { freq: 10, stride: 0.45 },
+    footwork: { len: 0.38, lift: 0.03, dip: 0.02 },
+    dash: 'lotus',
   },
 }
 

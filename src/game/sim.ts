@@ -86,6 +86,8 @@ export interface Fighter {
   /** Jambe touchée (low kick) : déplacement ralenti. */
   slowT: number
   guard: boolean
+  /** Temps depuis la levée de la garde (0 sans garde) : fenêtre de déviation des Mains collantes (Lotus). */
+  guardHeld: number
   invuln: number
   /** Recharge des coups de base, puis des boutons Technique 1, Technique 2 et Spéciale. */
   basicCd: number
@@ -216,6 +218,11 @@ const MAX_COMBO_HITS = 8
 const FINISHER_DMG = 1.6
 /** Au tapis après un balayage. */
 export const DOWN_TIME = 0.9
+/** Mains collantes (Lotus) : garde levée depuis au plus ce temps = coup dévié. */
+const PARRY_WINDOW = 0.4
+/** Coup dévié : l'attaquant reste sonné ce temps ; coup lourd retourné en projection : dégâts. */
+const PARRY_STUN = 0.35
+const THROW_DMG = 8
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a)
 
@@ -347,6 +354,7 @@ export class BoxingSim {
       stunBy: -1,
       slowT: 0,
       guard: false,
+      guardHeld: 0,
       invuln: 0,
       basicCd: 0,
       cds: [0, 0, 0],
@@ -1002,10 +1010,12 @@ export class BoxingSim {
           f.x += Math.sin(f.facing) * step
           f.z += Math.cos(f.facing) * step
         }
-        while (f.hitIdx < m.hits.length && f.stateT >= m.hits[f.hitIdx].at) {
+        while (f.state === 'move' && f.hitIdx < m.hits.length && f.stateT >= m.hits[f.hitIdx].at) {
           f.hitIdx += 1
           this.resolveHit(f, m, f.hitIdx - 1)
         }
+        // Coup dévié ou retourné en projection : le geste est interrompu
+        if (f.state !== 'move') break
         if (f.stateT >= m.duration) {
           const open = f.chain.length > 0 && f.chain.length < 3
           this.setState(f, 'idle')
@@ -1051,6 +1061,7 @@ export class BoxingSim {
 
     // Garde
     f.guard = active && inp.guard && f.state === 'idle' && f.stamina > 0
+    f.guardHeld = f.guard ? f.guardHeld + dt : 0
     if (f.guard) f.stamina -= RULES.guard.drainPerSec * dt
     else if (f.state === 'idle') f.stamina = Math.min(RULES.stamina, f.stamina + RULES.staminaRegen * f.mods.staminaRegen * dt)
 
@@ -1156,6 +1167,11 @@ export class BoxingSim {
     }
 
     const t = target
+    // Mains collantes : garde levée au bon moment, le coup est dévié (un balayage passe dessous)
+    if (t.mods.parry && t.guard && t.guardHeld <= PARRY_WINDOW && !m.sweep) {
+      this.parry(att, t, m, bestD)
+      return
+    }
     let dmg = h.dmg * att.mods.dmg * (att.power > 0 ? 2 : 1)
     const firstLand = !att.landed
     let riposte = false
@@ -1201,7 +1217,7 @@ export class BoxingSim {
       t.vx += nx * kb
       t.vz += nz * kb
       const ends = finisher || (last && att.comboMoves >= MAX_COMBO_MOVES) || att.combo >= MAX_COMBO_HITS
-      if (m.sweep) {
+      if (m.sweep || h.down) {
         this.setState(t, 'down')
         t.invuln = DOWN_TIME + 0.25
       } else {
@@ -1262,7 +1278,7 @@ export class BoxingSim {
       word,
     })
     if (combo >= 2) this.emit({ type: 'combo', who: att.idx, target: t.idx, count: combo, name: comboName })
-    if (comboName || (last && !blocked && (t.invuln > 0 || m.sweep))) att.combo = att.comboMoves = 0
+    if (comboName || (last && !blocked && (t.invuln > 0 || m.sweep || h.down))) att.combo = att.comboMoves = 0
     // Arrêt sur image : long pour les coups lourds et les coups finaux, à peine sensible dans un combo
     if (!blocked) this.hitStopT = Math.max(this.hitStopT, comboName ? 0.16 : strong ? 0.12 : combo >= 2 ? 0.045 : 0)
     if (t.hp <= 0) {
@@ -1272,6 +1288,85 @@ export class BoxingSim {
       att.stats.kos += 1
       this.slowMoT = 0.9
       this.emit({ type: 'ko', target: t.idx, by: att.idx })
+    }
+  }
+
+  /**
+   * Mains collantes (Lotus, `mods.parry`) : le coup de `att` est dévié d'un geste circulaire. Aucun dégât,
+   * l'attaquant est sonné et sa suite coupée, la riposte de `t` s'ouvre. Un coup lourd (hors spéciale)
+   * est retourné en projection d'élan : l'attaquant part au tapis.
+   */
+  private parry(att: Fighter, t: Fighter, m: MoveDef, d: number) {
+    const nx = (att.x - t.x) / (d || 1)
+    const nz = (att.z - t.z) / (d || 1)
+    const accent = CHARACTERS[t.char].accent
+    t.stamina = Math.max(1, t.stamina - 3)
+    t.stats.blocked += 1
+    t.counterT = 0.5
+    t.guardHeld = PARRY_WINDOW + 0.01 // une seule déviation par levée de garde
+    att.chain = []
+    att.chainT = 0
+    att.buf = []
+    att.combo = att.comboMoves = 0
+    this.emit({ type: 'riposte', who: t.idx, landed: false })
+    this.emit({
+      type: 'hit',
+      x: t.x + nx * d * 0.45,
+      y: m.height,
+      z: t.z + nz * d * 0.45,
+      attacker: att.idx,
+      target: t.idx,
+      strong: false,
+      blocked: true,
+      dmg: 0,
+      char: att.char,
+      kind: m.kind,
+      color: accent,
+      special: !!m.special,
+      combo: 0,
+      word: 'DÉVIÉ !',
+    })
+    if (!m.heavy || m.special) {
+      this.setState(att, 'hit')
+      att.stunBy = t.idx
+      att.stunFor = PARRY_STUN
+      att.vx += nx * 1.2
+      att.vz += nz * 1.2
+      return
+    }
+    // Projection d'élan : l'élan du coup lourd le jette au tapis
+    const dmg = Math.round(THROW_DMG * t.mods.dmg)
+    att.hp = Math.max(0, att.hp - dmg)
+    att.flash = 0.16
+    t.stats.dealt += dmg
+    att.stats.taken += dmg
+    this.setState(att, 'down')
+    att.invuln = DOWN_TIME + 0.25
+    att.vx += nx * 3
+    att.vz += nz * 3
+    this.hitStopT = Math.max(this.hitStopT, 0.12)
+    this.emit({
+      type: 'hit',
+      x: att.x,
+      y: 0.4,
+      z: att.z,
+      attacker: t.idx,
+      target: att.idx,
+      strong: true,
+      blocked: false,
+      dmg,
+      char: t.char,
+      kind: 'sweep',
+      color: accent,
+      special: false,
+      combo: 1,
+      word: 'PROJECTION !',
+    })
+    if (att.hp <= 0) {
+      this.setState(att, 'ko')
+      t.stats.kos += 1
+      this.slowMoT = 0.9
+      this.emit({ type: 'ko', target: att.idx, by: t.idx })
     }
   }
 

@@ -206,7 +206,8 @@ export function MobileController({ player }: { player: PadPlayer }) {
           >
             <Shield size={24} />
             <span className={styles.guardLabel}>GARDE</span>
-            <span className={styles.guardHint}>Maintenir</span>
+            {/* Mains collantes (Lotus) : la garde levée au bon moment dévie le coup */}
+            <span className={styles.guardHint}>{character.mods.parry ? 'Au bon moment = dévie' : 'Maintenir'}</span>
           </GuardPad>
         </div>
       </main>

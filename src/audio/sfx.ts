@@ -21,6 +21,13 @@ function crowdRoar(o: Out, t: number, dur: number, peak = 0.35) {
 }
 
 const SPECIAL: Record<CharacterId, Recipe> = {
+  // Tourbillon du Dragon Blanc : souffle circulaire, six claquements secs en rafale, puis la chute sourde
+  lotus: (o, t) => {
+    noise(o, t, { filter: 'bandpass', freq: 600, to: 2400, q: 1.2, peak: 0.3, attack: 0.08, decay: 0.3 })
+    for (let i = 0; i < 6; i++) noise(o, t + 0.18 + i * 0.07, { filter: 'bandpass', freq: 2200 + i * 120, q: 2.5, peak: 0.32, decay: 0.035 })
+    tone(o, t + 0.75, { freq: 85, to: 32, peak: 0.85, decay: 0.45 })
+    noise(o, t + 0.75, { filter: 'lowpass', freq: 380, peak: 0.5, decay: 0.35 })
+  },
   // Coup de Tonnerre : grondement + craquements électriques
   titan: (o, t) => {
     noise(o, t, { filter: 'lowpass', freq: 380, peak: 0.6, attack: 0.02, decay: 1.1 })
@@ -139,6 +146,8 @@ export const RECIPES = {
     noise(o, t, { filter: 'bandpass', freq: 1700, to: 450, q: 1.5, peak: 0.3, attack: 0.015, decay: 0.2 })
     noise(o, t + 0.12, { filter: 'lowpass', freq: 500, peak: 0.25, decay: 0.08 })
   }) as Recipe,
+  // Lotus : souffle circulaire, du grave vers l'aigu (tenkan)
+  dash_lotus: ((o, t) => noise(o, t, { filter: 'bandpass', freq: 800, to: 2600, q: 1.6, peak: 0.26, attack: 0.03, decay: 0.22 })) as Recipe,
   dash_mantis: ((o, t) => {
     noise(o, t, { filter: 'bandpass', freq: 2700, to: 900, q: 2.4, peak: 0.26, attack: 0.01, decay: 0.2 })
     tone(o, t, { type: 'triangle', freq: 1800, to: 2600, peak: 0.05, decay: 0.15 })
