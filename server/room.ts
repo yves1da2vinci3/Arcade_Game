@@ -291,7 +291,8 @@ export class Hub {
         const q = room.quiz
         const s = msg.s
         if (THEME_IDS.includes(s.theme as never)) q.theme = s.theme!
-        if (typeof s.customTheme === 'string') q.customTheme = s.customTheme.trim().slice(0, CUSTOM_THEME_MAX)
+        // pas de trim ici : sinon espace en fin de frappe → impossible d'écrire le mot suivant
+        if (typeof s.customTheme === 'string') q.customTheme = s.customTheme.slice(0, CUSTOM_THEME_MAX)
         if (QUIZ_COUNTS.includes(s.count as never)) q.count = s.count!
         if (QUIZ_DURATIONS.includes(s.duration as never)) q.duration = s.duration!
         if (typeof s.specials === 'boolean') q.specials = s.specials
