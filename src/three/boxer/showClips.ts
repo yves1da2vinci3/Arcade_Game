@@ -381,12 +381,35 @@ function kenDance(): { period: number; keys: Key[] } {
   return { period, keys: loop(timed(period, keys)) }
 }
 
+/**
+ * Mantis : sa vraie danse est le flare de son modèle glTF (`look.danceClip`, joué par GltfBoxer).
+ * Ces poses restent debout, à plat (ni pivot ni décalage du bassin) pour ne pas déplacer le flare,
+ * et servent de repli au modèle procédural pendant le chargement : mains en prière, tête qui pivote.
+ */
+function mantisDance(): { period: number; keys: Key[] } {
+  const period = 2.4
+  const pray: ArmPose = { sx: -0.85, inw: 0.95, ex: -1.95 }
+  const base: P = { y: 0, legA: F(0, 0.18, 0.1), legB: F(0, 0.18, 0.1), armA: pray, armB: pray }
+  return {
+    period,
+    keys: loop(
+      timed(period, [
+        [0, base],
+        [0.6, { ...base, hy: 0.35, cz: -0.05 }],
+        [1.2, base],
+        [1.8, { ...base, hy: -0.35, cz: 0.05 }],
+      ]),
+    ),
+  }
+}
+
 const DANCES: Record<CharacterId, { period: number; keys: Key[] }> = {
   titan: titanDance(),
   nova: novaDance(),
   flash: flashDance(),
   kobra: kobraDance(),
   ken: kenDance(),
+  mantis: mantisDance(),
 }
 
 // ───────────────────────── Entrées ─────────────────────────
@@ -408,6 +431,10 @@ const POUND: ArmPose = { sx: -1.35, inw: 0.62, ex: -1.3 }
 const PRAY: ArmPose = { sx: -0.85, inw: 0.95, ex: -1.95 }
 
 const k = (at: number, p: P): Key => ({ at, pose: pose(p) })
+
+/** Mantis : bras de mante levés devant, poignets crochetés (lames vers l'avant). */
+const MANTIS_HI: ArmPose = { sx: -2.0, inw: 0.25, ex: -1.7, wx: 1.0 }
+const MANTIS_LO: ArmPose = { sx: -1.6, inw: 0.3, ex: -1.9, wx: 1.0 }
 
 const ENTRANCES: Record<CharacterId, Key[]> = {
   // Titan : frappe ses gants trois fois (le dernier plus fort), puis rugit, bras écartés, poitrine en avant.
@@ -485,6 +512,25 @@ const ENTRANCES: Record<CharacterId, Key[]> = {
     // Signature (arrêt sur image) : gyaku-zuki tenu, kime
     k(0.7, { ...zenkutsu(true), yaw: 0.35, ty: 0.35, tx: 0.15, hx: 0.06, armA: ZUKI, armB: HIKITE }),
     k(0.92, { ...zenkutsu(true), yaw: 0.35, ty: 0.35, tx: 0.15, hx: 0.06, armA: ZUKI, armB: HIKITE }),
+    k(1, GUARD),
+  ],
+  // Mantis : mains jointes en prière, la tête pivote par à-coups comme celle d'un insecte, puis fixe la
+  // caméra pour la réplique. Signature : posture de la mante sur une jambe, genou levé, deux crochets levés.
+  mantis: [
+    k(0, GUARD),
+    k(0.08, { ...STAND, armA: PRAY, armB: PRAY }),
+    k(0.13, { ...STAND, hy: 0.4, cz: -0.04, armA: PRAY, armB: PRAY }),
+    k(0.2, { ...STAND, hy: 0.4, cz: -0.04, armA: PRAY, armB: PRAY }),
+    k(0.25, { ...STAND, hy: -0.35, cz: 0.04, armA: PRAY, armB: PRAY }),
+    k(0.32, { ...STAND, hy: -0.35, cz: 0.04, armA: PRAY, armB: PRAY }),
+    // Regard droit sur la caméra pendant la réplique
+    k(0.37, { ...STAND, hx: -0.04, armA: PRAY, armB: PRAY }),
+    k(0.55, { ...STAND, hx: -0.06, armA: PRAY, armB: PRAY }),
+    // Les bras se déplient en crochets, le corps s'abaisse
+    k(0.62, { y: -0.08, tx: 0.1, legA: F(0.2, 0.5), legB: F(-0.2, 0.5), armA: MANTIS_LO, armB: MANTIS_LO }),
+    // Signature (arrêt sur image) : sur la jambe gauche, genou droit levé, crochets dressés
+    k(0.7, { y: -0.04, tx: 0.08, hx: 0.12, legA: UP(-1.2, 1.9, 0.08, 0.5), legB: F(0.04, 0.35), armA: MANTIS_HI, armB: MANTIS_LO }),
+    k(0.92, { y: -0.05, tx: 0.09, hx: 0.13, legA: UP(-1.25, 1.95, 0.08, 0.5), legB: F(0.04, 0.37), armA: MANTIS_HI, armB: MANTIS_LO }),
     k(1, GUARD),
   ],
 }

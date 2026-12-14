@@ -5,7 +5,7 @@
 import { Suspense, useMemo, useRef, type RefObject } from 'react'
 import { RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
-import type { CharacterId, CharacterLook } from '../../game/characters'
+import { CHARACTERS, type CharacterId, type CharacterLook } from '../../game/characters'
 import type { ClipId } from '../../game/kits'
 import type { FighterState, Side } from '../../game/sim'
 import { GltfBoxer } from './GltfBoxer'
@@ -156,7 +156,16 @@ export interface BoxerRig {
   dims: { current: RigDims | null }
   /** Gardes du style résolues en angles pour ce modèle (recalculées si le perso ou les mesures changent). */
   guards: { current: { dims: RigDims | null; char: CharacterId; lead: ArmPose; rear: ArmPose; block: ArmPose; blockR: ArmPose } | null }
+  /**
+   * Animation du modèle glTF jouée par-dessus le rig (danse de victoire `look.danceClip`, ex. le flare
+   * de Mantis) : nom, temps écoulé depuis son début (s), poids du fondu (0 à 1). Null : rig seul.
+   */
+  clip: { current: { name: string; t: number; w: number } | null }
 }
+
+/** Durées des fondus d'entrée et de sortie d'une animation glTF (secondes). */
+const CLIP_FADE_IN = 0.35
+const CLIP_FADE_OUT = 0.3
 
 export function useBoxerRig(): BoxerRig {
   return {
@@ -175,6 +184,7 @@ export function useBoxerRig(): BoxerRig {
     walk: useRef(0),
     dims: useRef<RigDims | null>(null),
     guards: useRef(null),
+    clip: useRef(null),
   }
 }
 
@@ -428,6 +438,19 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
   // Pose spectacle (entrée, danse) ; un vainqueur sans pose imposée danse quand même
   let show = !ko && f.show ? f.show : null
   if (!show && !ko && f.winner) show = evalDance(char, t)
+  // Danse de victoire portée par le modèle glTF (flare de Mantis) : fondu d'entrée, puis de sortie
+  const danceClip = CHARACTERS[char].look.danceClip
+  const clip = rig.clip.current
+  if (danceClip && !ko && f.winner) {
+    if (clip && clip.name === danceClip) {
+      clip.t += dt
+      clip.w = Math.min(1, clip.w + dt / CLIP_FADE_IN)
+    } else rig.clip.current = { name: danceClip, t: 0, w: 0 }
+  } else if (clip) {
+    clip.t += dt
+    clip.w -= dt / CLIP_FADE_OUT
+    if (clip.w <= 0) rig.clip.current = null
+  }
   // Garde animée du style (ginga de la capoeira) : à l'arrêt, hors garde haute
   if (!show && f.state === 'idle' && !f.guard && f.moving <= 0.08) show = evalStance(char, t + f.seed * 0.37)
   /** Pivot des pieds ancrés : celui du bassin en spectacle, celui de la garde pendant un coup (les hanches tournent sur des appuis fixes). */

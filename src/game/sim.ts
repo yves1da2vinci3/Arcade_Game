@@ -742,7 +742,11 @@ export class BoxingSim {
       case 'dash':
         f.x += f.dashX * RULES.dash.speed * dt
         f.z += f.dashZ * RULES.dash.speed * dt
-        if (f.stateT >= RULES.dash.duration) this.setState(f, 'idle')
+        if (f.stateT >= RULES.dash.duration) {
+          this.setState(f, 'idle')
+          // Mantis : riposte majorée juste après l'esquive (même fenêtre que le contre après un blocage)
+          if (f.mods.dashCounter) f.counterT = 0.5
+        }
         break
       case 'stun':
         if (f.stateT >= RULES.stunTime) {

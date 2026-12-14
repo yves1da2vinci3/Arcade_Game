@@ -7,6 +7,10 @@
  * Seule correction : au repos, les bras du modèle pendent légèrement écartés (pose en A),
  * alors que le rig procédural suppose des bras verticaux.
  * Les translations des os donnent aussi les mesures des jambes pour l'IK des pieds ancrés.
+ *
+ * Un modèle peut aussi porter ses propres animations, déjà reciblées sur ce squelette (scripts/models/rigged.mjs,
+ * ex. le flare de Mantis). Quand `rig.clip` en désigne une, elle est échantillonnée et appliquée par-dessus
+ * la pose du rig, avec le poids du fondu.
  */
 import { useLayoutEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
@@ -21,6 +25,29 @@ for (const c of Object.values(CHARACTERS)) if (c.look.model) useGLTF.preload(c.l
 
 const DOWN = new THREE.Vector3(0, -1, 0)
 const q = new THREE.Quaternion()
+const v = new THREE.Vector3()
+
+/** Piste d'une animation du modèle : os visé, rotation ou position, interpolant (échantillonnage à la demande). */
+interface ClipTrack {
+  bone: THREE.Bone
+  kind: 'quaternion' | 'position'
+  it: THREE.Interpolant
+}
+
+/** Animations du fichier, par nom, réduites aux pistes de rotation / position des os. */
+function modelClips(animations: THREE.AnimationClip[], bones: Record<string, THREE.Bone>) {
+  const clips = new Map<string, { duration: number; tracks: ClipTrack[] }>()
+  for (const a of animations) {
+    const tracks: ClipTrack[] = []
+    for (const tr of a.tracks) {
+      const [node, prop] = tr.name.split('.')
+      const bone = bones[node]
+      if (bone && (prop === 'quaternion' || prop === 'position')) tracks.push({ bone, kind: prop, it: tr.InterpolantFactoryMethodLinear() }) // pistes cuites en LINEAR (slerp pour les quaternions)
+    }
+    clips.set(a.name, { duration: a.duration, tracks })
+  }
+  return clips
+}
 
 interface ArmBones {
   sh: THREE.Bone
@@ -111,6 +138,10 @@ export function GltfBoxer({ look, rig, mats }: { look: CharacterLook; rig: Boxer
     })
     return {
       root,
+      // Racine du squelette : seules les animations du modèle la déplacent (rendue à son repos chaque image)
+      body: bones.body as THREE.Bone | undefined,
+      bodyRest: bones.body ? { p: bones.body.position.clone(), q: bones.body.quaternion.clone() } : null,
+      clips: modelClips(gltf.animations, bones),
       torso: bones.torso,
       head: bones.head,
       legL: bones.legL,
@@ -135,6 +166,10 @@ export function GltfBoxer({ look, rig, mats }: { look: CharacterLook; rig: Boxer
   }, [model, rig])
 
   useFrame(() => {
+    if (model.body && model.bodyRest) {
+      model.body.position.copy(model.bodyRest.p)
+      model.body.quaternion.copy(model.bodyRest.q)
+    }
     const copy = (bone: THREE.Bone, g: THREE.Group | null) => g && bone.quaternion.copy(g.quaternion)
     copy(model.torso, rig.torso.current)
     copy(model.head, rig.head.current)
@@ -162,6 +197,18 @@ export function GltfBoxer({ look, rig, mats }: { look: CharacterLook; rig: Boxer
       if (hand) {
         q.multiplyQuaternions(hand.quaternion, bones.restEl)
         bones.hand.quaternion.multiplyQuaternions(bones.restElInv, q)
+      }
+    }
+    // Animation du modèle (danse de victoire glTF) par-dessus la pose du rig
+    const c = rig.clip.current
+    const clip = c && model.clips.get(c.name)
+    if (c && clip && clip.duration > 0) {
+      const time = c.t % clip.duration
+      const w = Math.min(1, Math.max(0, c.w))
+      for (const tr of clip.tracks) {
+        const val = tr.it.evaluate(time) as ArrayLike<number>
+        if (tr.kind === 'quaternion') tr.bone.quaternion.slerp(q.fromArray(val as number[]), w)
+        else tr.bone.position.lerp(v.fromArray(val as number[]), w)
       }
     }
   })

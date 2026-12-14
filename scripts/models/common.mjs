@@ -423,9 +423,11 @@ export function splitPrimitives({ P, idx, ids, idCount, glove, armWeight, bootTo
  * Écrit le glTF riggé et compressé.
  * - attributes : { NOM: { type, array, normalized? } }, partagés par toutes les primitives ;
  * - material(doc, groupe) : matériau de chaque primitive (nommé comme le groupe, lu par GltfBoxer) ;
- * - os : positions locales (par rapport au parent), matrices de liaison inverses = translations.
+ * - os : positions locales (par rapport au parent), matrices de liaison inverses = translations ;
+ * - animations (option) : [{ name, times, tracks: [{ bone, path: 'rotation' | 'translation', values }] }],
+ *   pistes linéaires sur les os (cf. bakeAnimation, rigged.mjs).
  */
-export async function writeSkinned(io, { name, out, attributes, groups, bones, material, log }) {
+export async function writeSkinned(io, { name, out, attributes, groups, bones, material, animations = [], log }) {
   const doc = new Document()
   const buffer = doc.createBuffer()
   const acc = (type, array) => doc.createAccessor().setType(type).setArray(array).setBuffer(buffer)
@@ -450,6 +452,14 @@ export async function writeSkinned(io, { name, out, attributes, groups, bones, m
   nodes.forEach((n) => skin.addJoint(n))
   const meshNode = doc.createNode(name).setMesh(mesh).setSkin(skin)
   doc.createScene(name).addChild(nodes[0]).addChild(meshNode)
+  for (const a of animations) {
+    const anim = doc.createAnimation(a.name)
+    const input = acc('SCALAR', a.times)
+    for (const tr of a.tracks) {
+      const sampler = doc.createAnimationSampler().setInput(input).setOutput(acc(tr.path === 'rotation' ? 'VEC4' : 'VEC3', tr.values)).setInterpolation('LINEAR')
+      anim.addSampler(sampler).addChannel(doc.createAnimationChannel().setTargetNode(nodes[tr.bone]).setTargetPath(tr.path).setSampler(sampler))
+    }
+  }
 
   doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE })
   await doc.transform(reorder({ encoder: MeshoptEncoder }), quantize())

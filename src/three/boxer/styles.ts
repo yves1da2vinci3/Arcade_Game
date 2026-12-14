@@ -133,6 +133,23 @@ export const STYLES: Record<CharacterId, FightStyle> = {
     bounce: { freq: 5.2, amp: 0.025, sway: 0.02 },
     walk: { freq: 10.5, stride: 0.55 },
   },
+  // Mante religieuse (Tang Lang Quan) : posture du chat, poids sur la jambe arrière, pied avant posé
+  // sur la pointe, prêt à fouetter. Deux crochets levés devant, poignets cassés (lames vers l'avant) :
+  // main avant haute et loin, main arrière devant la poitrine. Balancement lent, comme une mante sur sa branche.
+  mantis: {
+    lead: { x: 0.1, y: 0.16, z: 0.42, pole: [0.25, -1, -0.1], wx: 0.9 },
+    rear: { x: -0.06, y: -0.02, z: 0.28, pole: [0.25, -1, -0.1], wx: 0.9 },
+    block: { x: 0.07, y: 0.24, z: 0.17, pole: [0.05, -1, 0.3] },
+    legLead: { hx: -0.3, hz: 0.04, knee: 0.35, ank: 0.6, plant: 1 },
+    legRear: { hx: 0.24, hz: 0.08, knee: 0.55, ank: 0.2, plant: 1 },
+    blade: 0.45,
+    lean: 0.12,
+    chest: 0.08,
+    headX: 0.1,
+    crouch: -0.08,
+    bounce: { freq: 2.6, amp: 0.012, sway: 0.05 },
+    walk: { freq: 11, stride: 0.55 },
+  },
 }
 
 /**

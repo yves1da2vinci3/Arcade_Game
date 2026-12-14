@@ -16,11 +16,12 @@
     "build:flash": "node scripts/build-flash.mjs",
     "build:kobra": "node scripts/build-kobra.mjs",
     "build:ken": "node scripts/build-ken.mjs",
+    "build:mantis": "node scripts/build-mantis.mjs",
     "build:launchers": "node scripts/build-launchers.mjs",
     "build:balls": "node scripts/build-balls.mjs",
     "build:bonus": "node scripts/build-bonus.mjs",
     "build:voices": "node scripts/build-voices.mjs",
-    "build:models": "npm run build:titan && npm run build:nova && npm run build:flash && npm run build:kobra && npm run build:ken && npm run build:launchers && npm run build:balls && npm run build:bonus"
+    "build:models": "npm run build:titan && npm run build:nova && npm run build:flash && npm run build:kobra && npm run build:ken && npm run build:mantis && npm run build:launchers && npm run build:balls && npm run build:bonus"
   },
   "dependencies": {
     "@fontsource/fredoka": "^5.3.1",

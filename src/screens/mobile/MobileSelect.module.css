@@ -276,7 +276,7 @@
 
 .thumbs {
   display: grid;
-  /* 5 boxeurs : 3 colonnes sur 2 rangées */
+  /* 6 boxeurs : 3 colonnes sur 2 rangées */
   grid-template-columns: repeat(3, 1fr);
   grid-template-rows: 1fr 1fr;
   gap: 1.4dvh 1.4dvw;

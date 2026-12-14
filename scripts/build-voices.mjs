@@ -23,6 +23,7 @@ const DEFAULT_IDS = {
   flash: 'yoZ06aMxZJJ28mfd3POQ', // Sam — rapide, un peu rauque
   kobra: 'AZnzlk1XvdvUeBnXmlld', // Domi — basse, affirmée
   ken: 'ErXwobaYiN019PkySvjV', // Antoni — net, posé ; crie bien les kiai
+  mantis: 'N2lVS1w4EtoT3dr4eOWO', // Callum — sourd, intense (derrière le masque)
 }
 
 /**
@@ -65,6 +66,13 @@ const LINES = {
     kiai2: 'Osu !',
     kiai3: 'Haaa !',
     kiai4: 'Seiya !',
+  },
+  // Mante religieuse
+  mantis: {
+    entrance: 'La mante ne chasse pas. Elle attend.',
+    special: 'Ciseaux !',
+    win: 'La mante a frappé.',
+    ko: 'Je… reviendrai.',
   },
 }
 

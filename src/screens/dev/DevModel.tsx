@@ -71,7 +71,7 @@ function stripOf(c: CharacterId, i: number): Pose[] {
 const movesOf = (c: CharacterId): Pose[] => Object.values(KITS[c].moves).map((m) => ({ label: m.name, state: 'move', t: 0, move: m }))
 
 /** Os qui porte le coup, selon sa famille. */
-const STRIKE_BONE: Record<MoveDef['kind'], string> = { punch: 'hand', kick: 'foot', sweep: 'foot', elbow: 'el', knee: 'knee' }
+const STRIKE_BONE: Record<MoveDef['kind'], string> = { punch: 'hand', kick: 'foot', sweep: 'foot', elbow: 'el', knee: 'knee', slash: 'el' }
 const probe = new THREE.Vector3()
 
 function Posed({ charId, pose, x, yaw, bind, phase, measure }: { charId: keyof typeof CHARACTERS; pose: Pose; x: number; yaw: number; bind: boolean; phase: number | 'hit' | null; measure?: boolean }) {
@@ -122,7 +122,8 @@ function Posed({ charId, pose, x, yaw, bind, phase, measure }: { charId: keyof t
         guard: !!pose.guard,
         moving: 0,
         speedBuff: false,
-        winner: !!pose.winner,
+        // La danse portée par le modèle glTF (flare de Mantis) ne joue que pour un vainqueur
+        winner: !!pose.winner || pose.show === 'dance',
         seed: 0,
         char: charId,
         move: state === 'move' && move ? { clip: move.clip, p: stateT / move.duration } : null,

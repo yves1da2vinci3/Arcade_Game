@@ -93,6 +93,7 @@ function makeRig() {
       shR: new THREE.Vector3(-0.37, 0.24, 0),
     }),
     guards: ref(null),
+    clip: ref(null),
   } as BoxerRig
   return { root, rig, head, points: { 'pied G': lL.toe, 'pied D': lR.toe, 'poing G': aL.fist, 'poing D': aR.fist } }
 }

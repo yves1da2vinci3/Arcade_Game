@@ -1,6 +1,6 @@
 /** Les boxeurs jouables : fiche, statistiques, bonus de gameplay et apparence 3D. */
 
-export type CharacterId = 'titan' | 'nova' | 'flash' | 'kobra' | 'ken'
+export type CharacterId = 'titan' | 'nova' | 'flash' | 'kobra' | 'ken' | 'mantis'
 
 export interface CharacterLook {
   skin: string
@@ -24,6 +24,11 @@ export interface CharacterLook {
   belt?: string
   /** Modèle glTF riggé (remplace le modèle procédural, qui sert alors de repli pendant le chargement). */
   model?: string
+  /**
+   * Animation du modèle glTF jouée telle quelle en danse de victoire (ex. le flare de Mantis),
+   * à la place des poses de showClips.ts. Cuite sur le squelette du jeu par scripts/models/rigged.mjs.
+   */
+  danceClip?: string
 }
 
 export interface CharacterMods {
@@ -37,6 +42,8 @@ export interface CharacterMods {
   guardReduction: number
   /** Bonus de dégâts d'un coup porté juste après un blocage réussi. */
   counterBonus: number
+  /** La fenêtre de contre (counterBonus) s'ouvre aussi à la fin d'une esquive, pas seulement après un blocage. */
+  dashCounter: boolean
 }
 
 export interface Character {
@@ -61,7 +68,7 @@ export interface Character {
 const dmgFromForce = (f: number) => 0.55 + f * 0.0055
 const speedFromVitesse = (v: number) => 0.6 + v * 0.005
 
-const BASE_MODS = { knockback: 1, dashCooldown: 1.5, staminaRegen: 1, guardReduction: 0.8, counterBonus: 0 }
+const BASE_MODS = { knockback: 1, dashCooldown: 1.5, staminaRegen: 1, guardReduction: 0.8, counterBonus: 0, dashCounter: false }
 
 export const CHARACTERS: Record<CharacterId, Character> = {
   titan: {
@@ -201,6 +208,36 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       boots: '#26231f',
       belt: '#4a3b2a',
       model: `${import.meta.env.BASE_URL}models/ken.glb`,
+    },
+  },
+  mantis: {
+    id: 'mantis',
+    name: 'Mantis',
+    fullName: 'Kofi',
+    className: 'Mante religieuse',
+    tagline: 'Style de la mante religieuse • Agilité mortelle',
+    quote: 'La mante ne chasse pas. Elle attend.',
+    special: 'Ciseaux de la Mante',
+    accent: '#8fe05a',
+    stats: { force: 75, vitesse: 98 },
+    // La mante esquive et frappe dans le même souffle
+    perk: 'Riposte : +35 % juste après une esquive',
+    mods: { ...BASE_MODS, dmg: dmgFromForce(75), speed: speedFromVitesse(98), counterBonus: 0.35, dashCounter: true },
+    // Repli procédural pendant le chargement : capuche et sweat verts, pantalon cargo noir, mitaines, baskets vertes
+    look: {
+      skin: '#5a3620',
+      scale: 1.0,
+      shoulders: 0.98,
+      chest: 0.96,
+      hair: 'curly',
+      hairColor: '#140c08',
+      headwear: { kind: 'hood', color: '#2f7a45' },
+      top: { kind: 'jacket', color: '#2f7a45', trim: '#8fe05a', inner: '#16161a' },
+      gloves: { L: '#1c1c20', R: '#1c1c20' },
+      bottoms: { kind: 'pants', color: '#1b1b1e', trim: '#2a2a2e' },
+      boots: '#2f7a45',
+      model: `${import.meta.env.BASE_URL}models/mantis.glb`,
+      danceClip: 'dance',
     },
   },
 }

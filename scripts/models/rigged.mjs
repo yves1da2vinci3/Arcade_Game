@@ -1,5 +1,6 @@
 /**
- * Pipeline des personnages déjà riggés (squelette de type Mixamo) : Flash (Sam/) et Titan (Titan_new/).
+ * Pipeline des personnages déjà riggés (squelette de type Mixamo) : Flash (Sam/), Titan (Titan_new/)
+ * et Mantis (Mantis_Koffi/).
  *
  * Étapes :
  *   1. simplification (tête plus dense) en gardant texture et poids d'origine ;
@@ -8,18 +9,23 @@
  *   4. regroupement des poids d'origine sur les articulations du rig procédural (corps, buste, tête,
  *      épaule / coude / main G et D, hanche / genou G et D) ;
  *   5. glTF compressé (meshopt) avec 4 primitives : corps, gant G, gant D, bottes.
+ *   6. (option `bakeClip`) une animation du fichier source, reciblée sur le squelette du jeu
+ *      (danse de victoire jouée telle quelle par GltfBoxer).
  *
  * Le squelette et les poids peuvent venir d'un autre fichier que la géométrie texturée (skinSrc),
  * à condition que les deux aient exactement les mêmes sommets, dans le même ordre.
  */
+import { Matrix4, Quaternion, Vector3 } from 'three'
 import { addSpineAndFeet, bbox, createIO, fmtBox, normalize, pbrMaterial, pbrTextures, positionIds, simplifyPbr, skinInfo, splitPrimitives, writeSkinned } from './common.mjs'
 
 /** Articulation d'origine → os du jeu (la main et les doigts forment le gant, qui suit le poignet). */
 export function gameBone(name) {
-  const side = /^Left/.test(name) ? 'L' : /^Right/.test(name) ? 'R' : ''
+  const side = /^(Left|L_)/.test(name) ? 'L' : /^(Right|R_)/.test(name) ? 'R' : ''
+  // Lames de Mantis : fixées sur l'avant-bras (leur parent dans le fichier source)
+  if (/MantisBlade$/.test(name)) return 'el' + side
   if (name === 'Hips') return 'body'
   if (name === 'Spine') return 'torso'
-  if (/^Spine\d/.test(name) || /Shoulder$/.test(name)) return 'chest'
+  if (/^Spine\d/.test(name) || name === 'Chest' || /Shoulder$/.test(name)) return 'chest'
   if (name === 'Neck' || name === 'Head' || name === 'HeadTop_End') return 'head'
   if (/Arm$/.test(name) && !/ForeArm$/.test(name)) return 'sh' + side
   if (/ForeArm$/.test(name)) return 'el' + side
@@ -43,9 +49,10 @@ export function gameBone(name) {
  * @param {number} [o.height]    hauteur finale (1,9)
  * @param {number} [o.totalTris] triangles visés (52 000)
  * @param {number} [o.headTris]  dont tête (16 000)
+ * @param {{ from: string, as: string }} [o.bakeClip] animation du fichier source à recibler sur le squelette du jeu
  */
 export async function buildRigged(o) {
-  const { name, src, skinSrc = src, out, headFrac, gloveBelow, bootTop, cutBelow, height = 1.9, totalTris = 52000, headTris = 16000 } = o
+  const { name, src, skinSrc = src, out, headFrac, gloveBelow, bootTop, cutBelow, height = 1.9, totalTris = 52000, headTris = 16000, bakeClip } = o
   const log = (...a) => console.log(`[${name}]`, ...a)
 
   // ───────────── 1. Lecture + simplification ─────────────
@@ -95,7 +102,7 @@ export async function buildRigged(o) {
 
   // ───────────── 2. Normalisation ─────────────
 
-  const { apply } = normalize(pos, height)
+  const { apply, src: srcBox, scale } = normalize(pos, height)
   log('boîte normalisée :', fmtBox(bbox(pos)), '—', pos.length / 3, 'sommets')
   const { ids, count: idCount } = positionIds(pos)
 
@@ -164,6 +171,12 @@ export async function buildRigged(o) {
 
   const groups = splitPrimitives({ P: pos, idx, ids, idCount, glove, armWeight, bootTop, cutBelow, log })
 
+  // ───────────── 6. Animation reciblée (option) ─────────────
+
+  const animations = bakeClip
+    ? [bakeAnimation(skinDoc, bakeClip, bones, { apply, origin: [(srcBox.min[0] + srcBox.max[0]) / 2, srcBox.min[1], (srcBox.min[2] + srcBox.max[2]) / 2], scale }, log)]
+    : []
+
   await writeSkinned(io, {
     name,
     out,
@@ -177,6 +190,146 @@ export async function buildRigged(o) {
     groups,
     bones,
     material: pbrMaterial(name, IMG),
+    animations,
     log,
   })
+}
+
+/** Os du jeu → articulation source dont il reprend le mouvement (la plus représentative du groupe de poids). */
+const BAKE_REF = {
+  body: 'Hips',
+  torso: 'Spine',
+  chest: 'Spine2',
+  head: 'Head',
+  shL: 'LeftArm',
+  elL: 'LeftForeArm',
+  handL: 'LeftHand',
+  shR: 'RightArm',
+  elR: 'RightForeArm',
+  handR: 'RightHand',
+  legL: 'LeftUpLeg',
+  kneeL: 'LeftLeg',
+  footL: 'LeftFoot',
+  legR: 'RightUpLeg',
+  kneeR: 'RightLeg',
+  footR: 'RightFoot',
+}
+
+/** Valeur d'un échantillonneur glTF à l'instant t (linéaire ; quaternions renormalisés, au plus court). */
+function sampleAt(sampler, t, size) {
+  const times = sampler.getInput().getArray()
+  const out = sampler.getOutput()
+  let i = 0
+  while (i < times.length - 2 && times[i + 1] <= t) i++
+  const t0 = times[i], t1 = times[Math.min(i + 1, times.length - 1)]
+  const u = t1 > t0 ? Math.min(1, Math.max(0, (t - t0) / (t1 - t0))) : 0
+  const a = out.getElement(i, new Array(size))
+  const b = out.getElement(Math.min(i + 1, times.length - 1), new Array(size))
+  if (size === 4) {
+    const dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]
+    if (dot < 0) for (let k = 0; k < 4; k++) b[k] = -b[k]
+    const r = a.map((v, k) => v + (b[k] - v) * u)
+    const n = Math.hypot(...r) || 1
+    return r.map((v) => v / n)
+  }
+  return a.map((v, k) => v + (b[k] - v) * u)
+}
+
+/**
+ * Recible l'animation `from` du fichier source sur le squelette du jeu (os sans rotation de repos,
+ * placés aux articulations source). Pour chaque instant :
+ *   - matrice de peau de l'articulation de référence : S_j = Monde_j(t) · IBM_j ;
+ *   - rotation monde de l'os du jeu = rotation de S_j ; rotation locale = parent⁻¹ · monde ;
+ *   - translation du corps (racine, au repos à l'origine) : S_Hips appliquée à l'origine du repère
+ *     normalisé, ramenée dans ce repère (`norm`) ;
+ *   - si un poignet, une cheville ou des orteils passent sous le sol (ou à moins de FLOOR_GAP),
+ *     tout le clip est relevé d'autant : les mains se posent sur le ring sans s'y enfoncer.
+ */
+/** Hauteur minimale des poignets et chevilles au-dessus du sol pendant un clip cuit (épaisseur de la main). */
+const FLOOR_GAP = 0.03
+const FLOOR_JOINTS = ['LeftHand', 'RightHand', 'LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase']
+
+function bakeAnimation(doc, { from, as }, bones, norm, log) {
+  const root = doc.getRoot()
+  const anim = root.listAnimations().find((a) => a.getName() === from)
+  if (!anim) throw new Error(`animation absente : ${from} (présentes : ${root.listAnimations().map((a) => a.getName()).join(', ')})`)
+  const skin = root.listSkins()[0]
+  const joints = skin.listJoints()
+  const ibmAcc = skin.getInverseBindMatrices()
+  const ibm = new Map(joints.map((j, i) => [j, new Matrix4().fromArray(ibmAcc.getElement(i, new Array(16)))]))
+
+  const tracks = new Map()
+  const timeSet = new Set()
+  for (const c of anim.listChannels()) {
+    tracks.set(`${c.getTargetNode().getName()}.${c.getTargetPath()}`, c.getSampler())
+    for (const t of c.getSampler().getInput().getArray()) timeSet.add(+t.toFixed(5))
+  }
+  const times = [...timeSet].sort((a, b) => a - b)
+
+  const local = (node, t) => {
+    const tr = tracks.get(`${node.getName()}.translation`)
+    const ro = tracks.get(`${node.getName()}.rotation`)
+    const sc = tracks.get(`${node.getName()}.scale`)
+    return new Matrix4().compose(
+      new Vector3(...(tr ? sampleAt(tr, t, 3) : node.getTranslation())),
+      new Quaternion(...(ro ? sampleAt(ro, t, 4) : node.getRotation())),
+      new Vector3(...(sc ? sampleAt(sc, t, 3) : node.getScale())),
+    )
+  }
+  const byName = new Map(joints.map((j) => [j.getName(), j]))
+  const origin = new Vector3(...norm.origin)
+
+  const rot = bones.map(() => new Float32Array(times.length * 4))
+  const bodyT = new Float32Array(times.length * 3)
+  const p = new Vector3(), s = new Vector3()
+  let floor = Infinity
+  times.forEach((t, f) => {
+    const cache = new Map()
+    const world = (node) => {
+      let m = cache.get(node)
+      if (m) return m
+      const parent = node.getParentNode()
+      m = parent ? world(parent).clone().multiply(local(node, t)) : local(node, t)
+      cache.set(node, m)
+      return m
+    }
+    for (const jn of FLOOR_JOINTS) {
+      const j = byName.get(jn)
+      if (j) floor = Math.min(floor, norm.apply(new Vector3().setFromMatrixPosition(world(j)).toArray())[1])
+    }
+    const qWorld = bones.map((b) => {
+      const j = byName.get(BAKE_REF[b.name])
+      if (!j) throw new Error(`articulation de référence absente pour ${b.name} : ${BAKE_REF[b.name]}`)
+      const S = world(j).clone().multiply(ibm.get(j))
+      const q = new Quaternion()
+      S.decompose(p, q, s)
+      if (b.name === 'body') {
+        const at = origin.clone().applyMatrix4(S)
+        bodyT.set(norm.apply([at.x, at.y, at.z]), 3 * f)
+      }
+      return q
+    })
+    bones.forEach((b, i) => {
+      const q = b.parent >= 0 ? qWorld[b.parent].clone().invert().multiply(qWorld[i]) : qWorld[i].clone()
+      // Continuité d'une image à l'autre (q et -q sont la même rotation)
+      if (f > 0) {
+        const prev = rot[i].subarray(4 * (f - 1), 4 * f)
+        if (prev[0] * q.x + prev[1] * q.y + prev[2] * q.z + prev[3] * q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w)
+      }
+      rot[i].set([q.x, q.y, q.z, q.w], 4 * f)
+    })
+  })
+  const lift = Math.max(0, FLOOR_GAP - floor)
+  for (let f = 0; f < times.length; f++) bodyT[3 * f + 1] += lift
+  const t0 = times[0]
+  const ys = Array.from({ length: times.length }, (_, f) => bodyT[3 * f + 1])
+  log(`animation « ${from} » → « ${as} » : ${times.length} clés sur ${(times[times.length - 1] - t0).toFixed(2)} s, racine de ${Math.min(...ys).toFixed(2)} à ${Math.max(...ys).toFixed(2)} m, relevé de ${lift.toFixed(3)} m`)
+  return {
+    name: as,
+    times: Float32Array.from(times, (t) => t - t0),
+    tracks: [
+      ...bones.map((_, i) => ({ bone: i, path: 'rotation', values: rot[i] })),
+      { bone: bones.findIndex((b) => b.name === 'body'), path: 'translation', values: bodyT },
+    ],
+  }
 }

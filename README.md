@@ -43,7 +43,7 @@ Le serveur de salle tourne dans le même process que Vite (`server/plugin.ts`, S
 
 ```bash
 npm run check:room   # scénarios de la salle : pairing, solo, rejouer, reconnexion, libération à 30 s, relais des boutons
-npm run check:kits   # coups et combos des 5 boxeurs : portée, endurance, recharges, suites garanties, garde, bots
+npm run check:kits   # coups et combos des 6 boxeurs : portée, endurance, recharges, suites garanties, garde, bots
 npm run check:motion # fluidité des coups de pied et des combos (animation jouée sans navigateur) : coupures, membres qui sautent, tête
 ```
 
@@ -56,6 +56,7 @@ npm run check:motion # fluidité des coups de pied et des combos (animation jou�
 | Flash | Kickboxing | 65 / 96 | Rafale Éclair | endurance régénérée ×1,35 |
 | Kobra | Muay-thaï | 82 / 78 | Morsure du Cobra | garde 88 % + contre +30 % juste après un blocage |
 | Ken (Ken Nakamura) | Karaté full contact (Kyokushin) | 82 / 80 | Ichigeki | garde de fer : bloque 85 % des dégâts |
+| Mantis (Kofi) | Mante religieuse (Tang Lang Quan) | 75 / 98 | Ciseaux de la Mante | riposte : +35 % au coup qui suit une esquive |
 
 Chaque style a sa garde, ses appuis, son rebond (`src/three/boxer/styles.ts`).
 
@@ -76,6 +77,9 @@ Chaque boxeur a son propre kit de coups (`src/game/kits.ts`), selon son art mart
 | Flash | Jab | Low kick (ralentit) | Crochet | Superman punch | Un-Deux-Low G G D · La Feinte G D G · Coup de Foudre D G D |
 | Kobra | Teep | Coude | Genou (vide l'endurance) | Middle kick | Double Tranchant G D D · L'Étau D D G · Le Venin G G D |
 | Ken | Seiken-zuki | Gyaku-zuki | Ashi-barai (balayage : passe la garde, fait tomber) | Ushiro-mawashi-geri | Sanbon G D D · Kumite D G D · Osu G G D |
+| Mantis | Griffe | Taille | Crochet de mante (accroche la garde : brise-garde) | Envol de la mante | La Prière G G D · Coupe-Vent G D G · Fauchage D G D |
+
+Mantis frappe avec les lames fixées sur ses avant-bras : ses coups forment la famille `slash` (son d'impact métallique). Ses clips sont dans `clips/mantis.ts`.
 
 Un combo est une suite de 3 appuis GAUCHE / DROITE. Chaque appui joue un coup différent (la suite « D G D » de Titan : direct, crochet, uppercut). Règles (`src/game/sim.ts`) :
 
@@ -92,9 +96,9 @@ Les modèles 3D (`src/three/boxer/`) servent à la fois au ring et aux portraits
 
 ### Modèles 3D (boxeurs et bonus)
 
-Les cinq boxeurs et les trois bonus utilisent des modèles 3D (`public/models/*.glb`, dans le dépôt), générés par des scripts.
+Les six boxeurs et les trois bonus utilisent des modèles 3D (`public/models/*.glb`, dans le dépôt), générés par des scripts.
 
-Les fichiers sources (`Titan_new/`, `Nova_lea/`, `Sam/`, `Chole/`, `new_ken/`, `Gant_or/`, `Canette/`, `Botte_eclair/`) pèsent plusieurs centaines de Mo et ne sont pas dans le dépôt (`.gitignore`). Pour reconstruire un modèle, déposer le dossier source à la racine du projet, puis lancer :
+Les fichiers sources (`Titan_new/`, `Nova_lea/`, `Sam/`, `Chole/`, `new_ken/`, `Mantis_Koffi/`, `Gant_or/`, `Canette/`, `Botte_eclair/`) pèsent plusieurs centaines de Mo et ne sont pas dans le dépôt (`.gitignore`). Pour reconstruire un modèle, déposer le dossier source à la racine du projet, puis lancer :
 
 ```bash
 npm run build:models   # tout (boxeurs + bonus)
@@ -103,6 +107,7 @@ npm run build:nova
 npm run build:flash
 npm run build:kobra
 npm run build:ken
+npm run build:mantis
 npm run build:bonus
 ```
 
@@ -121,7 +126,9 @@ Le script prend la géométrie et les textures du second, les poids du premier, 
 
 **Ken** (`scripts/build-ken.mjs`). Source : `new_ken/base_basic_pbr.glb`, pose neutre, texturé, sans squelette, ~1,1 Mo. Ses manches touchent le blouson : les bras sont séparés du torse par un seuil en x (`ARM_GAP`), avec un fondu des poids sur la manche jusqu'à l'épaule. Il a les mains nues : les primitives `gloveL` / `gloveR` portent ses mains (`look.gloves.bare` retire le vernis des gants).
 
-Les scripts partagent `scripts/models/common.mjs` ; Titan et Flash passent en plus par `scripts/models/rigged.mjs`, le pipeline des sources déjà riggées. `common.mjs` couvre simplification et textures des modèles PBR, squelette calqué sur le rig procédural, poids, découpe en primitives corps / gants / bottes, export compressé meshopt. Les repères des articulations sont propres à chaque perso et relevés sur ses tranches horizontales.
+**Mantis** (`scripts/build-mantis.mjs`). Source : `Mantis_Koffi/base_basic_pbr.glb`, déjà riggé comme Flash (squelette de type Mixamo à 55 os), ~1 Mo. Les lames `L_MantisBlade` / `R_MantisBlade` suivent l'avant-bras. Le fichier contient aussi un flare de breakdance (`human_000017`, boucle de 1 s). Le script le recible sur le squelette du jeu et l'écrit dans `mantis.glb` sous le nom `dance` (`bakeClip` dans `rigged.mjs`). Il relève le clip si une main ou un pied passe sous le sol.
+
+Les scripts partagent `scripts/models/common.mjs` ; Titan, Flash et Mantis passent en plus par `scripts/models/rigged.mjs`, le pipeline des sources déjà riggées. `common.mjs` couvre simplification et textures des modèles PBR, squelette calqué sur le rig procédural, poids, découpe en primitives corps / gants / bottes, export compressé meshopt. Les repères des articulations sont propres à chaque perso et relevés sur ses tranches horizontales.
 
 **Bonus** (`scripts/build-bonus.mjs`). Sources :
 
@@ -188,7 +195,8 @@ Le squelette compte aussi une poitrine (`chest`), des chevilles (`footL` / `foot
 Chaque perso a une entrée sur le ring et une danse de victoire (clips dans `src/three/boxer/showClips.ts`) :
 
 - l'entrée se joue en 3 plans coupés net (`src/three/Arena.tsx`) : arrivée en contre-plongée, gros plan avec la réplique sous-titrée, geste signature avec arrêt sur image. L'habillage (bandes cinéma, sous-titre, nom, écran VS) est dans `src/screens/tv/EntranceOverlay.tsx`. L'hôte peut passer les entrées depuis sa manette ;
-- les danses sont des séquences de 4 à 6 s : running man (Titan), floss (Nova), Ali shuffle et dab (Flash), pas du cheval (Kobra), kata, mae-geri sauté et salut « Osu » (Ken).
+- les danses sont des séquences de 4 à 6 s : running man (Titan), floss (Nova), Ali shuffle et dab (Flash), pas du cheval (Kobra), kata, mae-geri sauté et salut « Osu » (Ken) ;
+- Mantis danse un flare de breakdance. Ce n'est pas un clip de poses : c'est l'animation de son modèle (`look.danceClip`). `animateRig` la déclenche par `rig.clip`, avec un fondu, et `GltfBoxer` l'applique sur les os du modèle.
 
 Pour les voir dans la galerie : `/dev/model?show=dance` ou `/dev/model?show=entrance`, avec `p=0..1` pour figer une phase. `/dev/model?all=0` montre la garde de chaque perso côte à côte (`all=i` : la pose n° i de la liste), et `cam=ring` la montre sous l'angle de la caméra du ring.
 
@@ -215,7 +223,7 @@ En développement, le bouton « Simuler état » de la manette force Normal / É
 - `server/` — serveur de salle : logique (`room.ts`), branchement Socket.io dans Vite (`plugin.ts`).
 - `src/net/` — protocole (`protocol.ts`) et client réseau (`bus.ts`).
 - `src/game/` — règles (`config.ts`) et simulation du combat (`sim.ts`, bots compris), indépendantes de React.
-- `src/game/characters.ts` — les 5 boxeurs : apparence, statistiques, bonus.
+- `src/game/characters.ts` — les 6 boxeurs : apparence, statistiques, bonus.
 - `src/game/kits.ts` — coups, boutons et combos de chaque boxeur.
 - `src/three/` — scène 3D : ring, boxeurs (`boxer/`), portraits, foule, structure, bonus, effets.
 - `src/audio/` — moteur WebAudio, effets sonores, musique.

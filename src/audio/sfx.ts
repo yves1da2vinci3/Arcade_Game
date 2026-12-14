@@ -48,6 +48,17 @@ const SPECIAL: Record<CharacterId, Recipe> = {
     tone(o, t, { type: 'sine', freq: 120, to: 45, glide: 0.18, peak: 0.55, decay: 0.32 })
     noise(o, t + 0.03, { filter: 'lowpass', freq: 260, peak: 0.35, attack: 0.01, decay: 0.6 })
   },
+  // Ciseaux de la Mante : deux lames qui se croisent (deux « shing » métalliques), puis une stridulation brève
+  mantis: (o, t) => {
+    for (const [dt, f] of [
+      [0, 3100],
+      [0.07, 3900],
+    ]) {
+      noise(o, t + dt, { filter: 'highpass', freq: 4500, peak: 0.32, decay: 0.06 })
+      bellAt(o, t + dt, f, 0.35, 0.09)
+    }
+    for (let i = 0; i < 6; i++) tone(o, t + 0.16 + i * 0.028, { type: 'square', freq: 4200, to: 3600, glide: 0.02, peak: 0.05, decay: 0.022 })
+  },
 }
 
 /**
@@ -104,6 +115,12 @@ export const RECIPES = {
     noise(o, t, { filter: 'bandpass', freq: 2400, to: 500, q: 1.4, peak: 0.4, attack: 0.01, decay: 0.16 })
     tone(o, t + 0.12, { freq: 70, to: 30, peak: 0.9, decay: 0.4 })
     noise(o, t + 0.12, { filter: 'lowpass', freq: 400, peak: 0.5, decay: 0.3 })
+  }) as Recipe,
+  // Lame : entaille sifflante et tintement du métal
+  hit_slash: ((o, t) => {
+    noise(o, t, { filter: 'bandpass', freq: 5200, to: 2400, q: 2.5, peak: 0.45, decay: 0.08 })
+    tone(o, t, { type: 'triangle', freq: 2650, peak: 0.12, decay: 0.22 })
+    tone(o, t, { type: 'sine', freq: 3980, peak: 0.07, decay: 0.16 })
   }) as Recipe,
   swingHeavy: ((o, t) => noise(o, t, { filter: 'bandpass', freq: 400, to: 2200, q: 1.6, peak: 0.3, attack: 0.06, decay: 0.2 })) as Recipe,
   dash: ((o, t) => noise(o, t, { filter: 'bandpass', freq: 1500, to: 300, q: 1.4, peak: 0.3, attack: 0.02, decay: 0.22 })) as Recipe,

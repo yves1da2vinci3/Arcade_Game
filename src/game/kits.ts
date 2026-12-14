@@ -15,8 +15,8 @@ export type Side = 'L' | 'R'
 /** Boutons d'attaque de la manette. */
 export type ActionId = 'L' | 'R' | 'T1' | 'T2' | 'SP'
 export const ACTION_IDS: ActionId[] = ['L', 'R', 'T1', 'T2', 'SP']
-/** Famille du coup : son d'impact, retour visuel. */
-export type MoveKind = 'punch' | 'kick' | 'elbow' | 'knee' | 'sweep'
+/** Famille du coup : son d'impact, retour visuel. `slash` : entaille d'une lame (Mantis). */
+export type MoveKind = 'punch' | 'kick' | 'elbow' | 'knee' | 'sweep' | 'slash'
 
 /** Instants d'impact de chaque clip (0..1). Les clips placent leur clé d'extension maximale ici. */
 export const CLIP_AT = {
@@ -52,6 +52,13 @@ export const CLIP_AT = {
   ashiBarai: [0.45],
   ushiroMawashi: [0.55],
   ichigeki: [0.52],
+  // Mante religieuse (Mantis) — lames sur les avant-bras
+  mantisHook: [0.4],
+  mantisSlash: [0.42],
+  mantisGrab: [0.45],
+  mantisLeap: [0.55],
+  mantisCross: [0.5],
+  mantisScissor: [0.3, 0.42, 0.54, 0.74],
   // Capoeira (en réserve pour un futur perso, cf. CAPOEIRA_KIT)
   meiaLua: [0.55],
   martelo: [0.55],
@@ -150,7 +157,7 @@ interface Opts {
   slow?: number
 }
 
-const DEFAULT_HEIGHT: Record<MoveKind, number> = { punch: 1.4, kick: 1.2, elbow: 1.45, knee: 1.1, sweep: 0.25 }
+const DEFAULT_HEIGHT: Record<MoveKind, number> = { punch: 1.4, kick: 1.2, elbow: 1.45, knee: 1.1, sweep: 0.25, slash: 1.35 }
 
 function move(id: string, name: string, clip: ClipId, side: Side, kind: MoveKind, o: Opts): MoveDef {
   const marks = CLIP_AT[clip]
@@ -392,6 +399,57 @@ export const KITS: Record<CharacterId, Kit> = {
         { name: 'Sanbon', seq: ['L', 'R', 'R'], moves: ['seiken', 'gyaku', 'gedan'] },
         { name: 'Kumite', seq: ['R', 'L', 'R'], moves: ['gyaku', 'hiza', 'jodan'] },
         { name: 'Osu', seq: ['L', 'L', 'R'], moves: ['seiken', 'maegeri', 'jodan'] },
+      ],
+    },
+  ),
+
+  // Mante religieuse (Tang Lang Quan) : crochets de poignet et entailles des lames, très vite et de près.
+  // Il accroche la garde pour l'ouvrir, fauche la jambe, et bondit sur sa proie.
+  mantis: kit(
+    [
+      move('griffe', 'Griffe', 'mantisHook', 'L', 'slash', { dur: 0.24, dmg: 6, range: 1.6, kb: 0.9, lunge: 0.12, sta: 2.5, cd: 0.24, h: 1.45 }),
+      move('revers', 'Revers', 'mantisHook', 'R', 'slash', { dur: 0.28, dmg: 8, range: 1.6, kb: 1.2, lunge: 0.15, sta: 3.5, cd: 0.3, h: 1.45 }),
+      move('taille', 'Taille', 'mantisSlash', 'R', 'slash', { dur: 0.32, dmg: 10, range: 1.7, kb: 1.6, lunge: 0.2, sta: 4.5, cd: 0.34, h: 1.3 }),
+      move('patte', 'Patte de mante', 'lowKick', 'L', 'kick', { dur: 0.41, dmg: 9, range: 1.75, kb: 1.2, lunge: 0.15, sta: 5, cd: 0.36, h: 0.45, slow: 1.2, label: ['PATTE', 'DE MANTE'] }),
+      move('croix', 'Croix', 'mantisCross', 'R', 'slash', { dur: 0.42, dmg: 13, range: 1.65, kb: 2.8, lunge: 0.25, sta: 7, cd: 0.42, h: 1.35 }),
+      move('crochet', 'Crochet de mante', 'mantisGrab', 'L', 'slash', {
+        dur: 0.42,
+        dmg: 10,
+        range: 1.55,
+        kb: 0.8,
+        lunge: 0.3,
+        sta: 12,
+        cd: 2.6,
+        guardBreak: true,
+        word: 'ACCROCHÉ !',
+        color: T1,
+        label: ['CROCHET', 'DE MANTE'],
+      }),
+      move('envol', 'Envol de la mante', 'mantisLeap', 'R', 'slash', { dur: 0.7, dmg: 19, range: 2, kb: 5, lunge: 0.7, sta: 15, cd: 3.6, heavy: true, h: 1.6, word: 'ENVOL !', color: T2, label: ['ENVOL'] }),
+      move('ciseaux', 'Ciseaux de la Mante', 'mantisScissor', 'R', 'slash', {
+        dur: 0.95,
+        dmg: [5, 5, 5, 16],
+        range: 1.9,
+        kb: [0.3, 0.3, 0.3, 8.5],
+        lunge: 1.3,
+        sta: 25,
+        cd: SPECIAL_COOLDOWN,
+        heavy: true,
+        h: 1.4,
+        word: 'CISEAUX !',
+        special: true,
+        label: ['CISEAUX', 'DE LA MANTE'],
+      }),
+    ],
+    {
+      L: 'griffe',
+      R: 'taille',
+      tech: ['crochet', 'envol'],
+      special: 'ciseaux',
+      combos: [
+        { name: 'La Prière', seq: ['L', 'L', 'R'], moves: ['griffe', 'revers', 'taille'] },
+        { name: 'Coupe-Vent', seq: ['L', 'R', 'L'], moves: ['griffe', 'taille', 'patte'] },
+        { name: 'Fauchage', seq: ['R', 'L', 'R'], moves: ['taille', 'patte', 'croix'] },
       ],
     },
   ),
