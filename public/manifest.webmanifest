@@ -1,11 +1,11 @@
 {
-  "name": "Arcade Party — Boxe Royale",
-  "short_name": "Boxe Royale",
-  "description": "Manette de la soirée Arcade Party",
+  "name": "Arcade Party",
+  "short_name": "Arcade Party",
+  "description": "Soirée salon : TV + smartphones",
   "start_url": "/play",
   "scope": "/",
   "display": "fullscreen",
   "background_color": "#120a20",
   "theme_color": "#120a20",
-  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+  "icons": [{ "src": "/logo.jpg", "sizes": "512x512", "type": "image/jpeg", "purpose": "any" }]
 }

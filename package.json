@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
-    "start": "vite build && vite preview --host",
-    "preview": "vite preview --host",
+    "start": "vite build && vite preview --host --port ${PORT:-5173}",
+    "preview": "vite preview --host --port ${PORT:-5173}",
     "check:room": "node --input-type=module -e \"import { createServer } from 'vite'; const s = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error', cacheDir: 'node_modules/.vite-check' }); try { await s.ssrLoadModule('/scripts/check-room.ts') } finally { await s.close() }\"",
     "check:kits": "node --input-type=module -e \"import { createServer } from 'vite'; const s = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error', cacheDir: 'node_modules/.vite-check' }); try { await s.ssrLoadModule('/scripts/check-kits.ts') } finally { await s.close() }\"",
     "check:motion": "node --input-type=module -e \"import { createServer } from 'vite'; const s = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error', cacheDir: 'node_modules/.vite-check' }); try { await s.ssrLoadModule('/scripts/check-motion.ts') } finally { await s.close() }\"",

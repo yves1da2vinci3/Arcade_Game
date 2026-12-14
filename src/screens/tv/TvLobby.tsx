@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
-import { Bot, Check, Crown, Gamepad2, Heart, Smartphone, Sparkles, Timer, Users, WifiOff } from 'lucide-react'
+import { Bot, Check, Crown, Heart, Smartphone, Sparkles, Timer, Users, WifiOff } from 'lucide-react'
 import { GameIcon } from '../../components/GameIcon'
 import { BallSwatch } from '../../components/BallSwatch'
 import { ballOf } from '../../game/dodge/balls'
@@ -72,7 +72,7 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
         <header className={styles.header}>
           <div className={styles.brand}>
             <div className={styles.logo}>
-              <Gamepad2 size={38} />
+              <img src="/logo.jpg" alt="" width={38} height={38} />
             </div>
             <div>
               <div className={styles.kicker}>Arcade Party • Salon</div>

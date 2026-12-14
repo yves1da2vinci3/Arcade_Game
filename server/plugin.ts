@@ -1,6 +1,10 @@
 /**
  * Plugin Vite : le serveur de salle tourne dans le même process que `vite` (dev) ou `vite preview`.
  * Transport Socket.io, isolé ici : la logique de salle (room.ts) ne voit que des `Peer`.
+ *
+ * Adresse publique des QR / liens :
+ * - en ligne : env `PUBLIC_URL` (ex. https://party.example.com)
+ * - en salon : IP LAN auto (comme avant)
  */
 import type { Server as HttpServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -22,11 +26,18 @@ export function lanAddress(): string {
   return all.sort((a, b) => rank(a) - rank(b))[0]?.ip ?? 'localhost'
 }
 
+/** URL publique sans slash final. Env `PUBLIC_URL` gagne (Coolify / prod). */
+export function publicBaseUrl(portFallback: number): string {
+  const fromEnv = process.env.PUBLIC_URL?.trim().replace(/\/$/, '')
+  if (fromEnv) return fromEnv
+  return `http://${lanAddress()}:${portFallback}`
+}
+
 function attach(httpServer: HttpServer | null | undefined) {
   if (!httpServer) return
   const baseUrl = () => {
     const addr = httpServer.address() as AddressInfo | null
-    return `http://${lanAddress()}:${addr?.port ?? 5173}`
+    return publicBaseUrl(addr?.port ?? (Number(process.env.PORT) || 5173))
   }
   const hub = new Hub({ baseUrl })
   const io = new Server(httpServer, { path: '/socket.io', serveClient: false, cors: { origin: true } })
