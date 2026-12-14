@@ -36,44 +36,6 @@
   white-space: nowrap;
 }
 
-.pow {
-  opacity: 0;
-  padding: 4px 18px;
-  border-radius: 16px;
-  background: #ffc53d;
-  color: #2a1400;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: clamp(16px, 2vw, 38px);
-  white-space: nowrap;
-  border: 3px solid #2a1400;
-  box-shadow: 4px 4px 0 #2a1400;
-  transform: rotate(var(--tilt, -6deg));
-}
-
-.powPlay {
-  animation: pow 0.85s cubic-bezier(0.2, 1.6, 0.4, 1) forwards;
-}
-
-@keyframes pow {
-  0% {
-    opacity: 0;
-    transform: rotate(var(--tilt, -6deg)) scale(0.3);
-  }
-  18% {
-    opacity: 1;
-    transform: rotate(var(--tilt, -6deg)) scale(1.15);
-  }
-  70% {
-    opacity: 1;
-    transform: rotate(var(--tilt, -6deg)) scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: rotate(var(--tilt, -6deg)) scale(0.9);
-  }
-}
-
 /* Lutte pour une balle : barre aux deux couleurs des lutteurs, minuteur qui se vide. */
 .struggle {
   display: flex;

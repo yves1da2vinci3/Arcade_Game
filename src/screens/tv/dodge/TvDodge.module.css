@@ -257,13 +257,23 @@
   align-items: center;
   gap: 10px;
   text-align: center;
-  animation: bannerIn 0.5s cubic-bezier(0.2, 1.5, 0.4, 1);
+  /* Entrée, puis sortie à la fin de sa durée (--ms) : il s'efface même si l'état React ne suit pas */
+  animation:
+    bannerIn 0.5s cubic-bezier(0.2, 1.5, 0.4, 1),
+    bannerOut 0.3s ease-in calc(var(--ms, 2000ms) - 300ms) forwards;
 }
 
 @keyframes bannerIn {
   from {
     transform: translate(-50%, -50%) scale(1.6);
     opacity: 0;
+  }
+}
+
+@keyframes bannerOut {
+  to {
+    opacity: 0;
+    visibility: hidden;
   }
 }
 

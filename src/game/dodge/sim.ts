@@ -78,6 +78,8 @@ export interface DodgePlayer extends DodgeSpec {
   holdFor: number
   /** Destination du bot (suivie chaque image en contournant les abris), ou null. */
   goal: { x: number; z: number } | null
+  /** Bot balle en main : le corps reste tourné vers ce point (pas chassés, recul), ou null. */
+  lookAt: { x: number; z: number } | null
   /** Bot en lutte : délai avant son prochain appui. */
   mashT: number
   /** Bot qui tente d'arracher la balle : index du porteur visé, ou -1. */
@@ -178,6 +180,8 @@ export class DodgeSim {
   /** Temps sans balle libre au sol (réapparition au centre). */
   private dryT = 0
   private lastLayout = -1
+  /** Pas de temps de l'image en cours, pour le lissage des entrées des bots. */
+  private aiDt = 1 / 60
   private zoneOn = false
   private bonusT = DODGE.bonusEvery
   private listeners = new Set<(e: DodgeEvent) => void>()
@@ -235,6 +239,7 @@ export class DodgeSim {
         aimAt: 0,
         holdFor: 0,
         goal: null,
+        lookAt: null,
         mashT: 0,
         stealOn: -1,
       }
@@ -250,7 +255,14 @@ export class DodgeSim {
   }
 
   private emit(e: DodgeEvent) {
-    this.listeners.forEach((f) => f(e))
+    // Un écouteur en erreur (son, réseau, affichage) ne doit ni casser les suivants ni figer la simulation
+    this.listeners.forEach((f) => {
+      try {
+        f(e)
+      } catch (err) {
+        console.error('[dodge] écouteur', e.type, err)
+      }
+    })
   }
 
   indexOf(slot: number) {
@@ -330,6 +342,7 @@ export class DodgeSim {
       p.catchHeld = -1
       p.duel = -1
       p.stealOn = -1
+      p.lookAt = null
       p.roundOuts = 0
       p.goal = null
       // Coup d'envoi : chaque bot hésite un peu avant de courir aux balles
@@ -503,12 +516,25 @@ export class DodgeSim {
     p.tackleCd = Math.max(0, p.tackleCd - dt)
     p.stealCd = Math.max(0, p.stealCd - dt)
     if (p.state === 'out') {
-      p.vx = p.vz = 0
+      // Éliminé : il glisse encore un peu sur l'élan du coup, puis reste au sol
+      const f = Math.exp(-dt * 7)
+      p.vx *= f
+      p.vz *= f
+      p.x = clamp(p.x + p.vx * dt, -DODGE.halfW + DODGE.bodyRadius, DODGE.halfW - DODGE.bodyRadius)
+      p.z = clamp(p.z + p.vz * dt, -DODGE.halfD + DODGE.bodyRadius, DODGE.halfD - DODGE.bodyRadius)
       return
     }
     const playing = this.phase === 'play'
     if (p.state === 'dash') {
       p.dashT -= dt
+      // Impulsion : forte au départ, qui retombe (même distance qu'à vitesse constante)
+      const u = clamp(1 - p.dashT / DODGE.dash.duration, 0, 1)
+      const sp = Math.hypot(p.vx, p.vz)
+      if (sp > 0.01) {
+        const want = DODGE.dash.speed * (1.6 - 1.2 * u)
+        p.vx = (p.vx / sp) * want
+        p.vz = (p.vz / sp) * want
+      }
       if (playing && p.tackleCd <= 0) this.tryTackle(p)
       if (p.state === 'dash' && p.dashT <= 0) {
         p.vx *= 0.25
@@ -546,18 +572,22 @@ export class DodgeSim {
       if (p.state === 'throw') speed *= DODGE.throwMove
       const mx = active ? p.mx : 0
       const mz = active ? p.mz : 0
-      const k = 1 - Math.exp(-dt * 14)
+      // Inertie : ~0,25 s pour atteindre sa vitesse, freinage un peu plus vif
+      const mag = Math.hypot(mx, mz)
+      const k = 1 - Math.exp(-dt * (mag > 0.1 ? 9 : 11))
       p.vx += (mx * speed - p.vx) * k
       p.vz += (mz * speed - p.vz) * k
-      const mag = Math.hypot(mx, mz)
-      // Pendant le lancer, le corps reste tourné vers la cible
-      if (mag > 0.2 && p.state !== 'throw') {
-        const want = Math.atan2(mx, -mz)
-        let d = want - p.face
-        d = Math.atan2(Math.sin(d), Math.cos(d))
-        p.face += d * Math.min(1, dt * 16)
-        if (p.state === 'idle') p.state = 'move'
-      } else if (p.state === 'move' && Math.hypot(p.vx, p.vz) < 0.3) p.state = 'idle'
+      // Orientation : vers la direction voulue, ou vers la cible d'un bot qui vise (il se décale sans se retourner).
+      // Pendant le lancer, le corps reste tourné vers la cible.
+      let want: number | null = null
+      if (p.lookAt && p.state !== 'throw' && active) want = Math.atan2(p.lookAt.x - p.x, -(p.lookAt.z - p.z))
+      else if (mag > 0.2 && p.state !== 'throw') want = Math.atan2(mx, -mz)
+      if (want !== null) {
+        const d = Math.atan2(Math.sin(want - p.face), Math.cos(want - p.face))
+        p.face += d * Math.min(1, dt * 11)
+      }
+      if (mag > 0.2 && p.state === 'idle') p.state = 'move'
+      else if (p.state === 'move' && mag <= 0.2 && Math.hypot(p.vx, p.vz) < 0.3) p.state = 'idle'
     }
 
     p.x += p.vx * dt
@@ -695,7 +725,7 @@ export class DodgeSim {
       }
     }
     // Abris : obstacles solides (on les contourne)
-    for (const p of this.players) if (p.state !== 'out') pushOut(this.cover, p, DODGE.bodyRadius)
+    for (const p of this.players) pushOut(this.cover, p, DODGE.bodyRadius)
   }
 
   private updateBalls(dt: number) {
@@ -790,7 +820,8 @@ export class DodgeSim {
         this.ground(b, 0.35)
         continue
       }
-      this.collideBall(b)
+      // Après la fin de manche, les balles encore en l'air ne touchent plus personne
+      if (this.phase === 'play') this.collideBall(b)
     }
   }
 
@@ -1053,8 +1084,11 @@ export class DodgeSim {
       // Lutte en cours : arrêtée sans vainqueur
       if (p.state === 'struggle') this.setState(p, 'idle')
       p.duel = -1
+      p.lookAt = null
     })
     this.struggles = []
+    // Le gagnant se relève pour célébrer
+    if (winner && winner.state !== 'out') this.setState(winner, 'idle')
     const done = (winner && winner.wins >= DODGE.roundsToWin) || this.round >= DODGE.maxRounds || this.players.filter((p) => !p.gone).length < 2
     this.phaseT = 0
     if (done) {
@@ -1079,7 +1113,15 @@ export class DodgeSim {
 
   // ───────────────────────── Bots ─────────────────────────
 
+  /** Bot : le joystick rejoint la consigne en douceur (pas de demi-tour instantané). */
+  private botInput(p: DodgePlayer, x: number, z: number) {
+    const k = 1 - Math.exp(-this.aiDt * 7)
+    this.setInput(p.idx, p.mx + (x - p.mx) * k, p.mz + (z - p.mz) * k)
+  }
+
   private runAI(p: DodgePlayer, dt: number) {
+    this.aiDt = dt
+    p.lookAt = null
     if (p.state === 'out' || p.gone) return
     const lv = DODGE_BOTS[p.bot ?? 'normal']
     // Lutte : appuis au rythme du niveau, avec un peu d'aléa
@@ -1092,7 +1134,7 @@ export class DodgeSim {
       return
     }
     if (p.state === 'down') {
-      this.setInput(p.idx, 0, 0)
+      this.botInput(p, 0, 0)
       return
     }
     const enemies = this.players.filter((o) => o !== p && o.state !== 'out' && !o.gone)
@@ -1136,7 +1178,7 @@ export class DodgeSim {
       const d = steer(this.cover, p.x, p.z, x, z, r)
       const left = Math.hypot(x - p.x, z - p.z)
       const s = left < 0.3 ? 0 : Math.min(1, left / 0.8) * k
-      this.setInput(p.idx, d.x * s, d.z * s)
+      this.botInput(p, d.x * s, d.z * s)
     }
 
     p.think -= dt
@@ -1148,6 +1190,8 @@ export class DodgeSim {
       const d = dist(target) || 1
       const ux = (target.x - p.x) / d
       const uz = (target.z - p.z) / d
+      // Face à la cible pendant qu'il se place
+      p.lookAt = target
       if (!open.length) {
         // Cible cachée : décalage latéral pour sortir de l'axe de son abri, sans trop s'approcher
         const block = segCover(this.cover, p.x, p.z, target.x, target.z, DODGE.ballRadius)
@@ -1159,7 +1203,7 @@ export class DodgeSim {
       const want = 5.5
       if (d > want + 1) go(target.x, target.z)
       else if (d < want - 1.5) go(p.x - ux * 2, p.z - uz * 2)
-      else this.setInput(p.idx, -uz * 0.6 * (p.idx % 2 ? 1 : -1), ux * 0.6 * (p.idx % 2 ? 1 : -1))
+      else this.botInput(p, -uz * 0.6 * (p.idx % 2 ? 1 : -1), ux * 0.6 * (p.idx % 2 ? 1 : -1))
       if (p.chargeAt < 0 && p.think <= 0) {
         p.holdFor = Math.random() < lv.superChance ? DODGE.chargeTime + 0.05 : rand(0, 0.15)
         p.chargeAt = this.clock

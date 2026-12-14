@@ -5,7 +5,7 @@ import { DodgeSim, type DodgeSpec } from '../../../game/dodge/sim'
 import { DODGE, type Cover } from '../../../game/dodge/config'
 import type { BusMsg } from '../../../net/protocol'
 import { launcherOf } from '../../../game/dodge/launchers'
-import type { DodgePlayerSnap, DodgeResult, DodgeSnapshot } from '../../../game/dodge/types'
+import type { DodgePhase, DodgePlayerSnap, DodgeResult, DodgeSnapshot } from '../../../game/dodge/types'
 import { DodgeArena, type DodgeFx } from '../../../three/dodge/DodgeArena'
 import { ScaledStage } from '../../../components/ScaledStage'
 import { SoundToggle } from '../../../components/SoundToggle'
@@ -19,6 +19,10 @@ interface Banner {
   sub?: string
   tone: 'intro' | 'go' | 'end' | 'win'
   color?: string
+  /** Phase où il a été montré : il disparaît dès qu'elle change. */
+  phase: DodgePhase
+  /** Durée d'affichage : l'animation CSS l'efface d'elle-même à la fin. */
+  ms: number
 }
 
 const fmt = (s: number) => {
@@ -170,9 +174,9 @@ export function TvDodge({ room, roster, onOver }: Props) {
   useEffect(() => {
     let bannerTimer = 0
     let toastTimer = 0
-    const showBanner = (b: Omit<Banner, 'id'>, ms: number) => {
+    const showBanner = (b: Omit<Banner, 'id' | 'phase' | 'ms'>, ms: number) => {
       window.clearTimeout(bannerTimer)
-      setBanner({ ...b, id: ids.current++ })
+      setBanner({ ...b, id: ids.current++, phase: sim.phase, ms })
       bannerTimer = window.setTimeout(() => setBanner(null), ms)
     }
     const showToast = (text: string, ms = 2600) => {
@@ -349,8 +353,12 @@ export function TvDodge({ room, roster, onOver }: Props) {
           </div>
         </div>
 
-        {banner && (
-          <div key={banner.id} className={`${styles.banner} ${styles[`banner_${banner.tone}`]}`} style={{ ['--c' as string]: banner.color ?? '#3fc8ff' }}>
+        {banner && banner.phase === sim.phase && (
+          <div
+            key={banner.id}
+            className={`${styles.banner} ${styles[`banner_${banner.tone}`]}`}
+            style={{ ['--c' as string]: banner.color ?? '#3fc8ff', ['--ms' as string]: `${banner.ms}ms` }}
+          >
             <div className={styles.bannerTitle}>{banner.title}</div>
             {banner.sub && (
               <div className={styles.bannerSub}>

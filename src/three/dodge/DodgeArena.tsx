@@ -29,20 +29,34 @@ function SimDriver() {
   return null
 }
 
+/**
+ * Caméra : vue ¾ fixe qui respire, tremble aux impacts, et glisse vers le gagnant pendant sa célébration
+ * (un peu en fin de manche, nettement en fin de partie), puis revient.
+ */
 function CameraRig() {
-  const { fx } = useDodge()
+  const { sim, fx } = useDodge()
   const camera = useThree((s) => s.camera)
-  useFrame(({ clock }, dt) => {
+  const st = useMemo(() => ({ k: 0, focus: new THREE.Vector3(), look: new THREE.Vector3(), pos: new THREE.Vector3() }), [])
+  useFrame(({ clock }, rawDt) => {
+    const dt = Math.min(rawDt, 0.05)
     const t = clock.elapsedTime
     fx.shake = Math.max(0, fx.shake - dt * 2.4)
     fx.hype = Math.max(0.25, fx.hype - dt * 0.3)
     const s = fx.shake * fx.shake * 0.35
+    const wi = sim.phase === 'roundEnd' ? sim.roundWinner : sim.phase === 'matchEnd' ? sim.matchWinner : -1
+    const w = sim.players[wi]
+    const want = w && w.state !== 'out' ? (sim.phase === 'matchEnd' ? 0.7 : 0.35) : 0
+    if (w && want > 0) st.focus.set(w.x, 0.9, w.z)
+    st.k += (want - st.k) * (1 - Math.exp(-dt * (want > st.k ? 2.2 : 3)))
+    st.look.copy(LOOK_AT).lerp(st.focus, st.k)
+    st.pos.set(st.focus.x, 6.5, st.focus.z + 9)
+    st.pos.lerpVectors(CAM_POS, st.pos, st.k)
     camera.position.set(
-      CAM_POS.x + Math.sin(t * 0.17) * 0.5 + (Math.random() - 0.5) * s,
-      CAM_POS.y + Math.sin(t * 0.23) * 0.15 + (Math.random() - 0.5) * s,
-      CAM_POS.z + (Math.random() - 0.5) * s,
+      st.pos.x + Math.sin(t * 0.17) * 0.5 + (Math.random() - 0.5) * s,
+      st.pos.y + Math.sin(t * 0.23) * 0.15 + (Math.random() - 0.5) * s,
+      st.pos.z + (Math.random() - 0.5) * s,
     )
-    camera.lookAt(LOOK_AT)
+    camera.lookAt(st.look)
   })
   return null
 }
@@ -319,7 +333,7 @@ function Boots() {
 
 /**
  * Étiquettes DOM : pseudo au-dessus de chaque joueur, « Libre » sur les balles au sol,
- * « Bottes Éclair • 3s » sur le bonus, et « POW ! » à chaque impact.
+ * « Bottes Éclair • 3s » sur le bonus. Pas de bulle d'impact : elles cachaient les joueurs.
  */
 function Labels() {
   const { sim } = useDodge()
@@ -328,8 +342,6 @@ function Labels() {
   const names = useDomLabels(sim.players.length, styles.name)
   const free = useDomLabels(5, styles.free)
   const bonus = useDomLabels(1, styles.bonus)
-  const pows = useDomLabels(4, styles.pow)
-  const powState = useRef(pows.map(() => ({ x: 0, z: 0, t: -1 })))
   const v = useMemo(() => new THREE.Vector3(), [])
 
   useEffect(() => {
@@ -341,23 +353,7 @@ function Labels() {
     bonus[0].inner.textContent = 'Bottes Éclair • 3s'
   }, [sim, names, free, bonus])
 
-  useEffect(() => {
-    let k = 0
-    return sim.on((e) => {
-      if (e.type !== 'hit' && e.type !== 'catch') return
-      const slot = k++ % pows.length
-      const words = e.type === 'catch' ? ['ATTRAPÉ !', 'INTERCEPTÉ !'] : e.super ? ['BOOM !', 'KABOOM !'] : ['POW !', 'BAM !', 'PAF !']
-      const l = pows[slot]
-      l.inner.textContent = words[Math.floor(Math.random() * words.length)]
-      l.inner.style.setProperty('--tilt', `${(Math.random() - 0.5) * 16}deg`)
-      l.inner.classList.remove(styles.powPlay)
-      void l.inner.offsetWidth
-      l.inner.classList.add(styles.powPlay)
-      powState.current[slot] = { x: e.x, z: e.z, t: 0 }
-    })
-  }, [sim, pows])
-
-  useFrame((_, dt) => {
+  useFrame(() => {
     const pad = { top: 120, bottom: 20 }
     sim.players.forEach((p, i) => {
       const l = names[i]
@@ -379,16 +375,6 @@ function Labels() {
     const bo = sim.bonus
     if (bo && sim.phase === 'play') placeLabel(bonus[0].wrap, v.set(bo.x, 1.45, bo.z), camera, size.width, size.height, pad)
     else bonus[0].wrap.style.visibility = 'hidden'
-    pows.forEach((l, i) => {
-      const s = powState.current[i]
-      if (s.t < 0) {
-        l.wrap.style.visibility = 'hidden'
-        return
-      }
-      s.t += dt
-      if (s.t > 0.9) s.t = -1
-      placeLabel(l.wrap, v.set(s.x, 2 + s.t * 0.8, s.z), camera, size.width, size.height, pad)
-    })
   })
   return null
 }
