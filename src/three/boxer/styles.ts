@@ -177,17 +177,20 @@ export const STYLES: Record<CharacterId, FightStyle> = {
   // (man sao), main arrière juste derrière elle (wu sao), coudes bas. Genoux fléchis et rentrés
   // (yee jee kim yeung ma), poids au centre ; elle se déplace en pas glissés, sans rebond.
   lotus: {
-    lead: { x: 0.03, y: -0.1, z: 0.46, pole: [0.1, -1, -0.15] },
-    rear: { x: 0.0, y: -0.04, z: 0.27, pole: [0.15, -1, -0.1] },
+    // Man sao / wu sao à hauteur de gorge, bien devant elle : paume avant dressée sur la ligne centrale,
+    // main arrière à mi-bras, coudes bas. Hors de la masse du buste, les mains restent lisibles de la caméra.
+    lead: { x: 0.06, y: 0.06, z: 0.5, pole: [0.25, -1, -0.1], wx: -0.35 },
+    rear: { x: -0.02, y: 0.11, z: 0.32, pole: [0.3, -1, -0.1], wx: -0.4 },
     block: { x: 0.07, y: 0.24, z: 0.17, pole: [0.05, -1, 0.3] },
     legLead: { hx: -0.14, hz: 0.06, knee: 0.5, plant: 1 },
     legRear: { hx: 0.12, hz: 0.07, knee: 0.5, ank: 0.1, plant: 1 },
     blade: 0.18,
-    lean: 0.02,
-    chest: 0,
-    headX: 0.06,
+    lean: 0.04,
+    chest: 0.03,
+    headX: 0.08,
     crouch: -0.07,
-    bounce: { freq: 2, amp: 0.008, sway: 0.015 },
+    // Souple sur les genoux : léger rebond et transfert du poids d'une jambe à l'autre
+    bounce: { freq: 2.2, amp: 0.014, sway: 0.035 },
     walk: { freq: 10, stride: 0.45 },
     footwork: { len: 0.38, lift: 0.03, dip: 0.02 },
     dash: 'lotus',

@@ -1,5 +1,6 @@
 /**
- * Wing Chun & Aïkido (Lotus) : tout passe par la ligne centrale, sans grand armé ni pivot des hanches.
+ * Wing Chun & Aïkido (Lotus) : tout passe par la ligne centrale, sans grand armé. Le poids passe d'une
+ * jambe à l'autre à chaque frappe, et la main libre reste en garde devant la gorge (jamais pendante).
  * - poing en chaîne (`chainPunch`) : poing vertical qui part du sternum, coude bas, droit sur la ligne centrale ;
  * - déviation (`pakSao`) : la main B balaie la garde adverse vers l'intérieur, la main A frappe dans l'ouverture ;
  * - paume (`palmStrike`) : paume ouverte, poignet cassé en arrière, poussée du bassin (paume du dragon) ;
@@ -14,12 +15,15 @@ import { BACK, END, START, aim, hitAt, k } from './util'
 
 /** Poing vertical tendu sur la ligne centrale. */
 const CENTER: ArmPose = { sx: -1.55, inw: 0.34, ex: -0.05 }
-/** Poing ramené devant le sternum, prêt à repartir (main de garde arrière, wu sao). */
-const WU: ArmPose = { sx: -1.2, inw: 0.45, ex: -1.5 }
+/**
+ * Main de garde arrière (wu sao) : paume dressée devant la gorge, à mi-bras, pas collée au buste
+ * (sinon elle se confond avec le torse vu de la caméra).
+ */
+const WU: ArmPose = { sx: -1.4, inw: 0.3, ex: -1.25, wx: -0.35 }
 /** Paume ouverte tendue, poignet cassé en arrière. */
 const PALM: ArmPose = { sx: -1.5, inw: 0.25, ex: -0.1, wx: -0.9 }
-/** Paume armée près de la poitrine. */
-const PALM_SET: ArmPose = { sx: -0.9, inw: 0.3, ex: -1.8, wx: -0.6 }
+/** Paume armée devant la poitrine, coude bas, déjà un peu en avant. */
+const PALM_SET: ArmPose = { sx: -1.1, inw: 0.28, ex: -1.6, wx: -0.6 }
 
 /** Six poings en chaîne alternés (spéciale) : un poing par impact, l'autre se replie, le bassin avance. */
 function chainBurst(): Key[] {
@@ -43,9 +47,10 @@ export const WINGCHUN: Record<'chainPunch' | 'palmStrike' | 'pakSao' | 'palmTrip
   // Poing en chaîne : il part du sternum et file droit, l'autre main reste en garde derrière lui.
   chainPunch: [
     START,
-    k(0.16, { ty: -0.04, armA: { sx: -1.2, inw: 0.4, ex: -1.3 } }),
-    k(hitAt('chainPunch'), { yaw: 0.1, ty: 0.12, tx: 0.12, bz: 0.05, hx: 0.05, armA: { ...CENTER, ...aim(1.35) }, armB: WU }),
-    k(0.62, { yaw: 0.05, ty: 0.05, tx: 0.1, armA: { sx: -1.25, inw: 0.45, ex: -1.4 }, armB: WU }),
+    k(0.16, { yaw: -0.08, ty: -0.12, y: -0.03, bz: -0.02, armA: { sx: -1.25, inw: 0.32, ex: -1.4 }, armB: WU }),
+    k(hitAt('chainPunch'), { yaw: 0.2, ty: 0.22, tx: 0.15, y: -0.05, bz: 0.1, hx: 0.07, armA: { ...CENTER, ...aim(1.35) }, armB: WU }),
+    k(0.5, { yaw: 0.16, ty: 0.18, tx: 0.14, y: -0.04, bz: 0.09, hx: 0.05, armA: { ...CENTER, ex: -0.2, ...aim(1.35) }, armB: WU }),
+    k(0.7, { yaw: 0.04, ty: 0.04, tx: 0.08, y: -0.02, bz: 0.03, armA: { sx: -1.3, inw: 0.32, ex: -1.3, wx: -0.2 }, armB: WU }),
     END,
   ],
 
@@ -69,9 +74,25 @@ export const WINGCHUN: Record<'chainPunch' | 'palmStrike' | 'pakSao' | 'palmTrip
   // Paume : armée près de la poitrine, puis poussée de tout le corps, poignet cassé en arrière.
   palmStrike: [
     START,
-    k(0.2, { yaw: -0.3, ty: -0.2, y: -0.05, armA: { sx: -0.6, inw: 0.2, ex: -2.0, wx: -0.6 } }),
-    k(hitAt('palmStrike'), { yaw: 0.45, ty: 0.45, tx: 0.22, cx: 0.06, y: -0.07, bz: 0.12, hx: 0.1, armA: { ...PALM, ...aim(1.25) } }),
-    k(0.66, { yaw: 0.25, ty: 0.22, tx: 0.14, y: -0.04, bz: 0.05, armA: { sx: -1.4, inw: 0.3, ex: -0.6, wx: -0.6 } }),
+    k(0.2, {
+      yaw: -0.3,
+      ty: -0.2,
+      y: -0.06,
+      armA: { sx: -0.8, inw: 0.15, ex: -1.9, wx: -0.6 },
+      armB: { sx: -1.5, inw: 0.25, ex: -0.6, wx: -0.5 },
+    }),
+    k(hitAt('palmStrike'), {
+      yaw: 0.45,
+      ty: 0.45,
+      tx: 0.2,
+      cx: 0.06,
+      y: -0.08,
+      bz: 0.13,
+      hx: 0.1,
+      armA: { ...PALM, ...aim(1.25) },
+      armB: WU,
+    }),
+    k(0.66, { yaw: 0.25, ty: 0.22, tx: 0.13, y: -0.05, bz: 0.06, armA: { sx: -1.4, inw: 0.3, ex: -0.6, wx: -0.6 }, armB: WU }),
     END,
   ],
 
@@ -109,27 +130,28 @@ export const WINGCHUN: Record<'chainPunch' | 'palmStrike' | 'pakSao' | 'palmTrip
     }),
     k(0.36, { yaw: -0.2, ty: -0.1, tx: 0.1, y: -0.03, bz: 0.06, armA: { sx: -1.3, inw: 0.35, ex: -0.9 }, armB: { sx: -1.3, inw: 0.55, ex: -0.9 } }),
     k(hitAt('kotegaeshi'), {
-      yaw: 0.9,
-      ty: 0.5,
-      tx: 0.4,
-      cx: 0.12,
-      y: -0.16,
+      yaw: 0.6,
+      ty: 0.45,
+      tx: 0.28,
+      cx: 0.1,
+      y: -0.18,
       bz: 0.1,
       hx: 0.12,
       roll: -0.1,
-      armA: { sx: -0.7, inw: 0.5, ex: -0.4, wx: 0.4 },
-      armB: { sx: -0.8, inw: 0.6, ex: -0.5 },
+      // Bras presque tendus vers le bas-avant : les mains tordent le poignet loin du corps, bien visibles
+      armA: { sx: -1.25, inw: 0.25, ex: -0.2, wx: 0.4 },
+      armB: { sx: -1.3, inw: 0.38, ex: -0.3 },
       legA: { hx: -0.35, hz: 0.15, knee: 0.7, plant: 1 },
       legB: { hx: 0.4, hz: 0.12, knee: 0.6, plant: 1 },
     }),
     k(0.72, {
-      yaw: 0.7,
-      ty: 0.35,
-      tx: 0.3,
-      y: -0.12,
+      yaw: 0.45,
+      ty: 0.3,
+      tx: 0.22,
+      y: -0.13,
       bz: 0.06,
-      armA: { sx: -0.6, inw: 0.4, ex: -0.6 },
-      armB: { sx: -0.7, inw: 0.5, ex: -0.7 },
+      armA: { sx: -1.1, inw: 0.25, ex: -0.4 },
+      armB: { sx: -1.15, inw: 0.35, ex: -0.5 },
       legA: { hx: -0.3, hz: 0.14, knee: 0.6, plant: 1 },
       legB: { hx: 0.35, hz: 0.12, knee: 0.5, plant: 1 },
     }),

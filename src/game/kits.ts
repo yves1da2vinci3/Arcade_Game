@@ -76,6 +76,7 @@ export const CLIP_AT = {
   flyingKick: [0.37],
   cupStrike: [0.45],
   drunkFall: [0.55],
+  drunkSweep: [0.48],
   gourdSmash: [0.5],
   eightImmortals: [0.12, 0.2, 0.28, 0.36, 0.44, 0.52, 0.6, 0.84],
   // Capoeira (en réserve pour un futur perso, cf. CAPOEIRA_KIT)
@@ -565,7 +566,7 @@ export const KITS: Record<CharacterId, Kit> = {
       move('piege', 'Piège de l’ivrogne', 'flyingKick', 'L', 'kick', { dur: 0.85, dmg: 14, range: 1.9, kb: 3, lunge: 1.4, sta: 7, cd: 0.8, heavy: true, h: 1.5, downLast: true, word: 'PIÈGE IVRE !', label: ['PIÈGE', 'IVRE'] }),
       move('chute', 'Chute de l’ivrogne', 'drunkFall', 'R', 'kick', { dur: 0.62, dmg: 12, range: 1.7, kb: 4.5, lunge: 0.25, sta: 8, cd: 0.5, heavy: true, h: 0.6 }),
       move('gourde', 'Gourde fracassée', 'gourdSmash', 'R', 'punch', { dur: 0.5, dmg: 14, range: 1.6, kb: 4.5, lunge: 0.3, sta: 8, cd: 0.5, heavy: true, h: 1.6 }),
-      move('roulade', 'Roulade ivre', 'drunkFall', 'R', 'sweep', { dur: 0.62, dmg: 8, range: 1.7, kb: 0.6, lunge: 0.35, sta: 12, cd: 4, sweep: true, word: 'AU SOL !', color: T1, label: ['ROULADE', 'IVRE'] }),
+      move('roulade', 'Roulade ivre', 'drunkSweep', 'R', 'sweep', { dur: 0.62, dmg: 8, range: 1.7, kb: 0.6, lunge: 0.35, sta: 12, cd: 4, sweep: true, word: 'AU SOL !', color: T1, label: ['ROULADE', 'IVRE'] }),
       // Technique : le coup de pied volant traverse la distance et fait tomber
       move('envol', 'Coup de pied volant', 'flyingKick', 'L', 'kick', { dur: 0.85, dmg: 14, range: 1.9, kb: 3, lunge: 1.4, sta: 12, cd: 3.5, heavy: true, h: 1.5, downLast: true, word: 'ENVOL IVRE !', color: T2, label: ['COUP DE PIED', 'VOLANT'] }),
       move('immortels', 'Les Huit Immortels', 'eightImmortals', 'R', 'kick', {

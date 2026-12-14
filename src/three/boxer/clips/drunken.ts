@@ -5,8 +5,11 @@
  *   la mocap du modèle (look.moveClips) ; ces poses en sont le repli (modèle procédural, portraits) et
  *   suivent la même chronologie (impact au pied le plus haut) ;
  * - coupe de vin (`cupStrike`) : crochet montant, main en coupe, sorti d'un penché en arrière ;
- * - chute de l'ivrogne (`drunkFall`) : il se laisse tomber en arrière, une main vers le sol, et fauche à
- *   hauteur de genou (fin de combo, et roulade ivre en balayage) ;
+ * - chute de l'ivrogne (`drunkFall`) : il se laisse tomber en arrière, une main vers le sol, et frappe à
+ *   hauteur de genou (fin de combo) ;
+ * - roulade ivre (`drunkSweep`, balayage) : il perd l'équilibre, s'effondre accroupi sur sa jambe d'appui, une
+ *   main au sol, la coupe toujours à la bouche, et la jambe tendue fauche les chevilles au ras du sol en
+ *   pivotant ; il se relève en titubant ;
  * - gourde fracassée (`gourdSmash`) : les deux mains montent au-dessus de la tête et s'abattent ;
  * - Les Huit Immortels (`eightImmortals`, spéciale) : une gorgée, sept frappes en coupe alternées en
  *   tanguant, puis un coup de pied sauté.
@@ -44,7 +47,7 @@ function immortalStrikes(): Key[] {
   })
 }
 
-export const DRUNKEN: Record<'drunkKick' | 'flyingKick' | 'cupStrike' | 'drunkFall' | 'gourdSmash' | 'eightImmortals', Key[]> = {
+export const DRUNKEN: Record<'drunkKick' | 'flyingKick' | 'cupStrike' | 'drunkFall' | 'drunkSweep' | 'gourdSmash' | 'eightImmortals', Key[]> = {
   // Coup de pied ivre (repli de la mocap) : le buste part en arrière, la jambe arrière monte d'un trait à la tête.
   drunkKick: [
     START,
@@ -139,6 +142,56 @@ export const DRUNKEN: Record<'drunkKick' | 'flyingKick' | 'cupStrike' | 'drunkFa
     }),
     k(0.7, { y: -0.32, tx: -0.28, yaw: 0.25, legA: { hx: -1.2, hz: -0.05, knee: 0.5, ...aim(0.4, 1.0, 0, 0.5) }, legB: { hx: -0.2, hz: 0.1, knee: 1.6, plant: 1 }, armB: { sx: 0.4, inw: -0.5, ex: -0.2 } }),
     k(0.85, { y: -0.14, tx: -0.08, yaw: 0.1, legA: { hx: -0.3, hz: 0.05, knee: 0.8 }, legB: SUP(), armA: BACK, armB: CUP_MOUTH }),
+    END,
+  ],
+
+  // Roulade ivre : il titube vers son appui, s'effondre accroupi (buste en avant pour l'équilibre, main au sol),
+  // et la jambe tendue fauche au ras du sol de l'extérieur vers l'intérieur pendant que le bassin pivote.
+  drunkSweep: [
+    START,
+    // Il perd l'équilibre : roulis vers la jambe d'appui, bras libre qui part sur le côté
+    k(0.14, { y: -0.06, tx: -0.08, roll: -0.16, hy: 0.15, bx: -0.05, legA: { hx: -0.1, hz: 0.3, knee: 0.4, ank: 0.3 }, legB: SUP(0.05, 0), armA: { sx: -0.4, inw: -0.8, ex: -0.4 }, armB: CUP_MOUTH }),
+    // Effondrement : accroupi sur l'appui, la jambe qui fauchera s'ouvre sur le côté, la main cherche le sol
+    k(0.3, {
+      y: -0.3,
+      tx: 0.24,
+      yaw: 0.25,
+      roll: -0.1,
+      hy: -0.2,
+      legA: { hx: -0.55, hz: 0.85, knee: 0.35, ank: 0.3 },
+      legB: SUP(0.1, 0, 0.4),
+      armA: { sx: -0.35, inw: -0.45, ex: -0.3 },
+      armB: CUP_MOUTH,
+    }),
+    // Balayage : jambe tendue au ras du sol, main posée, regard sur les chevilles adverses
+    k(hitAt('drunkSweep'), {
+      y: -0.4,
+      tx: 0.22,
+      yaw: 0.85,
+      roll: -0.15,
+      hy: -0.55,
+      hx: 0.1,
+      legA: { hx: -1.2, hz: 0.45, knee: 0.05, ank: 0.4, ...aim(0.12, 0.95) },
+      legB: SUP(0.1, 0, 0.5),
+      armA: { sx: -0.2, inw: -0.5, ex: -0.1 },
+      armB: CUP_MOUTH,
+    }),
+    k(0.64, {
+      y: -0.38,
+      tx: 0.2,
+      yaw: 1.15,
+      roll: -0.13,
+      hy: -0.75,
+      legA: { hx: -1.2, hz: -0.2, knee: 0.1, ank: 0.4, ...aim(0.12, 0.8, 0.5) },
+      legB: SUP(0.1, 0, 0.5),
+      armA: { sx: -0.2, inw: -0.5, ex: -0.1 },
+      armB: CUP_MOUTH,
+    }),
+    // Il se relève sur la jambe qui a fauché : elle revient presque tendue sous lui pendant que le bassin
+    // remonte (le pied traîne au ras du sol), et il se redresse en titubant
+    k(0.74, { y: -0.18, tx: 0.16, yaw: 0.8, roll: -0.08, hy: -0.4, legA: { hx: -0.95, hz: 0.12, knee: 0.2, ank: 0.3 }, legB: SUP(0.1, 0, 0.4), armA: { sx: -0.3, inw: -0.5, ex: -0.2 }, armB: CUP_MOUTH }),
+    k(0.84, { y: 0.04, tx: 0.1, yaw: 0.45, roll: 0.08, hy: -0.15, bx: 0.03, legA: { hx: -0.6, hz: 0.1, knee: 0.35, ank: 0.2 }, legB: SUP(), armA: { sx: -0.5, inw: -0.6, ex: -0.4 }, armB: CUP_MOUTH }),
+    k(0.93, { y: 0.03, yaw: 0.12, roll: -0.08, legA: { hx: -0.25, hz: 0.08, knee: 0.5 }, legB: SUP(), armB: CUP_MOUTH }),
     END,
   ],
 
