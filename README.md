@@ -54,7 +54,7 @@ npm run check:motion # fluidité des coups de pied et des combos (animation jou�
 | Titan | Boxe anglaise | 95 / 55 | Coup de Tonnerre | recul des coups ×1,3 |
 | Nova | Taekwondo | 70 / 92 | Pas de Comète | esquive rechargée en 1 s |
 | Flash | Kickboxing | 65 / 96 | Rafale Éclair | endurance régénérée ×1,35 |
-| Kobra | Muay-thaï | 82 / 78 | Morsure du Cobra | garde 88 % + contre +30 % juste après un blocage |
+| Kobra | Muay-thaï | 82 / 78 | Fureur du Cobra | garde 88 % + riposte +30 % juste après un blocage ou une esquive |
 | Ken (Ken Nakamura) | Karaté full contact (Kyokushin) | 82 / 80 | Ichigeki | garde de fer : bloque 85 % des dégâts |
 | Mantis (Kofi) | Mante religieuse (Tang Lang Quan) | 75 / 98 | Ciseaux de la Mante | riposte : +35 % au coup qui suit une esquive |
 
@@ -75,7 +75,7 @@ Chaque boxeur a son propre kit de coups (`src/game/kits.ts`), selon son art mart
 | Titan | Jab | Direct | Crochet au corps (vide l'endurance) | Uppercut | Le Marteau G G D · Un-Deux-Trois G D G · Démolisseur D G D |
 | Nova | Coup de pied avant | Circulaire | Latéral (repousse loin) | Marteau (brise la garde) | Éventail G G D · La Toupie G D D · Expulsion D D G |
 | Flash | Jab | Low kick (ralentit) | Crochet | Superman punch | Un-Deux-Low G G D · La Feinte G D G · Coup de Foudre D G D |
-| Kobra | Teep | Coude | Genou (vide l'endurance) | Middle kick | Double Tranchant G D D · L'Étau D D G · Le Venin G G D |
+| Kobra | Jab | Teep | Clinch du Cobra (2 genoux, brise-garde, vide l'endurance) | Coude retourné | La Morsure Rapide G G D · Tempête de Coudes G D G · Brise-Côtes D G D |
 | Ken | Seiken-zuki | Gyaku-zuki | Ashi-barai (balayage : passe la garde, fait tomber) | Ushiro-mawashi-geri | Sanbon G D D · Kumite D G D · Osu G G D |
 | Mantis | Griffe | Taille | Crochet de mante (accroche la garde : brise-garde) | Envol de la mante | La Prière G G D · Coupe-Vent G D G · Fauchage D G D |
 
@@ -98,7 +98,7 @@ Les modèles 3D (`src/three/boxer/`) servent à la fois au ring et aux portraits
 
 Les six boxeurs et les trois bonus utilisent des modèles 3D (`public/models/*.glb`, dans le dépôt), générés par des scripts.
 
-Les fichiers sources (`Titan_new/`, `New_Nova/`, `Sam/`, `Chole/`, `New_Ken/`, `Mantis_Koffi/`, `Gant_or/`, `Canette/`, `Botte_eclair/`) pèsent plusieurs centaines de Mo et ne sont pas dans le dépôt (`.gitignore`). Pour reconstruire un modèle, déposer le dossier source à la racine du projet, puis lancer :
+Les fichiers sources (`Titan/`, `New_Nova/`, `FLash/`, `Kobra_new/`, `New_Ken/`, `Mantis_Koffi/`, `Gant_or/`, `Canette/`, `Botte_eclair/`) pèsent plusieurs centaines de Mo et ne sont pas dans le dépôt (`.gitignore`). Pour reconstruire un modèle, déposer le dossier source à la racine du projet, puis lancer :
 
 ```bash
 npm run build:models   # tout (boxeurs + bonus)
@@ -111,24 +111,19 @@ npm run build:mantis
 npm run build:bonus
 ```
 
-**Titan** (`scripts/build-titan.mjs`). Source : `Titan_new/` (archive `Titan_nex_UI.zip`), deux versions du même maillage :
-
-- `base.glb` : riggé (squelette de type Mixamo), sans texture ;
-- `base_basic_pbr.glb` : texturé en PBR, sans squelette.
-
-Le script prend la géométrie et les textures du second, les poids du premier, puis suit le même traitement que Flash (~1,1 Mo).
+**Titan** (`scripts/build-titan.mjs`). Source : `Titan/base_basic_pbr.glb`, texturé en PBR et déjà riggé (squelette de type Mixamo à 52 os). Même traitement que Flash (~1,2 Mo). Sa danse de victoire est un saut (`human_000038`, 3,7 s) : accroupi, détente, réception mains au sol, puis il se relève. Dans la source, il atterrit 1,6 m plus loin. Le script retire ce déplacement pendant le vol (option `inPlace` de `bakeClip`), donc Titan retombe à sa place et la boucle se referme. Ses mains montent à plus de 3 m au sommet du saut.
 
 **Nova** (`scripts/build-nova.mjs`). Source : `New_Nova/base_basic_pbr.glb`, texturée en PBR et déjà riggée : squelette de type Mixamo à 55 os, avec deux os de bassin `Hip_L` / `Hip_R`, et 16 influences par sommet. Le script reprend ses poids d'origine (pipeline de Flash), qui donnent des jambes bien pondérées pour ses coups de pied. Son twerk (extrait 6,20 → 10,47 s de `human_000010`, bouclé ; avant, elle est encore debout) est reciblé et écrit sous le nom `dance`, comme le flare de Mantis. Fichier final : ~1,3 Mo.
 
-**Flash** (`scripts/build-flash.mjs`). Source : `Sam/base_basic_pbr.glb`, texturé en PBR et déjà riggé (squelette de type Mixamo à 52 os). Le script le simplifie (52 k triangles) et réduit ses textures (~1,2 Mo). Il reprend les poids d'origine, regroupés sur les articulations du jeu : ses gants touchent la veste, donc un découpage géométrique des bras ne marcherait pas. Les animations du fichier ne sont pas utilisées.
+**Flash** (`scripts/build-flash.mjs`). Source : `FLash/base_basic_pbr.glb`, texturé en PBR et déjà riggé (squelette de type Mixamo à 52 os). Le script le simplifie (52 k triangles) et réduit ses textures (~1,2 Mo). Il reprend les poids d'origine, regroupés sur les articulations du jeu : ses gants touchent la veste, donc un découpage géométrique des bras ne marcherait pas. Sa danse de victoire, un shuffle en garde (`human_000063`, boucle de 2,8 s), est reciblée et écrite sous le nom `dance`.
 
-**Kobra** (`scripts/build-kobra.mjs`). Source : `Chole/base_basic_pbr.glb`, le personnage seul, texturé en PBR mais sans squelette : le script lui en ajoute un et calcule ses poids. Il le simplifie (52 k triangles) en gardant ses textures, réduites (~1,1 Mo).
+**Kobra** (`scripts/build-kobra.mjs`). Source : `Kobra_new/base_basic_pbr.glb`, texturée en PBR et déjà riggée : squelette de type Mixamo à 53 os, avec un os `Chest`, et 8 influences par sommet. Ce squelette est fait pour le muay-thaï : genoux et coudes bien pondérés. Le script reprend ses poids d'origine (pipeline de Flash). Sa danse de victoire (`human_000079`, boucle de 4,5 s) est reciblée et écrite sous le nom `dance`. ~1,2 Mo.
 
 **Ken** (`scripts/build-ken.mjs`). Source : `New_Ken/base_basic_pbr.glb`, texturé en PBR et déjà riggé : squelette de type Mixamo à 52 os (pas d'os `Chest`, `Spine2` porte le cou et les épaules), 8 influences par sommet. Le script reprend ses poids d'origine (pipeline de Flash). Son salut (`human_000052`, boucle de 2,8 s) est reciblé et écrit sous le nom `dance`. Il a les mains nues : les primitives `gloveL` / `gloveR` portent ses mains (`look.gloves.bare` retire le vernis des gants). ~1 Mo.
 
 **Mantis** (`scripts/build-mantis.mjs`). Source : `Mantis_Koffi/base_basic_pbr.glb`, déjà riggé comme Flash (squelette de type Mixamo à 55 os), ~1 Mo. Les lames `L_MantisBlade` / `R_MantisBlade` suivent l'avant-bras. Le fichier contient aussi un flare de breakdance (`human_000017`, boucle de 1 s). Le script le recible sur le squelette du jeu et l'écrit dans `mantis.glb` sous le nom `dance` (`bakeClip` dans `rigged.mjs`). Il relève le clip si une main ou un pied passe sous le sol.
 
-Les scripts partagent `scripts/models/common.mjs` ; Titan, Flash, Mantis, Nova et Ken passent en plus par `scripts/models/rigged.mjs`, le pipeline des sources déjà riggées. `common.mjs` couvre simplification et textures des modèles PBR, squelette calqué sur le rig procédural, poids, découpe en primitives corps / gants / bottes, export compressé meshopt. Les repères des articulations sont propres à chaque perso et relevés sur ses tranches horizontales.
+Les scripts partagent `scripts/models/common.mjs` ; les six boxeurs passent en plus par `scripts/models/rigged.mjs`, le pipeline des sources déjà riggées. `common.mjs` couvre simplification et textures des modèles PBR, squelette calqué sur le rig procédural, poids, découpe en primitives corps / gants / bottes, export compressé meshopt. Les repères des articulations sont propres à chaque perso et relevés sur ses tranches horizontales.
 
 **Bonus** (`scripts/build-bonus.mjs`). Sources :
 
@@ -195,8 +190,8 @@ Le squelette compte aussi une poitrine (`chest`), des chevilles (`footL` / `foot
 Chaque perso a une entrée sur le ring et une danse de victoire (clips dans `src/three/boxer/showClips.ts`) :
 
 - l'entrée se joue en 3 plans coupés net (`src/three/Arena.tsx`) : arrivée en contre-plongée, gros plan avec la réplique sous-titrée, geste signature avec arrêt sur image. L'habillage (bandes cinéma, sous-titre, nom, écran VS) est dans `src/screens/tv/EntranceOverlay.tsx`. L'hôte peut passer les entrées depuis sa manette ;
-- les danses sont des séquences de 4 à 6 s : running man (Titan), Ali shuffle et dab (Flash), pas du cheval (Kobra) ;
-- Mantis danse un flare de breakdance, Nova un twerk, et Ken salue (main au front). Ce ne sont pas des clips de poses : ce sont les animations de leurs modèles (`look.danceClip`). `animateRig` les déclenche par `rig.clip`, avec un fondu, et `GltfBoxer` les applique sur les os du modèle. Pendant ce temps, le rig reste dans une pose neutre (`evalDance`). Le floss de Nova et le kata de Ken (mae-geri sauté, salut « Osu ») restent en repli dans `showClips.ts`.
+- chaque perso danse l'animation de son modèle (`look.danceClip`) : Titan saute, Flash fait un shuffle en garde, Kobra danse, Mantis fait un flare de breakdance, Nova twerke et Ken salue (main au front). Ce ne sont pas des clips de poses. `animateRig` les déclenche par `rig.clip`, avec un fondu, et `GltfBoxer` les applique sur les os du modèle. Pendant ce temps, le rig reste dans une pose neutre (`evalDance`) ;
+- les danses procédurales de `showClips.ts` restent en repli : running man (Titan), Ali shuffle et dab (Flash), pas du cheval (Kobra), floss (Nova), kata (Ken : mae-geri sauté, salut « Osu »).
 
 Pour les voir dans la galerie : `/dev/model?show=dance` ou `/dev/model?show=entrance`, avec `p=0..1` pour figer une phase. `/dev/model?all=0` montre la garde de chaque perso côte à côte (`all=i` : la pose n° i de la liste), et `cam=ring` la montre sous l'angle de la caméra du ring.
 

@@ -1,15 +1,21 @@
 /**
- * Muay-thaï (Kobra) : teep (coup de pied poussé), coude horizontal, coude retourné, genou en saisie,
- * middle kick (tibia dans les côtes, sans armer le genou) et la « Morsure du Cobra » (genou sauté).
+ * Muay-thaï (Kobra) : teep (coup de pied poussé), coude horizontal (Sok Tat), coude retourné (Sok Klap),
+ * coude descendant (Sok Sab), genou en saisie, clinch à deux genoux, middle kick (tibia dans les côtes,
+ * sans armer le genou), genou sauté, et la « Fureur du Cobra » (low kick, genou sauté, coude plongeant).
  */
 import type { ArmPose, Key } from '../moves'
-import { END, END_TURN, PUSH_OFF, SET_DOWN, START, SUP, aim, hitAt, k } from './util'
+import { END, END_TURN, PUSH_OFF, SET_DOWN, START, SUP, SWING, aim, hitAt, k } from './util'
 
 /** Saisie de la nuque : les deux bras tendus devant, puis tirés vers soi. */
 const REACH: ArmPose = { sx: -1.75, inw: 0.3, ex: -0.5 }
 const PULL: ArmPose = { sx: -1.2, inw: 0.5, ex: -1.7 }
 
-export const MUAY: Record<'teep' | 'elbow' | 'spinElbow' | 'knee' | 'midKick' | 'flyKnee', Key[]> = {
+/** Coude armé au-dessus de la tête : humérus levé, avant-bras replié, gant derrière l'oreille. */
+const ELBOW_UP: ArmPose = { sx: -2.85, inw: 0.25, ex: -2.55 }
+/** Coude abattu : humérus ramené devant le buste, pointe du coude vers le bas, sur la cible. */
+const ELBOW_DOWN: ArmPose = { sx: -1.35, inw: 0.45, ex: -2.5 }
+
+export const MUAY: Record<'teep' | 'elbow' | 'spinElbow' | 'knee' | 'midKick' | 'flyKnee' | 'downElbow' | 'clinchKnee' | 'venomStrike', Key[]> = {
   // Teep : charge en arrière, genou armé tenu, puis poussée talon en avant.
   teep: [
     START,
@@ -116,7 +122,7 @@ export const MUAY: Record<'teep' | 'elbow' | 'spinElbow' | 'knee' | 'midKick' | 
     END,
   ],
 
-  // Morsure du Cobra : flexion, feinte du genou gauche qui fait décoller, puis le genou droit frappe en vol,
+  // Genou sauté (Khao Loi) : flexion, feinte du genou gauche qui fait décoller, puis le genou droit frappe en vol,
   // les deux mains tirant la tête vers lui.
   flyKnee: [
     START,
@@ -134,6 +140,95 @@ export const MUAY: Record<'teep' | 'elbow' | 'spinElbow' | 'knee' | 'midKick' | 
     }),
     k(0.76, { y: 0.04, tx: 0, legA: { hx: -0.9, hz: 0.05, knee: 1.4 }, legB: { hx: 0.1, hz: 0.05, knee: 0.3, plant: 1 }, armA: PULL, armB: PULL }),
     k(0.9, { y: -0.1, tx: 0.14 }),
+    END,
+  ],
+
+  // Coude descendant (Sok Sab) : le coude monte au-dessus de la tête, appui sur la pointe des pieds,
+  // puis il s'abat sur le front adverse, buste plongé, poids lâché.
+  downElbow: [
+    START,
+    k(hitAt('downElbow') * 0.55, { y: 0.05, tx: -0.05, yaw: -0.15, ty: -0.2, legB: SUP(0, -0.1, 0.35), armA: ELBOW_UP }),
+    k(hitAt('downElbow'), { y: -0.1, tx: 0.32, yaw: 0.2, ty: 0.25, hx: 0.25, bz: 0.08, legB: SUP(0, -0.1, 0.1), armA: ELBOW_DOWN }),
+    k(0.66, { y: -0.07, tx: 0.24, yaw: 0.15, ty: 0.18, hx: 0.18, bz: 0.06, armA: { sx: -1.25, inw: 0.4, ex: -2.4 } }),
+    END,
+  ],
+
+  // Clinch du Cobra : les deux mains verrouillent la nuque (plam), tirent la tête vers le bas,
+  // genou droit dans le ventre, puis genou gauche, sans lâcher la saisie.
+  clinchKnee: [
+    START,
+    k(0.14, { tx: 0.12, y: -0.02, bz: 0.06, legA: { hx: 0.25, hz: 0.05, knee: 0.55 }, legB: SUP(), armA: REACH, armB: REACH }),
+    k(hitAt('clinchKnee', 0), {
+      tx: -0.28,
+      y: 0.05,
+      bz: 0.16,
+      hx: 0.2,
+      legA: { hx: -1.7, hz: 0.05, knee: 2.3, ank: 0.6 },
+      legB: SUP(0.12, -0.1, 0.45),
+      armA: PULL,
+      armB: PULL,
+    }),
+    k(0.5, { tx: -0.1, y: 0, bz: 0.1, hx: 0.12, legA: { hx: -0.2, hz: 0.05, knee: 0.5, plant: 1 }, legB: { hx: 0.25, hz: 0.05, knee: 0.6 }, armA: PULL, armB: PULL }),
+    k(hitAt('clinchKnee', 1), {
+      tx: -0.3,
+      y: 0.05,
+      bz: 0.16,
+      hx: 0.2,
+      legA: SUP(-0.12, -0.1, 0.45),
+      legB: { hx: -1.7, hz: 0.05, knee: 2.3, ank: 0.6 },
+      armA: PULL,
+      armB: PULL,
+    }),
+    k(0.82, { tx: -0.12, y: 0.02, bz: 0.08, legA: SUP(), legB: { hx: -0.8, hz: 0.05, knee: 1.5 }, armA: PULL, armB: PULL }),
+    k(0.93, { legB: SET_DOWN(0.05), legA: SUP() }),
+    END,
+  ],
+
+  // Fureur du Cobra : low kick qui casse l'appui (sans faire tomber), genou sauté au menton
+  // dans la foulée, puis coude plongeant à la réception.
+  venomStrike: [
+    START,
+    k(0.06, { yaw: 0.12, y: -0.04, bx: 0.04, legA: PUSH_OFF(0.15), legB: SUP() }),
+    k(0.14, { yaw: 0.6, roll: -0.1, ty: -0.2, y: -0.05, hy: -0.3, legA: { hx: -0.5, hz: 0.7, knee: 0.65, ank: 0.2, ...aim(0.45, 0.75, 0, 0.5) }, legB: SUP(0, -0.1, 0.2), armA: { sx: -0.1, inw: -0.2, ex: -1.0 } }),
+    k(hitAt('venomStrike', 0), {
+      yaw: 0.95,
+      roll: -0.2,
+      ty: -0.4,
+      y: -0.07,
+      hy: -0.5,
+      legA: { hx: -0.55, hz: 0.78, knee: 0.16, ank: 0.3, ...aim(0.45, 0.75) },
+      legB: SUP(0, -0.1, 0.3),
+      armA: SWING,
+    }),
+    k(0.3, { yaw: 0.4, ty: -0.15, y: -0.06, hy: -0.15, legA: { hx: -0.3, hz: 0.3, knee: 0.9 }, legB: SUP(), armA: { sx: -0.6, inw: 0.1, ex: -1.4 } }),
+    // Appel : pied droit reposé, flexion, les mains partent vers la nuque
+    k(0.37, { y: -0.15, tx: 0.2, legA: SET_DOWN(0.1), legB: SUP(), armA: REACH, armB: REACH }),
+    k(0.45, { y: 0.15, tx: 0.05, legA: { hx: 0.3, hz: 0.05, knee: 0.4 }, legB: { hx: -1.2, hz: 0.05, knee: 1.9 }, armA: REACH, armB: REACH }),
+    k(hitAt('venomStrike', 1), {
+      y: 0.32,
+      tx: -0.25,
+      bz: 0.12,
+      hx: 0.2,
+      legA: { hx: -1.8, hz: 0.05, knee: 2.4, ank: 0.6 },
+      legB: { hx: 0.5, hz: 0.05, knee: 0.7, ank: 0.5 },
+      armA: PULL,
+      armB: PULL,
+    }),
+    // Réception : le coude droit monte pendant que le genou redescend
+    k(0.64, { y: 0.12, tx: -0.05, yaw: -0.15, ty: -0.2, legA: { hx: -0.8, hz: 0.05, knee: 1.3 }, legB: { hx: 0.1, hz: 0.05, knee: 0.4 }, armA: ELBOW_UP, armB: PULL }),
+    k(hitAt('venomStrike', 2), {
+      y: -0.14,
+      tx: 0.36,
+      yaw: 0.2,
+      ty: 0.25,
+      hx: 0.25,
+      bz: 0.1,
+      legA: { hx: -0.35, hz: 0.05, knee: 0.7, plant: 1 },
+      legB: SUP(0, -0.1, 0.2),
+      armA: ELBOW_DOWN,
+      armB: { sx: -1.1, inw: 0.3, ex: -1.8 },
+    }),
+    k(0.88, { y: -0.1, tx: 0.24, yaw: 0.12, ty: 0.15, hx: 0.15, legA: SET_DOWN(0.1), legB: SUP(), armA: { sx: -1.25, inw: 0.4, ex: -2.4 } }),
     END,
   ],
 }

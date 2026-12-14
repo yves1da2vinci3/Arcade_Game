@@ -97,6 +97,7 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       boots: '#d32a2e',
       belt: '#e0b23a',
       model: `${import.meta.env.BASE_URL}models/titan.glb`,
+      danceClip: 'dance',
     },
   },
   nova: {
@@ -152,6 +153,7 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       bottoms: { kind: 'pants', color: '#1a2350', trim: '#f2b51d' },
       boots: '#15121c',
       model: `${import.meta.env.BASE_URL}models/flash.glb`,
+      danceClip: 'dance',
     },
   },
   kobra: {
@@ -160,11 +162,11 @@ export const CHARACTERS: Record<CharacterId, Character> = {
     className: 'Muay-thaï',
     tagline: 'Muay-thaï • Contre-attaque',
     quote: "Le cobra ne prévient qu'une fois.",
-    special: 'Morsure du Cobra',
+    special: 'Fureur du Cobra',
     accent: '#3dff9a',
     stats: { force: 82, vitesse: 78 },
-    perk: 'Garde 88 % · contre +30 %',
-    mods: { ...BASE_MODS, dmg: dmgFromForce(82), speed: speedFromVitesse(78), guardReduction: 0.88, counterBonus: 0.3 },
+    perk: 'Garde 88 % · riposte +30 % après blocage ou esquive',
+    mods: { ...BASE_MODS, dmg: dmgFromForce(82), speed: speedFromVitesse(78), guardReduction: 0.88, counterBonus: 0.3, dashCounter: true },
     look: {
       skin: '#b9794e',
       scale: 0.98,
@@ -178,6 +180,7 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       bottoms: { kind: 'shorts', color: '#1f7a3e', trim: '#121212' },
       boots: '#151515',
       model: `${import.meta.env.BASE_URL}models/kobra.glb`,
+      danceClip: 'dance',
     },
   },
   ken: {

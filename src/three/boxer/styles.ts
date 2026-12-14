@@ -98,19 +98,21 @@ export const STYLES: Record<CharacterId, FightStyle> = {
     bounce: { freq: 8.6, amp: 0.04, sway: 0.01 },
     walk: { freq: 13, stride: 0.55 },
   },
-  // Muay-thaï : presque de face, droite et haute, garde longue, jambe avant légère (talon levé),
+  // Muay-thaï : presque de face, droite et haute, garde hermétique, jambe avant légère (talon levé),
   // balancement rythmé d'un côté à l'autre plutôt que des rebonds.
   kobra: {
-    // Garde longue : gants écartés à hauteur des pommettes, loin devant, avant-bras presque verticaux
-    lead: { x: 0.17, y: 0.12, z: 0.38, pole: [0.45, -1, 0.1] },
-    rear: { x: -0.17, y: 0.1, z: 0.33, pole: [0.45, -1, 0.1] },
+    // Garde hermétique (« Iron Fang ») : gants hauts collés au visage, à hauteur des yeux,
+    // coudes serrés contre les côtes, avant-bras verticaux qui couvrent les flancs
+    lead: { x: 0.09, y: 0.16, z: 0.27, pole: [0.15, -1, -0.15] },
+    rear: { x: -0.1, y: 0.15, z: 0.2, pole: [0.15, -1, -0.15] },
     block: { x: 0.07, y: 0.24, z: 0.17, pole: [0.05, -1, 0.3] },
     legLead: { hx: -0.14, hz: 0.03, knee: 0.24, ank: 0.55, plant: 1 },
     legRear: { hx: 0.12, hz: 0.06, knee: 0.2, plant: 1 },
     blade: 0.16,
     lean: 0,
-    chest: -0.05,
-    headX: 0.08,
+    chest: 0.02,
+    // Menton rentré derrière les gants
+    headX: 0.16,
     crouch: -0.01,
     bounce: { freq: 2.3, amp: 0.014, sway: 0.06 },
     walk: { freq: 9.5, stride: 0.45 },

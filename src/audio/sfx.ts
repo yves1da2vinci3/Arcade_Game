@@ -36,7 +36,7 @@ const SPECIAL: Record<CharacterId, Recipe> = {
     for (let i = 0; i < 3; i++) tone(o, t + i * 0.045, { type: 'square', freq: 2100 - i * 300, to: 260, glide: 0.08, peak: 0.1, decay: 0.09 })
     noise(o, t, { filter: 'highpass', freq: 5000, peak: 0.2, decay: 0.12 })
   },
-  // Morsure du Cobra : sifflement + claquement
+  // Fureur du Cobra : sifflement + claquement
   kobra: (o, t) => {
     noise(o, t, { filter: 'highpass', freq: 5200, peak: 0.24, attack: 0.03, decay: 0.32 })
     tone(o, t, { type: 'sine', freq: 950, to: 180, glide: 0.06, peak: 0.35, decay: 0.07 })

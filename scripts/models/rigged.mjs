@@ -51,8 +51,9 @@ export function gameBone(name) {
  * @param {number} [o.height]    hauteur finale (1,9)
  * @param {number} [o.totalTris] triangles visés (52 000)
  * @param {number} [o.headTris]  dont tête (16 000)
- * @param {{ from: string, as: string, start?: number, end?: number, blend?: number }} [o.bakeClip] animation du fichier
- *   source à recibler sur le squelette du jeu ; `start` / `end` (s) n'en gardent qu'un extrait, bouclé (cf. bakeAnimation)
+ * @param {{ from: string, as: string, start?: number, end?: number, blend?: number, inPlace?: { from: number, to: number } }} [o.bakeClip]
+ *   animation du fichier source à recibler sur le squelette du jeu ; `start` / `end` (s) n'en gardent qu'un extrait,
+ *   bouclé ; `inPlace` retire le déplacement de la racine entre ces deux instants (cf. bakeAnimation)
  */
 export async function buildRigged(o) {
   const { name, src, skinSrc = src, out, headFrac, gloveBelow, bootTop, cutBelow, height = 1.9, totalTris = 52000, headTris = 16000, bakeClip } = o
@@ -249,6 +250,9 @@ function sampleAt(sampler, t, size) {
  *     normalisé, ramenée dans ce repère (`norm`) ;
  *   - si un poignet, une cheville ou des orteils passent sous le sol (ou à moins de FLOOR_GAP),
  *     tout le clip est relevé d'autant : les mains se posent sur le ring sans s'y enfoncer.
+ * Sur place (`inPlace: { from, to }`, secondes) : un clip qui finit ailleurs qu'il ne commence (saut vers
+ * l'avant) ne boucle pas. Son déplacement horizontal total D est retiré progressivement entre `from` et `to`
+ * (le vol, en général) : pieds au sol non touchés avant l'appel et après la réception, boucle refermée.
  * Extrait (`start` / `end`, secondes) : seul ce passage est gardé, et il boucle. Sur ses `blend`
  * dernières secondes, chaque articulation glisse vers la pose qui précède `start` dans la source :
  * la dernière clé rejoint la première sans à-coup.
@@ -271,7 +275,7 @@ function mixValue(a, b, w) {
   return r.map((v) => v / n)
 }
 
-function bakeAnimation(doc, { from, as, start, end, blend = 0.3 }, bones, norm, log) {
+function bakeAnimation(doc, { from, as, start, end, blend = 0.3, inPlace }, bones, norm, log) {
   const root = doc.getRoot()
   const anim = root.listAnimations().find((a) => a.getName() === from)
   if (!anim) throw new Error(`animation absente : ${from} (présentes : ${root.listAnimations().map((a) => a.getName()).join(', ')})`)
@@ -352,9 +356,21 @@ function bakeAnimation(doc, { from, as, start, end, blend = 0.3 }, bones, norm, 
   })
   const lift = Math.max(0, FLOOR_GAP - floor)
   for (let f = 0; f < times.length; f++) bodyT[3 * f + 1] += lift
+  let moved = 0
+  if (inPlace) {
+    const last = times.length - 1
+    const dx = bodyT[3 * last] - bodyT[0]
+    const dz = bodyT[3 * last + 2] - bodyT[2]
+    moved = Math.hypot(dx, dz)
+    times.forEach((t, f) => {
+      const w = smooth01((t - inPlace.from) / (inPlace.to - inPlace.from))
+      bodyT[3 * f] -= dx * w
+      bodyT[3 * f + 2] -= dz * w
+    })
+  }
   const t0 = times[0]
   const ys = Array.from({ length: times.length }, (_, f) => bodyT[3 * f + 1])
-  log(`animation « ${from} »${extract ? ` (${start} → ${end} s, bouclé)` : ''} → « ${as} » : ${times.length} clés sur ${(times[times.length - 1] - t0).toFixed(2)} s, racine de ${Math.min(...ys).toFixed(2)} à ${Math.max(...ys).toFixed(2)} m, relevé de ${lift.toFixed(3)} m`)
+  log(`animation « ${from} »${extract ? ` (${start} → ${end} s, bouclé)` : ''} → « ${as} » : ${times.length} clés sur ${(times[times.length - 1] - t0).toFixed(2)} s, racine de ${Math.min(...ys).toFixed(2)} à ${Math.max(...ys).toFixed(2)} m, relevé de ${lift.toFixed(3)} m${inPlace ? `, déplacement de ${moved.toFixed(2)} m retiré (${inPlace.from} → ${inPlace.to} s)` : ''}`)
   return {
     name: as,
     times: Float32Array.from(times, (t) => t - t0),
