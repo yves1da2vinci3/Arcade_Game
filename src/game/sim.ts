@@ -90,8 +90,23 @@ export interface Fighter {
   flash: number
   wins: number
   input: { mx: number; mz: number; guard: boolean }
-  /** `seq` : appuis restants de la suite que le bot a décidé de jouer. */
-  ai: { think: number; mx: number; mz: number; guardT: number; strafe: number; seq: Side[] }
+  /**
+   * `seq` : appuis restants de la suite que le bot a décidé de jouer.
+   * Réflexes : `prev` (dernier état vu), `hold` (garde tenue tant qu'il est sonné), `blocked` (blocages déjà vus),
+   * `react` (action en attente, jouée après le délai de réaction dès qu'il est libre).
+   */
+  ai: {
+    think: number
+    mx: number
+    mz: number
+    guardT: number
+    strafe: number
+    seq: Side[]
+    prev: FighterState
+    hold: boolean
+    blocked: number
+    react: { t: number; act: 'guard' | 'dash' | 'hit' } | null
+  }
   stats: { dealt: number; taken: number; kos: number; blocked: number; combo: number }
 }
 
@@ -158,8 +173,15 @@ export const VERSUS_TIME = 1.6
 
 /** Après la fin d'un coup de base : temps pour appuyer et prolonger la suite. */
 const CHAIN_WINDOW = 0.28
-/** Un adversaire touché reste sans défense ce temps-là après la récupération de l'attaquant (= fenêtre de suite). */
+/**
+ * Un adversaire touché reste sans défense ce temps-là après la récupération de l'attaquant (= fenêtre de suite).
+ * Seul le coup suivant de la même suite en profite : une nouvelle suite relâche la cible (cf. `startMove`).
+ */
 const LINK = CHAIN_WINDOW
+/** Recul d'un coup bloqué (fraction du recul du coup) : un marteleur finit hors de portée. */
+const BLOCK_PUSH = 0.5
+/** Coup bloqué : la suite de l'attaquant est coupée et ses coups de base attendent ce temps (fenêtre de riposte). */
+const BLOCK_RECOIL = 0.3
 /** Après la touche : délai avant de pouvoir enchaîner le coup suivant de la suite. */
 const CANCEL_DELAY = 0.07
 /** Durée de vie d'un appui mis en attente. */
@@ -274,7 +296,7 @@ export class BoxingSim {
       flash: 0,
       wins: 0,
       input: { mx: 0, mz: 0, guard: false },
-      ai: { think: 0, mx: 0, mz: 0, guardT: 0, strafe: 1, seq: [] },
+      ai: { think: 0, mx: 0, mz: 0, guardT: 0, strafe: 1, seq: [], prev: 'idle', hold: false, blocked: 0, react: null },
       stats: { dealt: 0, taken: 0, kos: 0, blocked: 0, combo: 0 },
     }))
     this.resetRound()
@@ -355,6 +377,9 @@ export class BoxingSim {
       f.chain = []
       f.chainT = f.combo = f.comboMoves = 0
       f.ai.seq = []
+      f.ai.react = null
+      f.ai.hold = false
+      f.ai.guardT = 0
     })
     this.time = RULES.roundTime
     this.bonus = null
@@ -499,6 +524,13 @@ export class BoxingSim {
     if (chain.length) f.basicCd = m.cooldown
     const near = this.faceNearest(f, m.range + 1.2)
     f.lunge = m.lunge
+    if (chain.length === 1) {
+      // Nouvelle suite : la cible encore sonnée par ce boxeur redevient libre. Marteler le premier coup
+      // ne l'enferme pas : elle a le temps du démarrage du coup pour se mettre en garde ou esquiver.
+      for (const t of this.fighters) {
+        if (t.state === 'hit' && t.stunBy === f.idx) t.stunFor = Math.min(t.stunFor, t.stateT)
+      }
+    }
     if (chained) {
       // Coup d'une suite : un pas de plus si le coup précédent a repoussé la cible hors de portée
       if (near && near.d < m.range + 1.2) f.lunge = Math.max(m.lunge, Math.min(m.lunge + 0.9, near.d - (m.range - 0.35)))
@@ -508,6 +540,13 @@ export class BoxingSim {
       }
     }
     this.emit({ type: 'swing', who: f.idx, strong: m.heavy, kind: m.kind })
+    // Réflexe des bots à portée : garde (ou esquive) après leur délai de réaction
+    for (const t of this.fighters) {
+      if (!t.bot || t === f || t.state === 'ko' || t.ai.react) continue
+      const lvl = BOT_LEVELS[t.bot]
+      if (Math.hypot(t.x - f.x, t.z - f.z) > m.range + m.lunge + 0.3) continue
+      if (Math.random() < lvl.defense * 0.5) t.ai.react = { t: lvl.react, act: Math.random() < 0.25 ? 'dash' : 'guard' }
+    }
   }
 
   private tryDash(f: Fighter, mx: number, mz: number) {
@@ -872,6 +911,12 @@ export class BoxingSim {
       t.stamina -= m.guardBreak ? 22 : m.heavy ? 14 : 5
       t.stats.blocked += 1
       if (t.mods.counterBonus > 0) t.counterT = 0.4
+      t.vx += nx * h.knockback * BLOCK_PUSH
+      t.vz += nz * h.knockback * BLOCK_PUSH
+      att.basicCd = Math.max(att.basicCd, BLOCK_RECOIL)
+      att.chain = []
+      att.chainT = 0
+      att.buf = []
       att.combo = att.comboMoves = 0
     } else {
       // Combo : la cible était encore sans défense après la touche précédente du même attaquant
@@ -949,10 +994,72 @@ export class BoxingSim {
 
   // ───────────────────────── IA de démonstration ─────────────────────────
 
+  /**
+   * Réflexes d'un bot, à chaque frame (hors tick de réflexion) : se dégager quand il est touché,
+   * riposter après un blocage, jouer l'action en attente (`ai.react`) dès qu'il est libre.
+   */
+  private botReflexes(f: Fighter, dt: number) {
+    const ai = f.ai
+    const lvl = BOT_LEVELS[f.bot ?? 'normal']
+    // Coups de base lents à partir (coups de pied de Nova) : il perd l'échange contre un jab, il préfère esquiver
+    const kit = KITS[f.char]
+    const slow = Math.min(kit.moves[kit.L].hits[0].at, kit.moves[kit.R].hits[0].at) > 0.2
+    if (f.state !== ai.prev) {
+      // Touché : comme un joueur, il tient la garde pendant qu'il est sonné (active dès qu'il est libre), ou prévoit une esquive
+      if (f.state === 'hit' && ai.prev !== 'hit') {
+        ai.hold = false
+        if (Math.random() < lvl.escape) {
+          if (f.dashCd <= 0 && Math.random() < (slow ? 2 / 3 : 1 / 3)) ai.react = { t: 0, act: 'dash' }
+          else ai.hold = true
+        }
+      }
+      if (f.state === 'idle' && (ai.prev === 'hit' || ai.prev === 'stun' || ai.prev === 'down')) {
+        if (ai.hold) ai.guardT = Math.max(ai.guardT, rand(0.3, 0.45))
+        ai.hold = false
+        ai.think = 0
+      }
+      ai.prev = f.state
+    }
+    if (ai.hold && f.state === 'hit') ai.guardT = Math.max(ai.guardT, 0.35)
+    // Coup bloqué : il lâche la garde après son délai de réaction pour riposter ou s'écarter
+    if (f.stats.blocked > ai.blocked) {
+      ai.blocked = f.stats.blocked
+      if (!ai.react && Math.random() < lvl.escape * 0.8) {
+        ai.guardT = Math.min(ai.guardT, lvl.react)
+        ai.react = { t: lvl.react, act: (slow ? f.dashCd > 0 : Math.random() < 0.7) ? 'hit' : 'dash' }
+      }
+    }
+    if (!ai.react) return
+    ai.react.t -= dt
+    // Réflexe trop ancien (il était occupé) : abandonné
+    if (ai.react.t < -0.6) ai.react = null
+    if (!ai.react || ai.react.t > 0 || f.state !== 'idle') return
+    const act = ai.react.act
+    ai.react = null
+    if (act === 'guard') ai.guardT = Math.max(ai.guardT, rand(0.35, 0.6))
+    else if (act === 'hit') {
+      // Riposte : son coup de base le plus rapide, premier coup d'un combo qu'il poursuit selon son niveau
+      ai.guardT = 0
+      const side: Side = kit.moves[kit.L].hits[0].at <= kit.moves[kit.R].hits[0].at ? 'L' : 'R'
+      const follow = kit.combos.filter((c) => c.seq[0] === side)
+      this.press(f, side)
+      ai.seq = follow.length && Math.random() < lvl.combo ? follow[Math.floor(Math.random() * follow.length)].seq.slice(1) : []
+    } else if (f.dashCd <= 0) {
+      // Esquive en reculant de biais
+      const near = this.nearestEnemy(f)
+      if (!near) return
+      const dx = (near.f.x - f.x) / (near.d || 1)
+      const dz = (near.f.z - f.z) / (near.d || 1)
+      ai.guardT = 0
+      this.tryDash(f, -dx * 0.7 - dz * ai.strafe * 0.7, -dz * 0.7 + dx * ai.strafe * 0.7)
+    }
+  }
+
   private runAI(f: Fighter, dt: number) {
     const ai = f.ai
     const lvl = BOT_LEVELS[f.bot ?? 'normal']
     ai.guardT = Math.max(0, ai.guardT - dt)
+    this.botReflexes(f, dt)
     // Suite décidée : appui suivant dès que la touche du coup en cours est comptée
     if (ai.seq.length) {
       if (f.state === 'move' && f.move) {
@@ -991,12 +1098,6 @@ export class BoxingSim {
       ai.mx = -dx * 0.8 + -dz * ai.strafe * 0.4
       ai.mz = -dz * 0.8 + dx * ai.strafe * 0.4
       return
-    }
-
-    const threatened = e.state === 'move' && e.move !== null && d < e.move.range + e.move.lunge + 0.2
-    if (threatened && Math.random() < 0.55 * lvl.defense) {
-      if (Math.random() < 0.3 && f.dashCd <= 0) this.tryDash(f, -dz * ai.strafe, dx * ai.strafe)
-      else ai.guardT = rand(0.35, 0.7)
     }
 
     // Distance de travail du style : juste dans la portée de ses coups de base

@@ -233,31 +233,49 @@ for (const char of CHARACTER_IDS) {
     assert(h.b.state === 'idle', tag('la cible reste étourdie'))
   }
 
-  // ── Pas de boucle infinie : en martelant un bouton, la cible finit toujours par se dégager ──
+  // ── Pas de boucle infinie : en martelant un bouton, la cible est relâchée à chaque nouvelle suite ──
   for (const btn of ['L', 'R'] as ActionId[]) {
     const m = buttonMove(kit, btn)
-    const mash = duel(char, inReach(m))
-    mash.b.hp = 100000
-    let hitSeen = false
-    let freed = 0
-    let wasBusy = false
-    // 10 s : avec les coups de pied allongés (phases complètes), une boucle jusqu'à la règle anti-boucle dure plus de 3 s
-    step(mash.sim, 10, () => {
-      mash.a.stamina = 100
-      mash.sim.action(0, btn)
-      // On ramène la cible à portée : seule la règle anti-boucle doit la libérer, pas le recul
-      mash.b.z = mash.a.z + inReach(m)
-      mash.b.x = 0
-      mash.b.vx = mash.b.vz = 0
-      if (hits(mash.events).length) hitSeen = true
-      const busy = mash.b.state === 'hit' || mash.b.state === 'down'
-      if (hitSeen && wasBusy && !busy) freed += 1
-      wasBusy = busy
-    })
-    const best = Math.max(0, ...combos(mash.events).map((e) => e.count))
-    assert(hitSeen, tag(`${btn} martelé ne touche jamais`))
-    assert(best <= 8, tag(`${btn} martelé : combo de ${best} touches`))
-    assert(freed >= 3, tag(`${btn} martelé : la cible ne se dégage pas (${freed} fois en 10 s)`))
+    const run = (guardAfterHit: boolean) => {
+      const mash = duel(char, inReach(m))
+      mash.b.hp = 100000
+      let landed = 0
+      let since = 0
+      let worst = 0
+      let afterGuard = 0
+      let freed = 0
+      let wasBusy = false
+      step(mash.sim, 6, () => {
+        mash.a.stamina = 100
+        mash.b.stamina = 100
+        mash.sim.action(0, btn)
+        // On ramène la cible à portée : seule la règle de la nouvelle suite doit la libérer, pas le recul
+        mash.b.z = mash.a.z + inReach(m)
+        mash.b.x = 0
+        mash.b.vx = mash.b.vz = 0
+        const n = hits(mash.events).filter((e) => !e.blocked).length
+        if (n > landed) {
+          since += n - landed
+          if (guardAfterHit && landed > 0) afterGuard += n - landed
+          landed = n
+          worst = Math.max(worst, since)
+        }
+        // La cible tient la garde dès le premier coup reçu, comme un joueur qui se défend
+        if (guardAfterHit && landed > 0) mash.sim.setInput(1, 0, 0, true)
+        const busy = mash.b.state === 'hit' || mash.b.state === 'down'
+        if (wasBusy && !busy) {
+          freed += 1
+          since = 0
+        }
+        wasBusy = busy
+      })
+      return { landed, worst, afterGuard, freed }
+    }
+    const passive = run(false)
+    assert(passive.landed > 0, tag(`${btn} martelé ne touche jamais`))
+    assert(passive.worst <= 3, tag(`${btn} martelé : ${passive.worst} touches d'affilée sans que la cible soit relâchée`))
+    const guarded = run(true)
+    assert(guarded.afterGuard <= 3, tag(`${btn} martelé : ${guarded.afterGuard} touches portées malgré la garde tenue`))
   }
 }
 

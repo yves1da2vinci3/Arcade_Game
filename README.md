@@ -84,10 +84,17 @@ Mantis frappe avec les lames fixées sur ses avant-bras : ses coups forment la f
 Un combo est une suite de 3 appuis GAUCHE / DROITE. Chaque appui joue un coup différent (la suite « D G D » de Titan : direct, crochet, uppercut). Règles (`src/game/sim.ts`) :
 
 - un coup non bloqué sonne la cible le temps que le coup suivant de la suite arrive : elle ne peut ni frapper, ni se mettre en garde, ni esquiver ;
-- un coup bloqué ne sonne pas : la cible peut riposter, et le compteur repart à zéro ;
+- seuls les coups d'une même suite sont garantis. Une nouvelle suite relâche la cible : marteler le premier coup ne l'enferme pas. Elle a le temps du démarrage du coup pour se défendre, et une garde tenue pendant qu'elle est sonnée bloque le coup suivant ;
+- un coup bloqué ne sonne pas : la cible peut riposter, et le compteur repart à zéro. La cible recule un peu. La suite de l'attaquant est coupée et ses coups de base attendent 0,3 s : c'est la fenêtre de riposte ;
 - le compteur « COMBO ×N » s'affiche au-dessus du boxeur, et le nom du combo au coup final ;
 - le coup final d'une suite complète fait ×1,6 de dégâts et un gros recul ; les touches d'un même combo perdent 10 % de dégâts chacune (plancher 60 %) ;
 - après un coup final, 4 coups ou 8 touches, la cible est repoussée et intouchable 0,5 s (pas de combo infini).
+
+Les bots ont des réflexes, réglés par niveau dans `BOT_LEVELS` (`config.ts`) :
+- `react` : leur délai de réaction ;
+- `escape` : leur chance de se dégager.
+
+Ils se mettent en garde quand un coup part à portée. Touchés, ils tiennent la garde ou prévoient une esquive. Après un blocage, ils ripostent avec leur coup de base le plus rapide, puis poursuivent un combo. Un perso aux coups de base lents (Nova) esquive plutôt que de riposter.
 
 `CLIP_AT` (`kits.ts`) donne l'instant d'impact de chaque clip : la simulation compte la touche à cet instant.
 

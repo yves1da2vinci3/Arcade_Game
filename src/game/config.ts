@@ -22,11 +22,15 @@ export const RECONNECT_GRACE = 30
 
 /** Niveau des bots ajoutés par l'hôte (mode solo, ou pour compléter une partie). */
 export type BotLevel = 'facile' | 'normal' | 'fort'
-/** `combo` : probabilité qu'un bot aille au bout d'une suite de coups qu'il a commencée. */
-export const BOT_LEVELS: Record<BotLevel, { label: string; think: [number, number]; attack: number; defense: number; combo: number }> = {
-  facile: { label: 'Facile', think: [0.6, 1.05], attack: 0.6, defense: 0.45, combo: 0.3 },
-  normal: { label: 'Normal', think: [0.3, 0.65], attack: 1, defense: 1, combo: 0.65 },
-  fort: { label: 'Fort', think: [0.16, 0.36], attack: 1.3, defense: 1.35, combo: 0.9 },
+/**
+ * `combo` : probabilité qu'un bot aille au bout d'une suite de coups qu'il a commencée.
+ * `react` : délai de ses réflexes (secondes) : garde quand un coup part, riposte après un blocage.
+ * `escape` : chance de se dégager quand il est touché (garde tenue pendant qu'il est sonné, ou esquive).
+ */
+export const BOT_LEVELS: Record<BotLevel, { label: string; think: [number, number]; attack: number; defense: number; combo: number; react: number; escape: number }> = {
+  facile: { label: 'Facile', think: [0.6, 1.05], attack: 0.6, defense: 0.45, combo: 0.3, react: 0.28, escape: 0.4 },
+  normal: { label: 'Normal', think: [0.3, 0.65], attack: 1, defense: 1, combo: 0.65, react: 0.18, escape: 0.6 },
+  fort: { label: 'Fort', think: [0.16, 0.36], attack: 1.3, defense: 1.35, combo: 0.9, react: 0.08, escape: 0.85 },
 }
 export const BOT_NAMES = ['Rocky', 'Mira', 'Tyson', 'Zoé', 'Ali', 'Nina']
 
