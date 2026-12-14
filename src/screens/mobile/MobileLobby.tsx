@@ -9,7 +9,7 @@ import styles from './Pad.module.css'
 
 const LEVELS = Object.keys(BOT_LEVELS) as BotLevel[]
 
-/** Hôte : choix du jeu, puis réglages du quiz (thème, nombre de questions, durée, spéciales). */
+/** Hôte : choix du jeu, puis réglages du quiz (thème, questions, durée, ambiance). */
 function GamePicker({ view }: { view: RoomView }) {
   const quiz = view.quiz
   const set = (s: Partial<QuizSettings>) => {
@@ -32,46 +32,60 @@ function GamePicker({ view }: { view: RoomView }) {
                 send({ t: 'mode', mode: g.id })
               }}
             >
-              <Icon size={20} /> {g.name}
+              <Icon size={18} /> {g.name}
             </button>
           )
         })}
       </div>
       {view.mode === 'quiz' && (
-        <>
-          <div className={styles.themes}>
-            {THEMES.map((t) => (
-              <button key={t.id} type="button" className={quiz.theme === t.id ? styles.themeOn : undefined} style={{ backgroundImage: `url(${t.src})` }} onClick={() => set({ theme: t.id })}>
-                <span>{t.name}</span>
-              </button>
-            ))}
+        <div className={styles.quizPanel}>
+          <div>
+            <div className={styles.optLabel}>Thème</div>
+            <div className={styles.themes}>
+              {THEMES.map((t) => (
+                <button key={t.id} type="button" className={quiz.theme === t.id ? styles.themeOn : undefined} style={{ backgroundImage: `url(${t.src})` }} onClick={() => set({ theme: t.id })}>
+                  <span>{t.name}</span>
+                </button>
+              ))}
+            </div>
           </div>
-          <div className={styles.levels}>
-            {QUIZ_COUNTS.map((n) => (
-              <button key={n} type="button" className={quiz.count === n ? styles.levelOn : undefined} onClick={() => set({ count: n })}>
-                {n} questions
-              </button>
-            ))}
+          <div className={styles.optPair}>
+            <div>
+              <div className={styles.optLabel}>Questions</div>
+              <div className={styles.levels}>
+                {QUIZ_COUNTS.map((n) => (
+                  <button key={n} type="button" className={quiz.count === n ? styles.levelOn : undefined} onClick={() => set({ count: n })}>
+                    {n}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <div className={styles.optLabel}>Temps</div>
+              <div className={styles.levels}>
+                {QUIZ_DURATIONS.map((n) => (
+                  <button key={n} type="button" className={quiz.duration === n ? styles.levelOn : undefined} onClick={() => set({ duration: n })}>
+                    {n}s
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
-          <div className={styles.levels}>
-            {QUIZ_DURATIONS.map((n) => (
-              <button key={n} type="button" className={quiz.duration === n ? styles.levelOn : undefined} onClick={() => set({ duration: n })}>
-                {n} s
-              </button>
-            ))}
-          </div>
-          <div className={styles.levels}>
-            {QUIZ_BED_INFO.map((b) => (
-              <button key={b.id} type="button" className={quiz.bed === b.id ? styles.levelOn : undefined} onClick={() => set({ bed: b.id })}>
-                {b.name}
-              </button>
-            ))}
+          <div>
+            <div className={styles.optLabel}>Ambiance</div>
+            <div className={styles.levels}>
+              {QUIZ_BED_INFO.map((b) => (
+                <button key={b.id} type="button" className={quiz.bed === b.id ? styles.levelOn : undefined} onClick={() => set({ bed: b.id })}>
+                  {b.name}
+                </button>
+              ))}
+            </div>
           </div>
           <label className={styles.toggle}>
             <input type="checkbox" checked={quiz.specials} onChange={(e) => set({ specials: e.target.checked })} />
-            <span>Question spéciale (double points ou vol)</span>
+            <span>Question spéciale</span>
           </label>
-        </>
+        </div>
       )}
     </>
   )

@@ -240,9 +240,10 @@
 /* ───────── Salon ───────── */
 .lobby {
   display: grid;
-  grid-template-rows: auto 1fr;
-  gap: 2dvh;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 1.4dvh;
   min-height: 0;
+  height: 100%;
 }
 
 .lobbyHead {
@@ -283,9 +284,9 @@
 
 .lobbyMain {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4dvw;
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 3dvw;
+  align-items: stretch;
   min-height: 0;
 }
 
@@ -293,6 +294,19 @@
   .lobbyMain {
     grid-template-columns: 1fr;
     align-content: start;
+  }
+
+  /* Avec les réglages hôte (quiz), le bouton Prêt cède la place au panneau. */
+  .lobbyMain:has(.hostBox) .readyBtn {
+    max-height: 26dvh;
+    max-width: 160px;
+    font-size: clamp(20px, 5.5dvh, 32px);
+    border-width: 4px;
+  }
+
+  .lobbyMain:has(.hostBox) .readyBtn svg {
+    width: 28px;
+    height: 28px;
   }
 }
 
@@ -351,8 +365,9 @@
 .lobbySide {
   display: flex;
   flex-direction: column;
-  gap: 2dvh;
+  gap: 1.2dvh;
   min-width: 0;
+  min-height: 0;
 }
 
 .roster {
@@ -386,11 +401,21 @@
 .hostBox {
   display: flex;
   flex-direction: column;
-  gap: 1.4dvh;
-  padding: 14px 16px;
+  gap: 1.2dvh;
+  padding: 12px 14px;
   border-radius: var(--radius-m);
   border: 2px solid var(--gold);
-  background: rgba(31, 18, 51, 0.82);
+  background: rgba(31, 18, 51, 0.9);
+  max-height: min(68dvh, 100%);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+@media (orientation: landscape) {
+  .hostBox {
+    max-height: min(78dvh, calc(100dvh - 12dvh));
+  }
 }
 
 .botRow {
@@ -430,12 +455,12 @@
 
 .levels {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
   gap: 6px;
 }
 
 .levels button {
-  padding: 8px 0;
+  padding: 8px 4px;
   border-radius: 999px;
   border: 2px solid var(--panel-border-hi);
   background: transparent;
@@ -591,22 +616,23 @@
 .gamePick {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: 6px;
 }
 
 .gamePick button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 46px;
+  gap: 6px;
+  min-height: 40px;
+  padding: 6px 8px;
   border-radius: var(--radius-s);
   border: 2px solid var(--panel-border-hi);
   background: rgba(16, 9, 28, 0.6);
   color: var(--text-dim);
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: 16px;
+  font-size: clamp(13px, 3.4dvw, 15px);
   cursor: pointer;
 }
 
@@ -617,58 +643,103 @@
   box-shadow: 0 0 18px color-mix(in srgb, var(--a) 40%, transparent);
 }
 
+.quizPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.optLabel {
+  margin: 0 0 5px;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.optPair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
 .themes {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 96px;
-  gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 4px;
-  scroll-snap-type: x mandatory;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
 }
 
 .themes button {
-  height: 60px;
+  aspect-ratio: 4 / 3;
+  min-height: 44px;
   border-radius: var(--radius-s);
   border: 2px solid transparent;
-  background: center / cover;
+  background: center / cover no-repeat;
   display: flex;
   align-items: flex-end;
   padding: 0;
   overflow: hidden;
-  opacity: 0.6;
-  scroll-snap-align: start;
+  opacity: 0.55;
   cursor: pointer;
 }
 
 .themes button span {
   width: 100%;
-  padding: 3px 0;
-  background: rgba(12, 6, 22, 0.78);
+  padding: 2px 0;
+  background: rgba(12, 6, 22, 0.82);
   color: #fff;
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: 13px;
+  font-size: clamp(9px, 2.6dvw, 11px);
+  line-height: 1.15;
+  text-align: center;
 }
 
 .themes .themeOn {
   opacity: 1;
   border-color: var(--gold);
-  box-shadow: 0 0 14px rgba(247, 197, 72, 0.5);
+  box-shadow: 0 0 12px rgba(247, 197, 72, 0.45);
 }
 
 .toggle {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   font-family: var(--font-body);
   font-weight: 800;
-  font-size: 14px;
+  font-size: 13px;
   color: var(--text-dim);
 }
 
 .toggle input {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
   accent-color: var(--gold);
+}
+
+@media (max-width: 380px) {
+  .themes {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .optPair {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 430px) {
+  .themes {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .themes button {
+    min-height: 36px;
+  }
+
+  .gamePick button {
+    min-height: 36px;
+  }
 }
