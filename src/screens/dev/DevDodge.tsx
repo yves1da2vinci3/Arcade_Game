@@ -30,6 +30,7 @@ export function DevDodge() {
     roster,
     quick: false,
     game: 1,
+    training: false,
     consoleOnline: true,
     result: null,
     quizResult: null,

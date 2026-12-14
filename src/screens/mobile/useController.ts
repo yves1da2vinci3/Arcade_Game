@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { RULES } from '../../game/config'
 import { listen, send, type BusMsg, type ForcedState, type PlayerSnapshot } from '../../net/bus'
+import type { TrainSnapshot } from '../../net/protocol'
+
+/** Puce brève affichée sur la manette (riposte, esquive réussie, astuce). */
+export interface PadCue {
+  id: number
+  text: string
+  tone: 'riposte' | 'dodged' | 'tip'
+}
 
 /** Joueur tenu par ce téléphone : place de la salle, pseudo, couleur. */
 export interface PadPlayer {
@@ -31,11 +39,15 @@ export function useController({ slot, name, color }: PadPlayer) {
     wins: 0,
     cd: [0, 0, 0.5],
     combo: 0,
+    dash: 0,
   })
   const [tv, setTv] = useState(false)
   const [phase, setPhase] = useState<string>('fight')
   const [flash, setFlash] = useState(0)
+  const [train, setTrain] = useState<TrainSnapshot | null>(null)
+  const [cue, setCue] = useState<PadCue | null>(null)
   const lastState = useRef(0)
+  const cueTimer = useRef(0)
 
   useEffect(() => {
     const off = listen((m: BusMsg) => {
@@ -44,6 +56,7 @@ export function useController({ slot, name, color }: PadPlayer) {
         const p = m.s.players.find((x) => x.slot === slot)
         if (p) setMe(p)
         setPhase(m.s.phase)
+        setTrain(m.s.train ?? null)
         setTv(true)
       } else if (m.t === 'event' && m.p === slot) {
         if (m.kind === 'hit-dealt') vibrate(15)
@@ -55,6 +68,18 @@ export function useController({ slot, name, color }: PadPlayer) {
           setFlash((f) => f + 1)
         } else if (m.kind === 'ko') vibrate([300, 80, 400])
         else if (m.kind === 'bonus') vibrate([30, 30, 30])
+        else if (m.kind === 'riposte' || m.kind === 'dodged' || m.kind === 'dodge-tip') {
+          const c: Omit<PadCue, 'id'> =
+            m.kind === 'riposte'
+              ? { text: 'Riposte !', tone: 'riposte' }
+              : m.kind === 'dodged'
+                ? { text: 'Esquivé !', tone: 'dodged' }
+                : { text: 'Pichenette = esquive !', tone: 'tip' }
+          vibrate(m.kind === 'dodge-tip' ? [20, 40, 20] : 25)
+          window.clearTimeout(cueTimer.current)
+          setCue({ ...c, id: performance.now() })
+          cueTimer.current = window.setTimeout(() => setCue(null), m.kind === 'dodge-tip' ? 2600 : 1300)
+        }
       }
     })
     const id = window.setInterval(() => {
@@ -63,13 +88,14 @@ export function useController({ slot, name, color }: PadPlayer) {
     return () => {
       off()
       window.clearInterval(id)
+      window.clearTimeout(cueTimer.current)
     }
   }, [slot])
 
   /** Bouton « Simuler état » (développement uniquement) : pilote la console. */
   const force = (s: ForcedState) => send({ t: 'force', p: slot, state: s })
 
-  return { me, tv, phase, flash, force, danger: me.state !== 'ko' && me.hp <= RULES.dangerHp }
+  return { me, tv, phase, flash, force, train, cue, danger: me.state !== 'ko' && me.hp <= RULES.dangerHp }
 }
 
 export { vibrate }

@@ -12,7 +12,7 @@ import { GltfBoxer } from './GltfBoxer'
 import { BASE_POSE, type ArmPose, type LegPose, type MovePose } from './moves'
 import { evalMove } from './clips'
 import { evalDance, evalStance } from './showClips'
-import { STYLES, type GloveTarget } from './styles'
+import { STYLES, type DashId, type GloveTarget } from './styles'
 
 type G = THREE.Group
 
@@ -151,7 +151,10 @@ export interface BoxerRig {
   footR: RefObject<G | null>
   armL: ArmRefs
   armR: ArmRefs
+  /** Jeu de jambes : avancement du pas chassé, en cycles (partie fractionnaire = phase). */
   walk: { current: number }
+  /** Poids du jeu de jambes (0 à l'arrêt) et dernière direction du déplacement (repère du boxeur). */
+  step: { current: { w: number; dx: number; dz: number } }
   /** Renseigné par le modèle chargé ; sans mesures, pas d'IK (jambes en cinématique directe). */
   dims: { current: RigDims | null }
   /** Gardes du style résolues en angles pour ce modèle (recalculées si le perso ou les mesures changent). */
@@ -182,6 +185,7 @@ export function useBoxerRig(): BoxerRig {
     armL: { sh: useRef<G>(null), el: useRef<G>(null), hand: useRef<G>(null) },
     armR: { sh: useRef<G>(null), el: useRef<G>(null), hand: useRef<G>(null) },
     walk: useRef(0),
+    step: useRef({ w: 0, dx: 0, dz: 1 }),
     dims: useRef<RigDims | null>(null),
     guards: useRef(null),
     clip: useRef(null),
@@ -388,6 +392,177 @@ export interface RigInput {
   stunFor?: number
   /** Pose « spectacle » imposée (entrée sur le ring, danse de victoire : showClips.ts), sans miroir. */
   show?: MovePose | null
+  /**
+   * Vitesse du boxeur dans son propre repère (x vers sa gauche, z devant), en unités du modèle par seconde.
+   * Absente (portraits) : déplacement vers l'avant d'après `moving`.
+   */
+  vel?: { x: number; z: number }
+  /**
+   * Esquive en cours ou qui se termine : direction dans le repère du boxeur (lat > 0 vers sa gauche),
+   * avancement `p` (0 au départ, 1 à la fin du dash, poursuivi un instant pour la réception).
+   */
+  dash?: { lat: number; fwd: number; p: number } | null
+  /** Patin d'entraînement : marche raide de mannequin, esquive de Titan. */
+  dummy?: boolean
+}
+
+/** Marche du patin : petits pas, bassin fixe. */
+const DUMMY_FOOTWORK = { len: 0.32, lift: 0.03, dip: 0.01 }
+/** Après la fin du dash : durée de la réception, en fractions de la durée de l'esquive. */
+export const DASH_TAIL = 0.8
+
+const _fL = new THREE.Vector3()
+const _fR = new THREE.Vector3()
+
+/** Cheville d'une jambe de garde posée au sol, dans le repère du parent du bassin (unités mises à l'échelle). */
+function stanceAnkle(dims: RigDims, side: Side, leg: LegPose, yaw: number, out: THREE.Vector3) {
+  footFK(side === 'L' ? dims.hipL : dims.hipR, dims.thigh, dims.shin, leg.hx, leg.hz * (side === 'L' ? 1 : -1), leg.knee, out)
+  out.y = dims.ankleY + FOREFOOT * Math.sin(Math.max(0, leg.ank ?? 0))
+  return out.multiplyScalar(dims.scale).applyAxisAngle(Y_AXIS, yaw)
+}
+
+/**
+ * Pas chassé, phase u (0..1) d'un cycle : le pied de tête part (0 → 0,4) pendant que l'autre pousse,
+ * double appui, puis le pied de queue le rejoint (0,5 → 0,9), double appui.
+ * Décalages le long du déplacement en fractions de la longueur du cycle, nuls en moyenne : le corps avance
+ * d'un cycle par tour, le pied posé recule donc à sa vitesse dans le repère du boxeur (il ne glisse pas au sol).
+ * `upLead` / `upTrail` : levée du pied (0 posé, 1 au plus haut).
+ */
+function chasse(u: number) {
+  return {
+    lead: smooth(u / 0.4) - 0.8 - (u - 0.5),
+    trail: smooth((u - 0.5) / 0.4) - 0.3 - (u - 0.5),
+    upLead: u < 0.4 ? Math.sin((Math.PI * u) / 0.4) : 0,
+    upTrail: u >= 0.5 && u < 0.9 ? Math.sin((Math.PI * (u - 0.5)) / 0.4) : 0,
+  }
+}
+
+/**
+ * Pose les deux pieds en pas chassé le long de (dx, dz) (repère du boxeur, unitaire) à partir des appuis `L` / `R`.
+ * Le pied de tête est celui qui est déjà le plus en avant dans la direction du déplacement (jamais de croisé).
+ * `len` : longueur du cycle, `lift` : hauteur du pied levé (unités du modèle), `w` : poids (0 = appuis seuls).
+ * Renvoie la levée de chaque pied (pointe du pied qui suit).
+ */
+function placeChasse(dims: RigDims, L: LegPose, R: LegPose, yaw: number, u: number, dx: number, dz: number, len: number, lift: number, w: number) {
+  stanceAnkle(dims, 'L', L, yaw, _fL)
+  stanceAnkle(dims, 'R', R, yaw, _fR)
+  const leadL = (_fL.x - _fR.x) * dx + (_fL.z - _fR.z) * dz >= 0
+  const c = chasse(u)
+  const oL = (leadL ? c.lead : c.trail) * len * dims.scale * w
+  const oR = (leadL ? c.trail : c.lead) * len * dims.scale * w
+  const upL = (leadL ? c.upLead : c.upTrail) * w
+  const upR = (leadL ? c.upTrail : c.upLead) * w
+  _fL.x += dx * oL
+  _fL.z += dz * oL
+  _fL.y += upL * lift * dims.scale
+  _fR.x += dx * oR
+  _fR.z += dz * oR
+  _fR.y += upR * lift * dims.scale
+  return { upL, upR }
+}
+
+/** Creux du bassin à chaque pose de pied du pas chassé (phases 0,42 et 0,92). */
+const stepDip = (u: number) => {
+  const b = (c: number) => {
+    const d = Math.abs(u - c)
+    return d < 0.14 ? Math.cos((d / 0.14) * (Math.PI / 2)) : 0
+  }
+  return b(0.42) + b(0.92)
+}
+
+/**
+ * Signature d'esquive d'un style, en écarts à la garde : hauteur, buste, inclinaisons, pivot, bassin, tête,
+ * bras, jambes (ancrées ou non) et pas chassé éventuel. `s` : côté (+1 vers la gauche du boxeur), `p` : avancement.
+ */
+interface DashSig {
+  lift: number
+  lean: number
+  roll: number
+  bodyRoll: number
+  yaw: number
+  bx: number
+  bz: number
+  headX: number
+  arms: [ArmPose, ArmPose]
+  legs: { L: LegPose; R: LegPose } | null
+  /** Pas chassé pendant l'esquive : longueur, hauteur du pied, direction penchée vers l'avant (irimi). */
+  chasse?: { len: number; lift: number; fwd: number }
+}
+
+function dashSig(id: DashId, s: number, p: number, st: (typeof STYLES)[CharacterId], gd: { lead: ArmPose; rear: ArmPose; block: ArmPose; blockR: ArmPose }): DashSig {
+  const planted = { L: { ...st.legLead, plant: 1 }, R: { ...st.legRear, plant: 1 } }
+  const bell = Math.sin(Math.PI * clamp01(p))
+  switch (id) {
+    case 'titan':
+      // Pas chassé lourd : il reste bas et compact, épaules montées derrière les deux gants, menton rentré
+      return { lift: -0.09, lean: 0.12, roll: -s * 0.07, bodyRoll: 0, yaw: 0, bx: s * 0.07, bz: 0, headX: 0.15, arms: [gd.block, gd.blockR], legs: planted, chasse: { len: 0.34, lift: 0.045, fwd: 0 } }
+    case 'nova':
+      // Petit saut pivoté : le bassin monte en cloche, genoux repliés, hanches qui tournent vers le côté
+      return {
+        lift: 0.17 * bell - 0.03,
+        lean: -0.08,
+        roll: -s * 0.1,
+        bodyRoll: -s * 0.05,
+        yaw: s * 0.9,
+        bx: 0,
+        bz: 0,
+        headX: -0.05,
+        arms: [gd.lead, gd.rear],
+        legs: { L: { hx: -0.55, hz: 0.12, knee: 1.1, ank: 0.3, plant: 0 }, R: { hx: 0.25, hz: 0.12, knee: 1.35, ank: 0.3, plant: 0 } },
+      }
+    case 'flash':
+      // Slip arrière-latéral : la tête sort de la ligne, buste couché sur le côté, pieds qui restent au sol
+      return { lift: -0.12, lean: -0.16, roll: -s * 0.4, bodyRoll: -s * 0.1, yaw: s * 0.15, bx: s * 0.1, bz: -0.06, headX: 0.08, arms: [gd.block, gd.blockR], legs: planted }
+    case 'kobra':
+      // Esquive muay : buste en arrière, coudes fermés devant le visage, jambe avant chargée (genou haut)
+      return {
+        lift: -0.08,
+        lean: -0.28,
+        roll: -s * 0.16,
+        bodyRoll: -s * 0.04,
+        yaw: -s * 0.2,
+        bx: s * 0.05,
+        bz: -0.05,
+        headX: 0.1,
+        arms: [gd.block, gd.blockR],
+        legs: { L: { hx: -1.05, hz: 0.12, knee: 1.75, ank: 0.2, plant: 0 }, R: planted.R },
+      }
+    case 'ken':
+      // Irimi : pas court en diagonale vers l'avant, bassin qui se met de face, poings serrés devant le menton
+      return {
+        lift: -0.1,
+        lean: 0.2,
+        roll: -s * 0.08,
+        bodyRoll: 0,
+        yaw: st.blade * 0.65,
+        bx: s * 0.05,
+        bz: 0.06,
+        headX: 0.05,
+        arms: [mix(gd.lead, gd.block, 0.5), mix(gd.rear, gd.blockR, 0.5)],
+        legs: planted,
+        chasse: { len: 0.28, lift: 0.03, fwd: 0.6 },
+      }
+    case 'mantis':
+      // La mante plonge : très bas sur des appuis larges, buste couché sur le côté, deux crochets levés
+      return {
+        lift: -0.36,
+        lean: 0.42,
+        roll: -s * 0.32,
+        bodyRoll: -s * 0.08,
+        yaw: s * 0.25,
+        bx: s * 0.1,
+        bz: 0,
+        headX: -0.15,
+        arms: [gd.lead, mix(gd.rear, gd.blockR, 0.4)],
+        legs: {
+          L: { ...st.legLead, hz: st.legLead.hz + 0.28, knee: st.legLead.knee + 0.25, plant: 1 },
+          R: { ...st.legRear, hz: st.legRear.hz + 0.28, knee: st.legRear.knee + 0.25, plant: 1 },
+        },
+      }
+    default:
+      // Esquiva de capoeira : très bas sur les appuis, buste couché, un bras devant le visage, l'autre vers le sol
+      return { lift: -0.34, lean: 0.62 - st.lean, roll: -0.22, bodyRoll: 0, yaw: 0, bx: 0, bz: 0, headX: -0.25 - st.headX, arms: [gd.block, ESQUIVA_FLOOR], legs: planted }
+  }
 }
 
 /**
@@ -407,8 +582,24 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
   const st = STYLES[char]
   const gd = guardsOf(rig, char)
 
-  rig.walk.current += dt * st.walk.freq * f.moving * (f.speedBuff ? 1.4 : 1)
-  const stride = Math.sin(rig.walk.current) * st.walk.stride * f.moving
+  // Jeu de jambes : la phase du pas chassé avance avec la distance parcourue (un cycle = `len`)
+  const fw = f.dummy ? DUMMY_FOOTWORK : st.footwork
+  const stp = rig.step.current
+  const vx = f.vel?.x ?? 0
+  const vz = f.vel?.z ?? (f.moving > 0.08 ? f.moving * 2 : 0)
+  const sp = Math.hypot(vx, vz)
+  const walkOn = f.state === 'idle' && sp > 0.25
+  let phaseU = rig.walk.current - Math.floor(rig.walk.current)
+  // Pieds en double appui (fin de chaque demi-pas)
+  const resting = (phaseU >= 0.4 && phaseU < 0.5) || phaseU >= 0.9
+  if (walkOn) {
+    stp.dx = vx / sp
+    stp.dz = vz / sp
+    // Pas latéraux plus courts : les pieds ne se croisent pas
+    rig.walk.current += (sp * dt) / (fw.len * (1 - 0.3 * Math.abs(stp.dx)))
+  } else if (!resting && stp.w > 0.02) rig.walk.current += dt * 3 // à l'arrêt, le pied en l'air finit son pas
+  phaseU = rig.walk.current - Math.floor(rig.walk.current)
+  stp.w += ((walkOn ? 1 : resting || f.state !== 'idle' ? 0 : stp.w) - stp.w) * (1 - Math.exp(-10 * dt))
 
   // Garde du style : bras avant = gauche, bassin de profil, buste et tête qui se remettent face à l'adversaire
   let pl: ArmPose = gd.lead
@@ -430,8 +621,11 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
   let bx = ko ? 0 : Math.sin(phase * 0.5) * st.bounce.sway
   let bz = 0
   let bounce = ko ? 0 : (Math.sin(phase) * 0.5 + 0.5) * st.bounce.amp
-  /** Jambes imposées (clip, ou appuis de la garde) ; null = marche / K.O. en cinématique directe. */
-  let legs: { L: LegPose; R: LegPose } | null = f.moving > 0.08 ? null : { L: st.legLead, R: st.legRear }
+  /** Jambes imposées (clip, ou appuis de la garde) ; null = jambes relâchées / K.O. en cinématique directe. */
+  let legs: { L: LegPose; R: LegPose } | null = { L: st.legLead, R: st.legRear }
+  /** Chevilles posées explicitement (pas chassé), repère du parent du bassin ; priment sur l'appui de la pose. */
+  let feet: { L: THREE.Vector3; R: THREE.Vector3 } | null = null
+  let toe = { L: 0, R: 0 }
   const restArm = (side: Side) => (side === 'L' ? gd.lead : gd.rear)
   const dims = rig.dims.current
 
@@ -456,6 +650,7 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
   /** Pivot des pieds ancrés : celui du bassin en spectacle, celui de la garde pendant un coup (les hanches tournent sur des appuis fixes). */
   let plantYaw: number | null = null
   let inMove = false
+  const dashOn = !show && !!f.dash && (f.state === 'dash' || f.state === 'idle')
   if (show) {
     pl = show.armB
     pr = show.armA
@@ -477,6 +672,39 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
     bz = show.bz
     bounce = 0
     lambda = 22
+  } else if (dashOn && f.dash) {
+    // Esquive : signature du style, montée vite, tenue, puis réception (le bassin amortit) et retour à la garde
+    const d = f.dash
+    const p = d.p
+    const env = p < 0.22 ? smooth(p / 0.22) : p < 1 ? 1 : 1 - smooth((p - 1) / DASH_TAIL)
+    const land = p > 0.85 ? Math.sin(Math.PI * clamp01((p - 0.85) / 0.75)) : 0
+    const s = Math.abs(d.lat) > 0.3 ? Math.sign(d.lat) : f.seed % 2 ? 1 : -1
+    const sig = dashSig(f.dummy ? 'titan' : st.dash, s, p, st, gd)
+    lift += sig.lift * env - land * 0.05 - (p < 0.15 ? Math.sin((Math.PI * p) / 0.15) * 0.03 : 0)
+    lean = st.lean + sig.lean * env
+    roll = sig.roll * env
+    bodyRoll = sig.bodyRoll * env
+    bodyYaw = -st.blade + sig.yaw * env
+    bx = bx * (1 - env) + sig.bx * env
+    bz = sig.bz * env
+    headX = st.headX + sig.headX * env
+    headY = st.blade * 0.65 - sig.yaw * env
+    bounce *= 1 - env
+    pl = mix(gd.lead, sig.arms[0], env)
+    pr = mix(gd.rear, sig.arms[1], env)
+    if (env > 0.1 && sig.legs) legs = sig.legs
+    plantYaw = -st.blade
+    if (sig.chasse && dims) {
+      let dx = d.lat
+      let dz = d.fwd + sig.chasse.fwd
+      const n = Math.hypot(dx, dz) || 1
+      dx /= n
+      dz /= n
+      const up = placeChasse(dims, st.legLead, st.legRear, -st.blade, Math.min(0.999, p / 1.1), dx, dz, sig.chasse.len, sig.chasse.lift, env)
+      feet = { L: _fL, R: _fR }
+      toe = { L: up.upL * 0.3, R: up.upR * 0.3 }
+    }
+    lambda = 26
   } else
     switch (f.state) {
       case 'move': {
@@ -570,19 +798,7 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
         break
       }
       case 'dash':
-        if (st.dash === 'esquiva') {
-          // Esquiva de capoeira : très bas sur les appuis (pieds ancrés), buste couché, un bras devant le visage,
-          // l'autre vers le sol
-          lift = st.crouch - 0.34
-          lean = 0.62
-          roll = -0.22
-          headX = -0.25
-          pl = gd.block
-          pr = ESQUIVA_FLOOR
-          legs = { L: { ...st.legLead, plant: 1 }, R: { ...st.legRear, plant: 1 } }
-          lambda = 30
-          break
-        }
+        // Sans direction d'esquive (portraits) : pas de côté générique, gants levés
         lean = 0.45
         pl = gd.block
         pr = gd.blockR
@@ -626,20 +842,31 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
         }
     }
 
+  // Déplacement en garde : pas chassés posés par IK, bassin qui creuse à chaque appui, buste vers le pas
+  if (!show && !inMove && !dashOn && f.state === 'idle' && stp.w > 0.01 && dims && legs) {
+    const w = stp.w
+    const up = placeChasse(dims, legs.L, legs.R, -st.blade, phaseU, stp.dx, stp.dz, fw.len * (1 - 0.3 * Math.abs(stp.dx)), fw.lift, w)
+    feet = { L: _fL, R: _fR }
+    toe = { L: up.upL * 0.35, R: up.upR * 0.35 }
+    plantYaw = -st.blade
+    bounce = bounce * (1 - 0.6 * w) - fw.dip * stepDip(phaseU) * w
+    if (!f.dummy) {
+      lean += 0.07 * stp.dz * w
+      roll -= 0.05 * stp.dx * w
+    }
+  }
+
   // Jambes : clip ou appuis de la garde (avec pieds ancrés), sinon marche / K.O.
-  const legPose = (side: Side, walk: number, kneeWalk: number) => {
+  const legPose = (side: Side) => {
     const out = side === 'L' ? 1 : -1
     const lp = legs?.[side]
-    if (lp) return { hx: lp.hx, hz: lp.hz * out, knee: lp.knee, ank: lp.ank ?? 0, plant: lp.plant ?? 0 }
+    if (lp) return { hx: lp.hx, hz: lp.hz * out, knee: lp.knee, ank: (lp.ank ?? 0) + toe[side], plant: feet ? 1 : (lp.plant ?? 0) }
     if (ko) return { hx: side === 'L' ? 0.2 : -0.2, hz: 0, knee: 0.1, ank: 0, plant: 0 }
+    // Jambes relâchées (étourdi) : appuis de la garde à moitié
     const base = side === 'L' ? st.legLead : st.legRear
-    return { hx: base.hx * 0.5 + walk, hz: base.hz * out, knee: base.knee * 0.6 + kneeWalk, ank: 0, plant: 0 }
+    return { hx: base.hx * 0.5, hz: base.hz * out, knee: base.knee * 0.6, ank: 0, plant: 0 }
   }
-  const swing = 0.8 * f.moving
-  const targets = {
-    L: legPose('L', stride, Math.max(0, -Math.cos(rig.walk.current)) * swing),
-    R: legPose('R', -stride, Math.max(0, Math.cos(rig.walk.current)) * swing),
-  }
+  const targets = { L: legPose('L'), R: legPose('R') }
 
   // Bassin : hauteur, déplacement, rotations (avant l'IK, qui en dépend)
   follow(body.position, 'y', bounce + lift, 20, dt)
@@ -655,14 +882,19 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
     if (!hip) return
     const g = targets[side]
     let { hx, hz, knee } = g
-    if (dims && g.plant > 0) {
+    const placed = feet?.[side]
+    if (dims && (g.plant > 0 || placed)) {
       // Pied ancré : cheville tenue là où la pose la met au sol avec le bassin au repos (seul son pivot
-      // vertical compte : profil de la garde) ; la jambe suit ensuite le bassin réel (déhanché, accroupi)
+      // vertical compte : profil de la garde) ; la jambe suit ensuite le bassin réel (déhanché, accroupi).
+      // Pas chassé : cheville placée directement (`feet`).
       const hipLocal = side === 'L' ? dims.hipL : dims.hipR
-      footFK(hipLocal, dims.thigh, dims.shin, hx, hz, knee, _t)
-      // Talon levé (pointe au sol) : la cheville monte de la longueur de l'avant-pied
-      _t.y = dims.ankleY + FOREFOOT * Math.sin(Math.max(0, g.ank))
-      _t.multiplyScalar(dims.scale).applyAxisAngle(Y_AXIS, plantYaw ?? body.rotation.y)
+      if (placed) _t.copy(placed)
+      else {
+        footFK(hipLocal, dims.thigh, dims.shin, hx, hz, knee, _t)
+        // Talon levé (pointe au sol) : la cheville monte de la longueur de l'avant-pied
+        _t.y = dims.ankleY + FOREFOOT * Math.sin(Math.max(0, g.ank))
+        _t.multiplyScalar(dims.scale).applyAxisAngle(Y_AXIS, plantYaw ?? body.rotation.y)
+      }
       // Hanche réelle dans le repère du parent du corps
       _h.copy(hipLocal).multiplyScalar(dims.scale).applyQuaternion(body.quaternion).add(body.position)
       _v.subVectors(_t, _h).applyQuaternion(_q.copy(body.quaternion).invert()).divideScalar(dims.scale)
@@ -792,6 +1024,8 @@ function Hair({ look, mats }: { look: CharacterLook; mats: BoxerMats }) {
     return list
   }, [look.hair])
 
+  // Crâne lisse (patin d'entraînement)
+  if (look.hair === 'bald') return null
   return (
     <group>
       <mesh material={mats.hair}>

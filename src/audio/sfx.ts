@@ -124,6 +124,25 @@ export const RECIPES = {
   }) as Recipe,
   swingHeavy: ((o, t) => noise(o, t, { filter: 'bandpass', freq: 400, to: 2200, q: 1.6, peak: 0.3, attack: 0.06, decay: 0.2 })) as Recipe,
   dash: ((o, t) => noise(o, t, { filter: 'bandpass', freq: 1500, to: 300, q: 1.4, peak: 0.3, attack: 0.02, decay: 0.22 })) as Recipe,
+  // Esquives par perso : souffle grave et lourd (Titan) jusqu'au sifflement aigu (Nova)
+  dash_titan: ((o, t) => {
+    noise(o, t, { filter: 'bandpass', freq: 700, to: 160, q: 1.2, peak: 0.4, attack: 0.03, decay: 0.3 })
+    tone(o, t + 0.05, { freq: 90, to: 48, peak: 0.28, decay: 0.2 })
+  }) as Recipe,
+  dash_nova: ((o, t) => noise(o, t, { filter: 'bandpass', freq: 3400, to: 1200, q: 1.8, peak: 0.28, attack: 0.01, decay: 0.16 })) as Recipe,
+  dash_flash: ((o, t) => {
+    noise(o, t, { filter: 'bandpass', freq: 2300, to: 600, q: 1.6, peak: 0.3, attack: 0.01, decay: 0.18 })
+    noise(o, t + 0.08, { filter: 'highpass', freq: 3000, peak: 0.12, decay: 0.06 })
+  }) as Recipe,
+  dash_kobra: ((o, t) => noise(o, t, { filter: 'bandpass', freq: 1200, to: 340, q: 1.4, peak: 0.32, attack: 0.02, decay: 0.22 })) as Recipe,
+  dash_ken: ((o, t) => {
+    noise(o, t, { filter: 'bandpass', freq: 1700, to: 450, q: 1.5, peak: 0.3, attack: 0.015, decay: 0.2 })
+    noise(o, t + 0.12, { filter: 'lowpass', freq: 500, peak: 0.25, decay: 0.08 })
+  }) as Recipe,
+  dash_mantis: ((o, t) => {
+    noise(o, t, { filter: 'bandpass', freq: 2700, to: 900, q: 2.4, peak: 0.26, attack: 0.01, decay: 0.2 })
+    tone(o, t, { type: 'triangle', freq: 1800, to: 2600, peak: 0.05, decay: 0.15 })
+  }) as Recipe,
   stun: ((o, t) => {
     for (let i = 0; i < 4; i++) tone(o, t + i * 0.13, { type: 'sine', freq: 1500 - i * 120, to: 950 - i * 80, glide: 0.1, peak: 0.12, decay: 0.11 })
   }) as Recipe,
@@ -237,7 +256,8 @@ export const sfx = {
   },
   block: () => play('block'),
   swing: (strong: boolean) => play(strong ? 'swingHeavy' : 'swing'),
-  dash: () => play('dash'),
+  /** Esquive : whoosh propre au perso (sans perso : whoosh générique). */
+  dash: (char?: CharacterId) => play(char ? `dash_${char}` : 'dash'),
   stun: () => play('stun'),
   ko: () => play('ko'),
   bell: (n = 2) => {

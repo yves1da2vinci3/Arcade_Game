@@ -156,7 +156,8 @@ export function TvConsole() {
           key={game}
           room={view}
           roster={roster.map((r, i) => ({ ...r, char: picked[i] }))}
-          entrance={!view.quick}
+          entrance={!view.quick && !view.training}
+          training={view.training}
           onOver={(r) => {
             send({ t: 'result', r })
             send({ t: 'advance', from: 'combat' })

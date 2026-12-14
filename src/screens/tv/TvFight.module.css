@@ -586,3 +586,82 @@
   background: var(--c);
   box-shadow: 0 0 8px var(--c);
 }
+
+/* ───────── Entraînement ───────── */
+
+.trainDiff {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-display, var(--font-body));
+  font-weight: 800;
+  font-size: 32px;
+  color: #f7c548;
+  text-shadow: 0 0 16px rgba(247, 197, 72, 0.5);
+}
+
+.trainBar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 24px;
+  border-radius: 999px;
+  background: rgba(16, 9, 28, 0.88);
+  border: 1px solid var(--panel-border-hi);
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 20px;
+  color: var(--text-dim);
+  max-width: 1200px;
+}
+
+.trainCombo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.trainCombo b {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  animation: comboIn 0.25s ease-out;
+}
+
+.trainCombo i {
+  font-style: normal;
+  color: #f7c548;
+}
+
+.trainCombo em {
+  font-style: normal;
+  color: var(--text-mute);
+}
+
+.trainStat {
+  padding-left: 18px;
+  border-left: 2px solid var(--panel-border);
+}
+
+.trainStat strong {
+  font-family: var(--font-mono);
+  font-size: 24px;
+  color: var(--text);
+  margin-left: 6px;
+}
+
+.trainTip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #ffe08a;
+  animation: comboIn 0.3s ease-out;
+}
+
+@keyframes comboIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}

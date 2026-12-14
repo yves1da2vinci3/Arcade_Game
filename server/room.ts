@@ -69,6 +69,8 @@ interface Room {
   roster: RosterEntry[]
   quick: boolean
   game: number
+  /** Boxe Royale en mode Entraînement. */
+  training: boolean
   result: MatchResult | null
   /** Compteur d'arrivées des téléphones. */
   seq: number
@@ -197,6 +199,7 @@ export class Hub {
       roster: [],
       quick: false,
       game: 0,
+      training: false,
       result: null,
       seq: 0,
     }
@@ -220,7 +223,7 @@ export class Hub {
       this.broadcastRoom(room)
     } else if (msg.t === 'advance') {
       if (room.stage !== msg.from) return
-      if (room.stage === 'choix') room.stage = room.mode === 'quiz' ? 'quiz' : room.quick ? 'combat' : 'tutoriel'
+      if (room.stage === 'choix') room.stage = room.mode === 'quiz' ? 'quiz' : room.quick || room.training ? 'combat' : 'tutoriel'
       else if (room.stage === 'quiz') room.stage = 'podium'
       else if (room.stage === 'tutoriel') room.stage = 'combat'
       else if (room.stage === 'combat') room.stage = 'podium'
@@ -311,6 +314,11 @@ export class Hub {
         if (room.stage !== 'combat' && !(room.stage === 'choix' && room.mode !== 'boxe')) return
         room.console.send({ t: 'skip', p: slotIdx })
         return
+      case 'train':
+        if (!this.isHost(room, slotIdx) || !room.console || !room.training || room.stage !== 'combat') return
+        if (!['reset', 'slow', 'statue', 'balancier', 'vive'].includes(msg.cmd)) return
+        room.console.send({ t: 'train', p: slotIdx, cmd: msg.cmd })
+        return
     }
   }
 
@@ -359,6 +367,16 @@ export class Hub {
       const humans = this.readyPlayers(room)
       room.roster = [...humans.map((i) => this.entryOf(room, i)), ...this.botEntries(room, humans)]
       room.quick = false
+      room.training = false
+    } else if (cmd === 'entrainement') {
+      // Entraînement de boxe : l'hôte (même pas prêt) et un joueur prêt au plus, face au patin, sans bot
+      if (room.stage !== 'salon' || room.mode !== 'boxe') return
+      const host = this.hostSlot(room)
+      if (host < 0 || !room.slots[host]?.peer) return
+      const humans = [host, ...this.readyPlayers(room).filter((i) => i !== host)].slice(0, 2)
+      room.roster = humans.map((i) => this.entryOf(room, i))
+      room.quick = false
+      room.training = true
     } else if (cmd === 'rejouer') {
       if (room.stage !== 'podium') return
       // Mêmes joueurs, sans ceux qui sont partis entre-temps
@@ -428,6 +446,7 @@ export class Hub {
     room.quizGenerating = false
     room.quizGenError = null
     room.quick = false
+    room.training = false
   }
 
   // ───────────────────────── Règles ─────────────────────────
@@ -522,6 +541,7 @@ export class Hub {
       roster: room.roster,
       quick: room.quick,
       game: room.game,
+      training: room.training,
       consoleOnline: !!room.console,
       result: room.result,
       quizResult: room.quizResult,

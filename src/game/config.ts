@@ -1,4 +1,5 @@
 /** Joueurs, couleurs et réglages de Boxe Royale (cf. docs/cahier_de_charges.md §3). */
+import type { TrainDiff } from '../net/protocol'
 
 export interface PlayerPreset {
   name: string
@@ -53,6 +54,13 @@ export const RULES = {
   bonusDuration: 8,
   dangerHp: 20,
 }
+
+/** Libellés des difficultés du patin d'entraînement (Boxe Royale, mode Entraînement). */
+export const TRAIN_DIFFS: { id: TrainDiff; label: string }[] = [
+  { id: 'statue', label: 'Statue' },
+  { id: 'balancier', label: 'Balancier' },
+  { id: 'vive', label: 'Cible vive' },
+]
 
 export type BonusType = 'gold' | 'drink' | 'boots'
 

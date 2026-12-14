@@ -31,6 +31,9 @@ interface Pose {
   hzR: number
   kneeL: number
   kneeR: number
+  /** Cheville, en plus du pied tenu à plat : > 0 pointe relevée (attaque du talon), < 0 pointe tendue (poussée). */
+  ankL: number
+  ankR: number
   L: Arm4
   R: Arm4
   head: number
@@ -38,6 +41,10 @@ interface Pose {
   fall: number
   /** Rotation du corps entier autour de la verticale (tour sur soi-même). */
   spin: number
+  /** Inclinaison du corps entier vers l'avant depuis les chevilles (course), sans plier la taille. */
+  tilt: number
+  /** Rotation du bassin (lacet) : hanche gauche vers l'avant si < 0. Le buste la compense. */
+  pelvis: number
 }
 
 /** Minuteries d'animation d'un joueur, avancées par <DodgePlayer> et lues par son corps. */
@@ -158,8 +165,7 @@ export function DodgePlayer({ idx, launcher }: { idx: number; launcher: Launcher
     a.fwdPrev = fwd
     a.facePrev = f
     // Foulée : la phase avance selon la distance (pas plus long en sprint, plus court en pas chassés)
-    const sideW = sp > 0.05 ? Math.abs(right) / sp : 0
-    const step = lerp(0.55 + 0.17 * sp, 0.5, sideW)
+    const step = stepLength(sp, fwd, right)
     if (p.state !== 'out' && p.state !== 'down' && p.state !== 'struggle') a.run += ((sp * dt) / step) * Math.PI
 
     // Entrées d'état : direction de l'esquive, élimination (direction de la chute = élan du coup)
@@ -308,11 +314,15 @@ const BASE: Pose = {
   hzR: 0.08,
   kneeL: 0.2,
   kneeR: 0.2,
+  ankL: 0,
+  ankR: 0,
   L: [0, 0, 0.14, -0.35],
   R: [0, 0, -0.14, -0.35],
   head: 0,
   fall: 0,
   spin: 0,
+  tilt: 0,
+  pelvis: 0,
 }
 /** Pose complète à partir de la pose de base. */
 const mk = (o: Partial<Pose>): Pose => ({ ...BASE, L: [...BASE.L], R: [...BASE.R], ...o })
@@ -321,7 +331,7 @@ function mixArm(a: Arm4, b: Arm4, k: number, elbowK = k): Arm4 {
   return [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k), lerp(a[3], b[3], elbowK)]
 }
 
-const SCALARS = ['y', 'lean', 'twist', 'side', 'hipL', 'hipR', 'hzL', 'hzR', 'kneeL', 'kneeR', 'head', 'fall', 'spin'] as const
+const SCALARS = ['y', 'lean', 'twist', 'side', 'hipL', 'hipR', 'hzL', 'hzR', 'kneeL', 'kneeR', 'ankL', 'ankR', 'head', 'fall', 'spin', 'tilt', 'pelvis'] as const
 
 function mixPose(a: Pose, b: Pose, k: number): Pose {
   const out = mk({ L: mixArm(a.L, b.L, k), R: mixArm(a.R, b.R, k) })
@@ -336,12 +346,15 @@ function mirror(p: Pose): Pose {
     twist: -p.twist,
     side: -p.side,
     spin: -p.spin,
+    pelvis: -p.pelvis,
     hipL: p.hipR,
     hipR: p.hipL,
     hzL: p.hzR,
     hzR: p.hzL,
     kneeL: p.kneeR,
     kneeR: p.kneeL,
+    ankL: p.ankR,
+    ankR: p.ankL,
     L: [p.R[0], -p.R[1], -p.R[2], p.R[3]],
     R: [p.L[0], -p.L[1], -p.L[2], p.L[3]],
   })
@@ -392,10 +405,230 @@ const IDLE = (t: number): Pose =>
     R: [-0.4, 0, -0.22, -1.25],
   })
 
+/** 8 clés réparties sur un cycle (u = 0, 1/8, … 7/8), bouclées. */
+type K8 = readonly [number, number, number, number, number, number, number, number]
+
+/** Valeur d'une table de 8 clés en u ∈ [0, 1) : Catmull-Rom cyclique (courbe douce, sans cassure aux clés). */
+function cyc(k: K8, u: number) {
+  const x = (((u % 1) + 1) % 1) * 8
+  const i = Math.floor(x)
+  const f = x - i
+  const p0 = k[(i + 7) % 8]
+  const p1 = k[i]
+  const p2 = k[(i + 1) % 8]
+  const p3 = k[(i + 2) % 8]
+  return 0.5 * (2 * p1 + (p2 - p0) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f * f + (3 * p1 - p0 - 3 * p2 + p3) * f * f * f)
+}
+
 /**
- * Locomotion selon la vitesse dans le repère du corps : course vers l'avant, recul, pas chassés,
- * mélangés par direction, puis fondus avec la garde au repos. Inclinaisons : penché à l'accélération,
- * en arrière au freinage, dans le virage.
+ * Cycle d'une allure, pour la jambe gauche (la droite est décalée d'un demi-cycle) et le bras gauche
+ * (qui suit la jambe gauche : en arrière quand elle est devant). Clés :
+ * 0 contact (attaque du talon) · 1/8 amorti · 2/8 mi-appui · 3/8 poussée · 4/8 décollage de la pointe ·
+ * 5/8 retour (talon vers les fesses) · 6/8 passage (genou qui monte) · 7/8 allongement de la jambe.
+ * Bassin, buste et balancement latéral : clés sur le cycle entier (deux pas).
+ */
+interface Gait {
+  hip: K8
+  knee: K8
+  ank: K8
+  /** Épaule (> 0 : bras en arrière) et coude (< 0 : fléchi). */
+  sh: K8
+  el: K8
+  y: K8
+  /** Buste plié à la taille, et inclinaison du corps entier depuis les chevilles. */
+  lean: number
+  tilt: number
+  /** Rebond du buste à chaque pas : il se plie à l'amorti, se redresse en phase aérienne. */
+  push: number
+  /** Flexion latérale du buste vers la jambe d'appui, au plus fort à l'amorti. */
+  sway: number
+  /** Rotation des épaules entraînée par le balancier des bras. */
+  shoulders: number
+  hz: number
+  /** Rotation du bassin par rapport à l'écart des hanches. */
+  pelvis: number
+  /** Longueur d'un pas (m) : base + pente × vitesse (m/s). */
+  step: [number, number]
+  /**
+   * Pas (m) pour lequel le pied d'appui reste fixe au sol avec ces clés (balayage de la hanche pendant
+   * l'appui × longueur de jambe ÷ part du pas passée au sol). En dessous, l'amplitude de hanche est réduite.
+   */
+  geo: number
+}
+
+/** Marche (charge, attrape, départs) : appui de 0 à 5/8 (double appui), pas de phase aérienne. */
+const WALK: Gait = {
+  hip: [-0.45, -0.3, -0.13, 0.04, 0.2, 0.32, -0.05, -0.4],
+  knee: [0.05, 0.2, 0.1, 0.05, 0.12, 0.45, 0.7, 0.2],
+  ank: [0.2, 0, 0, -0.05, -0.15, -0.4, 0, 0.15],
+  sh: [0.3, 0.22, 0.08, -0.08, -0.22, -0.28, -0.05, 0.22],
+  el: [-0.3, -0.32, -0.38, -0.45, -0.55, -0.58, -0.45, -0.35],
+  y: [-0.035, -0.02, 0, -0.015, -0.035, -0.02, 0, -0.015],
+  lean: 0.04,
+  tilt: 0.02,
+  push: 0.03,
+  sway: 0.05,
+  shoulders: 0.3,
+  hz: 0.06,
+  pelvis: 0.25,
+  step: [0.35, 0.18],
+  geo: 0.6,
+}
+/**
+ * Footing : appui court (contact → décollage vers 0,3), puis phase aérienne ; la jambe libre se replie
+ * (talon vers les fesses), le genou monte, la jambe s'allonge puis revient sous le corps avant le contact.
+ */
+const JOG: Gait = {
+  hip: [-0.6, -0.1, 0.45, 0.6, 0.35, -0.1, -0.55, -0.75],
+  knee: [0.2, 0.5, 0.25, 0.55, 1.15, 1.35, 0.9, 0.35],
+  ank: [0.15, -0.05, -0.45, -0.6, -0.35, 0, 0.15, 0.2],
+  sh: [0.55, 0.15, -0.35, -0.55, -0.35, 0.05, 0.45, 0.6],
+  el: [-1.2, -1.3, -1.5, -1.6, -1.5, -1.35, -1.2, -1.15],
+  y: [-0.03, -0.065, -0.02, 0.02, -0.03, -0.065, -0.02, 0.02],
+  lean: 0.07,
+  tilt: 0.07,
+  push: 0.06,
+  sway: 0.05,
+  shoulders: 0.42,
+  hz: 0.04,
+  pelvis: 0.28,
+  step: [0.55, 0.18],
+  geo: 1.53,
+}
+/** Sprint : grands balayages, talon aux fesses, genou haut, bras amples, corps plus incliné. */
+const SPRINT: Gait = {
+  hip: [-0.65, -0.1, 0.55, 0.75, 0.4, -0.2, -0.8, -0.95],
+  knee: [0.25, 0.55, 0.25, 0.7, 1.6, 1.85, 1.2, 0.4],
+  ank: [0.1, -0.1, -0.55, -0.7, -0.4, 0, 0.2, 0.2],
+  sh: [0.8, 0.2, -0.5, -0.8, -0.5, 0.1, 0.65, 0.85],
+  el: [-1.45, -1.5, -1.65, -1.75, -1.65, -1.55, -1.45, -1.4],
+  y: [-0.03, -0.085, -0.025, 0.035, -0.03, -0.085, -0.025, 0.035],
+  lean: 0.12,
+  tilt: 0.13,
+  push: 0.07,
+  sway: 0.04,
+  shoulders: 0.45,
+  hz: 0.03,
+  pelvis: 0.22,
+  step: [0.6, 0.22],
+  geo: 1.87,
+}
+/** Recul : appuis sur la pointe, petits pas vers l'arrière, bras en garde. */
+const BACK: Gait = {
+  hip: [0.15, 0.05, -0.1, -0.3, -0.4, -0.3, 0, 0.15],
+  knee: [0.3, 0.45, 0.4, 0.35, 0.6, 0.85, 0.6, 0.35],
+  ank: [-0.3, -0.15, 0, 0.05, -0.1, -0.25, -0.2, -0.3],
+  sh: [-0.3, -0.35, -0.42, -0.5, -0.55, -0.5, -0.42, -0.35],
+  el: [-1.3, -1.3, -1.32, -1.35, -1.38, -1.35, -1.32, -1.3],
+  y: [-0.06, -0.08, -0.065, -0.05, -0.06, -0.08, -0.065, -0.05],
+  lean: 0,
+  tilt: -0.02,
+  push: 0.02,
+  sway: 0.03,
+  shoulders: 0.15,
+  hz: 0.1,
+  pelvis: 0.15,
+  step: [0.3, 0.12],
+  geo: 0.55,
+}
+
+/**
+ * Cadence : longueur de pas de chaque allure à cette vitesse, mélange marche → footing → sprint, et
+ * amplitude de hanche qui garde le pied d'appui fixe au sol (pas de patinage, pas de jambes qui moulinent).
+ */
+function strides(sp: number) {
+  const s = clamp01(sp / 5.5)
+  const toJog = smooth(clamp01((s - 0.2) / 0.2))
+  const toSprint = smooth(clamp01((s - 0.8) / 0.25))
+  const stepOf = (g: Gait) => g.step[0] + g.step[1] * sp
+  const amp = (g: Gait) => clamp(stepOf(g) / g.geo, 0.45, 1.25)
+  return { s, toJog, toSprint, run: lerp(lerp(stepOf(WALK), stepOf(JOG), toJog), stepOf(SPRINT), toSprint), back: stepOf(BACK), amp }
+}
+
+/** Longueur du pas en cours (m) selon la direction du déplacement dans le repère du corps. */
+function stepLength(sp: number, fwd: number, right: number) {
+  const st = strides(sp)
+  const inv = sp > 0.05 ? 1 / sp : 0
+  const wf = Math.max(0, fwd) * inv
+  const wb = Math.max(0, -fwd) * inv
+  const ws = Math.abs(right) * inv
+  const ahead = wf + wb > 0 ? lerp(st.run, st.back, wb / (wf + wb)) : st.back
+  return lerp(ahead, 0.5, ws / (wf + wb + ws || 1))
+}
+
+/** Valeurs d'une allure en u (jambes, bras, bassin), amplitudes de hanche et de bras multipliées par `amp`. */
+function gaitAt(g: Gait, u: number, amp = 1) {
+  const v = (k: K8, w: number) => cyc(k, u + w)
+  const hipL = v(g.hip, 0) * amp
+  const hipR = v(g.hip, 0.5) * amp
+  return {
+    hipL,
+    hipR,
+    kneeL: v(g.knee, 0),
+    kneeR: v(g.knee, 0.5),
+    ankL: v(g.ank, 0),
+    ankR: v(g.ank, 0.5),
+    shL: v(g.sh, 0) * amp,
+    shR: v(g.sh, 0.5) * amp,
+    elL: v(g.el, 0),
+    elR: v(g.el, 0.5),
+    y: v(g.y, 0),
+    // Rebond : le buste se plie à l'amorti de chaque pas, se redresse en l'air
+    lean: g.lean + g.push * cyc([0, 1, 0.3, -0.6, 0, 1, 0.3, -0.6], u),
+    tilt: g.tilt,
+    // Flexion vers la jambe d'appui (gauche sur la première moitié), au plus fort à l'amorti
+    side: g.sway * cyc([0.3, 1, 0.6, 0, -0.3, -1, -0.6, 0], u),
+    // Épaules entraînées par les bras, avec un léger retard (le haut du corps suit)
+    twist: ((v(g.sh, -0.03) - v(g.sh, 0.47)) / 2) * amp * g.shoulders,
+    hz: g.hz,
+    // Le bassin suit la jambe qui avance (hanche gauche devant quand la jambe gauche est devant)
+    pelvis: ((hipL - hipR) / 2) * g.pelvis,
+  }
+}
+type GaitVal = ReturnType<typeof gaitAt>
+
+function mixGait(a: GaitVal, b: GaitVal, k: number): GaitVal {
+  const out = { ...a }
+  for (const key of Object.keys(a) as (keyof GaitVal)[]) out[key] = lerp(a[key], b[key], k)
+  return out
+}
+
+/** Pose d'une allure : bassin qui suit les jambes, épaules à l'opposé (torsion), bras coudes fléchis. */
+function gaitPose(g: GaitVal, armZ: number): Pose {
+  return mk({
+    y: g.y,
+    lean: g.lean,
+    tilt: g.tilt,
+    pelvis: g.pelvis,
+    twist: g.twist,
+    side: g.side,
+    hipL: g.hipL,
+    hipR: g.hipR,
+    hzL: g.hz,
+    hzR: g.hz,
+    kneeL: g.kneeL,
+    kneeR: g.kneeR,
+    ankL: g.ankL,
+    ankR: g.ankR,
+    // Les bras croisent un peu devant le corps quand ils passent devant
+    L: [g.shL, 0, armZ - 0.18 * Math.max(0, -g.shL), g.elL],
+    R: [g.shR, 0, -armZ + 0.18 * Math.max(0, -g.shR), g.elR],
+  })
+}
+
+/** Pas chassés (deux pas par cycle) : la jambe d'appel s'écarte, l'autre pousse puis la rejoint, petit rebond. */
+const SHUFFLE = {
+  lead: [0.1, 0.28, 0.42, 0.3, 0.1, 0.28, 0.42, 0.3] as K8,
+  trail: [0.12, 0.1, 0.18, 0.3, 0.12, 0.1, 0.18, 0.3] as K8,
+  trailAnk: [0, -0.05, -0.2, -0.1, 0, -0.05, -0.2, -0.1] as K8,
+  knee: [0.62, 0.5, 0.45, 0.55, 0.62, 0.5, 0.45, 0.55] as K8,
+  y: [-0.1, -0.08, -0.05, -0.08, -0.1, -0.08, -0.05, -0.08] as K8,
+}
+
+/**
+ * Locomotion selon la vitesse dans le repère du corps : course (marche, footing, sprint selon la vitesse),
+ * recul et pas chassés, chacun en cycle de 8 poses clés ; mélangés par direction, puis fondus avec la garde
+ * au repos. Inclinaisons : penché à l'accélération, en arrière au freinage, dans le virage.
  */
 function locomotion(p: SimPlayer, a: Anim, t: number): Pose {
   const f = p.face
@@ -406,64 +639,38 @@ function locomotion(p: SimPlayer, a: Anim, t: number): Pose {
   const idle = IDLE(t)
   const moving = clamp01(sp / 1.2)
   if (moving < 0.01) return idle
-  const ph = a.run
-  const sn = Math.sin(ph)
-  const cs = Math.cos(ph)
+  // Phase du cycle (deux pas), avancée selon la distance parcourue
+  const u = a.run / (Math.PI * 2)
 
-  // Course : hanche en sinus ; jambe libre (vers l'avant) talon qui remonte au passage ; jambe d'appui
-  // légèrement comprimée ; bassin au plus bas à mi-appui ; bras coudes à 90° opposés aux jambes.
-  const A = 0.2 + 0.5 * s
-  const swing = 0.35 + 1.15 * s
-  const leg = (q: number) => {
-    const c = Math.cos(q)
-    return { hip: -A * Math.sin(q), knee: c > 0 ? 0.15 + swing * Math.pow(c, 1.5) : 0.15 + 0.3 * s * -c }
-  }
-  const lL = leg(ph)
-  const lR = leg(ph + Math.PI)
-  const B = 0.25 + 0.55 * s
-  const run = mk({
-    y: 0.02 * s - 0.06 * s * cs * cs,
-    lean: 0.1 + 0.2 * s,
-    twist: 0.22 * s * sn,
-    hipL: lL.hip,
-    hipR: lR.hip,
-    hzL: 0.04,
-    hzR: 0.04,
-    kneeL: lL.knee,
-    kneeR: lR.knee,
-    L: [B * sn, 0, 0.12, -1.25 - 0.25 * s],
-    R: [-B * sn, 0, -0.12, -1.25 - 0.25 * s],
-  })
+  // Course : marche → footing → sprint selon la vitesse, amplitude calée sur la longueur du pas
+  const st = strides(sp)
+  const walk = gaitAt(WALK, u, st.amp(WALK))
+  const jog = gaitAt(JOG, u, st.amp(JOG))
+  const sprint = gaitAt(SPRINT, u, st.amp(SPRINT))
+  const run = gaitPose(mixGait(mixGait(walk, jog, st.toJog), sprint, st.toSprint), 0.12)
 
-  // Recul : petits pas, buste droit, bras en garde
-  const Ab = 0.12 + 0.25 * s
-  const back = mk({
-    y: -0.05 - 0.03 * Math.abs(cs),
-    lean: 0,
-    hipL: -0.2 + Ab * sn,
-    hipR: -0.2 - Ab * sn,
-    hzL: 0.1,
-    hzR: 0.1,
-    kneeL: 0.3 + 0.5 * Math.max(0, cs),
-    kneeR: 0.3 + 0.5 * Math.max(0, -cs),
-    L: [-0.45 + 0.15 * sn, 0, 0.2, -1.3],
-    R: [-0.45 - 0.15 * sn, 0, -0.2, -1.3],
-  })
+  // Recul : petits pas
+  const back = gaitPose(gaitAt(BACK, u, st.amp(BACK)), 0.2)
 
-  // Pas chassés : bas sur les appuis, les jambes s'écartent puis se rejoignent à chaque pas, buste penché vers le côté
+  // Pas chassés : jambe d'appel du côté du déplacement, buste penché vers le côté
   const dir = Math.sign(right) || 1
-  const open = 0.5 - 0.5 * Math.cos(2 * ph)
-  const spread = 0.06 + (0.12 + 0.25 * s) * open
+  const k = 0.6 + 0.6 * s
+  const lead = cyc(SHUFFLE.lead, u) * k
+  const trail = cyc(SHUFFLE.trail, u) * k
+  const trailAnk = cyc(SHUFFLE.trailAnk, u)
+  const knee = cyc(SHUFFLE.knee, u)
   const lateral = mk({
-    y: -0.08 + 0.03 * (1 - open),
+    y: cyc(SHUFFLE.y, u),
     lean: 0.18,
     side: -dir * 0.12,
     hipL: -0.3,
     hipR: -0.3,
-    hzL: spread + (dir < 0 ? 0.06 * open : 0),
-    hzR: spread + (dir > 0 ? 0.06 * open : 0),
-    kneeL: 0.55,
-    kneeR: 0.55,
+    hzL: dir < 0 ? lead : trail,
+    hzR: dir > 0 ? lead : trail,
+    kneeL: knee,
+    kneeR: knee,
+    ankL: dir < 0 ? 0 : trailAnk,
+    ankR: dir > 0 ? 0 : trailAnk,
     L: [-0.5, 0, 0.35, -1.2],
     R: [-0.5, 0, -0.35, -1.2],
   })
@@ -475,7 +682,9 @@ function locomotion(p: SimPlayer, a: Anim, t: number): Pose {
   let loco = wf + wb > 0 ? mixPose(run, back, wb / (wf + wb)) : back
   loco = mixPose(loco, lateral, ws / (wf + wb + ws || 1))
   const pose = mixPose(idle, loco, moving)
-  pose.lean += clamp(a.acc * 0.035, -0.3, 0.25)
+  // Accélération : tout le corps bascule vers l'avant (en arrière au freinage), un peu de buste en plus
+  pose.tilt += clamp(a.acc * 0.022, -0.15, 0.15)
+  pose.lean += clamp(a.acc * 0.012, -0.12, 0.1)
   pose.side += clamp(-a.turn * sp * 0.02, -0.25, 0.25)
   return pose
 }
@@ -894,7 +1103,8 @@ function targetPose(sim: DodgeSim, p: SimPlayer, a: Anim, t: number, launcher: L
     return { pose: ABSORB, rate: 30 }
   }
   // Attrape ratée (recover) et fin de réception : les bras retombent en douceur
-  return { pose: base, rate: p.state === 'recover' || a.catchT < RECEIVE_T + 0.25 || a.releaseT < 0.6 ? 9 : 16 }
+  // En mouvement, la pose rejoint vite les clés du cycle (le lissage n'écrase pas les extrêmes)
+  return { pose: base, rate: p.state === 'recover' || a.catchT < RECEIVE_T + 0.25 || a.releaseT < 0.6 ? 9 : p.state === 'move' ? 28 : 16 }
 }
 
 /** Bascule du corps et sa direction (repère du corps : avant, droite). */
@@ -935,23 +1145,26 @@ function ModelBody({ idx, launcher, anim }: { idx: number; launcher: LauncherId;
     // Corps entier : hauteur, bascule dans le sens du coup (pivot aux pieds), tour sur soi-même
     const fall = fallOf(p, a, P)
     w.position.y = P.y
-    w.rotation.set(-fall.f * fall.amt, P.spin, -fall.r * fall.amt)
+    w.rotation.set(-fall.f * fall.amt - P.tilt, P.spin, -fall.r * fall.amt)
     // Écrasement / étirement léger à chaque appui de la foulée
     const sq = 1 + Math.cos(a.run * 2) * 0.025 * strideOf(p)
     w.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq))
 
-    setRot(rig.torso, P.lean * 0.5, P.twist * 0.4, P.side)
+    // Bassin (os racine : hanches et jambes), le buste le compense puis ajoute la torsion des épaules
+    setRot(rig.body, 0, P.pelvis, 0)
+    setRot(rig.torso, P.lean * 0.5, P.twist * 0.4 - P.pelvis, P.side)
     setRot(rig.chest, P.lean * 0.5, P.twist * 0.6, P.side * 0.5)
     // la tête compense le buste : le regard reste vers l'avant (sursaut à la réception)
-    setRot(rig.head, -P.lean * 0.6 + P.head, -P.twist * 0.5, -P.side * 0.5)
+    // La tête garde le regard devant malgré la torsion et la flexion du buste
+    setRot(rig.head, -(P.lean + P.tilt) * 0.6 + P.head, -P.twist * 0.8, -P.side * 0.6)
     // Jambe gauche du côté +x du modèle : z > 0 l'écarte ; jambe droite : z < 0
     setRot(rig.legL, P.hipL, 0, P.hzL)
     setRot(rig.legR, P.hipR, 0, -P.hzR)
     setRot(rig.kneeL, P.kneeL)
     setRot(rig.kneeR, P.kneeR)
     // pieds à plat
-    setRot(rig.footL, -(P.hipL + P.kneeL) * 0.6, 0, -P.hzL * 0.8)
-    setRot(rig.footR, -(P.hipR + P.kneeR) * 0.6, 0, P.hzR * 0.8)
+    setRot(rig.footL, -(P.hipL + P.kneeL) * 0.6 + P.ankL, 0, -P.hzL * 0.8)
+    setRot(rig.footR, -(P.hipR + P.kneeR) * 0.6 + P.ankR, 0, P.hzR * 0.8)
     setArm(rig.armL, P.L[0], P.L[1], P.L[2], P.L[3])
     setArm(rig.armR, P.R[0], P.R[1], P.R[2], P.R[3])
 
@@ -1018,7 +1231,7 @@ function PlaceholderBody({ idx, accent, trim, anim, launcher }: { idx: number; a
 
     // Même pose que le modèle, sur les pivots simplifiés (rotation.x > 0 : membre vers l'avant)
     // Ici rotation.x > 0 bascule en arrière, < 0 penche en avant
-    b.rotation.set(-fall.f * fall.amt - P.lean * 0.6, P.twist * 0.5 + P.spin, P.side - fall.r * fall.amt)
+    b.rotation.set(-fall.f * fall.amt - P.lean * 0.6 - P.tilt, P.twist * 0.5 + P.spin, P.side - fall.r * fall.amt)
     b.position.y = P.y
     legL.current!.rotation.set(-P.hipL, 0, -P.hzL)
     legR.current!.rotation.set(-P.hipR, 0, P.hzR)

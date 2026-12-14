@@ -77,6 +77,7 @@ function makeRig() {
     armL: { sh: ref(aL.sh), el: ref(aL.el), hand: ref(aL.hand) },
     armR: { sh: ref(aR.sh), el: ref(aR.el), hand: ref(aR.hand) },
     walk: ref(0),
+    step: ref({ w: 0, dx: 0, dz: 1 }),
     dims: ref({
       hipL: new THREE.Vector3(0.14, 0.64, 0),
       hipR: new THREE.Vector3(-0.14, 0.64, 0),

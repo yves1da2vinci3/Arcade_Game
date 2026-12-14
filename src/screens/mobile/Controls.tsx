@@ -8,8 +8,26 @@ import styles from './MobileController.module.css'
  * Joystick virtuel. Maintenir = se déplacer.
  * « Pichenette » (pousser vite puis relâcher en < 220 ms) = esquive dans cette direction.
  */
-export function Joystick({ disabled, onMove, onDash }: { disabled: boolean; onMove: (x: number, y: number) => void; onDash: (x: number, y: number) => void }) {
+export function Joystick({
+  disabled,
+  onMove,
+  onDash,
+  dashCd = 0,
+  dashColor,
+  dashHot,
+}: {
+  disabled: boolean
+  onMove: (x: number, y: number) => void
+  onDash: (x: number, y: number) => void
+  /** Reste de recharge de l'esquive (1 = vient de servir, 0 = prête). */
+  dashCd?: number
+  /** Couleur de la pastille d'esquive ; `dashHot` : recharge courte (Nova), pastille plus vive. */
+  dashColor?: string
+  dashHot?: boolean
+}) {
   const base = useRef<HTMLDivElement>(null)
+  /** Relance le flash du libellé ESQUIVE à chaque déclenchement. */
+  const [dashKey, setDashKey] = useState(0)
   const [knob, setKnob] = useState({ x: 0, y: 0, active: false })
   const start = useRef({ t: 0, max: 0, x: 0, y: 0 })
   const pid = useRef<number | null>(null)
@@ -49,6 +67,7 @@ export function Joystick({ disabled, onMove, onDash }: { disabled: boolean; onMo
     const s = start.current
     if (!disabled && performance.now() - s.t < 220 && s.max > 0.6) {
       vibrate(20)
+      setDashKey((k) => k + 1)
       onDash(s.x, s.y)
     }
     setKnob({ x: 0, y: 0, active: false })
@@ -69,7 +88,16 @@ export function Joystick({ disabled, onMove, onDash }: { disabled: boolean; onMo
           <Move size={26} />
         </div>
       </div>
-      <span className={styles.stickLabel}>DÉPLACER · pichenette = ESQUIVE</span>
+      <span className={styles.stickLabel}>
+        DÉPLACER · pichenette ={' '}
+        <b key={dashKey} className={`${styles.dashWord} ${dashKey ? styles.dashFlash : ''}`}>
+          ESQUIVE
+        </b>
+        <i
+          className={`${styles.dashPip} ${dashCd <= 0.01 ? styles.dashReady : ''} ${dashHot ? styles.dashHot : ''}`}
+          style={{ ['--k' as string]: `${Math.round((1 - dashCd) * 360)}deg`, ['--dc' as string]: dashColor ?? '#6ccff0' }}
+        />
+      </span>
     </div>
   )
 }

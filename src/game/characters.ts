@@ -9,7 +9,7 @@ export interface CharacterLook {
   /** Largeur d'épaules / volume du buste (1 = gabarit moyen). */
   shoulders: number
   chest: number
-  hair: 'curly' | 'locs' | 'spiky' | 'braid'
+  hair: 'curly' | 'locs' | 'spiky' | 'braid' | 'bald'
   hairColor: string
   /** Couleur des locks (Nova), si différente des cheveux. */
   locColor?: string
@@ -245,6 +245,25 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       danceClip: 'dance',
     },
   },
+}
+
+/**
+ * Patin d'entraînement : mannequin de gym en bois clair, crâne lisse, tenue grise neutre.
+ * Modèle procédural (pas de glTF), sur le gabarit de Titan dont il reprend le kit et la garde.
+ */
+export const PATIN_LOOK: CharacterLook = {
+  skin: '#c9a77a',
+  scale: 1.04,
+  shoulders: 1.1,
+  chest: 1.05,
+  hair: 'bald',
+  hairColor: '#c9a77a',
+  headwear: { kind: 'none', color: '#8a8f98' },
+  top: { kind: 'tank', color: '#8a8f98', trim: '#d8cdb8' },
+  gloves: { L: '#6f747c', R: '#6f747c' },
+  bottoms: { kind: 'shorts', color: '#5d6168', trim: '#d8cdb8' },
+  boots: '#4a4d52',
+  belt: '#d8cdb8',
 }
 
 export const CHARACTER_IDS = Object.keys(CHARACTERS) as CharacterId[]

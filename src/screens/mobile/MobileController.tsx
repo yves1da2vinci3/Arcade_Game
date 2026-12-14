@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { FastForward, Footprints, Hand, Maximize2, Shield, Swords, Tv, Zap } from 'lucide-react'
+import { FastForward, Footprints, Hand, LogOut, Maximize2, RotateCcw, Settings, Shield, Snail, Swords, Tv, X, Zap } from 'lucide-react'
 import { KITS, TECH_COLORS, buttonMove, seqLabel, type ActionId } from '../../game/kits'
 import { CHARACTERS } from '../../game/characters'
 import { send } from '../../net/bus'
 import type { ForcedState } from '../../net/bus'
+import type { TrainCmd } from '../../net/protocol'
+import { TRAIN_DIFFS } from '../../game/config'
 import { CooldownBtn, GuardPad, Joystick, StrikePad } from './Controls'
 import { useController, vibrate, type PadPlayer } from './useController'
 import { RotateHint } from './RotateHint'
@@ -38,7 +40,13 @@ const DEV = import.meta.env.DEV
 
 export function MobileController({ player }: { player: PadPlayer }) {
   const idx = player.slot
-  const { me, tv, phase, flash, force, danger } = useController(player)
+  const { me, tv, phase, flash, force, danger, train, cue } = useController(player)
+  /** Hôte en entraînement : panneau des réglages du patin. */
+  const [panel, setPanel] = useState(false)
+  const trainCmd = (cmd: TrainCmd) => {
+    vibrate(15)
+    send({ t: 'train', p: idx, cmd })
+  }
   const input = useRef({ jx: 0, jy: 0, guard: false })
   const [guard, setGuard] = useState(false)
   const [forceIdx, setForceIdx] = useState(0)
@@ -154,6 +162,12 @@ export function MobileController({ player }: { player: PadPlayer }) {
           </div>
         </div>
         {status && <span className={`${styles.status} ${guard && !locked && !danger ? styles.statusGuard : ''}`}>{status}</span>}
+        {train && <span className={styles.trainChip}>ENTRAÎNEMENT</span>}
+        {train && player.host && (
+          <button type="button" className={styles.iconBtn} onClick={() => setPanel(true)} aria-label="Réglages de l’entraînement">
+            <Settings size={18} />
+          </button>
+        )}
         <button type="button" className={styles.iconBtn} onClick={goFullscreen} aria-label="Plein écran">
           <Maximize2 size={18} />
         </button>
@@ -167,6 +181,9 @@ export function MobileController({ player }: { player: PadPlayer }) {
             input.current.jy = y
           }}
           onDash={(x, y) => send({ t: 'dash', p: idx, jx: x, jy: y })}
+          dashCd={me.dash}
+          dashColor={character.accent}
+          dashHot={character.mods.dashCooldown < 1.5}
         />
         <div className={styles.right}>
           <div className={styles.pads}>
@@ -210,6 +227,48 @@ export function MobileController({ player }: { player: PadPlayer }) {
           </button>
         )}
       </footer>
+
+      {cue && (
+        <div key={cue.id} className={`${styles.cue} ${styles[`cue_${cue.tone}`]}`}>
+          {cue.text}
+        </div>
+      )}
+
+      {panel && train && player.host && (
+        <div className={styles.trainPanel}>
+          <div className={styles.trainTitle}>Entraînement · le patin</div>
+          <div className={styles.trainRow}>
+            {TRAIN_DIFFS.map((d) => (
+              <button key={d.id} type="button" className={`${styles.trainBtn} ${train.diff === d.id ? styles.trainOn : ''}`} onClick={() => trainCmd(d.id)}>
+                {d.label}
+              </button>
+            ))}
+          </div>
+          <div className={styles.trainRow}>
+            <button type="button" className={styles.trainBtn} onClick={() => trainCmd('reset')}>
+              <RotateCcw size={20} /> Reset patin
+            </button>
+            <button type="button" className={`${styles.trainBtn} ${train.slow ? styles.trainOn : ''}`} onClick={() => trainCmd('slow')}>
+              <Snail size={20} /> Esquives lentes {train.slow ? 'ON' : 'OFF'}
+            </button>
+          </div>
+          <div className={styles.trainRow}>
+            <button
+              type="button"
+              className={`${styles.trainBtn} ${styles.trainQuit}`}
+              onClick={() => {
+                vibrate([20, 30, 20])
+                send({ t: 'host', cmd: 'salon' })
+              }}
+            >
+              <LogOut size={20} /> Quitter (salon)
+            </button>
+            <button type="button" className={styles.trainBtn} onClick={() => setPanel(false)}>
+              <X size={20} /> Fermer
+            </button>
+          </div>
+        </div>
+      )}
 
       {phase === 'entrance' && (
         <div className={styles.waitOverlay}>

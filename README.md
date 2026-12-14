@@ -101,6 +101,56 @@ Ils se mettent en garde quand un coup part à portée. Touchés, ils tiennent la
 Plusieurs joueurs peuvent prendre le même boxeur : l'anneau au sol et l'étiquette gardent la couleur du joueur.
 Les modèles 3D (`src/three/boxer/`) servent à la fois au ring et aux portraits des écrans de sélection.
 
+### Entraînement et esquives
+
+Au salon, en mode Boxe, l'hôte a un bouton **Entraînement**. Il ouvre une partie sans manche ni podium : l'hôte et un deuxième joueur prêt au plus, face au **patin**, un mannequin sur le gabarit de Titan.
+
+- **Choix des boxeurs** : se fait sur la TV et les téléphones, puis le ring s'ouvre directement, sans tutoriel ni cinématique d'entrée.
+- **Patin** :
+  - **Statue** : immobile ; il revient à sa place s'il est repoussé.
+  - **Balancier** (par défaut) : va-et-vient latéral devant le joueur.
+  - **Cible vive** : marche irrégulière, garde dans 20 % des cas, une esquive au plus toutes les 4 s, et de temps en temps un jab lent, à 30 % des dégâts.
+  - À 0 PV, le patin et les joueurs se relèvent après 1,5 s.
+- **HUD TV** :
+  - remplace le chrono par **ENTRAÎNEMENT** ;
+  - affiche le dernier combo porté sur le patin (« Combo : Jab → Direct → … », fenêtre de 1,2 s) et les compteurs de coups et d'esquives réussies ;
+  - donne une astuce quand le joueur encaisse 3 jabs du patin sans esquiver.
+- **Manette de l'hôte** : le bouton ⚙ ouvre la difficulté du patin, **Reset patin**, **Esquives lentes** (dash à 70 %, seulement en entraînement) et **Quitter**.
+- **Manettes des joueurs** : une puce « Riposte ! » s'affiche quand la fenêtre de Mantis ou Kobra s'ouvre après une esquive, et « Esquivé ! » quand un coup du patin passe dans le vide.
+
+**Esquives** : chaque style a sa signature (`FightStyle.dash`, `dashSig` dans `BoxerModel.tsx`). La pose monte vite, se tient pendant le dash, puis se réceptionne (le bassin amortit) avant le retour en garde.
+
+| Boxeur | Signature d'esquive |
+| --- | --- |
+| Titan | Pas chassé lourd |
+| Nova | Saut pivoté |
+| Flash | Slip arrière-latéral |
+| Kobra | Esquive muay, jambe chargée |
+| Ken | Irimi en diagonale |
+| Mantis | Plongée basse, crochets levés |
+
+S'y ajoutent :
+- des images rémanentes à la couleur du perso ;
+- un anneau de poussière à la réception ;
+- un whoosh propre à chaque perso (grave pour Titan, aigu pour Nova) ;
+- sur la manette, une pastille de recharge sous le joystick et un flash du mot ESQUIVE.
+
+**Déplacements** : les boxeurs se déplacent en pas chassés, sur des poses clés (`chasse`, `placeChasse`). Le pied de tête part, l'autre le rejoint, les pieds ne se croisent jamais. Les chevilles sont posées par IK et la phase avance avec la distance parcourue : le pied d'appui ne glisse pas. Longueur, hauteur et creux du bassin sont propres à chaque style (`FightStyle.footwork`).
+
+Pour tester au clavier, sans téléphone : `/dev/train?char=nova&diff=vive` (développement seulement).
+
+| Touches | Action |
+| --- | --- |
+| ZQSD / WASD / flèches | Se déplacer |
+| J / K | Coups gauche / droit |
+| U / I | Techniques |
+| O | Spéciale |
+| Espace | Esquive |
+| Maj | Garde |
+| 1 / 2 / 3 | Difficulté du patin |
+| R | Reset |
+| L | Esquives lentes |
+
 ### Modèles 3D (boxeurs et bonus)
 
 Les six boxeurs et les trois bonus utilisent des modèles 3D (`public/models/*.glb`, dans le dépôt), générés par des scripts.

@@ -71,6 +71,8 @@ export interface RoomView {
   quick: boolean
   /** Numéro de la partie, incrémenté à chaque lancement. */
   game: number
+  /** Boxe Royale en mode Entraînement (patin, sans manches ni podium). */
+  training: boolean
   consoleOnline: boolean
   result: MatchResult | null
   quizResult: QuizResult | null
@@ -99,6 +101,10 @@ export interface PlayerSnapshot {
   combo: number
   bot?: BotLevel
   offline?: boolean
+  /** Patin d'entraînement (pas un joueur). */
+  dummy?: boolean
+  /** Reste de recharge de l'esquive (1 = vient de servir, 0 = prête). */
+  dash: number
 }
 
 export interface SelectPick {
@@ -107,14 +113,29 @@ export interface SelectPick {
   locked: boolean
 }
 
+/** Difficulté du patin d'entraînement. */
+export type TrainDiff = 'statue' | 'balancier' | 'vive'
+/** Ordres de l'hôte pendant un entraînement. `slow` : bascule des esquives lentes. */
+export type TrainCmd = 'reset' | 'slow' | TrainDiff
+
+export interface TrainSnapshot {
+  diff: TrainDiff
+  slow: boolean
+  /** Derniers coups portés sur le patin (fenêtre de 1,2 s). */
+  combo: string[]
+  hits: number
+  dodges: number
+}
+
 export interface StateSnapshot {
   phase: Phase
   round: number
   time: number
   players: PlayerSnapshot[]
+  train?: TrainSnapshot
 }
 
-export type HostCmd = 'lancer' | 'rejouer' | 'salon'
+export type HostCmd = 'lancer' | 'rejouer' | 'salon' | 'entrainement'
 
 export type BusMsg =
   // Manette → serveur
@@ -137,6 +158,8 @@ export type BusMsg =
   | { t: 'pick'; p: number; char: CharacterId; locked: boolean }
   /** Hôte seulement : passer les cinématiques d'entrée (relayé par le serveur pendant le combat). */
   | { t: 'skip'; p: number }
+  /** Hôte seulement, pendant un entraînement : difficulté du patin, reset, esquives lentes. */
+  | { t: 'train'; p: number; cmd: TrainCmd }
   | { t: 'quiz:pick'; p: number; avatar: AvatarId; locked: boolean }
   /** `q` : index de la question visée (une réponse en retard sur la question suivante est ignorée). */
   | { t: 'quiz:answer'; p: number; q: number; choice: number }
@@ -162,7 +185,7 @@ export type BusMsg =
   | { t: 'quiz:state'; s: QuizStateMsg }
   | { t: 'dodge:select'; picks: DodgePick[]; timeLeft: number; done: boolean }
   | { t: 'dodge:state'; s: DodgeSnapshot }
-  | { t: 'event'; p: number; kind: 'hit-dealt' | 'hit-taken' | 'hit-strong' | 'ko' | 'bonus' | 'catch' | 'caught' | 'charged' | 'tackle' | 'tackled' | 'struggle'; bonus?: BonusType }
+  | { t: 'event'; p: number; kind: 'hit-dealt' | 'hit-taken' | 'hit-strong' | 'ko' | 'bonus' | 'catch' | 'caught' | 'charged' | 'tackle' | 'tackled' | 'struggle' | 'riposte' | 'dodged' | 'dodge-tip'; bonus?: BonusType }
   // Serveur → clients
   | { t: 'welcome'; token: string; code: string; slot: number | null }
   | { t: 'room'; v: RoomView }

@@ -1,4 +1,4 @@
-import { Bot, Check, Crown, Minus, Pencil, Play, Plus } from 'lucide-react'
+import { Bot, Check, Crown, Dumbbell, Minus, Pencil, Play, Plus } from 'lucide-react'
 import { GameIcon } from '../../components/GameIcon'
 import { BOT_LEVELS, MAX_PLAYERS, type BotLevel } from '../../game/config'
 import { GAMES, gameOf } from '../../game/games'
@@ -233,6 +233,19 @@ export function MobileLobby({ view, player, onEdit }: { view: RoomView; player: 
                 >
                   <Play size={22} fill="currentColor" /> {view.quizGenerating ? 'Génération…' : `Lancer (${ready + bots})`}
                 </button>
+                {view.mode === 'boxe' && (
+                  // Entraînement : l'hôte (et un joueur prêt) contre le patin, sans manches
+                  <button
+                    type="button"
+                    className={styles.trainCta}
+                    onClick={() => {
+                      vibrate([20, 30, 40])
+                      send({ t: 'host', cmd: 'entrainement' })
+                    }}
+                  >
+                    <Dumbbell size={20} /> Entraînement
+                  </button>
+                )}
                 {!canLaunch && !view.quizGenerating && (
                   <p className={styles.note}>{ready === 0 ? 'Appuyez sur Prêt pour pouvoir lancer.' : 'Seul ? Ajoutez un bot, ou attendez un ami.'}</p>
                 )}

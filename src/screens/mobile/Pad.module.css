@@ -107,6 +107,27 @@
   cursor: default;
 }
 
+.trainCta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 24px;
+  border: 2px solid #f7c548;
+  border-radius: 999px;
+  background: rgba(247, 197, 72, 0.12);
+  color: #f7c548;
+  font-family: var(--font-display);
+  font-size: clamp(15px, 4.4dvh, 19px);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.trainCta:active {
+  transform: translateY(2px);
+}
+
 .ghost,
 .ghostBig {
   display: inline-flex;

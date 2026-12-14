@@ -45,9 +45,17 @@ export interface FightStyle {
   bounce: { freq: number; amp: number; sway: number }
   /** Marche : cadence et amplitude du pas. */
   walk: { freq: number; stride: number }
-  /** Esquive propre au style (`esquiva` : capoeira, très bas, une main vers le sol). Par défaut : pas de côté gants levés. */
-  dash?: 'esquiva'
+  /** Jeu de jambes en déplacement (pas chassés) : longueur d'un cycle (unités du modèle), hauteur du pied levé, creux du bassin aux appuis. */
+  footwork: { len: number; lift: number; dip: number }
+  /** Esquive propre au style (signature lisible depuis le canapé, cf. `dashPose` dans BoxerModel.tsx). */
+  dash: DashId
 }
+
+/**
+ * Signatures d'esquive : pas chassé lourd (titan), petit saut pivoté (nova), slip arrière-latéral (flash),
+ * esquive muay jambe chargée (kobra), irimi en diagonale (ken), plongée de la mante (mantis), esquiva de capoeira.
+ */
+export type DashId = 'titan' | 'nova' | 'flash' | 'kobra' | 'ken' | 'mantis' | 'esquiva'
 
 export const STYLES: Record<CharacterId, FightStyle> = {
   // Boxe anglaise, poids lourd : accroupi, coudes serrés au corps, menton rentré, épaules roulées.
@@ -65,6 +73,8 @@ export const STYLES: Record<CharacterId, FightStyle> = {
     crouch: -0.07,
     bounce: { freq: 4.2, amp: 0.022, sway: 0.035 },
     walk: { freq: 9, stride: 0.5 },
+    footwork: { len: 0.4, lift: 0.05, dip: 0.03 },
+    dash: 'titan',
   },
   // Taekwondo : de profil, mains basses, poids sur la jambe arrière, rebonds hauts et élastiques.
   nova: {
@@ -81,6 +91,8 @@ export const STYLES: Record<CharacterId, FightStyle> = {
     crouch: -0.03,
     bounce: { freq: 6.6, amp: 0.06, sway: 0 },
     walk: { freq: 12, stride: 0.6 },
+    footwork: { len: 0.5, lift: 0.11, dip: 0.02 },
+    dash: 'nova',
   },
   // Kickboxing : garde haute, gants aux tempes, profil léger, sautillement rapide sur l'avant du pied.
   flash: {
@@ -97,6 +109,8 @@ export const STYLES: Record<CharacterId, FightStyle> = {
     crouch: -0.03,
     bounce: { freq: 8.6, amp: 0.04, sway: 0.01 },
     walk: { freq: 13, stride: 0.55 },
+    footwork: { len: 0.48, lift: 0.085, dip: 0.02 },
+    dash: 'flash',
   },
   // Muay-thaï : presque de face, droite et haute, garde hermétique, jambe avant légère (talon levé),
   // balancement rythmé d'un côté à l'autre plutôt que des rebonds.
@@ -116,6 +130,8 @@ export const STYLES: Record<CharacterId, FightStyle> = {
     crouch: -0.01,
     bounce: { freq: 2.3, amp: 0.014, sway: 0.06 },
     walk: { freq: 9.5, stride: 0.45 },
+    footwork: { len: 0.4, lift: 0.06, dip: 0.015 },
+    dash: 'kobra',
   },
   // Karaté full contact (Kyokushin) : debout, presque de face, poings fermés hauts devant le menton,
   // coudes serrés qui protègent les côtes (les poings frappent au corps, les pieds vont à la tête).
@@ -134,6 +150,8 @@ export const STYLES: Record<CharacterId, FightStyle> = {
     crouch: -0.04,
     bounce: { freq: 5.2, amp: 0.025, sway: 0.02 },
     walk: { freq: 10.5, stride: 0.55 },
+    footwork: { len: 0.44, lift: 0.035, dip: 0.025 },
+    dash: 'ken',
   },
   // Mante religieuse (Tang Lang Quan) : posture du chat, poids sur la jambe arrière, pied avant posé
   // sur la pointe, prêt à fouetter. Deux crochets levés devant, poignets cassés (lames vers l'avant) :
@@ -151,6 +169,8 @@ export const STYLES: Record<CharacterId, FightStyle> = {
     crouch: -0.08,
     bounce: { freq: 2.6, amp: 0.012, sway: 0.05 },
     walk: { freq: 11, stride: 0.55 },
+    footwork: { len: 0.46, lift: 0.03, dip: 0.03 },
+    dash: 'mantis',
   },
 }
 
@@ -173,5 +193,6 @@ export const CAPOEIRA_STYLE: FightStyle = {
   crouch: -0.14,
   bounce: { freq: 3.7, amp: 0.03, sway: 0.08 },
   walk: { freq: 10, stride: 0.6 },
+  footwork: { len: 0.5, lift: 0.05, dip: 0.04 },
   dash: 'esquiva',
 }

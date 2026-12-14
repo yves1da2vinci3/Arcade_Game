@@ -91,7 +91,11 @@ export function PadApp() {
   let screen
   if (view.stage === 'salon') screen = <MobileLobby view={view} player={player} onEdit={() => setEditing(true)} />
   else if (!inMatch)
-    screen = <PadMessage title="Partie en cours" text="Vous jouerez la prochaine ! Restez sur cette page." icon={<Tv size={40} />} color={player.color} />
+    screen = view.training ? (
+      <PadMessage title="Entraînement en cours" text="Regardez la TV ! Vous pourrez jouer à la prochaine partie." icon={<Tv size={40} />} color={player.color} />
+    ) : (
+      <PadMessage title="Partie en cours" text="Vous jouerez la prochaine ! Restez sur cette page." icon={<Tv size={40} />} color={player.color} />
+    )
   else if (view.mode === 'quiz') {
     if (view.stage === 'choix') screen = <MobileQuizAvatar key={view.game} player={player} />
     else if (view.stage === 'podium') screen = <MobileQuizPodium view={view} player={player} />

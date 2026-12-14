@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Bot, Crown, Dumbbell, Footprints, Swords, Timer, WifiOff, Zap } from 'lucide-react'
+import { Bot, Crown, Dumbbell, Footprints, Lightbulb, Swords, Target, Timer, WifiOff, Zap } from 'lucide-react'
 import { hitBubble, type HitBubble } from '../../game/hitWords'
 import { BonusIcon } from '../../components/BonusIcon'
 import { BoxingSim, type FighterSpec } from '../../game/sim'
-import { BONUS_INFO, RULES, screenToRing, type BonusType } from '../../game/config'
+import { BONUS_INFO, RULES, TRAIN_DIFFS, screenToRing, type BonusType } from '../../game/config'
 import { listen, send, type MatchResult, type PlayerSnapshot, type RoomView, type StateSnapshot } from '../../net/bus'
 import { Arena } from '../../three/Arena'
 import { CHARACTERS } from '../../game/characters'
@@ -68,11 +68,11 @@ function PlayerCard({ p, graceLeft, fxRef }: { p: PlayerSnapshot; graceLeft?: nu
     <div className={cls} style={{ ['--c' as string]: p.color }}>
       <div className={hitKey ? styles.hitShake : undefined} key={hitKey}>
         <div className={styles.cardHead}>
-          <span className={styles.avatar}>{CHARACTERS[p.char].name[0]}</span>
+          <span className={styles.avatar}>{p.dummy ? <Target size={20} /> : CHARACTERS[p.char].name[0]}</span>
           <span className={styles.cardName}>
             {p.bot && <Bot size={16} className={styles.botIcon} />}
             {p.name}
-            <small className={styles.charName}> · {CHARACTERS[p.char].name}</small>
+            {!p.dummy && <small className={styles.charName}> · {CHARACTERS[p.char].name}</small>}
             {stunned && <em> (Étourdi !)</em>}
           </span>
           <span className={styles.badges}>
@@ -108,6 +108,9 @@ function PlayerCard({ p, graceLeft, fxRef }: { p: PlayerSnapshot; graceLeft?: nu
   )
 }
 
+/** Bandeau d'ouverture de l'entraînement (tutoriel express). */
+const TRAIN_BANNER: Omit<Banner, 'id'> = { title: 'ENTRAÎNEMENT', sub: 'Entraîne tes combos sur le patin — esquive avec une pichenette', tone: 'intro' }
+
 interface Props {
   room: RoomView
   roster: FighterSpec[]
@@ -115,13 +118,15 @@ interface Props {
   entrance: boolean
   /** Fin de la célébration de victoire : classement à afficher sur le podium. */
   onOver: (r: MatchResult) => void
+  /** Mode Entraînement : patin, sans manches ni chrono (cahier boxe_entrainement). */
+  training?: boolean
 }
 
-export function TvFight({ room, roster, entrance, onOver }: Props) {
+export function TvFight({ room, roster, entrance, onOver, training = false }: Props) {
   // Une simulation par partie : le roster est figé au lancement
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const sim = useMemo(() => {
-    const s = new BoxingSim(roster, { entrance, roomCode: room.code })
+    const s = new BoxingSim(roster, { entrance: entrance && !training, roomCode: room.code, training })
     // En développement : simulation accessible depuis la console (scripts de vérification)
     if (import.meta.env.DEV) (window as unknown as { __sim?: BoxingSim }).__sim = s
     return s
@@ -136,6 +141,8 @@ export function TvFight({ room, roster, entrance, onOver }: Props) {
   const [toast, setToast] = useState<Toast | null>(null)
   const [banner, setBanner] = useState<Banner | null>(null)
   const [emotes, setEmotes] = useState<Emote[]>([])
+  /** Entraînement : astuce affichée dans la barre du bas (le joueur encaisse sans esquiver). */
+  const [tip, setTip] = useState<{ id: number; text: string } | null>(null)
   const ids = useRef(1)
   const cardFx = useRef<(HTMLDivElement | null)[]>([])
 
@@ -154,6 +161,12 @@ export function TvFight({ room, roster, entrance, onOver }: Props) {
     () =>
       listen((m) => {
         if (m.t === 'skip') return sim.skipEntrance()
+        if (m.t === 'train') {
+          if (m.cmd === 'reset') sim.trainReset()
+          else if (m.cmd === 'slow') sim.setSlowDash(!sim.slowDash)
+          else sim.trainDifficulty(m.cmd)
+          return
+        }
         if (m.t !== 'input' && m.t !== 'action' && m.t !== 'dash' && m.t !== 'force' && m.t !== 'emote' && m.t !== 'gone') return
         // Le réseau parle en places de salle (0 à 5), la simulation en index de combattant
         const i = sim.indexOf(m.p)
@@ -191,6 +204,7 @@ export function TvFight({ room, roster, entrance, onOver }: Props) {
   useEffect(() => {
     let toastTimer = 0
     let bannerTimer = 0
+    let tipTimer = 0
     const showToast = (t: Omit<Toast, 'id'>, ms = 3500) => {
       window.clearTimeout(toastTimer)
       setToast({ ...t, id: ids.current++ })
@@ -216,11 +230,27 @@ export function TvFight({ room, roster, entrance, onOver }: Props) {
         send({ t: 'event', p: sim.fighters[e.target].slot, kind: e.strong && !e.blocked ? 'hit-strong' : 'hit-taken' })
       } else if (e.type === 'ko') {
         send({ t: 'event', p: sim.fighters[e.target].slot, kind: 'ko' })
+      } else if (e.type === 'riposte') {
+        const f = sim.fighters[e.who]
+        if (!f || f.dummy) return
+        // Fenêtre ouverte : astuce sur la manette ; riposte qui porte : annonce sur la TV (entraînement)
+        if (!e.landed) send({ t: 'event', p: f.slot, kind: 'riposte' })
+        else if (sim.training) showToast({ text: `Riposte de ${CHARACTERS[f.char].name} : +${Math.round(f.mods.counterBonus * 100)} % !` }, 1800)
+      } else if (e.type === 'dodged') {
+        const f = sim.fighters[e.who]
+        send({ t: 'event', p: f.slot, kind: 'dodged' })
+        showToast({ text: `Esquive réussie, ${f.name} !` }, 1600)
+      } else if (e.type === 'tip') {
+        const f = sim.fighters[e.who]
+        send({ t: 'event', p: f.slot, kind: 'dodge-tip' })
+        window.clearTimeout(tipTimer)
+        setTip({ id: ids.current++, text: `${f.name} : une pichenette du joystick = esquive ! Évite le jab du patin.` })
+        tipTimer = window.setTimeout(() => setTip(null), 4500)
       } else if (e.type === 'over') {
         onOverRef.current(sim.result())
       } else if (e.type === 'phase') {
-        if (e.phase === 'intro') showBanner({ title: `Manche ${e.round}`, sub: 'Prêts ?', tone: 'intro' }, 1700)
-        else if (e.phase === 'fight') showBanner({ title: 'FIGHT !', tone: 'intro' }, 900)
+        if (e.phase === 'intro') showBanner(sim.training ? TRAIN_BANNER : { title: `Manche ${e.round}`, sub: 'Prêts ?', tone: 'intro' }, 1700)
+        else if (e.phase === 'fight') showBanner({ title: sim.training ? 'GO !' : 'FIGHT !', tone: 'intro' }, 900)
         else if (e.phase === 'roundEnd') {
           const w = sim.fighters[e.winner]
           showBanner(
@@ -239,11 +269,12 @@ export function TvFight({ room, roster, entrance, onOver }: Props) {
       }
     })
     // L'intro de la manche 1 a été émise avant l'abonnement
-    if (sim.phase === 'intro') showBanner({ title: `Manche ${sim.round}`, sub: 'Prêts ?', tone: 'intro' }, 1700)
+    if (sim.phase === 'intro') showBanner(sim.training ? TRAIN_BANNER : { title: `Manche ${sim.round}`, sub: 'Prêts ?', tone: 'intro' }, 1700)
     return () => {
       off()
       window.clearTimeout(toastTimer)
       window.clearTimeout(bannerTimer)
+      window.clearTimeout(tipTimer)
     }
   }, [sim])
 
@@ -257,7 +288,7 @@ export function TvFight({ room, roster, entrance, onOver }: Props) {
           sfx.swing(e.strong)
           break
         case 'dash':
-          sfx.dash()
+          sfx.dash(sim.fighters[e.who]?.char)
           break
         case 'hit':
           if (e.blocked) sfx.block()
@@ -282,7 +313,7 @@ export function TvFight({ room, roster, entrance, onOver }: Props) {
           break
         case 'ko':
           sfx.ko()
-          speak(sim.fighters[e.target].char, 'ko')
+          if (!sim.fighters[e.target].dummy) speak(sim.fighters[e.target].char, 'ko')
           hype = 1
           break
         case 'bonusSpawn':
@@ -322,7 +353,8 @@ export function TvFight({ room, roster, entrance, onOver }: Props) {
     }
   }, [sim])
 
-  const urgent = snap.phase === 'fight' && snap.time <= 10
+  const urgent = !training && snap.phase === 'fight' && snap.time <= 10
+  const train = snap.train
 
   return (
     <div className={styles.root}>
@@ -338,13 +370,23 @@ export function TvFight({ room, roster, entrance, onOver }: Props) {
         </div>
 
         <div className={styles.timerRow}>
-          <div className={`${styles.timer} ${urgent ? styles.urgent : ''}`}>
-            <span className={styles.timerLabel}>Mêlée générale</span>
-            <span className={styles.timerValue}>{fmt(snap.time)}</span>
-            <span className={styles.timerRound}>
-              Manche {snap.round}/{RULES.maxRounds}
-            </span>
-          </div>
+          {train ? (
+            <div className={styles.timer}>
+              <span className={styles.timerLabel}>Entraînement</span>
+              <span className={styles.trainDiff}>
+                <Target size={26} /> {TRAIN_DIFFS.find((d) => d.id === train.diff)?.label}
+              </span>
+              {train.slow && <span className={styles.timerRound}>Esquives lentes</span>}
+            </div>
+          ) : (
+            <div className={`${styles.timer} ${urgent ? styles.urgent : ''}`}>
+              <span className={styles.timerLabel}>Mêlée générale</span>
+              <span className={styles.timerValue}>{fmt(snap.time)}</span>
+              <span className={styles.timerRound}>
+                Manche {snap.round}/{RULES.maxRounds}
+              </span>
+            </div>
+          )}
           <SoundToggle inline />
         </div>
 
@@ -382,6 +424,35 @@ export function TvFight({ room, roster, entrance, onOver }: Props) {
             Salle <strong>{room.code}</strong>
             <span className={styles.roomHint}>{room.joinUrl.replace(/^https?:\/\//, '')}</span>
           </div>
+          {train ? (
+            <div className={styles.trainBar}>
+              {tip ? (
+                <span key={tip.id} className={styles.trainTip}>
+                  <Lightbulb size={20} /> {tip.text}
+                </span>
+              ) : (
+                <span className={styles.trainCombo}>
+                  Combo :{' '}
+                  {train.combo.length ? (
+                    train.combo.map((n, i) => (
+                      <b key={i}>
+                        {i > 0 && <i>→</i>}
+                        {n}
+                      </b>
+                    ))
+                  ) : (
+                    <em>frappez le patin</em>
+                  )}
+                </span>
+              )}
+              <span className={styles.trainStat}>
+                Coups <strong>{train.hits}</strong>
+              </span>
+              <span className={styles.trainStat}>
+                Esquives <strong>{train.dodges}</strong>
+              </span>
+            </div>
+          ) : (
           <div className={styles.wins}>
             <Timer size={18} />
             <span className={styles.winsLabel}>Manches gagnées</span>
@@ -396,6 +467,7 @@ export function TvFight({ room, roster, entrance, onOver }: Props) {
               </span>
             ))}
           </div>
+          )}
         </div>
       </ScaledStage>
     </div>

@@ -6,7 +6,7 @@
 import { BONUS_INFO, BOT_LEVELS, PLAYER_PRESETS, RULES, type BonusType, type BotLevel } from './config'
 import { ACTION_IDS, KITS, buttonMove, chainMove, type ActionId, type ComboDef, type MoveDef, type MoveKind, type Side } from './kits'
 import { CHARACTERS, defaultCharacters, type CharacterId, type CharacterMods } from './characters'
-import type { MatchResult } from '../net/protocol'
+import type { MatchResult, TrainDiff, TrainSnapshot } from '../net/protocol'
 
 /**
  * move : coup en cours (`Fighter.move`). hit : touché, sans défense le temps de `stunFor`.
@@ -24,6 +24,8 @@ export interface FighterSpec {
   color: string
   char: CharacterId
   bot?: BotLevel
+  /** Patin d'entraînement : cible qui bouge, pilotée par `runDummy`. */
+  dummy?: boolean
 }
 
 export interface Fighter {
@@ -31,6 +33,10 @@ export interface Fighter {
   /** Place de la salle (0 à 5) : c'est elle qui circule sur le réseau. */
   slot: number
   bot: BotLevel | null
+  /** Patin d'entraînement (ni joueur ni bot). */
+  dummy: boolean
+  /** Entraînement : coups du patin encaissés d'affilée sans esquiver (astuce au 3ᵉ). */
+  trainTaken: number
   /** Manette déconnectée (moins de 30 s) : le boxeur reste sur place. */
   offline: boolean
   /** Joueur parti (plus de 30 s) : retiré du ring jusqu'à la fin du match. */
@@ -106,6 +112,12 @@ export interface Fighter {
     hold: boolean
     blocked: number
     react: { t: number; act: 'guard' | 'dash' | 'hit' } | null
+    /** Patin : phase du balancier / minuteur de changement de cap, cap de marche, prochain jab, prochaine esquive. */
+    wanderT: number
+    wx: number
+    wz: number
+    jabT: number
+    dodgeT: number
   }
   stats: { dealt: number; taken: number; kos: number; blocked: number; combo: number }
 }
@@ -142,6 +154,15 @@ export type SimEvent =
   | { type: 'combo'; who: number; target: number; count: number; name?: string }
   | { type: 'swing'; who: number; strong: boolean; kind: MoveKind }
   | { type: 'dash'; who: number }
+  /**
+   * Riposte (perk `dashCounter` / `counterBonus`) : fenêtre ouverte à la fin d'une esquive (`landed` faux),
+   * ou coup de riposte majoré qui porte (`landed` vrai).
+   */
+  | { type: 'riposte'; who: number; landed: boolean }
+  /** Entraînement : un coup du patin passe dans le vide grâce à l'esquive de `who`. */
+  | { type: 'dodged'; who: number }
+  /** Entraînement : `who` encaisse les coups du patin sans esquiver. */
+  | { type: 'tip'; who: number }
   | { type: 'ko'; target: number; by: number }
   | { type: 'entrance'; who: number }
   | { type: 'stun'; who: number }
@@ -198,6 +219,31 @@ export const DOWN_TIME = 0.9
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a)
 
+/** Entraînement : intro courte, relève après un K.O., fenêtre du combo affiché, ralenti des esquives lentes. */
+const TRAIN_INTRO = 1.6
+const TRAIN_REVIVE = 1.5
+const TRAIN_COMBO_WINDOW = 1.2
+const SLOW_DASH = 0.7
+/** Patin : amplitude et période du balancier, rayon de la marche en Cible vive. */
+const SWAY_AMP = 1.2
+const SWAY_PERIOD = 5
+const WANDER_RADIUS = 1.6
+
+/** Jab du patin en Cible vive : celui de Titan, deux fois plus lent (télégraphié) et à 30 % des dégâts. */
+const DUMMY_JAB: MoveDef = (() => {
+  const jab = KITS.titan.moves[KITS.titan.L]
+  return {
+    ...jab,
+    id: 'patin-jab',
+    duration: jab.duration * 2,
+    hits: jab.hits.map((h) => ({ ...h, at: h.at * 2, dmg: h.dmg * 0.3 })),
+    stamina: 0,
+    cooldown: 0,
+    heavy: false,
+    word: undefined,
+  }
+})()
+
 function angleLerp(a: number, b: number, t: number) {
   let d = b - a
   while (d > Math.PI) d -= Math.PI * 2
@@ -238,20 +284,34 @@ export class BoxingSim {
   entranceTime = ENTRANCE_TIME
   /** Code de la salle, affiché sur l'écran géant de la salle. */
   roomCode = ''
+  /** Mode Entraînement : pas de manche ni de chrono, un patin, relève automatique après un K.O. */
+  training = false
+  trainDiff: TrainDiff = 'balancier'
+  /** Esquives lentes (entraînement seulement) : le dash se joue à 70 % de sa vitesse. */
+  slowDash = false
+  /** Coups portés sur le patin (noms), et temps depuis la dernière touche. */
+  trainLog: string[] = []
+  trainLogT = 99
+  trainStats = { hits: 0, dodges: 0 }
   private overSent = false
   private listeners = new Set<(e: SimEvent) => void>()
 
   /** `roster` : les combattants, ou un nombre de joueurs sans bot (scripts de test). */
-  constructor(roster: FighterSpec[] | number, opts: { entrance?: boolean; roomCode?: string } = {}) {
-    const specs: FighterSpec[] =
+  constructor(roster: FighterSpec[] | number, opts: { entrance?: boolean; roomCode?: string; training?: boolean } = {}) {
+    let specs: FighterSpec[] =
       typeof roster === 'number'
         ? PLAYER_PRESETS.slice(0, roster).map((p, i) => ({ slot: i, name: p.name, color: p.color, char: defaultCharacters(roster)[i] }))
         : roster
+    this.training = !!opts.training
+    // Entraînement : les joueurs (bots exclus) face au patin, place -1 (aucun téléphone ne la tient)
+    if (this.training) specs = [...specs.filter((p) => !p.bot && !p.dummy), { slot: -1, name: 'Patin', color: '#d8cdb8', char: 'titan', dummy: true }]
     this.roomCode = opts.roomCode ?? ''
     this.fighters = specs.map((p, idx) => ({
       idx,
       slot: p.slot,
       bot: p.bot ?? null,
+      dummy: !!p.dummy,
+      trainTaken: 0,
       offline: false,
       gone: false,
       name: p.name,
@@ -296,12 +356,12 @@ export class BoxingSim {
       flash: 0,
       wins: 0,
       input: { mx: 0, mz: 0, guard: false },
-      ai: { think: 0, mx: 0, mz: 0, guardT: 0, strafe: 1, seq: [], prev: 'idle', hold: false, blocked: 0, react: null },
+      ai: { think: 0, mx: 0, mz: 0, guardT: 0, strafe: 1, seq: [], prev: 'idle', hold: false, blocked: 0, react: null, wanderT: 0, wx: 0, wz: 0, jabT: 2, dodgeT: 0 },
       stats: { dealt: 0, taken: 0, kos: 0, blocked: 0, combo: 0 },
     }))
     this.resetRound()
     this.entranceTime = entranceTimeFor(this.fighters.length)
-    if (opts.entrance) {
+    if (opts.entrance && !this.training) {
       this.phase = 'entrance'
       this.entranceWho = 0
       this.entranceT = 0
@@ -316,7 +376,13 @@ export class BoxingSim {
   }
 
   private emit(e: SimEvent) {
-    this.listeners.forEach((fn) => fn(e))
+    this.listeners.forEach((fn) => {
+      try {
+        fn(e)
+      } catch (err) {
+        console.error('[boxe] écouteur', err)
+      }
+    })
   }
 
   /** Index du combattant tenu par une place de la salle (-1 si elle ne joue pas). */
@@ -327,7 +393,7 @@ export class BoxingSim {
   /** Manette perdue ou retrouvée : sans manette, le boxeur lâche tout et reste sur place. */
   setOffline(i: number, offline: boolean) {
     const f = this.fighters[i]
-    if (!f || f.bot) return
+    if (!f || f.bot || f.dummy) return
     f.offline = offline
     if (offline) {
       f.input = { mx: 0, mz: 0, guard: false }
@@ -344,6 +410,7 @@ export class BoxingSim {
     f.hp = 0
     f.input = { mx: 0, mz: 0, guard: false }
     this.setState(f, 'ko')
+    if (this.training) return
     if (this.phase === 'entrance' || this.phase === 'intro' || this.phase === 'fight') this.checkRoundEnd(true)
   }
 
@@ -381,13 +448,159 @@ export class BoxingSim {
       f.ai.hold = false
       f.ai.guardT = 0
     })
+    if (this.training) this.placeForTraining()
     this.time = RULES.roundTime
     this.bonus = null
     this.bonusTimer = RULES.bonusEvery
     this.phase = 'intro'
-    this.phaseT = INTRO_TIME
+    this.phaseT = this.training ? TRAIN_INTRO : INTRO_TIME
     this.roundWinner = -1
     this.emit({ type: 'phase', phase: 'intro', round: this.round, winner: -1 })
+  }
+
+  // ───────────────────────── Entraînement ─────────────────────────
+
+  /** Patin au centre du ring (son ancre), joueurs sur un cercle autour, tournés vers lui. */
+  private placeForTraining() {
+    const humans = this.fighters.filter((f) => !f.dummy)
+    humans.forEach((f, k) => {
+      const a = Math.PI / 4 + (k / Math.max(1, humans.length)) * Math.PI * 2
+      f.x = Math.cos(a) * 2.2
+      f.z = Math.sin(a) * 2.2
+      f.facing = Math.atan2(-f.x, -f.z)
+    })
+    for (const d of this.fighters) {
+      if (!d.dummy) continue
+      d.x = d.z = 0
+      const h = humans[0]
+      d.facing = h ? Math.atan2(h.x, h.z) : 0
+      d.ai.wanderT = 0
+      d.ai.wx = d.ai.wz = d.ai.mx = d.ai.mz = 0
+    }
+  }
+
+  /** Joueur que regarde le patin : le premier encore debout, sinon le plus proche. */
+  private trainTarget(d: Fighter) {
+    const h = this.fighters.find((f) => !f.dummy && !f.gone && f.state !== 'ko')
+    if (!h) return null
+    return { f: h, d: Math.hypot(h.x - d.x, h.z - d.z) }
+  }
+
+  /** Hôte : « Reset patin » (PV et endurance pleins pour tous, patin ramené à son ancre). */
+  trainReset() {
+    if (!this.training) return
+    for (const f of this.fighters) {
+      if (f.gone) continue
+      f.hp = RULES.hp
+      f.stamina = RULES.stamina
+      f.vx = f.vz = 0
+      f.trainTaken = 0
+      if (f.state === 'ko' || f.state === 'stun' || f.state === 'hit' || f.state === 'down') this.setState(f, 'idle')
+      if (f.dummy) {
+        this.setState(f, 'idle')
+        f.x = f.z = 0
+        f.ai.wanderT = 0
+        f.ai.react = null
+        f.ai.guardT = 0
+      }
+    }
+    this.trainLog = []
+    this.trainLogT = 99
+  }
+
+  trainDifficulty(d: TrainDiff) {
+    if (!this.training) return
+    this.trainDiff = d
+    for (const f of this.fighters) {
+      if (!f.dummy) continue
+      f.ai.mx = f.ai.mz = f.ai.wanderT = 0
+      f.ai.jabT = 1.5
+      f.ai.react = null
+      f.ai.guardT = 0
+    }
+  }
+
+  /** Esquives lentes : n'existent qu'en entraînement. */
+  setSlowDash(on: boolean) {
+    this.slowDash = this.training && on
+  }
+
+  /**
+   * Le patin ne cherche pas à gagner : immobile (Statue), va-et-vient latéral (Balancier),
+   * ou marche irrégulière avec un jab télégraphié de temps en temps (Cible vive).
+   */
+  private runDummy(f: Fighter, dt: number) {
+    const ai = f.ai
+    ai.guardT = Math.max(0, ai.guardT - dt)
+    ai.dodgeT = Math.max(0, ai.dodgeT - dt)
+    const tgt = this.trainTarget(f)
+    if (!tgt || this.trainDiff === 'statue') {
+      // Statue : immobile, mais repoussé loin de son ancre (coups, combos), il y retourne au pas
+      const r = Math.hypot(f.x, f.z)
+      const back = r > 0.6 ? 0.4 : r > 0.15 && Math.hypot(ai.mx, ai.mz) > 0 ? 0.25 : 0
+      ai.mx = back ? (-f.x / r) * back : 0
+      ai.mz = back ? (-f.z / r) * back : 0
+      return
+    }
+    const h = tgt.f
+    if (this.trainDiff === 'balancier') {
+      // Perpendiculaire à l'axe ancre → joueur : il passe devant lui de gauche à droite
+      ai.wanderT += dt
+      const ad = Math.hypot(h.x, h.z) || 1
+      const px = -h.z / ad
+      const pz = h.x / ad
+      const k = Math.sin((ai.wanderT / SWAY_PERIOD) * Math.PI * 2) * SWAY_AMP
+      let mx = (px * k - f.x) * 2
+      let mz = (pz * k - f.z) * 2
+      const len = Math.hypot(mx, mz)
+      if (len > 0.5) {
+        mx *= 0.5 / len
+        mz *= 0.5 / len
+      }
+      ai.mx = mx
+      ai.mz = mz
+      return
+    }
+    // Cible vive : nouveau cap toutes les 1,5 à 3 s, rappel vers l'ancre s'il s'en éloigne
+    ai.wanderT -= dt
+    if (ai.wanderT <= 0) {
+      ai.wanderT = rand(1.5, 3)
+      const a = Math.random() * Math.PI * 2
+      const sp = rand(0.3, 0.55)
+      ai.wx = Math.cos(a) * sp
+      ai.wz = Math.sin(a) * sp
+    }
+    const r = Math.hypot(f.x, f.z)
+    if (r > WANDER_RADIUS) {
+      ai.wx = (-f.x / r) * 0.5
+      ai.wz = (-f.z / r) * 0.5
+    }
+    const k = 1 - Math.exp(-3 * dt)
+    ai.mx += (ai.wx - ai.mx) * k
+    ai.mz += (ai.wz - ai.mz) * k
+    // Esquive décidée quand un coup arrive (cf. startMove)
+    if (ai.react) {
+      ai.react.t -= dt
+      if (ai.react.t <= 0) {
+        const act = ai.react.act
+        ai.react = null
+        if (act === 'dash' && f.state === 'idle') {
+          const dx = (h.x - f.x) / (tgt.d || 1)
+          const dz = (h.z - f.z) / (tgt.d || 1)
+          const side = Math.random() < 0.5 ? 1 : -1
+          this.tryDash(f, -dz * side - dx * 0.3, dx * side - dz * 0.3)
+        }
+      }
+    }
+    // Jab télégraphié, rare : il oblige à esquiver
+    ai.jabT -= dt
+    if (ai.jabT <= 0 && f.state === 'idle' && ai.guardT <= 0) {
+      ai.jabT = rand(3, 5)
+      if (tgt.d <= DUMMY_JAB.range + DUMMY_JAB.lunge + 0.3) {
+        ai.mx = ai.mz = 0
+        this.startMove(f, DUMMY_JAB, [], null)
+      }
+    }
   }
 
   // ───────────────────────── Entrées (manettes) ─────────────────────────
@@ -540,6 +753,19 @@ export class BoxingSim {
       }
     }
     this.emit({ type: 'swing', who: f.idx, strong: m.heavy, kind: m.kind })
+    // Patin en Cible vive : garde courte (20 %), sinon une esquive au plus toutes les 4 s
+    if (this.training && this.trainDiff === 'vive' && !f.dummy) {
+      for (const t of this.fighters) {
+        if (!t.dummy || t.state !== 'idle' || t.ai.react) continue
+        if (Math.hypot(t.x - f.x, t.z - f.z) > m.range + m.lunge + 0.3) continue
+        const r = Math.random()
+        if (r < 0.2) t.ai.guardT = 0.4
+        else if (t.ai.dodgeT <= 0 && r < 0.45) {
+          t.ai.react = { t: 0.12, act: 'dash' }
+          t.ai.dodgeT = 4
+        }
+      }
+    }
     // Réflexe des bots à portée : garde (ou esquive) après leur délai de réaction
     for (const t of this.fighters) {
       if (!t.bot || t === f || t.state === 'ko' || t.ai.react) continue
@@ -561,7 +787,8 @@ export class BoxingSim {
     this.setState(f, 'dash')
     f.dashX = mx / len
     f.dashZ = mz / len
-    f.invuln = RULES.dash.invuln
+    f.trainTaken = 0
+    f.invuln = RULES.dash.invuln / (this.slowDash ? SLOW_DASH : 1)
     f.dashCd = f.mods.dashCooldown
     this.emit({ type: 'dash', who: f.idx })
   }
@@ -598,19 +825,22 @@ export class BoxingSim {
         this.emit({ type: 'phase', phase: 'fight', round: this.round, winner: -1 })
       }
     } else if (this.phase === 'fight') {
-      this.time = Math.max(0, this.time - dt)
-      this.updateBonus(dt)
+      if (!this.training) {
+        this.time = Math.max(0, this.time - dt)
+        this.updateBonus(dt)
+      }
     } else {
       this.phaseT -= dt
       if (this.phaseT <= 0) this.nextPhase()
     }
     // Entrée ou intro alors que des joueurs sont partis : on ne peut plus départager
-    if ((this.phase === 'entrance' || this.phase === 'intro') && this.present().length < 2) this.checkRoundEnd(true)
+    if (!this.training && (this.phase === 'entrance' || this.phase === 'intro') && this.present().length < 2) this.checkRoundEnd(true)
+    this.trainLogT += dt
 
     for (const f of this.fighters) this.updateFighter(f, dt)
     this.resolveCollisions()
 
-    if (this.phase === 'fight') this.checkRoundEnd()
+    if (this.phase === 'fight' && !this.training) this.checkRoundEnd()
   }
 
   /** « Passer » (hôte) : fin immédiate des entrées, place à l'intro de la manche. */
@@ -721,6 +951,16 @@ export class BoxingSim {
     this.clampToRing(f)
     if (f.state === 'ko') {
       f.moving = 0
+      // Entraînement : pas de K.O. définitif, il se relève
+      if (this.training && !f.gone) {
+        f.stateT += dt
+        if (f.stateT >= TRAIN_REVIVE) {
+          f.hp = RULES.hp
+          f.stamina = RULES.stamina
+          this.setState(f, 'idle')
+          f.invuln = 0.6
+        }
+      }
       return
     }
 
@@ -734,8 +974,10 @@ export class BoxingSim {
     f.speed = Math.max(0, f.speed - dt)
     f.stateT += dt
 
-    const human = !f.bot
-    if (!human && this.phase === 'fight') this.runAI(f, dt)
+    const human = !f.bot && !f.dummy
+    if (f.dummy) {
+      if (this.phase === 'fight') this.runDummy(f, dt)
+    } else if (!human && this.phase === 'fight') this.runAI(f, dt)
     const inp = human ? f.input : { mx: f.ai.mx, mz: f.ai.mz, guard: f.ai.guardT > 0 }
     const active = this.phase === 'fight'
 
@@ -778,15 +1020,21 @@ export class BoxingSim {
           if (f.chainT <= 0) f.chain = []
         }
         break
-      case 'dash':
-        f.x += f.dashX * RULES.dash.speed * dt
-        f.z += f.dashZ * RULES.dash.speed * dt
-        if (f.stateT >= RULES.dash.duration) {
+      case 'dash': {
+        // Esquives lentes (entraînement) : même trajet, joué à 70 %
+        const k = this.slowDash ? SLOW_DASH : 1
+        f.x += f.dashX * RULES.dash.speed * k * dt
+        f.z += f.dashZ * RULES.dash.speed * k * dt
+        if (f.stateT >= RULES.dash.duration / k) {
           this.setState(f, 'idle')
           // Mantis : riposte majorée juste après l'esquive (même fenêtre que le contre après un blocage)
-          if (f.mods.dashCounter) f.counterT = 0.5
+          if (f.mods.dashCounter) {
+            f.counterT = 0.5
+            this.emit({ type: 'riposte', who: f.idx, landed: false })
+          }
         }
         break
+      }
       case 'stun':
         if (f.stateT >= RULES.stunTime) {
           this.setState(f, 'idle')
@@ -830,7 +1078,9 @@ export class BoxingSim {
     if (f.state === 'idle') {
       const near = this.nearestEnemy(f)
       let target: number | null = null
-      if (near && near.d < 2.5) target = Math.atan2(near.f.x - f.x, near.f.z - f.z)
+      const watch = f.dummy ? this.trainTarget(f) : null
+      if (watch) target = Math.atan2(watch.f.x - f.x, watch.f.z - f.z)
+      else if (near && near.d < 2.5) target = Math.atan2(near.f.x - f.x, near.f.z - f.z)
       else if (mlen > 0.15) target = Math.atan2(inp.mx, inp.mz)
       if (target !== null) f.facing = angleLerp(f.facing, target, 1 - Math.exp(-12 * dt))
     }
@@ -879,25 +1129,40 @@ export class BoxingSim {
     const fz = Math.cos(att.facing)
     let target: Fighter | null = null
     let bestD = Infinity
+    /** Cible dans l'axe et à portée, intouchable parce qu'elle esquive. */
+    let dodger: Fighter | null = null
     for (const t of this.fighters) {
-      if (t === att || t.state === 'ko' || t.state === 'down' || t.invuln > 0) continue
+      if (t === att || t.state === 'ko' || t.state === 'down') continue
       const dx = t.x - att.x
       const dz = t.z - att.z
       const d = Math.hypot(dx, dz)
       if (d > m.range || d < 0.001) continue
       if ((dx * fx + dz * fz) / d < 0.45) continue
+      if (t.invuln > 0) {
+        if (t.state === 'dash') dodger = t
+        continue
+      }
       if (d < bestD) {
         bestD = d
         target = t
       }
     }
-    if (!target) return
+    if (!target) {
+      if (dodger && this.training && att.dummy) {
+        this.trainStats.dodges += 1
+        this.emit({ type: 'dodged', who: dodger.idx })
+      }
+      return
+    }
 
     const t = target
     let dmg = h.dmg * att.mods.dmg * (att.power > 0 ? 2 : 1)
+    const firstLand = !att.landed
+    let riposte = false
     if (att.counterT > 0) {
       dmg *= 1 + att.mods.counterBonus
       att.counterT = 0
+      riposte = att.mods.counterBonus > 0
     }
     // Un balayage passe sous la garde
     const blocked = t.guard && !m.sweep
@@ -956,6 +1221,24 @@ export class BoxingSim {
       }
     }
     dmg = Math.round(dmg)
+    if (riposte && !blocked) this.emit({ type: 'riposte', who: att.idx, landed: true })
+    if (this.training && !blocked) {
+      // Combo affiché : coups portés sur le patin, chaque coup une fois
+      if (t.dummy && !att.dummy && firstLand) {
+        if (this.trainLogT > TRAIN_COMBO_WINDOW) this.trainLog = []
+        this.trainLog = [...this.trainLog, m.name].slice(-6)
+        this.trainLogT = 0
+        this.trainStats.hits += 1
+      }
+      // Trois coups du patin encaissés sans esquiver : astuce
+      if (att.dummy && !t.dummy) {
+        t.trainTaken += 1
+        if (t.trainTaken >= 3) {
+          t.trainTaken = 0
+          this.emit({ type: 'tip', who: t.idx })
+        }
+      }
+    }
     t.hp = Math.max(0, t.hp - dmg)
     t.flash = 0.16
     att.stats.dealt += dmg
@@ -1169,13 +1452,19 @@ export class BoxingSim {
   }
 
   snapshot() {
+    const train: TrainSnapshot | undefined = this.training
+      ? { diff: this.trainDiff, slow: this.slowDash, combo: this.trainLog, hits: this.trainStats.hits, dodges: this.trainStats.dodges }
+      : undefined
     return {
       phase: this.phase,
       round: this.round,
       time: this.time,
+      train,
       players: this.fighters.map((f) => ({
         slot: f.slot,
         bot: f.bot ?? undefined,
+        dummy: f.dummy || undefined,
+        dash: Math.round((f.dashCd / f.mods.dashCooldown) * 100) / 100,
         offline: f.offline || undefined,
         name: f.name,
         color: f.color,
