@@ -34,6 +34,8 @@ export function DevDodge() {
     result: null,
     quizResult: null,
     dodgeResult: null,
+    quizGenerating: false,
+    quizGenError: null,
   }
   if (q.get('screen') === 'select') return <TvDodgeSelect roster={roster} ball={ball} onDone={(l) => console.log('[dodge] choix', l)} />
   return <TvDodge room={room} roster={roster} onOver={(r) => console.log('[dodge] fin', r)} />

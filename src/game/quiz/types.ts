@@ -1,11 +1,11 @@
 /** Types du Quiz Éclair (cf. docs/cahier_de_charges_quiz.md). Sans dépendance : importés aussi par le serveur de salle. */
 
-export type ThemeId = 'culture' | 'cinema' | 'sport' | 'musique' | 'sciences' | 'geo' | 'histoire' | 'nature' | 'tech' | 'mix'
+export type ThemeId = 'culture' | 'cinema' | 'sport' | 'musique' | 'sciences' | 'geo' | 'histoire' | 'nature' | 'tech' | 'mix' | 'custom'
 export type AvatarId = 'fox' | 'owl' | 'cat' | 'bot' | 'chameleon' | 'raccoon' | 'panda' | 'wolf' | 'parrot'
 /** Ambiance musicale du quiz (synthétisée). */
 export type QuizBed = 'studio' | 'nuit' | 'pixel' | 'pulse'
 
-export const THEME_IDS: ThemeId[] = ['culture', 'cinema', 'sport', 'musique', 'sciences', 'geo', 'histoire', 'nature', 'tech', 'mix']
+export const THEME_IDS: ThemeId[] = ['culture', 'cinema', 'sport', 'musique', 'sciences', 'geo', 'histoire', 'nature', 'tech', 'mix', 'custom']
 export const AVATAR_IDS: AvatarId[] = ['fox', 'owl', 'cat', 'bot', 'chameleon', 'raccoon', 'panda', 'wolf', 'parrot']
 export const QUIZ_BEDS: QuizBed[] = ['studio', 'nuit', 'pixel', 'pulse']
 export const QUIZ_BED_INFO: { id: QuizBed; name: string }[] = [
@@ -17,10 +17,14 @@ export const QUIZ_BED_INFO: { id: QuizBed; name: string }[] = [
 
 export const QUIZ_COUNTS = [8, 10, 12] as const
 export const QUIZ_DURATIONS = [12, 15, 18] as const
+/** Longueur max du thème libre (hôte). */
+export const CUSTOM_THEME_MAX = 80
 
 /** Réglages de partie, choisis par l'hôte au salon. */
 export interface QuizSettings {
   theme: ThemeId
+  /** Texte libre si theme === 'custom' (génération Anthropic au Lancer). */
+  customTheme: string
   count: (typeof QUIZ_COUNTS)[number]
   /** Secondes par question. */
   duration: (typeof QUIZ_DURATIONS)[number]
@@ -30,7 +34,7 @@ export interface QuizSettings {
   bed: QuizBed
 }
 
-export const DEFAULT_QUIZ_SETTINGS: QuizSettings = { theme: 'mix', count: 10, duration: 15, specials: true, bed: 'studio' }
+export const DEFAULT_QUIZ_SETTINGS: QuizSettings = { theme: 'mix', customTheme: '', count: 10, duration: 15, specials: true, bed: 'studio' }
 
 export type Difficulty = 'easy' | 'normal' | 'hard'
 

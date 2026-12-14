@@ -59,15 +59,17 @@ export function MobileQuizPodium({ view, player }: { view: RoomView; player: Pad
           )}
           {isHost ? (
             <div className={styles.hostBtns}>
+              {view.quizGenError && <p className={styles.genError}>{view.quizGenError}</p>}
               <button
                 type="button"
                 className={styles.cta}
+                disabled={view.quizGenerating}
                 onClick={() => {
                   vibrate([30, 40, 80])
                   send({ t: 'host', cmd: 'rejouer' })
                 }}
               >
-                <RotateCcw size={22} /> Rejouer
+                <RotateCcw size={22} /> {view.quizGenerating ? 'Génération…' : 'Rejouer'}
               </button>
               <button
                 type="button"

@@ -6,7 +6,7 @@ import { BALLS } from '../../game/dodge/balls'
 import { BALL_IDS, type DodgeSettings } from '../../game/dodge/types'
 import { BallSwatch } from '../../components/BallSwatch'
 import { THEMES } from '../../game/quiz/catalog'
-import { QUIZ_BED_INFO, QUIZ_COUNTS, QUIZ_DURATIONS, type QuizSettings } from '../../game/quiz/types'
+import { CUSTOM_THEME_MAX, QUIZ_BED_INFO, QUIZ_COUNTS, QUIZ_DURATIONS, type QuizSettings } from '../../game/quiz/types'
 import { send, type RoomView } from '../../net/bus'
 import { vibrate, type PadPlayer } from './useController'
 import styles from './Pad.module.css'
@@ -55,6 +55,18 @@ function GamePicker({ view }: { view: RoomView }) {
                 </button>
               ))}
             </div>
+            {quiz.theme === 'custom' && (
+              <input
+                className={styles.customTheme}
+                type="text"
+                maxLength={CUSTOM_THEME_MAX}
+                placeholder="Ex. années 90, Marvel, cuisine…"
+                value={quiz.customTheme}
+                onChange={(e) => set({ customTheme: e.target.value.slice(0, CUSTOM_THEME_MAX) })}
+              />
+            )}
+            {view.quizGenError && <p className={styles.genError}>{view.quizGenError}</p>}
+            {view.quizGenerating && <p className={styles.genWait}>Génération des questions…</p>}
           </div>
           <div className={styles.optPair}>
             <div>
@@ -213,15 +225,15 @@ export function MobileLobby({ view, player, onEdit }: { view: RoomView; player: 
                 <button
                   type="button"
                   className={styles.cta}
-                  disabled={!canLaunch}
+                  disabled={!canLaunch || view.quizGenerating || (view.mode === 'quiz' && view.quiz.theme === 'custom' && !view.quiz.customTheme.trim())}
                   onClick={() => {
                     vibrate([30, 40, 80])
                     send({ t: 'host', cmd: 'lancer' })
                   }}
                 >
-                  <Play size={22} fill="currentColor" /> Lancer ({ready + bots})
+                  <Play size={22} fill="currentColor" /> {view.quizGenerating ? 'Génération…' : `Lancer (${ready + bots})`}
                 </button>
-                {!canLaunch && (
+                {!canLaunch && !view.quizGenerating && (
                   <p className={styles.note}>{ready === 0 ? 'Appuyez sur Prêt pour pouvoir lancer.' : 'Seul ? Ajoutez un bot, ou attendez un ami.'}</p>
                 )}
               </div>

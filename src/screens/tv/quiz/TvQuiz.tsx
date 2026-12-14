@@ -164,14 +164,14 @@ export function TvQuiz({ roster, settings, quick, onOver }: Props) {
     onOverRef.current(buildResult(s.players, s.questions.length))
   }
 
-  // Pioche des questions
+  // Pioche des questions (packs locaux, ou pack Anthropic pour thème libre)
   useEffect(() => {
     music.quiz(settings.bed, 'salon')
     let alive = true
-    loadQuestions(settings.theme).then((pool) => {
+    const begin = (pool: QuizQuestion[]) => {
       if (!alive) return
       const s = g.current
-      s.questions = draw(pool, settings.count)
+      s.questions = settings.theme === 'custom' ? draw(pool, Math.min(settings.count, pool.length)) : draw(pool, settings.count)
       s.special = pickSpecial(s.questions.length, settings.specials)
       if (!s.questions.length) setPhase('empty')
       else if (quick) setPhase('transition', -1)
@@ -179,7 +179,27 @@ export function TvQuiz({ roster, settings, quick, onOver }: Props) {
         sfx.quizSpecial()
         setPhase('intro')
       }
-    })
+    }
+
+    if (settings.theme === 'custom') {
+      const stop = listen((m) => {
+        if (m.t !== 'quiz:pack' || !alive) return
+        stop()
+        begin(m.questions)
+      })
+      send({ t: 'quiz:need-pack' })
+      const timer = window.setTimeout(() => {
+        if (!alive || g.current.questions.length) return
+        setPhase('empty')
+      }, 45_000)
+      return () => {
+        alive = false
+        stop()
+        window.clearTimeout(timer)
+      }
+    }
+
+    loadQuestions(settings.theme).then(begin)
     return () => {
       alive = false
     }
@@ -267,15 +287,23 @@ export function TvQuiz({ roster, settings, quick, onOver }: Props) {
         <ScaledStage>
           <div className={styles.intro}>
             <div className={styles.kicker}>Quiz Éclair • Thème</div>
-            <h1 className={styles.introTitle}>{theme.name}</h1>
+            <h1 className={styles.introTitle}>
+              {settings.theme === 'custom' && settings.customTheme.trim() ? settings.customTheme.trim() : theme.name}
+            </h1>
             {s.phase === 'empty' ? (
-              <p className={styles.introSub}>Aucune question disponible pour ce thème. Ajoutez un pack dans public/quiz/packs/.</p>
+              <p className={styles.introSub}>
+                {settings.theme === 'custom'
+                  ? 'Pack généré introuvable. Relancez depuis le salon.'
+                  : 'Aucune question disponible pour ce thème. Ajoutez un pack dans public/quiz/packs/.'}
+              </p>
             ) : (
               <>
                 <p className={styles.introSub}>
                   {total} questions · {duration} s par question
                 </p>
-                <div className={styles.introReady}>{s.phase === 'intro' ? (t < INTRO - 1 ? 'Prêts ?' : 'C’est parti !') : 'Chargement…'}</div>
+                <div className={styles.introReady}>
+                  {s.phase === 'intro' ? (t < INTRO - 1 ? 'Prêts ?' : 'C’est parti !') : settings.theme === 'custom' ? 'Préparation…' : 'Chargement…'}
+                </div>
               </>
             )}
           </div>

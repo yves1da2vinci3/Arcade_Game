@@ -134,7 +134,8 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
                     {g.id === 'quiz' && on ? (
                       <div className={styles.gameSettings}>
                         <span>
-                          <Sparkles size={16} /> {theme.name}
+                          <Sparkles size={16} />{' '}
+                          {view.quiz.theme === 'custom' && view.quiz.customTheme.trim() ? view.quiz.customTheme.trim() : theme.name}
                         </span>
                         <span>{view.quiz.count} Q</span>
                         <span>

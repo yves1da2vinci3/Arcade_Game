@@ -7,7 +7,12 @@ export default defineConfig({
   plugins: [react(), roomServer()],
   server: { host: true, port: Number(process.env.PORT) || 5173 },
   // Coolify / Docker : PORT injecté ; en local → 5173
-  preview: { host: true, port: Number(process.env.PORT) || 5173 },
+  preview: {
+    host: true,
+    port: Number(process.env.PORT) || 5173,
+    // Coolify reverse-proxy : Host = domaine public
+    allowedHosts: true,
+  },
   // Le bloc Three.js (~940 kB) est chargé à la demande par les écrans 3D.
   build: { chunkSizeWarningLimit: 1100 },
   // Pré-bundle Three.js dès le démarrage : sinon Vite le découvre au premier écran 3D chargé à la demande,

@@ -703,6 +703,38 @@
   box-shadow: 0 0 12px rgba(247, 197, 72, 0.45);
 }
 
+.customTheme {
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-s);
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  background: #1a1028;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.customTheme:focus {
+  outline: none;
+  border-color: var(--gold);
+}
+
+.genError {
+  margin: 6px 0 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #f4a6a6;
+}
+
+.genWait {
+  margin: 6px 0 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--gold);
+}
+
 .balls {
   display: grid;
   grid-template-columns: 1fr 1fr;

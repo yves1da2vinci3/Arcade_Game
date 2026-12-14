@@ -20,6 +20,7 @@
     { "id": "histoire", "name": "Histoire", "src": "/quiz/themes/histoire.jpg", "accent": "#6b2030" },
     { "id": "nature", "name": "Nature", "src": "/quiz/themes/nature.jpg", "accent": "#2d5a3a" },
     { "id": "tech", "name": "Tech", "src": "/quiz/themes/tech.jpg", "accent": "#0a2a2a" },
-    { "id": "mix", "name": "Mix", "src": "/quiz/themes/mix.jpg", "accent": "#4a3a2a" }
+    { "id": "mix", "name": "Mix", "src": "/quiz/themes/mix.jpg", "accent": "#4a3a2a" },
+    { "id": "custom", "name": "Libre", "src": "/quiz/themes/mix.jpg", "accent": "#5a4a8a" }
   ]
 }

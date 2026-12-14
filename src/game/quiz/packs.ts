@@ -18,9 +18,10 @@ function valid(q: QuizQuestion) {
   return !!q && typeof q.prompt === 'string' && Array.isArray(q.choices) && q.choices.length === 4 && Number.isInteger(q.correct) && q.correct >= 0 && q.correct < 4
 }
 
-/** Questions disponibles pour un thème (Mix : tous les packs réunis). */
+/** Questions disponibles pour un thème (Mix : tous les packs réunis). Custom = pack serveur, pas ici. */
 export async function loadQuestions(theme: ThemeId): Promise<QuizQuestion[]> {
-  const ids = theme === 'mix' ? THEME_IDS.filter((t) => t !== 'mix') : [theme]
+  if (theme === 'custom') return []
+  const ids = theme === 'mix' ? THEME_IDS.filter((t) => t !== 'mix' && t !== 'custom') : [theme]
   const packs = await Promise.all(ids.map(loadPack))
   return packs.flatMap((p) => p?.questions ?? []).filter(valid)
 }

@@ -5,7 +5,17 @@
  */
 import { BOT_NAMES, MAX_PLAYERS, PLAYER_PRESETS, RECONNECT_GRACE, type BotLevel } from '../src/game/config.ts'
 import { BALL_IDS, DEFAULT_DODGE_SETTINGS, type DodgeResult, type DodgeSettings } from '../src/game/dodge/types.ts'
-import { DEFAULT_QUIZ_SETTINGS, QUIZ_BEDS, QUIZ_COUNTS, QUIZ_DURATIONS, THEME_IDS, type QuizResult, type QuizSettings } from '../src/game/quiz/types.ts'
+import {
+  CUSTOM_THEME_MAX,
+  DEFAULT_QUIZ_SETTINGS,
+  QUIZ_BEDS,
+  QUIZ_COUNTS,
+  QUIZ_DURATIONS,
+  THEME_IDS,
+  type QuizQuestion,
+  type QuizResult,
+  type QuizSettings,
+} from '../src/game/quiz/types.ts'
 import {
   CONSOLE_BROADCAST,
   type GameMode,
@@ -18,6 +28,7 @@ import {
   type SlotInfo,
   type Stage,
 } from '../src/net/protocol.ts'
+import { generateQuiz } from './quiz-gen.ts'
 
 export interface Peer {
   id: string
@@ -48,6 +59,10 @@ interface Room {
   dodge: DodgeSettings
   quizResult: QuizResult | null
   dodgeResult: DodgeResult | null
+  /** Pack généré (thème custom) — hors RoomView. */
+  quizQuestions: QuizQuestion[] | null
+  quizGenerating: boolean
+  quizGenError: string | null
   bots: { count: number; level: BotLevel }
   /** Le réglage des bots a été touché par l'hôte : on ne l'ajuste plus tout seul. */
   botsTouched: boolean
@@ -90,7 +105,7 @@ export class Hub {
     const link = this.peers.get(peer.id)
     if (!link) return
     const room = link.room
-    if (link.role === 'console') this.fromConsole(room, msg)
+    if (link.role === 'console') this.fromConsole(room, peer, msg)
     else this.fromPad(room, peer, msg)
   }
 
@@ -174,6 +189,9 @@ export class Hub {
       dodge: { ...DEFAULT_DODGE_SETTINGS },
       quizResult: null,
       dodgeResult: null,
+      quizQuestions: null,
+      quizGenerating: false,
+      quizGenError: null,
       bots: { count: 0, level: 'normal' },
       botsTouched: false,
       roster: [],
@@ -186,7 +204,7 @@ export class Hub {
     return room
   }
 
-  private fromConsole(room: Room, msg: BusMsg) {
+  private fromConsole(room: Room, peer: Peer, msg: BusMsg) {
     if (CONSOLE_BROADCAST.has(msg.t)) {
       for (const { peer } of room.pads.values()) peer.send(msg)
     } else if (msg.t === 'event') {
@@ -208,6 +226,8 @@ export class Hub {
       else if (room.stage === 'combat') room.stage = 'podium'
       else return
       this.broadcastRoom(room)
+    } else if (msg.t === 'quiz:need-pack') {
+      if (room.quizQuestions?.length) peer.send({ t: 'quiz:pack', questions: room.quizQuestions })
     }
   }
 
@@ -271,10 +291,12 @@ export class Hub {
         const q = room.quiz
         const s = msg.s
         if (THEME_IDS.includes(s.theme as never)) q.theme = s.theme!
+        if (typeof s.customTheme === 'string') q.customTheme = s.customTheme.trim().slice(0, CUSTOM_THEME_MAX)
         if (QUIZ_COUNTS.includes(s.count as never)) q.count = s.count!
         if (QUIZ_DURATIONS.includes(s.duration as never)) q.duration = s.duration!
         if (typeof s.specials === 'boolean') q.specials = s.specials
         if (QUIZ_BEDS.includes(s.bed as never)) q.bed = s.bed!
+        room.quizGenError = null
         return this.broadcastRoom(room)
       }
       case 'dodge:settings': {
@@ -329,6 +351,8 @@ export class Hub {
       this.broadcastRoom(room)
       return
     }
+    if (room.quizGenerating) return
+
     if (cmd === 'lancer') {
       if (room.stage !== 'salon' || !this.canLaunch(room)) return
       const humans = this.readyPlayers(room)
@@ -344,13 +368,53 @@ export class Hub {
         return
       }
       room.quick = true
+    } else return
+
+    const start = () => {
+      room.stage = 'choix'
+      room.result = null
+      room.quizResult = null
+      room.dodgeResult = null
+      room.game += 1
+      room.quizGenerating = false
+      room.quizGenError = null
+      this.broadcastRoom(room)
     }
-    room.stage = 'choix'
-    room.result = null
-    room.quizResult = null
-    room.dodgeResult = null
-    room.game += 1
-    this.broadcastRoom(room)
+
+    // Thème libre : Anthropic avant choix des avatars
+    if (room.mode === 'quiz' && room.quiz.theme === 'custom') {
+      const theme = room.quiz.customTheme.trim()
+      if (!theme) {
+        room.quizGenError = 'Écrivez un thème libre avant de lancer.'
+        if (cmd === 'lancer') room.roster = []
+        this.broadcastRoom(room)
+        return
+      }
+      room.quizGenerating = true
+      room.quizGenError = null
+      this.broadcastRoom(room)
+      void generateQuiz(theme, room.quiz.count)
+        .then((questions) => {
+          if (!this.rooms.has(room.code)) return
+          room.quizQuestions = questions
+          start()
+        })
+        .catch((err: unknown) => {
+          if (!this.rooms.has(room.code)) return
+          room.quizGenerating = false
+          room.quizQuestions = null
+          room.quizGenError = err instanceof Error ? err.message : 'Génération impossible.'
+          if (cmd === 'lancer') {
+            room.roster = []
+            room.quick = false
+          }
+          this.broadcastRoom(room)
+        })
+      return
+    }
+
+    room.quizQuestions = null
+    start()
   }
 
   private toSalon(room: Room) {
@@ -359,6 +423,9 @@ export class Hub {
     room.result = null
     room.quizResult = null
     room.dodgeResult = null
+    room.quizQuestions = null
+    room.quizGenerating = false
+    room.quizGenError = null
     room.quick = false
   }
 
@@ -458,6 +525,8 @@ export class Hub {
       result: room.result,
       quizResult: room.quizResult,
       dodgeResult: room.dodgeResult,
+      quizGenerating: room.quizGenerating,
+      quizGenError: room.quizGenError,
     }
   }
 

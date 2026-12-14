@@ -6,7 +6,7 @@ import type { BonusType, BotLevel } from '../game/config'
 import type { ActionId } from '../game/kits'
 import type { FighterState, Phase } from '../game/sim'
 import type { CharacterId } from '../game/characters'
-import type { AvatarId, QuizAvatarPick, QuizResult, QuizSettings, QuizStateMsg } from '../game/quiz/types'
+import type { AvatarId, QuizAvatarPick, QuizQuestion, QuizResult, QuizSettings, QuizStateMsg } from '../game/quiz/types'
 import type { DodgePick, DodgeResult, DodgeSettings, DodgeSnapshot, LauncherId } from '../game/dodge/types'
 
 /** Jeu choisi par l'hôte au salon. */
@@ -75,6 +75,10 @@ export interface RoomView {
   result: MatchResult | null
   quizResult: QuizResult | null
   dodgeResult: DodgeResult | null
+  /** Génération Anthropic en cours (thème libre). */
+  quizGenerating: boolean
+  /** Dernière erreur de génération (salon). */
+  quizGenError: string | null
 }
 
 export interface PlayerSnapshot {
@@ -148,6 +152,8 @@ export type BusMsg =
   | { t: 'result'; r: MatchResult }
   | { t: 'quiz:result'; r: QuizResult }
   | { t: 'dodge:result'; r: DodgeResult }
+  /** Console : demande le pack généré (thème custom) après montage de TvQuiz. */
+  | { t: 'quiz:need-pack' }
   // Console → manettes
   | { t: 'state'; s: StateSnapshot }
   | { t: 'select'; picks: SelectPick[]; timeLeft: number; done: boolean }
@@ -161,6 +167,8 @@ export type BusMsg =
   | { t: 'room'; v: RoomView }
   | { t: 'gone'; p: number }
   | { t: 'error'; code: 'no-room' | 'slot-taken' | 'bad-name'; msg: string }
+  /** Pack QCM généré (thème libre). ponytail: on bus, pad UI never shows text. */
+  | { t: 'quiz:pack'; questions: QuizQuestion[] }
 
 /** Ordres d'une manette relayés vers la console. */
 export const PAD_TO_CONSOLE = new Set<BusMsg['t']>(['input', 'action', 'dash', 'emote', 'force', 'pick', 'quiz:pick', 'quiz:answer', 'dodge:pick', 'dodge:catch', 'dodge:throw'])
