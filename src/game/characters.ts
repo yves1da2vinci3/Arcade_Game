@@ -1,6 +1,7 @@
 /** Les boxeurs jouables : fiche, statistiques, bonus de gameplay et apparence 3D. */
+import type { ClipId } from './kits'
 
-export type CharacterId = 'titan' | 'nova' | 'flash' | 'kobra' | 'ken' | 'mantis' | 'lotus'
+export type CharacterId = 'titan' | 'nova' | 'flash' | 'kobra' | 'ken' | 'mantis' | 'lotus' | 'jinsoo'
 
 export interface CharacterLook {
   skin: string
@@ -29,6 +30,11 @@ export interface CharacterLook {
    * à la place des poses de showClips.ts. Cuite sur le squelette du jeu par scripts/models/rigged.mjs.
    */
   danceClip?: string
+  /**
+   * Coups joués par l'animation du modèle glTF du même nom (mocap de Jin-Soo), calée sur l'avancement du coup,
+   * par-dessus la pose du rig (clips de poses en repli). Cuites par scripts/models/rigged.mjs (`bakeClip`).
+   */
+  moveClips?: ClipId[]
 }
 
 export interface CharacterMods {
@@ -49,6 +55,15 @@ export interface CharacterMods {
    * riposte ouverte) ; un coup lourd est retourné en projection.
    */
   parry: boolean
+  /**
+   * Ivresse (Jin-Soo) : il tangue en permanence (phase `sway` du snapshot). Penché en arrière, au repos et
+   * sans garde, les coups hauts passent dans le vide ; sa marche titube (vitesse de 0,8× à 1,2×).
+   */
+  sway: boolean
+  /** Bonus de dégâts d'un contre : coup qui touche un adversaire en plein démarrage de son coup. */
+  counterHit: number
+  /** Piège de l'ivrogne : GAUCHE qui a touché s'annule vers DROITE entre 60 et 85 % du coup (kit : `piege`). */
+  trap: boolean
 }
 
 export interface Character {
@@ -73,7 +88,7 @@ export interface Character {
 const dmgFromForce = (f: number) => 0.55 + f * 0.0055
 const speedFromVitesse = (v: number) => 0.6 + v * 0.005
 
-const BASE_MODS = { knockback: 1, dashCooldown: 1.5, staminaRegen: 1, guardReduction: 0.8, counterBonus: 0, dashCounter: false, parry: false }
+const BASE_MODS = { knockback: 1, dashCooldown: 1.5, staminaRegen: 1, guardReduction: 0.8, counterBonus: 0, dashCounter: false, parry: false, sway: false, counterHit: 0, trap: false }
 
 export const CHARACTERS: Record<CharacterId, Character> = {
   titan: {
@@ -279,6 +294,37 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       boots: '#111114',
       belt: '#d4a537',
       model: `${import.meta.env.BASE_URL}models/lotus.glb`,
+    },
+  },
+  jinsoo: {
+    id: 'jinsoo',
+    name: 'Jin-Soo',
+    className: 'Zui Quan (homme ivre)',
+    tagline: 'Boxe de l’homme ivre • Tangue, esquive et piège',
+    quote: 'Je ne tombe jamais… je change de place.',
+    special: 'Les Huit Immortels',
+    accent: '#8c9bff',
+    stats: { force: 76, vitesse: 88 },
+    // Il ne bloque pas mieux qu'un autre : il esquive en tanguant et punit ceux qui frappent trop tôt
+    perk: 'Ivresse : penché en arrière, esquive les coups hauts ; contre et riposte +20 %',
+    mods: { ...BASE_MODS, dmg: dmgFromForce(76), speed: speedFromVitesse(88), counterBonus: 0.2, dashCounter: true, sway: true, counterHit: 0.2, trap: true },
+    // Repli procédural pendant le chargement : tenue bleu marine à liserés rouges et or, bandes rouges aux
+    // poignets, chaussons noirs, cheveux noirs en bataille
+    look: {
+      skin: '#e8b996',
+      scale: 1,
+      shoulders: 1,
+      chest: 0.98,
+      hair: 'spiky',
+      hairColor: '#121012',
+      headwear: { kind: 'none', color: '#121012' },
+      top: { kind: 'tank', color: '#2b3566', trim: '#b3171f' },
+      gloves: { L: '#b3171f', R: '#b3171f', tape: true, bare: true },
+      bottoms: { kind: 'pants', color: '#2b3566', trim: '#d2a64a' },
+      boots: '#111114',
+      belt: '#b3171f',
+      model: `${import.meta.env.BASE_URL}models/jinsoo.glb`,
+      moveClips: ['drunkKick', 'flyingKick'],
     },
   },
 }

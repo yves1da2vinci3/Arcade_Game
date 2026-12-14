@@ -276,8 +276,9 @@
 
 .thumbs {
   display: grid;
-  /* 6 boxeurs : 3 colonnes sur 2 rangées */
-  grid-template-columns: repeat(3, 1fr);
+  /* 8 boxeurs : 4 colonnes sur 2 rangées, tous visibles sans défilement (les portraits 3D sont dessinés
+     par le canvas commun : une vignette sortie d'une zone défilante déborderait sur le reste de l'écran) */
+  grid-template-columns: repeat(4, 1fr);
   grid-template-rows: 1fr 1fr;
   gap: 1.4dvh 1.4dvw;
   min-height: 0;

@@ -88,6 +88,8 @@ export interface Fighter {
   guard: boolean
   /** Temps depuis la levée de la garde (0 sans garde) : fenêtre de déviation des Mains collantes (Lotus). */
   guardHeld: number
+  /** Horloge du tangage de l'ivresse (Jin-Soo, `mods.sway`) : cf. swayLean et DRUNK_PERIOD, lue aussi par le rendu. */
+  swayT: number
   invuln: number
   /** Recharge des coups de base, puis des boutons Technique 1, Technique 2 et Spéciale. */
   basicCd: number
@@ -223,6 +225,22 @@ const PARRY_WINDOW = 0.4
 /** Coup dévié : l'attaquant reste sonné ce temps ; coup lourd retourné en projection : dégâts. */
 const PARRY_STUN = 0.35
 const THROW_DMG = 8
+/**
+ * Ivresse (Jin-Soo) : période du tangage (s). Penché en arrière (swayLean au-dessus du seuil, ~1/3 du temps),
+ * au repos et sans garde, les coups hauts (hauteur ≥ SWAY_HIGH) passent dans le vide.
+ */
+export const DRUNK_PERIOD = 2.6
+const SWAY_DODGE = 0.5
+const SWAY_HIGH = 1.3
+/** Marche titubante : la vitesse oscille de 0,8× à 1,2× sur cette période (s). */
+const STAGGER_PERIOD = 0.8
+const STAGGER_AMP = 0.2
+/** Piège de l'ivrogne : fenêtre d'annulation de GAUCHE vers DROITE, en avancement du coup. */
+const TRAP_FROM = 0.6
+const TRAP_TO = 0.85
+
+/** Penché du tangage à l'horloge `t` : 1 = buste en arrière (esquive), -1 = buste en avant. */
+export const swayLean = (t: number) => Math.sin((2 * Math.PI * t) / DRUNK_PERIOD)
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a)
 
@@ -355,6 +373,7 @@ export class BoxingSim {
       slowT: 0,
       guard: false,
       guardHeld: 0,
+      swayT: idx * 0.83,
       invuln: 0,
       basicCd: 0,
       cds: [0, 0, 0],
@@ -700,6 +719,15 @@ export class BoxingSim {
     if (f.state === 'move') {
       // Suite : le coup de base suivant part dès que la touche est comptée, sans attendre la fin du geste
       const m = f.move
+      // Piège de l'ivrogne : GAUCHE qui a touché s'annule vers le coup de pied volant qui fait tomber, entre
+      // 60 et 85 % du geste (appui plus tôt : il attend dans le tampon que la fenêtre s'ouvre)
+      const trap = kit.moves.piege
+      if (f.mods.trap && trap && m && a === 'R' && m.id === kit.L && f.landed && f.hitIdx >= m.hits.length) {
+        const p = f.stateT / m.duration
+        if (p < TRAP_FROM || p > TRAP_TO || f.stamina < trap.stamina) return false
+        this.startMove(f, trap, [...f.chain, a], null)
+        return true
+      }
       if (!m || !basic || !f.chain.length || f.hitIdx < m.hits.length) return false
       if (f.stateT < m.hits[m.hits.length - 1].at + CANCEL_DELAY) return false
       const next = chainMove(kit, f.chain, a)
@@ -978,6 +1006,7 @@ export class BoxingSim {
     f.dashCd = Math.max(0, f.dashCd - dt)
     f.invuln = Math.max(0, f.invuln - dt)
     f.counterT = Math.max(0, f.counterT - dt)
+    f.swayT += dt
     f.power = Math.max(0, f.power - dt)
     f.speed = Math.max(0, f.speed - dt)
     f.stateT += dt
@@ -1076,6 +1105,8 @@ export class BoxingSim {
     let speed = RULES.moveSpeed * f.mods.speed * (f.speed > 0 ? 1.4 : 1)
     if (f.guard) speed *= RULES.guard.moveFactor
     if (f.slowT > 0) speed *= 0.6
+    // Ivresse : la marche titube, alternance d'embardées et de ralentis
+    if (f.mods.sway) speed *= 1 + STAGGER_AMP * Math.sin((2 * Math.PI * f.swayT) / STAGGER_PERIOD)
     const mlen = Math.min(1, Math.hypot(inp.mx, inp.mz))
     if (canMove && mlen > 0.08) {
       f.x += inp.mx * speed * dt
@@ -1167,6 +1198,13 @@ export class BoxingSim {
     }
 
     const t = target
+    // Ivresse : penché en arrière, au repos et sans garde, le coup haut passe au-dessus (riposte ouverte)
+    if (t.mods.sway && t.state === 'idle' && !t.guard && m.height >= SWAY_HIGH && !m.sweep && !m.special && swayLean(t.swayT) > SWAY_DODGE) {
+      t.counterT = 0.5
+      if (this.training && att.dummy) this.trainStats.dodges += 1
+      this.emit({ type: 'dodged', who: t.idx })
+      return
+    }
     // Mains collantes : garde levée au bon moment, le coup est dévié (un balayage passe dessous)
     if (t.mods.parry && t.guard && t.guardHeld <= PARRY_WINDOW && !m.sweep) {
       this.parry(att, t, m, bestD)
@@ -1180,12 +1218,15 @@ export class BoxingSim {
       att.counterT = 0
       riposte = att.mods.counterBonus > 0
     }
+    // Contre (Jin-Soo) : la cible est en plein démarrage de son coup, avant sa première touche
+    const counter = att.mods.counterHit > 0 && t.state === 'move' && t.hitIdx === 0
+    if (counter) dmg *= 1 + att.mods.counterHit
     // Un balayage passe sous la garde
     const blocked = t.guard && !m.sweep
     const nx = (t.x - att.x) / bestD
     const nz = (t.z - att.z) / bestD
     let strong = m.heavy && last
-    let word = last ? m.word : undefined
+    let word = (last ? m.word : undefined) ?? (counter ? 'CONTRE !' : undefined)
     let comboName: string | undefined
     if (blocked) {
       dmg *= 1 - t.mods.guardReduction * (m.guardBreak ? 0.5 : 1)

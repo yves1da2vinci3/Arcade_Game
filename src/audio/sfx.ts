@@ -21,6 +21,14 @@ function crowdRoar(o: Out, t: number, dur: number, peak = 0.35) {
 }
 
 const SPECIAL: Record<CharacterId, Recipe> = {
+  // Les Huit Immortels : une gorgée (glouglou grave), sept claquements en rafale, puis le coup de pied sauté et la chute
+  jinsoo: (o, t) => {
+    for (let i = 0; i < 3; i++) tone(o, t + i * 0.06, { type: 'sine', freq: 260 - i * 30, to: 140, glide: 0.05, peak: 0.16, decay: 0.06 })
+    for (let i = 0; i < 7; i++) noise(o, t + 0.2 + i * 0.12, { filter: 'bandpass', freq: 1800 + (i % 2) * 500, q: 2.2, peak: 0.3, decay: 0.04 })
+    noise(o, t + 1.05, { filter: 'bandpass', freq: 700, to: 2200, q: 1.4, peak: 0.25, attack: 0.04, decay: 0.15 })
+    tone(o, t + 1.26, { freq: 90, to: 30, peak: 0.9, decay: 0.45 })
+    noise(o, t + 1.26, { filter: 'lowpass', freq: 360, peak: 0.5, decay: 0.35 })
+  },
   // Tourbillon du Dragon Blanc : souffle circulaire, six claquements secs en rafale, puis la chute sourde
   lotus: (o, t) => {
     noise(o, t, { filter: 'bandpass', freq: 600, to: 2400, q: 1.2, peak: 0.3, attack: 0.08, decay: 0.3 })
@@ -148,6 +156,11 @@ export const RECIPES = {
   }) as Recipe,
   // Lotus : souffle circulaire, du grave vers l'aigu (tenkan)
   dash_lotus: ((o, t) => noise(o, t, { filter: 'bandpass', freq: 800, to: 2600, q: 1.6, peak: 0.26, attack: 0.03, decay: 0.22 })) as Recipe,
+  // Jin-Soo : chute ivre rattrapée, un souffle qui tombe puis un raclement de pied
+  dash_jinsoo: ((o, t) => {
+    noise(o, t, { filter: 'bandpass', freq: 1800, to: 500, q: 1.4, peak: 0.24, attack: 0.02, decay: 0.2 })
+    noise(o, t + 0.17, { filter: 'highpass', freq: 2500, peak: 0.12, decay: 0.08 })
+  }) as Recipe,
   dash_mantis: ((o, t) => {
     noise(o, t, { filter: 'bandpass', freq: 2700, to: 900, q: 2.4, peak: 0.26, attack: 0.01, decay: 0.2 })
     tone(o, t, { type: 'triangle', freq: 1800, to: 2600, peak: 0.05, decay: 0.15 })

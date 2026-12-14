@@ -70,6 +70,15 @@ export const CLIP_AT = {
   palmTriple: [0.6],
   kotegaeshi: [0.52],
   dragonWhirl: [0.22, 0.3, 0.38, 0.46, 0.54, 0.62, 0.84],
+  // Zui Quan, boxe de l'homme ivre (Jin-Soo). Les deux coups de base sont des animations capturées du modèle
+  // (look.moveClips) : impacts relevés par scripts/build-jinsoo.mjs (pied le plus haut et le plus en avant).
+  drunkKick: [0.4],
+  flyingKick: [0.37],
+  cupStrike: [0.45],
+  drunkFall: [0.55],
+  gourdSmash: [0.5],
+  drunkLurch: [0.48],
+  eightImmortals: [0.12, 0.2, 0.28, 0.36, 0.44, 0.52, 0.6, 0.84],
   // Capoeira (en réserve pour un futur perso, cf. CAPOEIRA_KIT)
   meiaLua: [0.55],
   martelo: [0.55],
@@ -538,6 +547,49 @@ export const KITS: Record<CharacterId, Kit> = {
         { name: 'Lien Wan Kuen', seq: ['L', 'L', 'L'], moves: ['chaine', 'chaine', 'paumes'] },
         { name: 'Fleur de Lotus', seq: ['R', 'L', 'R'], moves: ['deviation', 'paumes', 'fauche'] },
         { name: 'Mains Collantes', seq: ['L', 'R', 'L'], moves: ['chaine', 'deviation', 'dragon'] },
+      ],
+    },
+  ),
+
+  // Zui Quan (boxe de l'homme ivre) : il tangue, titube, et frappe d'un coup sec quand on ne l'attend pas.
+  // Ses deux coups de base sont joués par la mocap de son modèle. Piège de l'ivrogne : GAUCHE qui touche, puis
+  // DROITE entre 60 et 85 % du coup, annule vers le coup de pied volant qui fait tomber (`piege`, mods.trap, sim.ts).
+  // Aucun combo ne commence par G D : cette suite est réservée au piège.
+  jinsoo: kit(
+    [
+      move('pied', 'Coup de pied ivre', 'drunkKick', 'R', 'kick', { dur: 0.52, dmg: 7, range: 1.75, kb: 1.2, lunge: 0.15, sta: 3.5, cd: 0.3, h: 1.45, label: ['COUP DE PIED', 'IVRE'] }),
+      move('volant', 'Coup de pied volant', 'flyingKick', 'L', 'kick', { dur: 0.85, dmg: 14, range: 1.9, kb: 5, lunge: 1.4, sta: 7, cd: 0.8, heavy: true, h: 1.5, label: ['COUP DE PIED', 'VOLANT'] }),
+      move('piege', 'Piège de l’ivrogne', 'flyingKick', 'L', 'kick', { dur: 0.85, dmg: 14, range: 1.9, kb: 3, lunge: 1.4, sta: 7, cd: 0.8, heavy: true, h: 1.5, downLast: true, word: 'PIÈGE IVRE !', label: ['PIÈGE', 'IVRE'] }),
+      move('coupe', 'Coupe de vin', 'cupStrike', 'R', 'punch', { dur: 0.4, dmg: 9, range: 1.55, kb: 1.6, lunge: 0.2, sta: 4, cd: 0.36, h: 1.45 }),
+      move('chute', 'Chute de l’ivrogne', 'drunkFall', 'R', 'kick', { dur: 0.62, dmg: 12, range: 1.7, kb: 4.5, lunge: 0.25, sta: 8, cd: 0.5, heavy: true, h: 0.6 }),
+      move('gourde', 'Gourde fracassée', 'gourdSmash', 'R', 'punch', { dur: 0.5, dmg: 14, range: 1.6, kb: 4.5, lunge: 0.3, sta: 8, cd: 0.5, heavy: true, h: 1.6 }),
+      move('roulade', 'Roulade ivre', 'drunkFall', 'R', 'sweep', { dur: 0.62, dmg: 8, range: 1.7, kb: 0.6, lunge: 0.35, sta: 12, cd: 4, sweep: true, word: 'AU SOL !', color: T1, label: ['ROULADE', 'IVRE'] }),
+      move('tete', 'Tête de l’ivrogne', 'drunkLurch', 'R', 'elbow', { dur: 0.5, dmg: 12, range: 1.4, kb: 3, lunge: 0.45, sta: 12, cd: 3.5, guardBreak: true, h: 1.6, word: 'HIC !', color: T2, label: ['TÊTE DE', 'L’IVROGNE'] }),
+      move('immortels', 'Les Huit Immortels', 'eightImmortals', 'R', 'kick', {
+        dur: 1.5,
+        dmg: [3, 3, 3, 3, 3, 3, 3, 12],
+        range: 1.8,
+        kb: [0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 7],
+        lunge: 0.9,
+        sta: 25,
+        cd: SPECIAL_COOLDOWN,
+        heavy: true,
+        h: 1.4,
+        downLast: true,
+        word: 'HUIT IMMORTELS !',
+        special: true,
+        label: ['LES HUIT', 'IMMORTELS'],
+      }),
+    ],
+    {
+      L: 'pied',
+      R: 'volant',
+      tech: ['roulade', 'tete'],
+      special: 'immortels',
+      combos: [
+        { name: 'La Gourde qui roule', seq: ['L', 'L', 'L'], moves: ['pied', 'coupe', 'chute'] },
+        { name: 'Sourire de l’ivrogne', seq: ['L', 'L', 'R'], moves: ['pied', 'coupe', 'volant'] },
+        { name: 'Retour de bâton', seq: ['R', 'L', 'R'], moves: ['volant', 'coupe', 'gourde'] },
       ],
     },
   ),

@@ -24,6 +24,8 @@ const DEFAULT_IDS = {
   kobra: 'AZnzlk1XvdvUeBnXmlld', // Domi — basse, affirmée
   ken: 'ErXwobaYiN019PkySvjV', // Antoni — net, posé ; crie bien les kiai
   mantis: 'N2lVS1w4EtoT3dr4eOWO', // Callum — sourd, intense (derrière le masque)
+  lotus: 'MF3mGyEYCl7XYWbV9V6O', // Elli — claire, précise (Wing Chun)
+  jinsoo: 'pNInz6obpgDQGcFmaJgB', // Adam — masculin, un peu grave (ivresse)
 }
 
 /**
@@ -73,6 +75,20 @@ const LINES = {
     special: 'Ciseaux !',
     win: 'La mante a frappé.',
     ko: 'Je… reviendrai.',
+  },
+  // Wing Chun & Aïkido
+  lotus: {
+    entrance: 'Ta force sera ta chute.',
+    special: 'Dragon !',
+    win: 'Dévié. Terminé.',
+    ko: 'J’ai… mal lu.',
+  },
+  // Zui Quan (homme ivre)
+  jinsoo: {
+    entrance: 'Je ne tombe jamais… je change de place.',
+    special: 'Immortels !',
+    win: 'Santé. À la prochaine.',
+    ko: 'Encore… une gorgée.',
   },
 }
 

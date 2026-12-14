@@ -204,6 +204,7 @@ export function Boxer({ idx }: { idx: number }) {
         vel: walking ? undefined : { x: a.vx, z: a.vz },
         dash: dashing && !show ? { lat: a.dashLat, fwd: a.dashFwd, p: f.state === 'dash' ? Math.min(dashP, 1) : dashP } : null,
         dummy: f0.dummy,
+        sway: f.mods.sway ? f.swayT : undefined,
       },
       t,
       dt,

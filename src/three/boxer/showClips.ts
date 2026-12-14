@@ -436,6 +436,57 @@ function lotusDance(): { period: number; keys: Key[] } {
   return { period, keys: loop(timed(period, keys)) }
 }
 
+/** Zui Quan (Jin-Soo) : main en coupe portée à la bouche (il boit à une gourde imaginaire). */
+const DRINK: ArmPose = { sx: -1.5, inw: 0.65, ex: -2.4, wx: 0.8 }
+/** Gourde levée au-dessus de la tête, au public. */
+const TOAST: ArmPose = { sx: -2.75, inw: 0.2, ex: -0.5, wx: 0.6 }
+/** Main libre, ballante, un peu écartée (l'équilibre d'un ivrogne). */
+const LOOSE: ArmPose = { sx: 0.15, inw: -0.5, ex: -0.5 }
+/** Garde ivre : main avant en coupe devant la bouche (membre B), main arrière basse et ouverte. */
+const DRUNK_READY: P = { y: -0.06, tx: -0.05, legA: F(0.14, 0.6, 0.1), legB: F(-0.2, 0.25, 0.06), armA: { sx: -0.3, inw: -0.1, ex: -0.9, wx: -0.2 }, armB: { sx: -1.3, inw: 0.55, ex: -2.2, wx: 0.6 } }
+/** Titubation : penché en arrière sur un pied (`side` = 1 vers sa gauche), l'autre pied qui cherche le sol. */
+const stagger = (side: 1 | -1, back = 0.12): P => ({
+  y: -0.04,
+  bx: side * 0.12,
+  tx: -back,
+  tz: side * 0.16,
+  roll: side * 0.08,
+  hy: side * -0.15,
+  legA: side > 0 ? UP(-0.25, 0.5, 0.12, 0.2) : F(0.05, 0.35, 0.08),
+  legB: side > 0 ? F(0.05, 0.35, 0.08) : UP(-0.25, 0.5, 0.12, 0.2),
+  armA: side > 0 ? LOOSE : DRINK,
+  armB: side > 0 ? DRINK : LOOSE,
+})
+
+/**
+ * Jin-Soo (Zui Quan) : il lève sa gourde au public, boit, titube d'un pied sur l'autre, hoquette (sursaut des
+ * épaules), manque de tomber en arrière et se rattrape, puis salue en ivrogne, une main en coupe sur le cœur.
+ */
+function jinsooDance(): { period: number; keys: Key[] } {
+  const period = 6.4
+  const keys: [number, P][] = [
+    [0, DRUNK_READY],
+    [0.5, { ...STAND, tx: -0.1, hx: -0.15, armA: LOOSE, armB: TOAST }],
+    [1.0, { ...STAND, tx: -0.22, hx: -0.35, armA: LOOSE, armB: DRINK }],
+    [1.4, { ...STAND, tx: -0.18, hx: -0.3, armA: LOOSE, armB: DRINK }],
+    [1.9, stagger(1)],
+    [2.4, stagger(-1)],
+    [2.9, stagger(1, 0.18)],
+    // Hoquet : les épaules sautent, la tête part en arrière
+    [3.1, { ...STAND, y: 0.04, cx: -0.12, hx: -0.25, armA: LOOSE, armB: DRINK }],
+    [3.3, { ...STAND, y: -0.02, cx: 0.04, hx: 0.05, armA: LOOSE, armB: DRINK }],
+    // Il manque de tomber en arrière, bras qui moulinent, et se rattrape d'un coup de reins
+    [3.8, { y: -0.12, tx: -0.42, hx: 0.2, legA: F(-0.3, 0.6, 0.1), legB: F(-0.1, 0.8, 0.1), armA: { sx: -2.4, inw: -0.4, ex: -0.4 }, armB: { sx: -1.8, inw: -0.6, ex: -0.3 } }],
+    [4.3, { ...DRUNK_READY, tx: 0.08 }],
+    [4.8, stagger(-1, 0.08)],
+    // Salut d'ivrogne : main en coupe sur le cœur, inclinaison qui va un peu trop loin
+    [5.3, { ...STAND, armA: LOOSE, armB: { sx: -0.9, inw: 0.95, ex: -2.1, wx: 0.5 } }],
+    [5.75, { ...STAND, tx: 0.5, cx: 0.12, hx: 0.25, tz: 0.08, armA: LOOSE, armB: { sx: -0.9, inw: 0.95, ex: -2.1, wx: 0.5 } }],
+    [6.1, { ...DRUNK_READY }],
+  ]
+  return { period, keys: loop(timed(period, keys)) }
+}
+
 /**
  * Danse portée par le modèle glTF (`look.danceClip` : flare de Mantis, twerk de Nova, jouée par GltfBoxer).
  * Le rig garde alors cette pose : debout, à plat, ni pivot ni décalage du bassin, pour ne pas déplacer
@@ -465,6 +516,7 @@ const DANCES: Record<CharacterId, { period: number; keys: Key[] }> = {
   ken: kenDance(),
   mantis: modelDanceBase(),
   lotus: lotusDance(),
+  jinsoo: jinsooDance(),
 }
 
 /** Pose du rig pendant une danse portée par le modèle glTF. */
@@ -607,6 +659,25 @@ const ENTRANCES: Record<CharacterId, Key[]> = {
     // Signature (arrêt sur image) : garde Wing Chun, paume avant tendue sur la ligne centrale
     k(0.7, { ...LOTUS_READY, hx: 0.04, armA: WU_SAO, armB: { ...MAN_SAO, ex: -0.15, wx: -0.8 } }),
     k(0.92, { ...LOTUS_READY, hx: 0.05, armA: WU_SAO, armB: { ...MAN_SAO, ex: -0.15, wx: -0.8 } }),
+    k(1, GUARD),
+  ],
+  // Jin-Soo : il boit à sa gourde imaginaire, titube, hoquette en regardant la caméra pour la réplique, puis se
+  // fige d'un coup sec. Signature : jambe arrière armée haut, genou au menton, main en coupe devant la bouche.
+  jinsoo: [
+    k(0, GUARD),
+    k(0.08, { ...STAND, tx: -0.1, hx: -0.15, armA: LOOSE, armB: TOAST }),
+    k(0.16, { ...STAND, tx: -0.22, hx: -0.35, armA: LOOSE, armB: DRINK }),
+    k(0.24, stagger(1)),
+    k(0.31, stagger(-1)),
+    // Regard sur la caméra pendant la réplique, un hoquet au milieu
+    k(0.38, { ...STAND, tx: -0.06, hx: -0.04, tz: 0.06, armA: LOOSE, armB: DRINK }),
+    k(0.44, { ...STAND, y: 0.04, cx: -0.1, hx: -0.15, tz: 0.06, armA: LOOSE, armB: DRINK }),
+    k(0.48, { ...STAND, tx: -0.04, hx: -0.04, tz: 0.06, armA: LOOSE, armB: DRINK }),
+    k(0.54, { ...STAND, tx: -0.06, hx: -0.05, tz: -0.04, armA: LOOSE, armB: DRINK }),
+    k(0.6, { ...DRUNK_READY, tx: -0.15 }),
+    // Signature (arrêt sur image) : genou armé haut, buste en arrière, main en coupe
+    k(0.68, { y: 0.02, tx: -0.2, hx: 0.08, legA: UP(-1.3, 2.0, 0.08, 0.4), legB: F(0.02, 0.3), armA: LOOSE, armB: DRINK }),
+    k(0.92, { y: 0.02, tx: -0.22, hx: 0.08, legA: UP(-1.35, 2.05, 0.08, 0.4), legB: F(0.02, 0.32), armA: LOOSE, armB: DRINK }),
     k(1, GUARD),
   ],
 }

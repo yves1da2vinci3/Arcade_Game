@@ -9,8 +9,8 @@
  * Les translations des os donnent aussi les mesures des jambes pour l'IK des pieds ancrés.
  *
  * Un modèle peut aussi porter ses propres animations, déjà reciblées sur ce squelette (scripts/models/rigged.mjs,
- * ex. le flare de Mantis). Quand `rig.clip` en désigne une, elle est échantillonnée et appliquée par-dessus
- * la pose du rig, avec le poids du fondu.
+ * ex. le flare de Mantis, les coups capturés de Jin-Soo). Quand `rig.clip` en désigne une, elle est échantillonnée
+ * et appliquée par-dessus la pose du rig, avec le poids du fondu.
  */
 import { useLayoutEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
@@ -47,6 +47,23 @@ function modelClips(animations: THREE.AnimationClip[], bones: Record<string, THR
     clips.set(a.name, { duration: a.duration, tracks })
   }
   return clips
+}
+
+/**
+ * Applique l'animation `c` sur les os, avec son poids. `p` défini (coup capturé) : instant p × durée, joué
+ * une fois ; sinon l'animation boucle sur `t`.
+ */
+function applyClip(clips: ReturnType<typeof modelClips>, c: { name: string; t: number; w: number; p?: number }) {
+  const clip = clips.get(c.name)
+  if (!clip || clip.duration <= 0) return
+  const time = c.p !== undefined ? Math.min(1, Math.max(0, c.p)) * clip.duration : c.t % clip.duration
+  const w = Math.min(1, Math.max(0, c.w))
+  if (w <= 0) return
+  for (const tr of clip.tracks) {
+    const val = tr.it.evaluate(time) as ArrayLike<number>
+    if (tr.kind === 'quaternion') tr.bone.quaternion.slerp(q.fromArray(val as number[]), w)
+    else tr.bone.position.lerp(v.fromArray(val as number[]), w)
+  }
 }
 
 interface ArmBones {
@@ -199,17 +216,12 @@ export function GltfBoxer({ look, rig, mats }: { look: CharacterLook; rig: Boxer
         bones.hand.quaternion.multiplyQuaternions(bones.restElInv, q)
       }
     }
-    // Animation du modèle (danse de victoire glTF) par-dessus la pose du rig
+    // Animation du modèle par-dessus la pose du rig (danse de victoire glTF, coups capturés de Jin-Soo) :
+    // l'animation précédente, figée, d'abord (fondu d'un coup capturé à l'autre), puis l'animation en cours
     const c = rig.clip.current
-    const clip = c && model.clips.get(c.name)
-    if (c && clip && clip.duration > 0) {
-      const time = c.t % clip.duration
-      const w = Math.min(1, Math.max(0, c.w))
-      for (const tr of clip.tracks) {
-        const val = tr.it.evaluate(time) as ArrayLike<number>
-        if (tr.kind === 'quaternion') tr.bone.quaternion.slerp(q.fromArray(val as number[]), w)
-        else tr.bone.position.lerp(v.fromArray(val as number[]), w)
-      }
+    if (c) {
+      if (c.prev) applyClip(model.clips, c.prev)
+      applyClip(model.clips, c)
     }
   })
 

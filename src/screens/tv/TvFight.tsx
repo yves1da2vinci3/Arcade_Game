@@ -238,8 +238,10 @@ export function TvFight({ room, roster, entrance, onOver, training = false }: Pr
         else if (sim.training) showToast({ text: `Riposte de ${CHARACTERS[f.char].name} : +${Math.round(f.mods.counterBonus * 100)} % !` }, 1800)
       } else if (e.type === 'dodged') {
         const f = sim.fighters[e.who]
+        if (!f || f.dummy) return
         send({ t: 'event', p: f.slot, kind: 'dodged' })
-        showToast({ text: `Esquive réussie, ${f.name} !` }, 1600)
+        // Hors entraînement, l'esquive passive de l'ivresse (Jin-Soo) reste discrète : puce sur la manette seulement
+        if (sim.training) showToast({ text: `Esquive réussie, ${f.name} !` }, 1600)
       } else if (e.type === 'tip') {
         const f = sim.fighters[e.who]
         send({ t: 'event', p: f.slot, kind: 'dodge-tip' })

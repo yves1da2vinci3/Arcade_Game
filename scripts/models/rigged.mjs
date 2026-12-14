@@ -9,8 +9,8 @@
  *   4. regroupement des poids d'origine sur les articulations du rig procédural (corps, buste, tête,
  *      épaule / coude / main G et D, hanche / genou G et D) ;
  *   5. glTF compressé (meshopt) avec 4 primitives : corps, gant G, gant D, bottes.
- *   6. (option `bakeClip`) une animation du fichier source, reciblée sur le squelette du jeu
- *      (danse de victoire jouée telle quelle par GltfBoxer).
+ *   6. (option `bakeClip`) une ou plusieurs animations du fichier source, reciblées sur le squelette du jeu
+ *      (danse de victoire jouée telle quelle par GltfBoxer, coups capturés de Jin-Soo joués en combat).
  *
  * Le squelette et les poids peuvent venir d'un autre fichier que la géométrie texturée (skinSrc),
  * à condition que les deux aient exactement les mêmes sommets, dans le même ordre.
@@ -53,9 +53,8 @@ export function gameBone(name) {
  * @param {number} [o.height]    hauteur finale (1,9)
  * @param {number} [o.totalTris] triangles visés (52 000)
  * @param {number} [o.headTris]  dont tête (16 000)
- * @param {{ from: string, as: string, start?: number, end?: number, blend?: number, inPlace?: { from: number, to: number } }} [o.bakeClip]
- *   animation du fichier source à recibler sur le squelette du jeu ; `start` / `end` (s) n'en gardent qu'un extrait,
- *   bouclé ; `inPlace` retire le déplacement de la racine entre ces deux instants (cf. bakeAnimation)
+ * @param {BakeClip | BakeClip[]} [o.bakeClip]
+ *   animation(s) du fichier source à recibler sur le squelette du jeu (cf. bakeAnimation)
  */
 export async function buildRigged(o) {
   const { name, src, skinSrc = src, out, headFrac, gloveBelow, bootTop, cutBelow, height = 1.9, totalTris = 52000, headTris = 16000, bakeClip } = o
@@ -181,9 +180,8 @@ export async function buildRigged(o) {
 
   // ───────────── 6. Animation reciblée (option) ─────────────
 
-  const animations = bakeClip
-    ? [bakeAnimation(skinDoc, bakeClip, bones, { apply, origin: [(srcBox.min[0] + srcBox.max[0]) / 2, srcBox.min[1], (srcBox.min[2] + srcBox.max[2]) / 2], scale }, log)]
-    : []
+  const norm = { apply, origin: [(srcBox.min[0] + srcBox.max[0]) / 2, srcBox.min[1], (srcBox.min[2] + srcBox.max[2]) / 2], scale }
+  const animations = (bakeClip ? [bakeClip].flat() : []).map((c) => bakeAnimation(skinDoc, c, bones, norm, log))
 
   await writeSkinned(io, {
     name,
@@ -258,6 +256,12 @@ function sampleAt(sampler, t, size) {
  * Extrait (`start` / `end`, secondes) : seul ce passage est gardé, et il boucle. Sur ses `blend`
  * dernières secondes, chaque articulation glisse vers la pose qui précède `start` dans la source :
  * la dernière clé rejoint la première sans à-coup.
+ * Coup joué une fois (`once`) : l'extrait est gardé tel quel, sans fondu de bouclage.
+ * Le log donne l'instant où une cheville est le plus en avant du bassin (impact d'un coup de pied,
+ * à reporter dans CLIP_AT) ; `trace` ajoute la course des deux chevilles, image par image.
+ *
+ * @typedef {{ from: string, as: string, start?: number, end?: number, blend?: number, once?: boolean, trace?: boolean,
+ *   inPlace?: { from: number, to: number } }} BakeClip
  */
 /** Hauteur minimale des poignets et chevilles au-dessus du sol pendant un clip cuit (épaisseur de la main). */
 const FLOOR_GAP = 0.03
@@ -277,7 +281,7 @@ function mixValue(a, b, w) {
   return r.map((v) => v / n)
 }
 
-function bakeAnimation(doc, { from, as, start, end, blend = 0.3, inPlace }, bones, norm, log) {
+function bakeAnimation(doc, { from, as, start, end, blend = 0.3, once = false, trace = false, inPlace }, bones, norm, log) {
   const root = doc.getRoot()
   const anim = root.listAnimations().find((a) => a.getName() === from)
   if (!anim) throw new Error(`animation absente : ${from} (présentes : ${root.listAnimations().map((a) => a.getName()).join(', ')})`)
@@ -297,7 +301,7 @@ function bakeAnimation(doc, { from, as, start, end, blend = 0.3, inPlace }, bone
   if (extract) times = [start, ...times.filter((t) => t > start + 1e-4 && t < end - 1e-4), end]
   const span = extract ? end - start : 0
   /** Poids du fondu de bouclage à l'instant t (0 hors des `blend` dernières secondes de l'extrait). */
-  const loopW = (t) => (extract ? smooth01((t - (end - blend)) / blend) : 0)
+  const loopW = (t) => (extract && !once ? smooth01((t - (end - blend)) / blend) : 0)
 
   const local = (node, t) => {
     const w = loopW(t)
@@ -320,6 +324,8 @@ function bakeAnimation(doc, { from, as, start, end, blend = 0.3, inPlace }, bone
   const bodyT = new Float32Array(times.length * 3)
   const p = new Vector3(), s = new Vector3()
   let floor = Infinity
+  /** Chevilles (repère normalisé), image par image : impact d'un coup de pied. */
+  const ankles = []
   times.forEach((t, f) => {
     const cache = new Map()
     const world = (node) => {
@@ -334,6 +340,8 @@ function bakeAnimation(doc, { from, as, start, end, blend = 0.3, inPlace }, bone
       const j = byName.get(jn)
       if (j) floor = Math.min(floor, norm.apply(new Vector3().setFromMatrixPosition(world(j)).toArray())[1])
     }
+    const at = (jn) => norm.apply(new Vector3().setFromMatrixPosition(world(byName.get(jn))).toArray())
+    ankles.push({ t, hips: at('Hips'), L: at('LeftFoot'), R: at('RightFoot') })
     const qWorld = bones.map((b) => {
       const j = byName.get(BAKE_REF[b.name])
       if (!j) throw new Error(`articulation de référence absente pour ${b.name} : ${BAKE_REF[b.name]}`)
@@ -371,8 +379,17 @@ function bakeAnimation(doc, { from, as, start, end, blend = 0.3, inPlace }, bone
     })
   }
   const t0 = times[0]
+  let reach = { d: -Infinity, t: 0, side: 'L', y: 0 }
+  for (const a of ankles)
+    for (const side of ['L', 'R']) {
+      const d = a[side][2] - a.hips[2]
+      if (d > reach.d) reach = { d, t: a.t - t0, side, y: a[side][1] }
+    }
+  if (trace)
+    for (const a of ankles)
+      log(`  ${(a.t - t0).toFixed(3)} s : avancée G ${(a.L[2] - a.hips[2]).toFixed(2)} / D ${(a.R[2] - a.hips[2]).toFixed(2)} m, hauteur G ${a.L[1].toFixed(2)} / D ${a.R[1].toFixed(2)} m, bassin ${a.hips[1].toFixed(2)} m`)
   const ys = Array.from({ length: times.length }, (_, f) => bodyT[3 * f + 1])
-  log(`animation « ${from} »${extract ? ` (${start} → ${end} s, bouclé)` : ''} → « ${as} » : ${times.length} clés sur ${(times[times.length - 1] - t0).toFixed(2)} s, racine de ${Math.min(...ys).toFixed(2)} à ${Math.max(...ys).toFixed(2)} m, relevé de ${lift.toFixed(3)} m${inPlace ? `, déplacement de ${moved.toFixed(2)} m retiré (${inPlace.from} → ${inPlace.to} s)` : ''}`)
+  log(`animation « ${from} »${extract ? ` (${start} → ${end} s${once ? '' : ', bouclé'})` : ''} → « ${as} » : ${times.length} clés sur ${(times[times.length - 1] - t0).toFixed(2)} s, racine de ${Math.min(...ys).toFixed(2)} à ${Math.max(...ys).toFixed(2)} m, relevé de ${lift.toFixed(3)} m${inPlace ? `, déplacement de ${moved.toFixed(2)} m retiré (${inPlace.from} → ${inPlace.to} s)` : ''} ; cheville ${reach.side === 'L' ? 'G' : 'D'} la plus en avant à ${reach.t.toFixed(3)} s (${(reach.t / Math.max(1e-6, times[times.length - 1] - t0)).toFixed(3)} du clip), ${reach.d.toFixed(2)} m devant le bassin, à ${reach.y.toFixed(2)} m`)
   return {
     name: as,
     times: Float32Array.from(times, (t) => t - t0),

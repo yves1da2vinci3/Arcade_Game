@@ -7,7 +7,7 @@ import { RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
 import { CHARACTERS, type CharacterId, type CharacterLook } from '../../game/characters'
 import type { ClipId } from '../../game/kits'
-import type { FighterState, Side } from '../../game/sim'
+import { DRUNK_PERIOD, type FighterState, type Side } from '../../game/sim'
 import { GltfBoxer } from './GltfBoxer'
 import { BASE_POSE, type ArmPose, type LegPose, type MovePose } from './moves'
 import { evalMove } from './clips'
@@ -161,14 +161,31 @@ export interface BoxerRig {
   guards: { current: { dims: RigDims | null; char: CharacterId; lead: ArmPose; rear: ArmPose; block: ArmPose; blockR: ArmPose } | null }
   /**
    * Animation du modèle glTF jouée par-dessus le rig (danse de victoire `look.danceClip`, ex. le flare
-   * de Mantis) : nom, temps écoulé depuis son début (s), poids du fondu (0 à 1). Null : rig seul.
+   * de Mantis ; coups capturés `look.moveClips` de Jin-Soo) : nom, temps écoulé depuis son début (s), poids
+   * du fondu (0 à 1). Null : rig seul.
    */
-  clip: { current: { name: string; t: number; w: number } | null }
+  clip: { current: ModelClip | null }
+}
+
+/**
+ * Animation du modèle en cours. `p` (coup capturé) : avancement du coup, l'animation est jouée une fois,
+ * calée dessus ; sinon elle boucle sur `t`. `prev` : animation précédente, figée, sous le fondu d'entrée
+ * (un coup capturé enchaîné sur un autre ne repasse pas par la pose du rig).
+ */
+export interface ModelClip {
+  name: string
+  t: number
+  w: number
+  p?: number
+  prev?: { name: string; t: number; w: number; p?: number }
 }
 
 /** Durées des fondus d'entrée et de sortie d'une animation glTF (secondes). */
 const CLIP_FADE_IN = 0.35
 const CLIP_FADE_OUT = 0.3
+/** Coup capturé : transition sèche à l'attaque (elle casse l'inertie du titubement), retour plus souple en garde. */
+const MOVE_CLIP_FADE_IN = 0.08
+const MOVE_CLIP_FADE_OUT = 0.2
 
 export function useBoxerRig(): BoxerRig {
   return {
@@ -404,6 +421,8 @@ export interface RigInput {
   dash?: { lat: number; fwd: number; p: number } | null
   /** Patin d'entraînement : marche raide de mannequin, esquive de Titan. */
   dummy?: boolean
+  /** Ivresse (Jin-Soo, `mods.sway`) : horloge du tangage de la simulation (Fighter.swayT), pour un buste synchrone. */
+  sway?: number
 }
 
 /** Marche du patin : petits pas, bassin fixe. */
@@ -574,6 +593,25 @@ function dashSig(id: DashId, s: number, p: number, st: (typeof STYLES)[Character
         arms: [{ sx: -1.3, sy: 0.6, inw: -0.4, ex: -0.5 }, gd.rear],
         legs: planted,
       }
+    case 'jinsoo':
+      // Chute ivre rattrapée : il bascule bas sur le côté comme s'il tombait, bras qui battent pour se
+      // rattraper (l'un vers le haut, l'autre vers le sol), puis se redresse d'un coup de reins
+      return {
+        lift: -0.22 * bell - 0.04,
+        lean: -0.12 + 0.3 * bell,
+        roll: -s * (0.35 + 0.15 * bell),
+        bodyRoll: -s * 0.14 * bell,
+        yaw: s * 0.35,
+        bx: s * 0.12,
+        bz: 0,
+        headX: -0.12,
+        arms: [
+          { sx: -2.2 + 0.6 * bell, sy: 0.9, inw: -0.6, ex: -0.4, wx: 0.6 },
+          { sx: 0.35, sy: -0.5, inw: -0.3, ex: -0.2 },
+        ],
+        legs: { L: { ...st.legLead, knee: 0.7 + 0.3 * bell, plant: 1 }, R: { ...st.legRear, knee: 0.9, plant: 1 } },
+        chasse: { len: 0.4, lift: 0.07, fwd: 0 },
+      }
     default:
       // Esquiva de capoeira : très bas sur les appuis, buste couché, un bras devant le visage, l'autre vers le sol
       return { lift: -0.34, lean: 0.62 - st.lean, roll: -0.22, bodyRoll: 0, yaw: 0, bx: 0, bz: 0, headX: -0.25 - st.headX, arms: [gd.block, ESQUIVA_FLOOR], legs: planted }
@@ -649,15 +687,29 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
   if (!show && !ko && f.winner) show = evalDance(char, t)
   // Danse de victoire portée par le modèle glTF (flare de Mantis) : fondu d'entrée, puis de sortie
   const danceClip = CHARACTERS[char].look.danceClip
+  // Coup joué par la mocap du modèle (Jin-Soo) : calé sur l'avancement du coup, joué une fois
+  const capt = !ko && f.state === 'move' && f.move && CHARACTERS[char].look.moveClips?.includes(f.move.clip) ? f.move : null
   const clip = rig.clip.current
   if (danceClip && !ko && f.winner) {
     if (clip && clip.name === danceClip) {
       clip.t += dt
       clip.w = Math.min(1, clip.w + dt / CLIP_FADE_IN)
     } else rig.clip.current = { name: danceClip, t: 0, w: 0 }
+  } else if (capt) {
+    const p = clamp01(capt.p)
+    if (clip && clip.name === capt.clip && clip.p !== undefined && p >= clip.p) {
+      clip.p = p
+      clip.w = Math.min(1, clip.w + dt / MOVE_CLIP_FADE_IN)
+      if (clip.w >= 1) clip.prev = undefined
+    } else {
+      // Nouveau coup : l'animation affichée reste figée dessous le temps du fondu
+      const prev = clip && clip.w > 0 ? { name: clip.name, t: clip.t, w: clip.w, p: clip.p } : undefined
+      rig.clip.current = { name: capt.clip, t: 0, w: 0, p, prev }
+    }
   } else if (clip) {
     clip.t += dt
-    clip.w -= dt / CLIP_FADE_OUT
+    clip.w -= dt / (clip.p !== undefined ? MOVE_CLIP_FADE_OUT : CLIP_FADE_OUT)
+    if (clip.prev) clip.prev.w -= dt / MOVE_CLIP_FADE_OUT
     if (clip.w <= 0) rig.clip.current = null
   }
   // Garde animée du style (ginga de la capoeira) : à l'arrêt, hors garde haute
@@ -857,6 +909,23 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
         }
     }
 
+  // Ivresse (Jin-Soo) : le buste tangue au rythme de la simulation. Penché en arrière (moitié haute de la
+  // sinusoïde), il esquive les coups hauts : le penché s'accentue alors nettement. Roulis lent, tête qui
+  // compense, bassin qui roule ; en marche, le roulis grandit (il titube). Atténué en garde haute.
+  if (f.sway !== undefined && !show && !dashOn && !ko && f.state === 'idle') {
+    const ph = (2 * Math.PI * f.sway) / DRUNK_PERIOD
+    const back = Math.sin(ph)
+    const side = Math.sin(ph * 0.5 + 0.7)
+    const k = f.guard ? 0.35 : 1
+    const walk = 1 + clamp01(sp / 1.5)
+    lean -= (0.14 * back + 0.14 * smooth((back - 0.5) / 0.5)) * k
+    roll += 0.09 * side * k * walk
+    bodyRoll += 0.04 * side * k * walk
+    bx += 0.04 * side * k
+    headX = (headX ?? st.headX) + 0.12 * back * k
+    lift -= 0.025 * Math.max(0, back) * k
+  }
+
   // Déplacement en garde : pas chassés posés par IK, bassin qui creuse à chaque appui, buste vers le pas
   if (!show && !inMove && !dashOn && f.state === 'idle' && stp.w > 0.01 && dims && legs) {
     const w = stp.w
@@ -891,6 +960,18 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
   if (!show && !inMove && Math.abs(body.rotation.y) > Math.PI) body.rotation.y -= Math.PI * 2 * Math.round(body.rotation.y / (Math.PI * 2))
   follow(body.rotation, 'y', bodyYaw, legs ? lambda : 14, dt)
   follow(body.rotation, 'z', bodyRoll, legs ? lambda : 14, dt)
+  // Coup capturé : la mocap porte tout le corps (racine comprise, face à l'adversaire). Le bassin du rig est
+  // ramené au neutre à proportion du fondu, pour que pivot et décalage de la garde ne s'y ajoutent pas.
+  const mc = rig.clip.current
+  if (mc && mc.p !== undefined) {
+    const pw = mc.prev && mc.prev.p !== undefined ? clamp01(mc.prev.w) : 0
+    const wN = clamp01(mc.w + pw * (1 - clamp01(mc.w)))
+    body.rotation.y -= short(body.rotation.y) * wN
+    body.rotation.z *= 1 - wN
+    body.position.x *= 1 - wN
+    body.position.y *= 1 - wN
+    body.position.z *= 1 - wN
+  }
 
   const legRig = (side: Side, ref: RefObject<G | null>, kneeRef: RefObject<G | null>, footRef: RefObject<G | null>) => {
     const hip = ref.current

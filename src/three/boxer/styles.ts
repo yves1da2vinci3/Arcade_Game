@@ -54,9 +54,9 @@ export interface FightStyle {
 /**
  * Signatures d'esquive : pas chassé lourd (titan), petit saut pivoté (nova), slip arrière-latéral (flash),
  * esquive muay jambe chargée (kobra), irimi en diagonale (ken), plongée de la mante (mantis), tenkan d'aïkido
- * (lotus), esquiva de capoeira.
+ * (lotus), chute ivre rattrapée (jinsoo), esquiva de capoeira.
  */
-export type DashId = 'titan' | 'nova' | 'flash' | 'kobra' | 'ken' | 'mantis' | 'lotus' | 'esquiva'
+export type DashId = 'titan' | 'nova' | 'flash' | 'kobra' | 'ken' | 'mantis' | 'lotus' | 'jinsoo' | 'esquiva'
 
 export const STYLES: Record<CharacterId, FightStyle> = {
   // Boxe anglaise, poids lourd : accroupi, coudes serrés au corps, menton rentré, épaules roulées.
@@ -191,6 +191,24 @@ export const STYLES: Record<CharacterId, FightStyle> = {
     walk: { freq: 10, stride: 0.45 },
     footwork: { len: 0.38, lift: 0.03, dip: 0.02 },
     dash: 'lotus',
+  },
+  // Zui Quan : garde de l'homme ivre. Main avant en coupe près de la bouche (il boit), main arrière basse et
+  // ouverte, poids sur la jambe arrière, buste en retrait. Le tangage s'y ajoute (mods.sway, BoxerModel.tsx).
+  jinsoo: {
+    lead: { x: 0.02, y: 0.1, z: 0.22, pole: [0.35, -0.8, 0.1], wx: 0.6 },
+    rear: { x: -0.14, y: -0.36, z: 0.16, pole: [0.5, -0.8, -0.2], wx: -0.2 },
+    block: { x: 0.07, y: 0.24, z: 0.17, pole: [0.05, -1, 0.3] },
+    legLead: { hx: -0.2, hz: 0.05, knee: 0.25, ank: 0.15, plant: 1 },
+    legRear: { hx: 0.14, hz: 0.1, knee: 0.6, ank: 0.1, plant: 1 },
+    blade: 0.3,
+    lean: -0.05,
+    chest: -0.02,
+    headX: 0.02,
+    crouch: -0.06,
+    bounce: { freq: 1.6, amp: 0.01, sway: 0.04 },
+    walk: { freq: 8, stride: 0.5 },
+    footwork: { len: 0.44, lift: 0.05, dip: 0.035 },
+    dash: 'jinsoo',
   },
 }
 
