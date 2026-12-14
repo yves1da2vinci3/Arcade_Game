@@ -20,7 +20,8 @@ export interface DodgePick {
 }
 
 export type DodgePhase = 'intro' | 'play' | 'roundEnd' | 'matchEnd'
-export type DodgePlayerState = 'idle' | 'move' | 'dash' | 'catch' | 'recover' | 'stun' | 'out'
+/** `throw` : geste de lancer (armé, départ de la balle, accompagnement). */
+export type DodgePlayerState = 'idle' | 'move' | 'dash' | 'catch' | 'recover' | 'throw' | 'stun' | 'out'
 
 /** Un joueur vu par le HUD et les manettes (10 instantanés par seconde). */
 export interface DodgePlayerSnap {

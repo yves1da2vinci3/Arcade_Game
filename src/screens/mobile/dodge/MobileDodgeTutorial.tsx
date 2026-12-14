@@ -1,14 +1,14 @@
-import { Flame, Hand, Move, Zap } from 'lucide-react'
+import { Flame, Hand, Move, Shield } from 'lucide-react'
 import { useCountdown } from '../../../components/ScaledStage'
 import type { PadPlayer } from '../useController'
 import { RotateHint } from '../RotateHint'
 import styles from './MobileDodge.module.css'
 
 const ROWS = [
-  { Icon: Move, color: '#6ccff0', title: 'Bouger (360°)', text: 'Pouce gauche n’importe où : le joystick se pose sous le doigt' },
-  { Icon: Zap, color: '#b79bff', title: 'Esquive (Dash)', text: 'Bond invulnérable 0,25 s · recharge 1,5 s' },
+  { Icon: Move, color: '#6ccff0', title: 'Bouger (360°) + Dash', text: 'Pouce gauche n’importe où · Dash : bond invulnérable 0,25 s' },
   { Icon: Flame, color: '#f4a6a6', title: 'Lancer / Charger', text: 'Appui court = tir rapide · maintenir = Super-Tir' },
   { Icon: Hand, color: '#6fd8a0', title: 'Attraper au vol', text: 'Mains vides, au bon moment : le lanceur perd une vie' },
+  { Icon: Shield, color: '#b79bff', title: 'Abris', text: 'Balles au centre · un abri arrête les tirs' },
 ]
 
 /** Prise en main pendant le tutoriel de la TV (paysage obligatoire). */

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { DODGE } from '../../game/dodge/config'
+import { COVER_HEIGHT, DODGE, DODGE_COVERS, type Cover } from '../../game/dodge/config'
 import { useDodge } from './context'
 
 const W = DODGE.halfW
@@ -32,29 +32,52 @@ function Arc({ x, z, r, start, length, color }: { x: number; z: number; r: numbe
   )
 }
 
-/** Panier lumineux derrière une ligne de fond (décor), avec un léger halo au sol. */
-function Hoop({ side }: { side: 1 | -1 }) {
-  const color = side > 0 ? CYAN : PINK
+/** Arche lumineuse derrière une ligne de fond (décor façon but de stade), avec un léger halo au sol. */
+function Arch({ side }: { side: 1 | -1 }) {
+  const color = side > 0 ? PINK : CYAN
+  const glow = new THREE.Color(color).multiplyScalar(2.4)
   return (
-    <group position={[side * (W + 1.6), 0, -0.4]} rotation-y={(-side * Math.PI) / 2}>
-      <mesh position={[0, 1.6, 0]}>
-        <boxGeometry args={[0.12, 3.2, 0.12]} />
-        <meshStandardMaterial color="#20123a" metalness={0.5} roughness={0.4} />
+    <group position={[side * (W + 1.3), 0, 0]} rotation-y={(-side * Math.PI) / 2}>
+      {/* Cadre : deux montants et une traverse, néon */}
+      {[-1, 1].map((k) => (
+        <mesh key={k} position={[k * 2.2, 1.25, 0]}>
+          <boxGeometry args={[0.16, 2.5, 0.16]} />
+          <meshBasicMaterial color={glow} toneMapped={false} />
+        </mesh>
+      ))}
+      <mesh position={[0, 2.5, 0]}>
+        <boxGeometry args={[4.56, 0.16, 0.16]} />
+        <meshBasicMaterial color={glow} toneMapped={false} />
       </mesh>
-      <mesh position={[0, 3.3, 0.1]}>
-        <boxGeometry args={[1.8, 1.05, 0.06]} />
-        <meshStandardMaterial color="#1a0f2e" transparent opacity={0.75} roughness={0.2} />
+      {/* Filet sombre en fond */}
+      <mesh position={[0, 1.25, 0.6]}>
+        <boxGeometry args={[4.4, 2.4, 0.05]} />
+        <meshStandardMaterial color="#120a22" transparent opacity={0.8} roughness={0.8} />
       </mesh>
-      <mesh position={[0, 3.3, 0.14]}>
-        <ringGeometry args={[0.5, 0.56, 4, 1, Math.PI / 4]} />
-        <meshBasicMaterial color={color} toneMapped={false} />
+      <mesh position={[0, 0.006, -0.2]} rotation-x={-Math.PI / 2} material={glowMat(color)}>
+        <circleGeometry args={[2.6, 40]} />
       </mesh>
-      <mesh position={[0, 2.95, 0.45]} rotation-x={Math.PI / 2}>
-        <torusGeometry args={[0.28, 0.025, 8, 32]} />
-        <meshBasicMaterial color="#ff8a2e" toneMapped={false} />
+    </group>
+  )
+}
+
+/** Abri (cahier § 5.4) : panneau bas sombre, bandeau néon sur le dessus, lisible de loin. */
+function CoverPanel({ c }: { c: Cover }) {
+  const color = c.x < 0 ? CYAN : PINK
+  return (
+    <group position={[c.x, 0, c.z]}>
+      <mesh position-y={COVER_HEIGHT / 2} castShadow receiveShadow>
+        <boxGeometry args={[c.hw * 2, COVER_HEIGHT, c.hd * 2]} />
+        <meshStandardMaterial color="#1b1030" roughness={0.45} metalness={0.35} />
       </mesh>
-      <mesh position={[0, 0.006, 0.3]} rotation-x={-Math.PI / 2} material={glowMat(color)}>
-        <circleGeometry args={[1.6, 40]} />
+      <mesh position-y={COVER_HEIGHT + 0.04}>
+        <boxGeometry args={[c.hw * 2 + 0.04, 0.08, c.hd * 2 + 0.04]} />
+        <meshBasicMaterial color={new THREE.Color(color).multiplyScalar(2.2)} toneMapped={false} />
+      </mesh>
+      {/* Liseré au pied et ombre de contact */}
+      <mesh position-y={0.012} rotation-x={-Math.PI / 2}>
+        <planeGeometry args={[c.hw * 2 + 0.5, c.hd * 2 + 0.5]} />
+        <meshBasicMaterial color={color} transparent opacity={0.22} toneMapped={false} depthWrite={false} />
       </mesh>
     </group>
   )
@@ -80,82 +103,80 @@ function glowMat(color: string) {
   return m
 }
 
-/** Proportions des raquettes et du cercle central, à l'échelle du terrain (dessinées pour halfD = 4,1). */
-const K = D / 4.1
-const KEY_L = 2.6 * K
-const KEY_W = 1.6 * K
 /** Écart muret / ligne de contour. */
 const WALL_GAP = 0.45
 const EDGE = 0.22
+/** Profondeur des zones de camp (départs), aux deux extrémités. */
+const CAMP = 3.4
 
-/** Terrain : parquet violet, lignes néon, murets lumineux, filet, paniers. */
+/** Stade : pelouse synthétique sombre à bandes, lignes néon, zones de camp, abris, murets, arches lumineuses. */
 export function Court() {
   const floorMat = useMemo(() => {
-    // Parquet : lattes légèrement contrastées (texture procédurale)
+    // Pelouse : bandes tondues alternées (texture procédurale), 2 bandes par motif de 4 m
     const c = document.createElement('canvas')
-    c.width = 512
-    c.height = 256
+    c.width = 256
+    c.height = 64
     const g = c.getContext('2d')!
-    for (let i = 0; i < 32; i++) {
-      const l = 22 + Math.random() * 6
-      g.fillStyle = `hsl(268, 52%, ${l}%)`
-      g.fillRect(i * 16, 0, 16, 256)
-      g.fillStyle = 'rgba(0,0,0,0.25)'
-      g.fillRect(i * 16, 0, 1, 256)
+    g.fillStyle = 'hsl(258, 38%, 17%)'
+    g.fillRect(0, 0, 128, 64)
+    g.fillStyle = 'hsl(258, 38%, 21%)'
+    g.fillRect(128, 0, 128, 64)
+    // Grain
+    for (let i = 0; i < 900; i++) {
+      g.fillStyle = `rgba(0,0,0,${Math.random() * 0.18})`
+      g.fillRect(Math.random() * 256, Math.random() * 64, 2, 1)
     }
     const tex = new THREE.CanvasTexture(c)
     tex.colorSpace = THREE.SRGBColorSpace
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping
-    // ~2,4 m de texture : des lattes de même largeur quelle que soit la taille du terrain
-    tex.repeat.set((W * 2) / 4.8, (D * 2) / 4.1)
-    return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.32, metalness: 0.15 })
+    tex.repeat.set((W * 2 + 1.2) / 4, 1)
+    return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, metalness: 0.05 })
   }, [])
   return (
     <group>
-      {/* Sol du gymnase : très sombre, pour que le parquet ressorte */}
+      {/* Sol autour du stade : très sombre, pour que la pelouse ressorte */}
       <mesh rotation-x={-Math.PI / 2} position-y={-0.01} receiveShadow>
-        <planeGeometry args={[80, 60]} />
+        <planeGeometry args={[100, 70]} />
         <meshStandardMaterial color="#07040d" roughness={0.7} />
       </mesh>
-      {/* Parquet du terrain */}
       <mesh rotation-x={-Math.PI / 2} receiveShadow material={floorMat}>
         <planeGeometry args={[W * 2 + 1.2, D * 2 + 1.2]} />
       </mesh>
+      {/* Zones de camp : teinte du bord de départ, sans label d'équipe */}
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * (W - CAMP / 2), 0.006, 0]} rotation-x={-Math.PI / 2}>
+          <planeGeometry args={[CAMP, D * 2]} />
+          <meshBasicMaterial color={s < 0 ? CYAN : PINK} transparent opacity={0.1} toneMapped={false} depthWrite={false} />
+        </mesh>
+      ))}
       {/* Contour : lignes épaisses, lisibles de loin */}
-      <Line a={[-W - EDGE / 2, -D]} b={[W + EDGE / 2, -D]} color={CYAN} w={EDGE} />
-      <Line a={[-W - EDGE / 2, D]} b={[W + EDGE / 2, D]} color={CYAN} w={EDGE} />
-      <Line a={[-W, -D]} b={[-W, D]} color={PINK} w={EDGE} />
+      <Line a={[-W - EDGE / 2, -D]} b={[W + EDGE / 2, -D]} color={VIOLET} w={EDGE} />
+      <Line a={[-W - EDGE / 2, D]} b={[W + EDGE / 2, D]} color={VIOLET} w={EDGE} />
+      <Line a={[-W, -D]} b={[-W, D]} color={CYAN} w={EDGE} />
       <Line a={[W, -D]} b={[W, D]} color={PINK} w={EDGE} />
       {/* Côté caméra : pas de muret (il cacherait le jeu), une large bande néon au sol */}
       <mesh position={[0, 0.008, D + WALL_GAP]} rotation-x={-Math.PI / 2}>
         <planeGeometry args={[W * 2 + WALL_GAP * 2, 0.5]} />
-        <meshBasicMaterial color={CYAN} transparent opacity={0.28} toneMapped={false} depthWrite={false} />
+        <meshBasicMaterial color={VIOLET} transparent opacity={0.28} toneMapped={false} depthWrite={false} />
       </mesh>
-      {/* Ligne médiane + filet bas */}
-      <Line a={[0, -D]} b={[0, D]} color={CYAN} w={0.16} />
-      <mesh position={[0, 0.16, 0]} rotation-y={Math.PI / 2}>
-        <planeGeometry args={[D * 2, 0.3]} />
-        <meshBasicMaterial color={CYAN} transparent opacity={0.16} side={THREE.DoubleSide} toneMapped={false} depthWrite={false} />
-      </mesh>
-      <mesh position={[0, 0.31, 0]}>
-        <boxGeometry args={[0.04, 0.03, D * 2]} />
-        <meshBasicMaterial color={CYAN} toneMapped={false} />
-      </mesh>
-      <Arc x={0} z={0} r={1.5 * K} start={0} length={Math.PI * 2} color={CYAN} />
-      <Arc x={0} z={0} r={0.45 * K} start={0} length={Math.PI * 2} color={VIOLET} />
+      {/* Ligne médiane, rond central et point de remise en jeu */}
+      <Line a={[0, -D]} b={[0, D]} color={VIOLET} w={0.16} />
+      <Arc x={0} z={0} r={2.4} start={0} length={Math.PI * 2} color={VIOLET} />
+      <Arc x={0} z={0} r={0.25} start={0} length={Math.PI * 2} color={VIOLET} />
+      {/* Lignes de camp et surfaces de réparation stylisées */}
       {[-1, 1].map((s) => (
         <group key={s}>
-          <Line a={[s * W, -KEY_W]} b={[s * (W - KEY_L), -KEY_W]} color={PINK} />
-          <Line a={[s * W, KEY_W]} b={[s * (W - KEY_L), KEY_W]} color={PINK} />
-          <Line a={[s * (W - KEY_L), -KEY_W]} b={[s * (W - KEY_L), KEY_W]} color={PINK} />
-          <Arc x={s * (W - KEY_L)} z={0} r={KEY_W} start={s > 0 ? Math.PI / 2 : -Math.PI / 2} length={Math.PI} color={PINK} />
-          <Arc x={s * W} z={0} r={D * 0.92} start={s > 0 ? Math.PI / 2 : -Math.PI / 2} length={Math.PI} color={VIOLET} />
+          <Line a={[s * (W - CAMP), -D]} b={[s * (W - CAMP), D]} color={s < 0 ? CYAN : PINK} />
+          <Line a={[s * W, -2.6]} b={[s * (W - 1.6), -2.6]} color={s < 0 ? CYAN : PINK} />
+          <Line a={[s * W, 2.6]} b={[s * (W - 1.6), 2.6]} color={s < 0 ? CYAN : PINK} />
+          <Line a={[s * (W - 1.6), -2.6]} b={[s * (W - 1.6), 2.6]} color={s < 0 ? CYAN : PINK} />
+          <Arc x={s * (W - CAMP)} z={0} r={1.6} start={s > 0 ? Math.PI / 2 : -Math.PI / 2} length={Math.PI} color={s < 0 ? CYAN : PINK} />
         </group>
       ))}
       {/* Murets néon (pas devant la caméra), rapprochés de la ligne, bandeau lumineux épais */}
       {[
-        { p: [0, 0.35, -D - WALL_GAP] as const, s: [W * 2 + WALL_GAP * 2 + 0.3, 0.7, 0.3] as const, c: CYAN },
-        { p: [-W - WALL_GAP, 0.35, 0] as const, s: [0.3, 0.7, D * 2 + WALL_GAP * 2] as const, c: PINK },
+        { p: [0, 0.35, -D - WALL_GAP] as const, s: [W * 2 + WALL_GAP * 2 + 0.3, 0.7, 0.3] as const, c: VIOLET },
+        { p: [-W - WALL_GAP, 0.35, 0] as const, s: [0.3, 0.7, D * 2 + WALL_GAP * 2] as const, c: CYAN },
         { p: [W + WALL_GAP, 0.35, 0] as const, s: [0.3, 0.7, D * 2 + WALL_GAP * 2] as const, c: PINK },
       ].map((m, i) => (
         <group key={i}>
@@ -170,8 +191,11 @@ export function Court() {
           </mesh>
         </group>
       ))}
-      <Hoop side={1} />
-      <Hoop side={-1} />
+      {DODGE_COVERS.map((c, i) => (
+        <CoverPanel key={i} c={c} />
+      ))}
+      <Arch side={1} />
+      <Arch side={-1} />
     </group>
   )
 }

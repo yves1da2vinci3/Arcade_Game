@@ -12,13 +12,38 @@ const SKIN = '#c98b5e'
 const GREY = new THREE.Color('#5a5470')
 const WHITE = new THREE.Color('#ffffff')
 
+/** Bras : épaule (x, y, z) et coude, conventions de `setArm` (launcherRig.ts). */
+type Arm4 = [number, number, number, number]
+
+/** Pose du corps entier : hauteur, buste (penché, torsion, côté), jambes, bras, sursaut de la tête. */
+interface Pose {
+  y: number
+  lean: number
+  twist: number
+  side: number
+  hipL: number
+  hipR: number
+  kneeL: number
+  kneeR: number
+  L: Arm4
+  R: Arm4
+  head: number
+}
+
 /** Minuteries d'animation d'un joueur, avancées par <DodgePlayer> et lues par son corps. */
 interface Anim {
   /** Phase de la foulée. */
   run: number
+  /** Depuis l'entrée dans le geste de lancer, et durée de son armé (jusqu'au départ de la balle). */
   throwT: number
+  windup: number
+  /** Depuis le départ de la balle. */
+  releaseT: number
   catchT: number
   hitT: number
+  prev: string
+  /** Pose affichée (lissée vers la pose voulue). */
+  pose: Pose
 }
 
 /**
@@ -35,7 +60,7 @@ export function DodgePlayer({ idx, launcher }: { idx: number; launcher: Launcher
   const aura = useRef<THREE.Mesh>(null)
   const trail = useRef<THREE.Mesh>(null)
   const bolt = useRef<THREE.Mesh>(null)
-  const anim = useRef<Anim>({ run: 0, throwT: 9, catchT: 9, hitT: 9 })
+  const anim = useRef<Anim>({ run: 0, throwT: 9, windup: 0, releaseT: 9, catchT: 9, hitT: 9, prev: 'idle', pose: neutral() })
   const p0 = sim.players[idx]
   const placeColor = useMemo(() => new THREE.Color(p0.color), [p0.color])
   const l = launcherOf(launcher)
@@ -44,7 +69,7 @@ export function DodgePlayer({ idx, launcher }: { idx: number; launcher: Launcher
     () =>
       sim.on((e) => {
         const a = anim.current
-        if (e.type === 'throw' && e.who === idx) a.throwT = 0
+        if (e.type === 'throw' && e.who === idx) a.releaseT = 0
         if (e.type === 'catch' && e.who === idx) a.catchT = 0
         if (e.type === 'hit' && e.target === idx) a.hitT = 0
       }),
@@ -57,8 +82,15 @@ export function DodgePlayer({ idx, launcher }: { idx: number; launcher: Launcher
     if (!p || !g) return
     const a = anim.current
     a.throwT += dt
+    a.releaseT += dt
     a.catchT += dt
     a.hitT += dt
+    // Entrée dans le geste de lancer : durée de l'armé jusqu'au départ de la balle
+    if (p.state === 'throw' && a.prev !== 'throw') {
+      a.throwT = 0
+      a.windup = Math.max(p.throwAt, DODGE.throwWhip)
+    }
+    a.prev = p.state
     const t = clock.elapsedTime
     const out = p.state === 'out'
     a.run += dt * (4 + Math.hypot(p.vx, p.vz) * 2.4)
@@ -124,22 +156,223 @@ export function DodgePlayer({ idx, launcher }: { idx: number; launcher: Launcher
   )
 }
 
-/** Valeurs de mouvement communes aux deux corps. */
-function motion(sim: { chargeOf(p: SimPlayer): number }, p: SimPlayer, a: Anim) {
-  const speed = Math.hypot(p.vx, p.vz)
-  const stride = Math.min(1, speed / 4)
+const neutral = (): Pose => ({ y: 0, lean: 0.1, twist: 0, side: 0, hipL: -0.12, hipR: -0.12, kneeL: 0.25, kneeR: 0.25, L: [0, 0, 0.14, -0.45], R: [0, 0, -0.14, -0.45], head: 0 })
+
+const lerp = (a: number, b: number, k: number) => a + (b - a) * k
+const clamp01 = (k: number) => Math.max(0, Math.min(1, k))
+const smooth = (k: number) => k * k * (3 - 2 * k)
+const easeOut = (k: number) => 1 - (1 - k) * (1 - k)
+/** Écart d'angle le plus court (les épaules passent par-dessus la tête : x va jusqu'à ~5,5 rad). */
+const wrap = (d: number) => Math.atan2(Math.sin(d), Math.cos(d))
+
+function mixArm(a: Arm4, b: Arm4, k: number, elbowK = k): Arm4 {
+  return [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k), lerp(a[3], b[3], elbowK)]
+}
+
+function mixPose(a: Pose, b: Pose, k: number): Pose {
   return {
-    out: p.state === 'out',
-    stride,
-    sw: Math.sin(a.run) * stride,
-    charge: sim.chargeOf(p),
-    hitWobble: a.hitT < 0.4 ? Math.sin(a.hitT * 40) * (0.4 - a.hitT) : 0,
-    catching: p.state === 'catch' || a.catchT < 0.25,
-    throwK: a.throwT < 0.3 ? a.throwT / 0.3 : -1,
+    y: lerp(a.y, b.y, k),
+    lean: lerp(a.lean, b.lean, k),
+    twist: lerp(a.twist, b.twist, k),
+    side: lerp(a.side, b.side, k),
+    hipL: lerp(a.hipL, b.hipL, k),
+    hipR: lerp(a.hipR, b.hipR, k),
+    kneeL: lerp(a.kneeL, b.kneeL, k),
+    kneeR: lerp(a.kneeR, b.kneeR, k),
+    L: mixArm(a.L, b.L, k),
+    R: mixArm(a.R, b.R, k),
+    head: lerp(a.head, b.head, k),
   }
 }
 
-const easeOut = (k: number) => 1 - (1 - k) * (1 - k)
+/** Rapproche la pose affichée de la pose voulue (`rate` par seconde ; Infinity = tout de suite). Épaules par l'écart le plus court. */
+function follow(cur: Pose, want: Pose, rate: number, dt: number) {
+  const k = rate === Infinity ? 1 : 1 - Math.exp(-rate * dt)
+  const keys = ['y', 'lean', 'twist', 'side', 'hipL', 'hipR', 'kneeL', 'kneeR', 'head'] as const
+  for (const key of keys) cur[key] += (want[key] - cur[key]) * k
+  for (const side of ['L', 'R'] as const) {
+    const c = cur[side]
+    const w = want[side]
+    c[0] += wrap(w[0] - c[0]) * k
+    for (let n = 1; n < 4; n++) c[n] += (w[n] - c[n]) * k
+  }
+}
+
+/*
+ * Lancer par-dessus l'épaule, bras droit. L'épaule tourne vers l'arrière puis par-dessus la tête :
+ * x = 2,45 (armé, gant derrière la tête) → 4,45 (départ, bras devant un peu au-dessus de l'horizontale)
+ * → 5,45 (accompagnement, bras devant vers le bas, en travers du corps).
+ * Poids sur la jambe arrière à l'armé, transféré sur la jambe avant au départ ; les hanches et le buste
+ * tournent avant le bras, le coude se déplie en dernier (fouetté).
+ */
+const COCK = (c: number): Pose => ({
+  y: -0.04,
+  lean: -0.06,
+  twist: -0.7 - 0.2 * c,
+  side: -0.06,
+  hipL: -0.45,
+  hipR: 0.25,
+  kneeL: 0.25,
+  kneeR: 0.45 + 0.1 * c,
+  L: [-1.45, 0, 0.2, -0.15],
+  R: [2.45 + 0.25 * c, 0, -0.45, -1.35],
+  head: 0,
+})
+const RELEASE: Pose = {
+  y: -0.07,
+  lean: 0.28,
+  twist: 0.35,
+  side: 0.04,
+  hipL: -0.35,
+  hipR: 0.4,
+  kneeL: 0.45,
+  kneeR: 0.3,
+  L: [-0.35, 0, 0.12, -1.4],
+  R: [4.45, 0, -0.2, -0.12],
+  head: 0,
+}
+const FOLLOW: Pose = {
+  y: -0.06,
+  lean: 0.5,
+  twist: 0.6,
+  side: 0.06,
+  hipL: -0.25,
+  hipR: -0.05,
+  kneeL: 0.55,
+  kneeR: 0.65,
+  L: [0.25, 0, 0.18, -1.0],
+  R: [5.45, 0, 0.4, -0.45],
+  head: 0,
+}
+
+/** Fouetté (k de 0 à 1, de l'armé au départ) : hanches et buste d'abord, épaule ensuite, coude en dernier. */
+function whip(c: number, k: number): Pose {
+  const from = COCK(c)
+  const p = mixPose(from, RELEASE, smooth(k))
+  p.twist = lerp(from.twist, RELEASE.twist, easeOut(k))
+  p.hipL = lerp(from.hipL, RELEASE.hipL, easeOut(k))
+  p.hipR = lerp(from.hipR, RELEASE.hipR, easeOut(k))
+  p.R = mixArm(from.R, RELEASE.R, smooth(k), Math.pow(k, 2.5))
+  p.L = mixArm(from.L, RELEASE.L, easeOut(k))
+  return p
+}
+
+/*
+ * Attrape : garde basse (genoux fléchis, buste en avant, bras devant écartés, mains ouvertes), puis réception :
+ * les avant-bras se referment sur la balle contre le ventre, le buste encaisse et recule, puis la balle
+ * passe dans la main droite.
+ */
+const READY = (t: number): Pose => ({
+  y: -0.1,
+  lean: 0.32,
+  twist: 0,
+  side: Math.sin(t * 7) * 0.02,
+  hipL: -0.42,
+  hipR: -0.42,
+  kneeL: 0.75,
+  kneeR: 0.75,
+  L: [-1.2, 0, 0.3, -0.4],
+  R: [-1.2, 0, -0.3, -0.4],
+  head: -0.08,
+})
+const ABSORB: Pose = {
+  y: -0.12,
+  lean: 0.02,
+  twist: 0,
+  side: 0,
+  hipL: -0.3,
+  hipR: 0.12,
+  kneeL: 0.55,
+  kneeR: 0.65,
+  L: [-0.6, 0, -0.12, -1.95],
+  R: [-0.6, 0, 0.12, -1.95],
+  head: 0.22,
+}
+/** Durée de la réception (la balle reste entre les deux mains). */
+const ABSORB_T = 0.12
+const RECEIVE_T = 0.3
+
+/**
+ * Pose voulue pour l'image en cours, et vitesse à laquelle la pose affichée la rejoint.
+ * Commune au modèle glTF et à la silhouette provisoire.
+ */
+function targetPose(sim: { chargeOf(p: SimPlayer): number }, p: SimPlayer, a: Anim, t: number): { pose: Pose; rate: number } {
+  const speed = Math.hypot(p.vx, p.vz)
+  const stride = Math.min(1, speed / 4)
+  const sw = Math.sin(a.run) * stride
+  const cs = Math.cos(a.run)
+  const breathe = Math.sin(t * 2.2)
+  const hitWobble = a.hitT < 0.4 ? Math.sin(a.hitT * 40) * (0.4 - a.hitT) : 0
+
+  if (p.state === 'out') {
+    return { pose: { y: 0.18, lean: 0, twist: 0, side: 0, hipL: 0, hipR: 0, kneeL: 0.3, kneeR: 0.3, L: [0, 0, 1.3, -0.2], R: [0, 0, -1.3, -0.2], head: 0 }, rate: 12 }
+  }
+
+  // Course / repos : posture athlétique, foulée et balancier des bras
+  const base: Pose = {
+    y: Math.abs(Math.sin(a.run)) * 0.05 * stride - 0.03 * (1 - stride),
+    lean: 0.1 + stride * 0.2 - hitWobble * 0.6 + breathe * 0.01,
+    twist: -sw * 0.25,
+    side: 0,
+    hipL: -0.12 - sw * 0.75,
+    hipR: -0.12 + sw * 0.75,
+    kneeL: 0.25 + stride * Math.max(0, cs) * 1.0,
+    kneeR: 0.25 + stride * Math.max(0, -cs) * 1.0,
+    L: [sw * 0.9, 0, 0.14 + breathe * 0.02, -0.45 - stride * 0.7],
+    R: [-sw * 0.9, 0, -0.14 - breathe * 0.02, -0.45 - stride * 0.7],
+    head: 0,
+  }
+  // Balle tenue : calée dans la main droite, avant-bras vers l'avant
+  if (p.ball >= 0) base.R = [-0.35 - sw * 0.2, 0, -0.2, -1.35]
+
+  if (p.state === 'stun') {
+    base.side = Math.sin(t * 9) * 0.15
+    base.lean -= 0.2
+    base.y -= 0.06
+    base.L[2] += 0.6
+    base.R[2] -= 0.6
+    return { pose: base, rate: 20 }
+  }
+  if (p.state === 'dash') {
+    return { pose: { ...base, lean: 0.55, hipL: -0.7, kneeL: 0.5, hipR: 0.45, kneeR: 1.0, L: [0.9, 0, 0.3, -0.4], R: [0.9, 0, -0.3, -0.4] }, rate: 25 }
+  }
+
+  // Lancer
+  if (p.state === 'throw') {
+    const c = Math.max(0, p.throwCharge)
+    if (a.releaseT < a.throwT) {
+      // Balle partie : accompagnement, puis tenue de la fin du geste
+      if (a.releaseT < 0.15) return { pose: mixPose(RELEASE, FOLLOW, easeOut(a.releaseT / 0.15)), rate: Infinity }
+      return { pose: FOLLOW, rate: 12 }
+    }
+    const whipStart = Math.max(0, a.windup - DODGE.throwWhip)
+    // Armé rapide (tir sans charge), puis fouetté jusqu'au départ de la balle
+    if (a.throwT < whipStart) return { pose: COCK(c), rate: 45 }
+    return { pose: whip(c, clamp01((a.throwT - whipStart) / Math.max(0.001, a.windup - whipStart))), rate: Infinity }
+  }
+  const charge = sim.chargeOf(p)
+  if (charge >= 0) {
+    // Charge : le bras s'arme derrière la tête, le poids recule ; on peut encore marcher
+    const pose = COCK(charge)
+    pose.y += base.y * 0.5
+    return { pose, rate: 16 }
+  }
+
+  // Attrape
+  if (p.state === 'catch') return { pose: READY(t), rate: 22 }
+  if (p.ball >= 0 && a.catchT < RECEIVE_T) {
+    if (a.catchT < ABSORB_T) {
+      // Choc : les bras se referment, le buste encaisse (recul bref au milieu)
+      const k = easeOut(a.catchT / ABSORB_T)
+      const pose = mixPose(READY(t), ABSORB, k)
+      pose.lean -= Math.sin(Math.PI * k) * 0.2
+      return { pose, rate: Infinity }
+    }
+    return { pose: ABSORB, rate: 30 }
+  }
+  // Attrape ratée (recover) et fin de réception : les bras retombent en douceur
+  return { pose: base, rate: p.state === 'recover' || a.catchT < RECEIVE_T + 0.25 || a.releaseT < 0.6 ? 9 : 18 }
+}
 
 /**
  * Corps glTF. Le modèle regarde vers +z : on le retourne pour qu'il regarde vers -z, la face du joueur
@@ -150,6 +383,7 @@ function ModelBody({ idx, launcher, anim }: { idx: number; launcher: LauncherId;
   const rig = useLauncherRig(launcher)
   const wrap = useRef<THREE.Group>(null)
   const palm = useMemo(() => new THREE.Vector3(), [])
+  const palmL = useMemo(() => new THREE.Vector3(), [])
   useEffect(
     () => () => {
       hands[idx] = null
@@ -157,102 +391,46 @@ function ModelBody({ idx, launcher, anim }: { idx: number; launcher: LauncherId;
     [hands, idx],
   )
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, dt) => {
     const p = sim.players[idx]
     const w = wrap.current
     if (!p || !w) return
     const a = anim.current
     const t = clock.elapsedTime + idx * 1.7
-    const m = motion(sim, p, a)
-    const { stride, sw } = m
-    const cs = Math.cos(a.run)
-    const breathe = Math.sin(t * 2.2)
+    const want = targetPose(sim, p, a, t)
+    const P = a.pose
+    follow(P, want.pose, want.rate, dt)
+    const out = p.state === 'out'
 
-    // Corps entier : petit rebond de foulée, couché sur le dos si éliminé
-    w.position.y = m.out ? 0.18 : Math.abs(Math.sin(a.run)) * 0.05 * stride - (p.state === 'stun' ? 0.06 : 0) - 0.03 * (1 - stride)
-    w.rotation.x = m.out ? 1.4 : 0
+    // Corps entier : hauteur (foulée, flexion), couché sur le dos si éliminé
+    w.position.y = P.y
+    w.rotation.x = out ? 1.4 : 0
 
-    // Posture athlétique au repos : genoux fléchis, buste penché ; course : foulée et balancier
-    let lean = 0.1 + stride * 0.2 - m.hitWobble * 0.6 + breathe * 0.01
-    let twist = -sw * 0.25
-    let side = 0
-    let hipL = -0.12 - sw * 0.75
-    let hipR = -0.12 + sw * 0.75
-    let kneeL = 0.25 + stride * Math.max(0, cs) * 1.0
-    let kneeR = 0.25 + stride * Math.max(0, -cs) * 1.0
-    // bras : [x, y, z, coude]
-    let L: [number, number, number, number] = [sw * 0.9, 0, 0.14 + breathe * 0.02, -0.45 - stride * 0.7]
-    let R: [number, number, number, number] = [-sw * 0.9, 0, -0.14 - breathe * 0.02, -0.45 - stride * 0.7]
-
-    if (p.state === 'dash') {
-      lean = 0.55
-      L = [0.9, 0, 0.3, -0.4]
-      R = [0.9, 0, -0.3, -0.4]
-      hipL = -0.7
-      kneeL = 0.5
-      hipR = 0.45
-      kneeR = 1.0
-    }
-    if (m.charge >= 0) {
-      // Bras armé derrière la tête, épaule droite en arrière, bras gauche tendu vers la cible
-      R = [2.3 + 0.5 * m.charge, 0, -0.35, -0.7]
-      L = [-1.0, 0, 0.25, -0.5]
-      twist = -0.25 - 0.35 * m.charge
-      lean -= 0.1 * m.charge
-    } else if (m.throwK >= 0) {
-      // Fouetté : le bras passe de l'arrière à l'avant, le buste tourne
-      const k = easeOut(m.throwK)
-      R = [2.6 - 3.9 * k, 0, -0.3, -0.8 + 0.7 * k]
-      L = [-0.8 + 1.2 * k, 0, 0.25, -0.5]
-      twist = -0.55 + 1.0 * k
-      lean = 0.1 + 0.3 * k
-    } else if (m.catching) {
-      // Deux mains devant, paumes vers la balle
-      L = [-1.4, 0, -0.12, -0.45]
-      R = [-1.4, 0, 0.12, -0.45]
-      lean = 0.18
-    } else if (p.ball >= 0) {
-      // Balle calée dans la main droite, avant-bras vers l'avant
-      R = [-0.35, 0, -0.2, -1.35]
-    }
-    if (p.state === 'stun') {
-      side = Math.sin(t * 9) * 0.15
-      lean -= 0.2
-      L[2] += 0.6
-      R[2] -= 0.6
-    }
-    if (m.out) {
-      lean = 0
-      twist = 0
-      side = 0
-      hipL = hipR = 0
-      kneeL = kneeR = 0.3
-      L = [0, 0, 1.3, -0.2]
-      R = [0, 0, -1.3, -0.2]
-    }
-
-    setRot(rig.torso, lean * 0.5, twist * 0.4, side)
-    setRot(rig.chest, lean * 0.5, twist * 0.6, side * 0.5)
-    // la tête compense le buste : le regard reste vers l'avant
-    setRot(rig.head, -lean * 0.6, -twist * 0.5, -side * 0.5)
-    setRot(rig.legL, hipL)
-    setRot(rig.legR, hipR)
-    setRot(rig.kneeL, kneeL)
-    setRot(rig.kneeR, kneeR)
+    setRot(rig.torso, P.lean * 0.5, P.twist * 0.4, P.side)
+    setRot(rig.chest, P.lean * 0.5, P.twist * 0.6, P.side * 0.5)
+    // la tête compense le buste : le regard reste vers l'avant (sursaut à la réception)
+    setRot(rig.head, -P.lean * 0.6 + P.head, -P.twist * 0.5, -P.side * 0.5)
+    setRot(rig.legL, P.hipL)
+    setRot(rig.legR, P.hipR)
+    setRot(rig.kneeL, P.kneeL)
+    setRot(rig.kneeR, P.kneeR)
     // pieds à plat
-    setRot(rig.footL, -(hipL + kneeL) * 0.6)
-    setRot(rig.footR, -(hipR + kneeR) * 0.6)
-    setArm(rig.armL, L[0], L[1], L[2], L[3])
-    setArm(rig.armR, R[0], R[1], R[2], R[3])
+    setRot(rig.footL, -(P.hipL + P.kneeL) * 0.6)
+    setRot(rig.footR, -(P.hipR + P.kneeR) * 0.6)
+    setArm(rig.armL, P.L[0], P.L[1], P.L[2], P.L[3])
+    setArm(rig.armR, P.R[0], P.R[1], P.R[2], P.R[3])
 
     // Grisé si éliminé, flash blanc au touché
-    rig.mat.color.copy(WHITE).lerp(GREY, m.out ? 0.75 : 0)
+    rig.mat.color.copy(WHITE).lerp(GREY, out ? 0.75 : 0)
     rig.mat.emissive.copy(WHITE).multiplyScalar(a.hitT < 0.18 ? (0.18 - a.hitT) * 4 : 0)
 
-    // Balle tenue : dans la paume droite
+    // Balle tenue : entre les deux mains pendant la réception d'une attrape, puis dans la paume droite
     if (p.ball >= 0) {
       w.updateWorldMatrix(true, true)
-      hands[idx] = palmWorld(rig.armR, DODGE.ballRadius, palm)
+      if (a.catchT < RECEIVE_T) {
+        palmWorld(rig.armL, DODGE.ballRadius, palmL)
+        hands[idx] = palmWorld(rig.armR, DODGE.ballRadius, palm).add(palmL).multiplyScalar(0.5)
+      } else hands[idx] = palmWorld(rig.armR, DODGE.ballRadius, palm)
     } else hands[idx] = null
   })
 
@@ -290,48 +468,26 @@ function PlaceholderBody({ idx, accent, trim, anim }: { idx: number; accent: str
   )
   const colors = useMemo(() => ({ jersey: new THREE.Color(accent), shorts: new THREE.Color(trim), skin: new THREE.Color(SKIN) }), [accent, trim])
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, dt) => {
     const p = sim.players[idx]
     const b = body.current
     if (!p || !b) return
     const a = anim.current
     const t = clock.elapsedTime
-    const m = motion(sim, p, a)
-    const { out, stride } = m
+    const want = targetPose(sim, p, a, t)
+    const P = a.pose
+    follow(P, want.pose, want.rate, dt)
+    const out = p.state === 'out'
 
-    // Corps : penché en course / dash, couché si éliminé, secoué au touché
-    const lean = p.state === 'dash' ? 0.5 : stride * 0.18
-    b.rotation.x = out ? -1.35 : -lean + m.hitWobble * 0.8
-    b.position.y = out ? 0.25 : Math.abs(Math.sin(a.run)) * 0.06 * stride + (p.state === 'stun' ? -0.08 : 0)
-    b.rotation.z = p.state === 'stun' ? Math.sin(t * 9) * 0.15 : 0
-
-    // Jambes : foulée
-    const sw = m.sw * 0.9
-    legL.current!.rotation.x = out ? 0 : sw
-    legR.current!.rotation.x = out ? 0 : -sw
-
-    // Bras : course, charge (bras armé), lancer (fouetté), attrape (deux mains devant)
-    let l = -sw * 0.8
-    let r = sw * 0.8
-    let rz = 0.15
-    let lz = -0.15
-    // rotation.x > 0 : le bras part vers l'avant (-z) ; < 0 : vers l'arrière
-    if (m.charge >= 0) {
-      r = -2.4 - m.charge * 0.5
-      rz = 0.4
-    } else if (m.throwK >= 0) {
-      r = -2.6 + m.throwK * 4
-      rz = 0.3
-    } else if (m.catching) {
-      l = r = 1.45
-      lz = 0.25
-      rz = -0.25
-    } else if (p.ball >= 0) {
-      r = 0.6
-      rz = 0.5
-    }
-    armL.current!.rotation.set(l, 0, lz)
-    armR.current!.rotation.set(r, 0, rz)
+    // Même pose que le modèle, sur les pivots simplifiés (rotation.x > 0 : membre vers l'avant)
+    b.rotation.x = out ? -1.35 : -P.lean * 0.6
+    b.rotation.y = P.twist * 0.5
+    b.position.y = out ? 0.25 : P.y
+    b.rotation.z = P.side
+    legL.current!.rotation.x = out ? 0 : -P.hipL
+    legR.current!.rotation.x = out ? 0 : -P.hipR
+    armL.current!.rotation.set(-P.L[0], 0, -0.15 - Math.max(0, P.L[2] - 0.14) * 0.5)
+    armR.current!.rotation.set(-P.R[0], 0, 0.15 + Math.max(0, -P.R[2] - 0.14) * 0.5)
 
     // Couleurs : grisé si éliminé
     mats.jersey.color.copy(colors.jersey).lerp(GREY, out ? 0.8 : 0)

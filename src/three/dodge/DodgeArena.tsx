@@ -19,8 +19,9 @@ import styles from './DodgeArena.module.css'
 export type { DodgeFx }
 
 
-const CAM_POS = new THREE.Vector3(0, 15, 15.5)
-const LOOK_AT = new THREE.Vector3(0, 0, -0.9)
+/** Vue ¾ reculée : les deux extrémités du stade (28 m) tiennent dans le 16:9. */
+const CAM_POS = new THREE.Vector3(0, 18, 20)
+const LOOK_AT = new THREE.Vector3(0, 0, -0.8)
 
 function SimDriver() {
   const { sim } = useDodge()
@@ -57,18 +58,18 @@ function Lights() {
         color="#fff1e6"
         castShadow
         shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-12}
-        shadow-camera-right={12}
-        shadow-camera-top={9}
-        shadow-camera-bottom={-9}
+        shadow-camera-left={-17}
+        shadow-camera-right={17}
+        shadow-camera-top={11}
+        shadow-camera-bottom={-11}
         shadow-camera-near={1}
-        shadow-camera-far={40}
+        shadow-camera-far={50}
         shadow-bias={-0.0004}
         shadow-normalBias={0.02}
       />
-      <pointLight position={[-12, 3.5, -6]} intensity={90} distance={24} color="#ff4fd8" />
-      <pointLight position={[12, 3.5, -6]} intensity={90} distance={24} color="#3fd0ff" />
-      <pointLight position={[0, 3, 8]} intensity={40} distance={18} color="#b48cff" />
+      <pointLight position={[-16, 3.5, -5]} intensity={110} distance={28} color="#3fd0ff" />
+      <pointLight position={[16, 3.5, -5]} intensity={110} distance={28} color="#ff4fd8" />
+      <pointLight position={[0, 4, 6]} intensity={60} distance={24} color="#b48cff" />
     </>
   )
 }
@@ -246,8 +247,8 @@ function Scene() {
       <Shake />
       <Lights />
       <Environment resolution={256} environmentIntensity={0.45}>
-        <Lightformer form="rect" intensity={3} color="#ff4fd8" position={[-7, 4, -5]} scale={[9, 1.5, 1]} />
-        <Lightformer form="rect" intensity={3} color="#3fd0ff" position={[7, 4, -5]} scale={[9, 1.5, 1]} />
+        <Lightformer form="rect" intensity={3} color="#3fd0ff" position={[-10, 4, -5]} scale={[12, 1.5, 1]} />
+        <Lightformer form="rect" intensity={3} color="#ff4fd8" position={[10, 4, -5]} scale={[12, 1.5, 1]} />
         <Lightformer form="circle" intensity={4} color="#ffffff" position={[0, 9, 0]} rotation-x={Math.PI / 2} scale={5} />
       </Environment>
       <Court />
@@ -269,7 +270,7 @@ function Scene() {
   )
 }
 
-/** Gymnase néon de Dodgeball Royale, vue ¾. La simulation avance ici, à chaque image. */
+/** Stade néon de Dodgeball Royale, vue ¾. La simulation avance ici, à chaque image. */
 export function DodgeArena({ sim, fx, ball = 'classic' }: { sim: DodgeSim; fx: DodgeFx; ball?: BallId }) {
   const value = useMemo(() => ({ sim, fx, ball, hands: sim.players.map(() => null) }), [sim, fx, ball])
   return (
@@ -280,8 +281,8 @@ export function DodgeArena({ sim, fx, ball = 'classic' }: { sim: DodgeSim; fx: D
       gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}
     >
       <color attach="background" args={['#0b0614']} />
-      {/* Le brouillard fait reculer la foule ; le terrain (25 m de la caméra au plus) reste net */}
-      <fog attach="fog" args={['#0b0614', 25, 42]} />
+      {/* Le brouillard fait reculer la foule ; le terrain (36 m de la caméra au plus) reste net */}
+      <fog attach="fog" args={['#0b0614', 36, 58]} />
       <DodgeCtx.Provider value={value}>
         <Suspense fallback={null}>
           <Scene />

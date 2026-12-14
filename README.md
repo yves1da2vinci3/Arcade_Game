@@ -204,6 +204,19 @@ Pour les voir dans la galerie : `/dev/model?show=dance` ou `/dev/model?show=entr
 
 Les gardes (`src/three/boxer/styles.ts`) donnent la position de chaque gant (repère de la poitrine, en mètres pour un boxeur de référence) ; `armIK` (`BoxerModel.tsx`) en tire les angles d'épaule et de coude pour les bras de chaque modèle.
 
+## Dodgeball Royale
+
+Règles et design : `../docs/cahier_de_charges_dodgeball.md` (refonte en stade). Simulation dans `src/game/dodge/`, rendu dans `src/three/dodge/`.
+
+- **Stade** : 28 × 12,4 m (`DODGE.halfW` / `halfD`), axe long horizontal sur la TV. Deux zones de camp teintées aux extrémités, arches lumineuses, gradins.
+- **Coup d'envoi** : deux camps de départ aux extrémités (⌈n/2⌉ à gauche), face au centre ; les balles sont dans la bande centrale. Les camps ne sont pas des équipes.
+- **Abris** : 4 panneaux bas (`DODGE_COVERS`, `config.ts`), décalés d'une moitié à l'autre. Ils arrêtent les joueurs et les balles. Une balle qui en touche un tombe à son pied ; le Super-Tir de Tank y rebondit une fois. L'aide à la visée ignore les adversaires cachés. Géométrie (collisions, ligne de tir, contournement) dans `covers.ts`.
+- **Lancer** : état `throw`. Au relâcher, le bras s'arme (0,1 s pour un tir rapide, déjà armé après une charge), puis fouette par-dessus l'épaule. La balle part de la main droite à la fin du fouetté, puis vient l'accompagnement.
+- **Attrape** : garde basse, bras devant. À la réception, les avant-bras se referment sur la balle contre le ventre et le buste encaisse. La balle reste entre les deux mains, puis passe dans la main droite.
+- **Bots** : ils courent aux balles du centre au coup d'envoi (hésitation selon le niveau) et contournent les abris. Ils ne tirent que sur un adversaire à découvert, sinon ils cherchent l'angle. Sans balle face à un adversaire armé, ils se mettent à couvert.
+
+Outil : `/dev/dodge?n=2..6` (bots seuls, sans salle).
+
 ## Son
 
 Musique et effets sont synthétisés en direct (WebAudio) : `src/audio/`.

@@ -2,9 +2,12 @@
  * Simulation de Dodgeball Royale, sans rendu : joueurs, balles, vies, attrapes, Super-Tir, bonus, bots.
  * Tourne sur la console ; les manettes n'envoient que des intentions (joystick, dash, attraper, lancer).
  * Repère du terrain : x vers la droite de l'écran, z vers la caméra (le haut de l'écran est -z).
+ * Stade allongé en x : deux camps de départ aux extrémités, balles dans la bande centrale, 4 abris
+ * (`DODGE_COVERS`) qui arrêtent joueurs et balles (cahier dodgeball § 5).
  */
 import type { BotLevel } from '../config'
-import { BALL_RULES, ballCount, DODGE, DODGE_BOTS } from './config'
+import { BALL_RULES, ballCount, DODGE, DODGE_BOTS, DODGE_COVERS } from './config'
+import { clearShot, hideSpot, pushOut, segCover, steer } from './covers'
 import { launcherOf, type LauncherMods } from './launchers'
 import type { BallId, DodgePhase, DodgePlayerState, DodgeResult, DodgeSnapshot, LauncherId } from './types'
 
@@ -39,6 +42,12 @@ export interface DodgePlayer extends DodgeSpec {
   invuln: number
   boots: number
   pickupT: number
+  /** Lancer en cours (état `throw`) : direction et charge figées au relâcher, instant de départ de la balle (stateT), -1 une fois partie. */
+  throwAng: number
+  throwCharge: number
+  throwAt: number
+  /** Fin de l'accompagnement (stateT). */
+  throwEnd: number
   wins: number
   offline: boolean
   gone: boolean
@@ -52,6 +61,8 @@ export interface DodgePlayer extends DodgeSpec {
   think: number
   aimAt: number
   holdFor: number
+  /** Destination du bot (suivie chaque image en contournant les abris), ou null. */
+  goal: { x: number; z: number } | null
 }
 
 export type BallState = 'ground' | 'held' | 'flying'
@@ -83,7 +94,8 @@ export type DodgeEvent =
   | { type: 'phase'; phase: DodgePhase; round: number; winner?: number; reason?: 'last' | 'time' | 'draw' }
   | { type: 'throw'; who: number; super: boolean }
   | { type: 'hit'; attacker: number; target: number; x: number; z: number; super: boolean }
-  | { type: 'catch'; who: number; thrower: number; x: number; z: number }
+  /** `vx` / `vz` : vitesse de la balle à l'arrivée (recul de l'attrapeur). */
+  | { type: 'catch'; who: number; thrower: number; x: number; z: number; vx: number; vz: number }
   | { type: 'out'; target: number; by: number }
   | { type: 'pickup'; who: number }
   | { type: 'dash'; who: number }
@@ -93,6 +105,8 @@ export type DodgeEvent =
   | { type: 'over' }
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
+/** Places à couvert derrière chaque abri, face à une menace en (tx, tz). */
+const DODGE_COVERS_SPOTS = (tx: number, tz: number, r: number) => DODGE_COVERS.map((c) => hideSpot(c, tx, tz, r))
 const rand = (a: number, b: number) => a + Math.random() * (b - a)
 
 export class DodgeSim {
@@ -140,6 +154,10 @@ export class DodgeSim {
         invuln: 0,
         boots: 0,
         pickupT: 0,
+        throwAng: 0,
+        throwCharge: 0,
+        throwAt: -1,
+        throwEnd: 0,
         wins: 0,
         offline: false,
         gone: false,
@@ -151,6 +169,7 @@ export class DodgeSim {
         think: 0,
         aimAt: 0,
         holdFor: 0,
+        goal: null,
       }
     })
     this.resetRound()
@@ -195,12 +214,17 @@ export class DodgeSim {
 
   resetRound() {
     const n = this.players.length
+    // Deux camps aux extrémités : ⌈n/2⌉ à gauche (index pairs), le reste à droite. Ce ne sont pas des équipes.
+    const sides = [this.players.filter((_, i) => i % 2 === 0), this.players.filter((_, i) => i % 2 === 1)]
     this.players.forEach((p, i) => {
-      // Places réparties sur une ellipse, face au centre
-      const a = (i / n) * Math.PI * 2 + Math.PI / 2
-      p.x = Math.cos(a) * DODGE.halfW * 0.72
-      p.z = Math.sin(a) * DODGE.halfD * 0.7
-      p.face = Math.atan2(-p.x, p.z) + Math.PI
+      const side = i % 2 === 0 ? -1 : 1
+      const mates = sides[i % 2]
+      const k = mates.indexOf(p)
+      const gap = Math.min(3.2, (DODGE.halfD * 2 - 2.4) / Math.max(1, mates.length - 1))
+      p.x = side * (DODGE.halfW - 1.6)
+      p.z = (k - (mates.length - 1) / 2) * gap
+      // Face au centre (face 0 = vers -z, sens horaire : +π/2 regarde vers +x)
+      p.face = side < 0 ? Math.PI / 2 : -Math.PI / 2
       p.vx = p.vz = p.mx = p.mz = 0
       p.lives = p.gone ? 0 : p.mods.lives
       p.state = p.gone ? 'out' : 'idle'
@@ -208,15 +232,20 @@ export class DodgeSim {
       p.ball = -1
       p.chargeAt = -1
       p.dashCd = p.dashT = p.invuln = p.boots = p.pickupT = 0
+      p.throwAt = -1
       p.roundOuts = 0
-      p.think = rand(0.4, 1)
+      p.goal = null
+      // Coup d'envoi : chaque bot hésite un peu avant de courir aux balles
+      const lv = DODGE_BOTS[p.bot ?? 'normal']
+      p.think = rand(lv.kickoff[0], lv.kickoff[1])
     })
+    // Balles dans la bande centrale, étalées sur la largeur
     const nb = ballCount(n)
     this.balls = Array.from({ length: nb }, (_, idx) => ({
       idx,
       state: 'ground' as BallState,
-      x: (idx - (nb - 1) / 2) * 1.6,
-      z: 0,
+      x: (idx % 2 ? 0.45 : -0.45) * (nb > 1 ? 1 : 0),
+      z: (idx - (nb - 1) / 2) * Math.min(2.2, (DODGE.halfD * 2 - 2) / nb),
       y: DODGE.ballRadius,
       vx: 0,
       vz: 0,
@@ -252,7 +281,7 @@ export class DodgeSim {
 
   dash(i: number, mx: number, mz: number) {
     const p = this.players[i]
-    if (!p || !this.canAct(p) || p.dashCd > 0 || p.state === 'dash') return
+    if (!p || !this.canAct(p) || p.dashCd > 0 || p.state === 'dash' || (p.state === 'throw' && p.throwAt >= 0)) return
     let dx = mx
     let dz = mz
     if (Math.hypot(dx, dz) < 0.2) {
@@ -273,26 +302,41 @@ export class DodgeSim {
   /** Posture d'attrape (mains vides). */
   catch(i: number) {
     const p = this.players[i]
-    if (!p || !this.canAct(p) || p.ball >= 0 || p.state === 'dash' || p.state === 'catch' || p.state === 'recover') return
+    if (!p || !this.canAct(p) || p.ball >= 0 || p.state === 'dash' || p.state === 'catch' || p.state === 'recover' || p.state === 'throw') return
     this.setState(p, 'catch')
   }
 
   throwPress(i: number) {
     const p = this.players[i]
-    if (!p || !this.canAct(p) || p.ball < 0 || p.state === 'dash' || p.chargeAt >= 0) return
+    if (!p || !this.canAct(p) || p.ball < 0 || p.state === 'dash' || p.state === 'throw' || p.chargeAt >= 0) return
     p.chargeAt = this.clock
   }
 
   /** Relâcher : la charge est mesurée ici, depuis l'appui (un relâcher sans appui reçu = tir rapide). */
   throwRelease(i: number) {
     const p = this.players[i]
-    if (!p || !this.canAct(p) || p.ball < 0 || p.state === 'dash') {
+    if (!p || !this.canAct(p) || p.ball < 0 || p.state === 'dash' || p.state === 'throw') {
       if (p) p.chargeAt = -1
       return
     }
-    const charge = p.chargeAt >= 0 ? clamp((this.clock - p.chargeAt) / DODGE.chargeTime, 0, 1) : 0
+    const held = p.chargeAt >= 0 ? this.clock - p.chargeAt : 0
+    const charge = clamp(held / DODGE.chargeTime, 0, 1)
     p.chargeAt = -1
-    this.launch(p, charge)
+    // Direction figée au relâcher : le joystick, sinon la face ; légère aide vers un adversaire à découvert
+    let dx = p.mx
+    let dz = p.mz
+    if (Math.hypot(dx, dz) < 0.25) {
+      dx = Math.sin(p.face)
+      dz = -Math.cos(p.face)
+    }
+    let ang = Math.atan2(dx, -dz)
+    if (!p.bot) ang = this.assist(p, ang)
+    p.face = ang
+    p.throwAng = ang
+    p.throwCharge = charge
+    // Geste de lancer : armé (sauf si la charge l'a déjà fait), fouetté, départ de la balle, accompagnement
+    this.setState(p, 'throw')
+    p.throwAt = Math.max(DODGE.throwWhip, DODGE.throwWindup - held)
   }
 
   chargeOf(p: DodgePlayer) {
@@ -372,6 +416,9 @@ export class DodgeSim {
       if (p.stateT >= p.mods.catchWindow) this.setState(p, 'recover')
     } else if (p.state === 'recover') {
       if (p.stateT >= DODGE.catchRecover) this.setState(p, 'idle')
+    } else if (p.state === 'throw') {
+      if (p.throwAt >= 0 && p.stateT >= p.throwAt) this.launch(p)
+      else if (p.throwAt < 0 && p.stateT >= p.throwEnd) this.setState(p, 'idle')
     }
 
     if (p.state !== 'dash' && p.state !== 'stun') {
@@ -379,13 +426,15 @@ export class DodgeSim {
       let speed = DODGE.moveSpeed * p.mods.move * (p.boots > 0 ? DODGE.bootsMul : 1)
       if (p.chargeAt >= 0) speed *= DODGE.chargeMove
       if (p.state === 'catch' || p.state === 'recover') speed *= 0.45
+      if (p.state === 'throw') speed *= DODGE.throwMove
       const mx = active ? p.mx : 0
       const mz = active ? p.mz : 0
       const k = 1 - Math.exp(-dt * 14)
       p.vx += (mx * speed - p.vx) * k
       p.vz += (mz * speed - p.vz) * k
       const mag = Math.hypot(mx, mz)
-      if (mag > 0.2) {
+      // Pendant le lancer, le corps reste tourné vers la cible
+      if (mag > 0.2 && p.state !== 'throw') {
         const want = Math.atan2(mx, -mz)
         let d = want - p.face
         d = Math.atan2(Math.sin(d), Math.cos(d))
@@ -428,6 +477,7 @@ export class DodgeSim {
   }
 
   private dropBall(p: DodgePlayer) {
+    p.throwAt = -1
     if (p.ball < 0) return
     const b = this.balls[p.ball]
     b.state = 'ground'
@@ -438,18 +488,14 @@ export class DodgeSim {
     p.chargeAt = -1
   }
 
-  private launch(p: DodgePlayer, charge: number) {
+  /** Départ de la balle, à la fin de l'armé : depuis la main droite, en haut du geste. */
+  private launch(p: DodgePlayer) {
+    p.throwAt = -1
+    p.throwEnd = p.stateT + DODGE.throwFollow
     const b = this.balls[p.ball]
     if (!b) return
-    // Direction : le joystick, sinon la face ; légère aide à la visée vers l'adversaire le plus proche dans le cône
-    let dx = p.mx
-    let dz = p.mz
-    if (Math.hypot(dx, dz) < 0.25) {
-      dx = Math.sin(p.face)
-      dz = -Math.cos(p.face)
-    }
-    let ang = Math.atan2(dx, -dz)
-    if (!p.bot) ang = this.assist(p, ang)
+    const ang = p.throwAng
+    const charge = p.throwCharge
     const isSuper = charge >= 0.999
     const k = charge < DODGE.chargeMin ? 0 : (charge - DODGE.chargeMin) / (1 - DODGE.chargeMin)
     const speed = DODGE.throwSpeed * p.mods.ballSpeed * (1 + (DODGE.superMul - 1) * k)
@@ -460,9 +506,15 @@ export class DodgeSim {
     b.bounces = isSuper ? p.mods.superBounce : 0
     b.travelled = 0
     b.curve = p.mods.curve * (Math.random() < 0.5 ? -1 : 1)
-    b.x = p.x + Math.sin(ang) * (DODGE.bodyRadius + 0.3)
-    b.z = p.z - Math.cos(ang) * (DODGE.bodyRadius + 0.3)
-    b.y = 1.2
+    // Main droite : devant le corps, décalée sur la droite (vecteur droit de la face = (cos, sin))
+    b.x = p.x + Math.sin(ang) * (DODGE.bodyRadius + 0.3) + Math.cos(ang) * 0.22
+    b.z = p.z - Math.cos(ang) * (DODGE.bodyRadius + 0.3) + Math.sin(ang) * 0.22
+    b.y = DODGE.releaseY
+    // Tir à bout portant contre un abri : la balle part déjà de l'autre côté du panneau
+    if (segCover(p.x, p.z, b.x, b.z, DODGE.ballRadius)) {
+      b.x = p.x
+      b.z = p.z
+    }
     b.vx = Math.sin(ang) * speed
     b.vz = -Math.cos(ang) * speed
     p.face = ang
@@ -476,6 +528,7 @@ export class DodgeSim {
     let bestD = 0.45
     for (const o of this.players) {
       if (o === p || o.gone || o.lives <= 0) continue
+      if (!clearShot(p.x, p.z, o.x, o.z, DODGE.ballRadius)) continue
       const a = Math.atan2(o.x - p.x, -(o.z - p.z))
       const d = Math.abs(Math.atan2(Math.sin(a - ang), Math.cos(a - ang)))
       if (d < bestD) {
@@ -506,6 +559,8 @@ export class DodgeSim {
         }
       }
     }
+    // Abris : obstacles solides (on les contourne)
+    for (const p of this.players) if (p.state !== 'out') pushOut(p, DODGE.bodyRadius)
   }
 
   private updateBalls(dt: number) {
@@ -538,6 +593,11 @@ export class DodgeSim {
           b.z = Math.sign(b.z) * D
           b.vz *= -0.5
         }
+        const n = pushOut(b, DODGE.ballRadius)
+        if (n) {
+          if (n.nx) b.vx = Math.abs(b.vx) * n.nx * 0.5
+          if (n.nz) b.vz = Math.abs(b.vz) * n.nz * 0.5
+        }
         continue
       }
       // En vol
@@ -549,10 +609,24 @@ export class DodgeSim {
         b.vz = vz
       }
       const step = Math.hypot(b.vx, b.vz) * dt
+      // Abri sur la trajectoire : la balle s'arrête contre lui (segment testé : pas de traversée à grande vitesse)
+      const block = segCover(b.x, b.z, b.x + b.vx * dt, b.z + b.vz * dt, DODGE.ballRadius)
+      if (block) {
+        b.x += b.vx * dt * block.t + block.nx * 0.02
+        b.z += b.vz * dt * block.t + block.nz * 0.02
+        if (block.nx) b.vx = -b.vx
+        if (block.nz) b.vz = -b.vz
+        // Super-Tir de Tank : il rebondit aussi sur les abris ; sinon la balle tombe au pied du panneau
+        if (b.bounces > 0) b.bounces -= 1
+        else this.ground(b, 0.25)
+        continue
+      }
       b.x += b.vx * dt
       b.z += b.vz * dt
       b.travelled += step
-      b.y = Math.max(DODGE.ballRadius, 1.2 - Math.max(0, b.travelled - DODGE.throwRange * 0.6) * 0.15)
+      // Sortie de la main en haut du geste, puis vol à hauteur de poitrine, et chute en bout de course
+      const fly = DODGE.flightY + (DODGE.releaseY - DODGE.flightY) * Math.exp(-b.travelled / 1.5)
+      b.y = Math.max(DODGE.ballRadius, fly - Math.max(0, b.travelled - DODGE.throwRange * 0.6) * 0.15)
       let wall = false
       if (Math.abs(b.x) > W) {
         b.x = Math.sign(b.x) * W
@@ -593,10 +667,16 @@ export class DodgeSim {
     for (const p of this.players) {
       if (p.idx === by || p.state !== 'catch' || p.ball >= 0) continue
       if (Math.hypot(b.x - p.x, b.z - p.z) > DODGE.catchRadius * p.mods.catchRadius) continue
+      const vx = b.vx
+      const vz = b.vz
       this.hold(p, b)
       this.setState(p, 'idle')
       p.catches += 1
-      this.emit({ type: 'catch', who: p.idx, thrower: by, x: p.x, z: p.z })
+      // La balle pousse un peu l'attrapeur (amorti)
+      const sp = Math.hypot(vx, vz) || 1
+      p.vx += (vx / sp) * 1.6
+      p.vz += (vz / sp) * 1.6
+      this.emit({ type: 'catch', who: p.idx, thrower: by, x: p.x, z: p.z, vx, vz })
       if (thrower && thrower.lives > 0) this.damage(thrower, p.idx)
       return
     }
@@ -652,7 +732,8 @@ export class DodgeSim {
     }
     this.bonusT -= dt
     if (this.bonusT <= 0) {
-      this.bonus = { x: rand(-DODGE.halfW * 0.5, DODGE.halfW * 0.5), z: rand(-DODGE.halfD * 0.5, DODGE.halfD * 0.5), t: 0 }
+      // Couloir central, à découvert (les abris sont plus loin, dans chaque moitié)
+      this.bonus = { x: rand(-3, 3), z: rand(-DODGE.halfD * 0.7, DODGE.halfD * 0.7), t: 0 }
       this.emit({ type: 'bonusSpawn' })
     }
   }
@@ -705,10 +786,12 @@ export class DodgeSim {
     const lv = DODGE_BOTS[p.bot ?? 'normal']
     const enemies = this.players.filter((o) => o !== p && o.state !== 'out' && !o.gone)
     if (!enemies.length) return
-    const near = enemies.reduce((a, b) => (Math.hypot(b.x - p.x, b.z - p.z) < Math.hypot(a.x - p.x, a.z - p.z) ? b : a))
+    const dist = (o: { x: number; z: number }) => Math.hypot(o.x - p.x, o.z - p.z)
+    const near = enemies.reduce((a, b) => (dist(b) < dist(a) ? b : a))
+    const r = DODGE.bodyRadius
 
     // Réflexes : une balle arrive sur moi
-    if (p.ball < 0 && p.state !== 'catch' && p.state !== 'recover' && p.state !== 'dash') {
+    if (p.ball < 0 && p.state !== 'catch' && p.state !== 'recover' && p.state !== 'dash' && p.state !== 'throw') {
       for (const b of this.balls) {
         if (b.state !== 'flying' || b.thrower === p.idx) continue
         const rx = p.x - b.x
@@ -719,6 +802,8 @@ export class DodgeSim {
         const tti = along / sp
         const miss = Math.abs((rx * b.vz - rz * b.vx) / sp)
         if (tti > 0.45 || miss > 1.1) continue
+        // Déjà à l'abri de cette balle : rien à faire
+        if (!clearShot(b.x, b.z, p.x, p.z, DODGE.ballRadius)) continue
         if (p.aimAt !== b.idx + 100) {
           p.aimAt = b.idx + 100 // une seule décision par balle
           const roll = Math.random()
@@ -729,32 +814,42 @@ export class DodgeSim {
       }
     }
 
+    // Destination courante : suivie chaque image en contournant les abris
+    const go = (x: number, z: number, k = 1) => {
+      const d = steer(p.x, p.z, x, z, r)
+      const left = Math.hypot(x - p.x, z - p.z)
+      const s = left < 0.3 ? 0 : Math.min(1, left / 0.8) * k
+      this.setInput(p.idx, d.x * s, d.z * s)
+    }
+
     p.think -= dt
+    if (p.state === 'throw') return
     if (p.ball >= 0) {
-      // Balle en main : se placer, charger peut-être, tirer
-      const d = Math.hypot(near.x - p.x, near.z - p.z)
-      const want = 4.5
-      let mx = 0
-      let mz = 0
-      if (d > want + 1) {
-        mx = (near.x - p.x) / d
-        mz = (near.z - p.z) / d
-      } else if (d < want - 1.5) {
-        mx = -(near.x - p.x) / d
-        mz = -(near.z - p.z) / d
-      } else {
-        mx = -(near.z - p.z) / d * 0.6
-        mz = (near.x - p.x) / d * 0.6
+      // Balle en main : viser un adversaire à découvert, sinon chercher l'angle
+      const open = enemies.filter((o) => clearShot(p.x, p.z, o.x, o.z, DODGE.ballRadius))
+      const target = open.length ? open.reduce((a, b) => (dist(b) < dist(a) ? b : a)) : near
+      const d = dist(target) || 1
+      const ux = (target.x - p.x) / d
+      const uz = (target.z - p.z) / d
+      if (!open.length) {
+        // Cible cachée : décalage latéral pour sortir de l'axe de son abri, sans trop s'approcher
+        const block = segCover(p.x, p.z, target.x, target.z, DODGE.ballRadius)
+        const side = block ? Math.sign(p.z - block.c.z) || (p.idx % 2 ? 1 : -1) : 1
+        go(p.x - uz * side * 2 + ux * (d > 7 ? 1 : 0), p.z + ux * side * 2 + uz * (d > 7 ? 1 : 0), 0.9)
+        p.chargeAt = -1
+        return
       }
-      this.setInput(p.idx, mx, mz)
+      const want = 5.5
+      if (d > want + 1) go(target.x, target.z)
+      else if (d < want - 1.5) go(p.x - ux * 2, p.z - uz * 2)
+      else this.setInput(p.idx, -uz * 0.6 * (p.idx % 2 ? 1 : -1), ux * 0.6 * (p.idx % 2 ? 1 : -1))
       if (p.chargeAt < 0 && p.think <= 0) {
         p.holdFor = Math.random() < lv.superChance ? DODGE.chargeTime + 0.05 : rand(0, 0.15)
         p.chargeAt = this.clock
       }
       if (p.chargeAt >= 0 && this.clock - p.chargeAt >= p.holdFor) {
         const err = (Math.random() - 0.5) * 2 * lv.aimErr
-        const ang = Math.atan2(near.x - p.x, -(near.z - p.z)) + err
-        p.face = ang
+        p.face = Math.atan2(target.x - p.x, -(target.z - p.z)) + err
         p.mx = 0
         p.mz = 0
         this.throwRelease(p.idx)
@@ -762,19 +857,31 @@ export class DodgeSim {
       }
       return
     }
-    // Mains vides : vers la balle libre la plus proche, sinon tourner autour
-    if (p.think > 0) return
-    p.think = rand(lv.think[0], lv.think[1])
-    const free = this.balls.filter((b) => b.state === 'ground')
-    if (free.length) {
-      const b = free.reduce((a, c) => (Math.hypot(c.x - p.x, c.z - p.z) < Math.hypot(a.x - p.x, a.z - p.z) ? c : a))
-      const d = Math.hypot(b.x - p.x, b.z - p.z) || 1
-      this.setInput(p.idx, (b.x - p.x) / d, (b.z - p.z) / d)
-    } else {
-      const d = Math.hypot(near.x - p.x, near.z - p.z) || 1
-      const side = p.idx % 2 ? 1 : -1
-      this.setInput(p.idx, (-(near.z - p.z) / d) * side * 0.7 - (near.x - p.x) / d * 0.3, ((near.x - p.x) / d) * side * 0.7 - (near.z - p.z) / d * 0.3)
+
+    // Mains vides : décision à chaque tick de réflexion, destination suivie entre deux ticks
+    if (p.think <= 0) {
+      p.think = rand(lv.think[0], lv.think[1])
+      const free = this.balls.filter((b) => b.state === 'ground')
+      const ball = free.length ? free.reduce((a, c) => (dist(c) < dist(a) ? c : a)) : null
+      // Menace : l'adversaire armé le plus proche
+      const armed = enemies.filter((o) => o.ball >= 0)
+      const threat = armed.length ? armed.reduce((a, b) => (dist(b) < dist(a) ? b : a)) : null
+      const exposed = threat && dist(threat) < 10 && clearShot(threat.x, threat.z, p.x, p.z, DODGE.ballRadius)
+      // À couvert si une balle le menace et qu'aucune balle libre n'est plus proche que l'adversaire armé
+      const hide = threat && (!ball || (exposed && dist(ball) > dist(threat) * 0.6)) && Math.random() < lv.cover
+      if (hide && threat) {
+        const spots = DODGE_COVERS_SPOTS(threat.x, threat.z, r)
+        const spot = spots.reduce((a, b) => (dist(b) < dist(a) ? b : a))
+        p.goal = spot
+      } else if (ball) p.goal = { x: ball.x, z: ball.z }
+      else {
+        // Ni balle ni menace : tourner autour de l'adversaire le plus proche, à distance
+        const d = dist(near) || 1
+        const side = p.idx % 2 ? 1 : -1
+        p.goal = { x: p.x + (-(near.z - p.z) / d) * side * 2 - ((near.x - p.x) / d) * 0.6, z: p.z + ((near.x - p.x) / d) * side * 2 - ((near.z - p.z) / d) * 0.6 }
+      }
     }
+    if (p.goal) go(p.goal.x, p.goal.z)
   }
 
   // ───────────────────────── Sorties ─────────────────────────

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Flame, Hand, Move, Smartphone, Timer, Volleyball } from 'lucide-react'
+import { Flame, Hand, Move, Shield, Smartphone, Timer, Volleyball } from 'lucide-react'
 import type { RosterEntry } from '../../../net/bus'
 import { ScaledStage, useCountdown } from '../../../components/ScaledStage'
 import { SoundToggle } from '../../../components/SoundToggle'
@@ -11,9 +11,10 @@ export const DODGE_TUTO = [
   { Icon: Move, color: '#6ccff0', title: '1. Bouger (360°)', text: 'Glissez le pouce gauche n’importe où pour déplacer votre joueur, et esquivez avec le Dash.' },
   { Icon: Flame, color: '#f4a6a6', title: '2. Lancer / Charger', text: 'Appui court pour un tir rapide, ou maintenez pour charger et déclencher un Super-Tir.' },
   { Icon: Hand, color: '#6fd8a0', title: '3. Attraper au vol', text: 'Mains vides, appuyez au bon moment (0,4 s) pour intercepter la balle et blesser le lanceur !' },
+  { Icon: Shield, color: '#b79bff', title: '4. Abris', text: 'Les balles sont au centre : foncez les chercher, puis tirez à couvert. Un abri arrête les balles.' },
 ]
 
-/** Tutoriel express : 3 cartes et « Coup d'envoi » dans 5 s, pendant que les manettes passent en paysage. */
+/** Tutoriel express : 4 cartes et « Coup d'envoi » dans 5 s, pendant que les manettes passent en paysage. */
 export function TvDodgeTutorial({ roster, onDone }: { roster: RosterEntry[]; onDone: () => void }) {
   const count = useCountdown(5, () => {
     sfx.gong()

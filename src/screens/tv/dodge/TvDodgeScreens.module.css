@@ -335,8 +335,8 @@
   right: 64px;
   bottom: 150px;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 40px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 28px;
 }
 
 .tutoCard {
@@ -345,7 +345,7 @@
   align-items: center;
   justify-content: center;
   gap: 22px;
-  padding: 0 56px;
+  padding: 0 32px;
   border-radius: 34px;
   border: 3px solid color-mix(in srgb, var(--k) 60%, transparent);
   background: linear-gradient(180deg, #23123a, #1a0d2c);
