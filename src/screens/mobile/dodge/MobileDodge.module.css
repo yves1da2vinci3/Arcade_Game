@@ -591,7 +591,7 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 2dvh 16px;
+  padding: 1.4dvh 16px;
   border-radius: 20px;
   border: 2px solid color-mix(in srgb, var(--k) 60%, transparent);
   background: color-mix(in srgb, var(--k) 10%, #1c0e31);
@@ -632,4 +632,54 @@
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--text-mute);
+}
+
+/* Lutte pour une balle : gros bouton doré à marteler, jauge de ma part d'effort. */
+.struggleBtn {
+  border: 4px solid #fff3c4;
+  background: var(--gold);
+  color: #2a1400;
+  box-shadow: 0 0 0 6px rgba(247, 197, 72, 0.35), 0 0 46px rgba(247, 197, 72, 0.6);
+  animation: buzz 0.12s linear infinite;
+}
+
+.struggleTrack {
+  width: 86%;
+  height: clamp(12px, 4dvh, 20px);
+  border-radius: 999px;
+  border: 2px solid #2a1400;
+  background: #6b0f1e;
+  overflow: hidden;
+}
+
+.struggleTrack i {
+  display: block;
+  height: 100%;
+  background: #2a1400;
+  transition: width 0.1s linear;
+}
+
+/* Fauché : commandes verrouillées le temps de se relever */
+.downTag {
+  position: fixed;
+  left: 50%;
+  top: 14dvh;
+  z-index: 25;
+  transform: translateX(-50%);
+  padding: 10px 22px;
+  border-radius: 999px;
+  border: 3px solid #ff6b8b;
+  background: rgba(16, 9, 28, 0.92);
+  color: #fff;
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: clamp(13px, 4dvh, 18px);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.downTag b {
+  font-family: var(--font-display);
+  color: #ff6b8b;
+  margin-right: 6px;
 }

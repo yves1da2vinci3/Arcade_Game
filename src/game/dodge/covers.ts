@@ -1,15 +1,16 @@
 /**
- * Géométrie des abris de Dodgeball Royale (rectangles alignés sur les axes, cf. `DODGE_COVERS`) :
- * collisions des joueurs et des balles, ligne de tir, places à couvert pour les bots.
+ * Géométrie des abris de Dodgeball Royale (rectangles alignés sur les axes, layout de la manche,
+ * cf. `DODGE_LAYOUTS`) : collisions des joueurs et des balles, ligne de tir, places à couvert pour les bots.
+ * Chaque fonction reçoit la liste des abris actifs (un abri rétracté n'arrête plus rien).
  */
-import { DODGE_COVERS, type Cover } from './config'
+import type { Cover } from './config'
 
 /**
  * Sort le point (x, z) d'un abri élargi de `r` par le côté le plus proche.
  * Renvoie la normale de sortie (nx, nz), ou null si le point n'était dans aucun abri.
  */
-export function pushOut(pos: { x: number; z: number }, r: number): { nx: number; nz: number } | null {
-  for (const c of DODGE_COVERS) {
+export function pushOut(covers: Cover[], pos: { x: number; z: number }, r: number): { nx: number; nz: number } | null {
+  for (const c of covers) {
     const dx = pos.x - c.x
     const dz = pos.z - c.z
     const px = c.hw + r - Math.abs(dx)
@@ -31,11 +32,11 @@ export function pushOut(pos: { x: number; z: number }, r: number): { nx: number;
  * Premier abri (élargi de `r`) coupé par le segment A → B : fraction `t` du segment à l'entrée,
  * normale de la face touchée, abri. Null si le segment est dégagé.
  */
-export function segCover(ax: number, az: number, bx: number, bz: number, r: number): { t: number; nx: number; nz: number; c: Cover } | null {
+export function segCover(covers: Cover[], ax: number, az: number, bx: number, bz: number, r: number): { t: number; nx: number; nz: number; c: Cover } | null {
   let best: { t: number; nx: number; nz: number; c: Cover } | null = null
   const dx = bx - ax
   const dz = bz - az
-  for (const c of DODGE_COVERS) {
+  for (const c of covers) {
     // Méthode des dalles : intervalle de t où le segment est dans la bande x, puis dans la bande z
     let t0 = 0
     let t1 = 1
@@ -70,25 +71,32 @@ export function segCover(ax: number, az: number, bx: number, bz: number, r: numb
 }
 
 /** Ligne de tir dégagée entre deux points (marge : rayon de la balle). */
-export const clearShot = (ax: number, az: number, bx: number, bz: number, r: number) => !segCover(ax, az, bx, bz, r)
+export const clearShot = (covers: Cover[], ax: number, az: number, bx: number, bz: number, r: number) => !segCover(covers, ax, az, bx, bz, r)
 
 /**
  * Place à couvert derrière l'abri `c` face à une menace en (tx, tz) : de l'autre côté du panneau,
  * collée à lui, alignée sur la menace.
  */
 export function hideSpot(c: Cover, tx: number, tz: number, r: number) {
-  // Les panneaux sont longs en z : on se cache derrière, en x, du côté opposé à la menace
-  const s = Math.sign(c.x - tx) || 1
-  const z = Math.max(c.z - c.hd + r * 0.6, Math.min(c.z + c.hd - r * 0.6, c.z + (c.z - tz) * 0.15))
-  return { x: c.x + s * (c.hw + r + 0.25), z }
+  // Derrière l'abri, de l'autre côté de la menace : sur l'axe où l'abri est le plus long
+  const dx = c.x - tx
+  const dz = c.z - tz
+  if (c.hd >= c.hw || Math.abs(dx) > Math.abs(dz) * 2) {
+    const s = Math.sign(dx) || 1
+    const z = Math.max(c.z - c.hd + r * 0.6, Math.min(c.z + c.hd - r * 0.6, c.z + dz * 0.15))
+    return { x: c.x + s * (c.hw + r + 0.25), z }
+  }
+  const s = Math.sign(dz) || 1
+  const x = Math.max(c.x - c.hw + r * 0.6, Math.min(c.x + c.hw - r * 0.6, c.x + dx * 0.15))
+  return { x, z: c.z + s * (c.hd + r + 0.25) }
 }
 
 /**
  * Direction pour aller de (px, pz) vers (tx, tz) en contournant les abris : droit si le chemin est libre,
  * sinon vers le coin (élargi) de l'abri gênant qui raccourcit le détour.
  */
-export function steer(px: number, pz: number, tx: number, tz: number, r: number): { x: number; z: number } {
-  const block = segCover(px, pz, tx, tz, r)
+export function steer(covers: Cover[], px: number, pz: number, tx: number, tz: number, r: number): { x: number; z: number } {
+  const block = segCover(covers, px, pz, tx, tz, r)
   let gx = tx
   let gz = tz
   if (block) {
@@ -101,7 +109,7 @@ export function steer(px: number, pz: number, tx: number, tz: number, r: number)
       [c.x - c.hw - m, c.z + c.hd + m],
       [c.x + c.hw + m, c.z + c.hd + m],
     ]) {
-      if (segCover(px, pz, cx, cz, r * 0.9)) continue
+      if (segCover(covers, px, pz, cx, cz, r * 0.9)) continue
       const d = Math.hypot(cx - px, cz - pz) + Math.hypot(tx - cx, tz - cz)
       if (d < bestD) {
         bestD = d

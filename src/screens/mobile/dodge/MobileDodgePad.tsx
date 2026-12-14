@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
-import { FastForward, Flame, Hand, Move, Skull, Tv, Vibrate, Zap } from 'lucide-react'
+import { FastForward, Flame, Hand, HandMetal, Move, Skull, Tv, Vibrate, Zap } from 'lucide-react'
 import { listen, send } from '../../../net/bus'
 import { DODGE } from '../../../game/dodge/config'
 import { launcherOf } from '../../../game/dodge/launchers'
@@ -63,8 +63,9 @@ function FloatingStick({ disabled, onMove }: { disabled: boolean; onMove: (x: nu
 }
 
 /**
- * Manette Dodgeball (paysage) : joystick flottant à gauche ; Esquive en haut à droite ;
- * en bas à droite, Attraper (mains vides) ou Lancer avec charge du Super-Tir (balle en main).
+ * Manette Dodgeball (paysage) : joystick flottant à gauche ; Esquive en haut à droite (dans un adversaire :
+ * fauchage) ; en bas à droite, Attraper (mains vides, maintenu près d'un porteur : arracher) ou Lancer avec
+ * charge du Super-Tir (balle en main). Pendant une lutte, ce bouton devient « LUTTE ! » à marteler.
  */
 export function MobileDodgePad({ player }: { player: PadPlayer }) {
   const idx = player.slot
@@ -80,7 +81,9 @@ export function MobileDodgePad({ player }: { player: PadPlayer }) {
   const launcher = launcherOf(me?.launcher ?? 'blaze')
   const out = me?.state === 'out'
   const playing = snap?.phase === 'play'
-  const locked = !playing || out || me?.state === 'stun'
+  const struggling = me?.state === 'struggle'
+  const downed = me?.state === 'down'
+  const locked = !playing || out || me?.state === 'stun' || downed || struggling
 
   useEffect(
     () =>
@@ -100,6 +103,11 @@ export function MobileDodgePad({ player }: { player: PadPlayer }) {
             vibrate(220)
             setFlash((f) => f + 1)
           } else if (m.kind === 'bonus') vibrate([30, 30, 30])
+          else if (m.kind === 'tackle') vibrate(40)
+          else if (m.kind === 'tackled') {
+            vibrate([120, 40, 80])
+            setFlash((f) => f + 1)
+          } else if (m.kind === 'struggle') vibrate([50, 30, 50])
         }
       }),
     [idx],
@@ -146,9 +154,19 @@ export function MobileDodgePad({ player }: { player: PadPlayer }) {
       vibrate(12)
       send({ t: 'dodge:throw', p: idx, act: 'press' })
     } else {
+      // Attraper : appui (posture), maintenu près d'un porteur (arracher), relâché au lever du doigt
+      e.currentTarget.setPointerCapture(e.pointerId)
       vibrate(25)
-      send({ t: 'dodge:catch', p: idx })
+      send({ t: 'dodge:catch', p: idx, act: 'press' })
     }
+  }
+  const onCatchUp = () => send({ t: 'dodge:catch', p: idx, act: 'release' })
+  /** Lutte : chaque appui compte (la console ajoute l'effort). */
+  const onStruggle = (e: PointerEvent<HTMLButtonElement>) => {
+    e.preventDefault()
+    if (!struggling) return
+    vibrate(14)
+    send({ t: 'dodge:catch', p: idx, act: 'press' })
   }
   const onRelease = () => {
     if (pressAt === null) return
@@ -221,7 +239,17 @@ export function MobileDodgePad({ player }: { player: PadPlayer }) {
           <span className={styles.dashPct}>{dashReady ? 'PRÊT' : `${Math.round((1 - (me?.dashCd ?? 0)) * 100)}%`}</span>
         </button>
 
-        {holding ? (
+        {struggling ? (
+          <button type="button" className={`${styles.action} ${styles.struggleBtn}`} onPointerDown={onStruggle} onContextMenu={(e) => e.preventDefault()}>
+            <span className={styles.actionTitle}>
+              <HandMetal size={48} /> LUTTE !
+            </span>
+            <span className={styles.struggleTrack}>
+              <i style={{ width: `${Math.round((me?.struggle ?? 0.5) * 100)}%` }} />
+            </span>
+            <span className={styles.actionHint}>Tapez le plus vite possible !</span>
+          </button>
+        ) : holding ? (
           <button
             type="button"
             className={`${styles.action} ${styles.throw} ${full ? styles.throwFull : ''}`}
@@ -241,17 +269,29 @@ export function MobileDodgePad({ player }: { player: PadPlayer }) {
             </span>
           </button>
         ) : (
-          <button type="button" className={`${styles.action} ${styles.catch} ${me?.state === 'catch' ? styles.catchOn : ''}`} onPointerDown={onAction} onContextMenu={(e) => e.preventDefault()}>
+          <button
+            type="button"
+            className={`${styles.action} ${styles.catch} ${me?.state === 'catch' ? styles.catchOn : ''}`}
+            onPointerDown={onAction}
+            onPointerUp={onCatchUp}
+            onPointerCancel={onCatchUp}
+            onContextMenu={(e) => e.preventDefault()}
+          >
             <Hand size={52} />
             <span className={styles.actionBig}>
               Attraper /<br />
               Intercepter
             </span>
-            <span className={styles.actionHint}>Posture {launcher.mods.catchWindow.toFixed(1)}s — Attrapez une balle en vol pour blesser le lanceur !</span>
+            <span className={styles.actionHint}>Posture {launcher.mods.catchWindow.toFixed(1)}s • Maintenir près d’un porteur : arracher la balle</span>
           </button>
         )}
       </section>
 
+      {downed && !overlay && (
+        <div className={styles.downTag}>
+          <b>À terre !</b> Vous vous relevez…
+        </div>
+      )}
       {out && !overlay && (
         <div className={styles.overlay}>
           <div className={styles.overlayIcon}>

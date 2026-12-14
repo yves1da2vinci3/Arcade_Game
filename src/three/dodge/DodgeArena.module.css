@@ -73,3 +73,67 @@
     transform: rotate(var(--tilt, -6deg)) scale(0.9);
   }
 }
+
+/* Lutte pour une balle : barre aux deux couleurs des lutteurs, minuteur qui se vide. */
+.struggle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 10px 6px;
+  border-radius: 12px;
+  background: rgba(20, 11, 34, 0.88);
+  border: 2px solid #ffc53d;
+  box-shadow: 0 0 18px rgba(255, 197, 61, 0.45);
+  animation: struggleShake 0.12s linear infinite alternate;
+}
+
+.struggleTitle {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(11px, 1vw, 18px);
+  color: #ffc53d;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.struggleTrack {
+  position: relative;
+  display: flex;
+  width: clamp(70px, 7vw, 130px);
+  height: clamp(7px, 0.6vw, 11px);
+  border-radius: 999px;
+  overflow: hidden;
+  background: #2a1d40;
+}
+
+.struggleTrack i,
+.struggleTrack b {
+  display: block;
+  height: 100%;
+  transition: width 0.08s linear;
+}
+
+.struggleTrack b {
+  flex: 1;
+}
+
+/* Minuteur : liseré blanc qui raccourcit sous la barre */
+.struggleTrack::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: calc(var(--left, 1) * 100%);
+  background: #fff;
+}
+
+@keyframes struggleShake {
+  from {
+    transform: translateX(-1px) rotate(-1deg);
+  }
+  to {
+    transform: translateX(1px) rotate(1deg);
+  }
+}

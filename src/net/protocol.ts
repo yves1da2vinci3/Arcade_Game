@@ -142,7 +142,8 @@ export type BusMsg =
   | { t: 'quiz:answer'; p: number; q: number; choice: number }
   | { t: 'dodge:pick'; p: number; launcher: LauncherId; locked: boolean }
   /** Posture d'attrape (mains vides). */
-  | { t: 'dodge:catch'; p: number }
+  /** Attraper : appui (posture, effort en lutte) et relâcher (maintenu près d'un porteur : arracher la balle). */
+  | { t: 'dodge:catch'; p: number; act?: 'press' | 'release' }
   /** Bouton Lancer : appui (début de charge) et relâcher (tir). La console mesure la charge. */
   | { t: 'dodge:throw'; p: number; act: 'press' | 'release' }
   // Console → serveur
@@ -161,7 +162,7 @@ export type BusMsg =
   | { t: 'quiz:state'; s: QuizStateMsg }
   | { t: 'dodge:select'; picks: DodgePick[]; timeLeft: number; done: boolean }
   | { t: 'dodge:state'; s: DodgeSnapshot }
-  | { t: 'event'; p: number; kind: 'hit-dealt' | 'hit-taken' | 'hit-strong' | 'ko' | 'bonus' | 'catch' | 'caught' | 'charged'; bonus?: BonusType }
+  | { t: 'event'; p: number; kind: 'hit-dealt' | 'hit-taken' | 'hit-strong' | 'ko' | 'bonus' | 'catch' | 'caught' | 'charged' | 'tackle' | 'tackled' | 'struggle'; bonus?: BonusType }
   // Serveur → clients
   | { t: 'welcome'; token: string; code: string; slot: number | null }
   | { t: 'room'; v: RoomView }

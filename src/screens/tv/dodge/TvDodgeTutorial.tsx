@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Flame, Hand, Move, Shield, Smartphone, Timer, Volleyball } from 'lucide-react'
+import { Flame, Hand, HandMetal, Move, Shield, Smartphone, Timer, Volleyball, Zap } from 'lucide-react'
 import type { RosterEntry } from '../../../net/bus'
 import { ScaledStage, useCountdown } from '../../../components/ScaledStage'
 import { SoundToggle } from '../../../components/SoundToggle'
@@ -11,12 +11,14 @@ export const DODGE_TUTO = [
   { Icon: Move, color: '#6ccff0', title: '1. Bouger (360°)', text: 'Glissez le pouce gauche n’importe où pour déplacer votre joueur, et esquivez avec le Dash.' },
   { Icon: Flame, color: '#f4a6a6', title: '2. Lancer / Charger', text: 'Appui court pour un tir rapide, ou maintenez pour charger et déclencher un Super-Tir.' },
   { Icon: Hand, color: '#6fd8a0', title: '3. Attraper au vol', text: 'Mains vides, appuyez au bon moment (0,4 s) pour intercepter la balle et blesser le lanceur !' },
-  { Icon: Shield, color: '#b79bff', title: '4. Abris', text: 'Les balles sont au centre : foncez les chercher, puis tirez à couvert. Un abri arrête les balles.' },
+  { Icon: Shield, color: '#b79bff', title: '4. Abris', text: 'Les balles sont au centre : foncez les chercher, puis tirez à couvert. Les abris changent à chaque manche.' },
+  { Icon: Zap, color: '#ffc53d', title: '5. Faucher', text: 'Dashez dans un adversaire pour le mettre à terre 1 s. Il ne perd pas de vie, mais il est sans défense.' },
+  { Icon: HandMetal, color: '#ff8fb1', title: '6. Arracher', text: 'Maintenez Attraper collé à un porteur, puis tapez LUTTE ! Le plus rapide garde la balle.' },
 ]
 
-/** Tutoriel express : 4 cartes et « Coup d'envoi » dans 5 s, pendant que les manettes passent en paysage. */
+/** Tutoriel express : 6 cartes et « Coup d'envoi » dans 6 s, pendant que les manettes passent en paysage. */
 export function TvDodgeTutorial({ roster, onDone }: { roster: RosterEntry[]; onDone: () => void }) {
-  const count = useCountdown(5, () => {
+  const count = useCountdown(6, () => {
     sfx.gong()
     onDone()
   })
@@ -30,7 +32,7 @@ export function TvDodgeTutorial({ roster, onDone }: { roster: RosterEntry[]; onD
     if (count > 0 && count <= 5) sfx.beep(count === 1 ? 2 : 1)
   }, [count])
   useEffect(() => {
-    const id = window.setInterval(() => setFocus((f) => (f + 1) % DODGE_TUTO.length), 1400)
+    const id = window.setInterval(() => setFocus((f) => (f + 1) % DODGE_TUTO.length), 900)
     return () => window.clearInterval(id)
   }, [])
   useEffect(() => {
@@ -67,7 +69,7 @@ export function TvDodgeTutorial({ roster, onDone }: { roster: RosterEntry[]; onD
           {DODGE_TUTO.map((c, i) => (
             <article key={c.title} className={`${styles.tutoCard} ${focus === i ? styles.tutoFocus : ''}`} style={{ ['--k' as string]: c.color, animationDelay: `${i * 90}ms` }}>
               <div className={styles.tutoIcon}>
-                <c.Icon size={64} />
+                <c.Icon size={48} />
               </div>
               <h2>{c.title}</h2>
               <p>{c.text}</p>

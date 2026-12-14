@@ -380,3 +380,74 @@
   line-height: 1;
   color: var(--stamina);
 }
+
+/* Layout d'abris de la manche : nom et mini-carte, en bas à gauche pendant l'intro. */
+.layoutChip {
+  position: absolute;
+  left: 30px;
+  bottom: 26px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 22px 10px 12px;
+  border-radius: 24px;
+  border: 2px solid var(--panel-border-hi);
+  background: rgba(16, 9, 28, 0.9);
+  color: #fff;
+  animation: layoutIn 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+.layoutChip span {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 16px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.layoutChip b {
+  font-family: var(--font-display);
+  font-size: 34px;
+  color: #fff;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.layoutMap {
+  width: 190px;
+  height: auto;
+}
+
+.layoutField {
+  fill: rgba(155, 92, 255, 0.14);
+  stroke: #9b5cff;
+  stroke-width: 0.25;
+}
+
+.layoutLine {
+  stroke: #9b5cff;
+  stroke-width: 0.12;
+  opacity: 0.7;
+}
+
+.layoutCoverL {
+  fill: #3fd0ff;
+}
+
+.layoutCoverR {
+  fill: #ff4fd8;
+}
+
+@keyframes layoutIn {
+  from {
+    opacity: 0;
+    transform: translateY(30px) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Environment, Lightformer, Trail } from '@react-three/drei'
 import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
@@ -8,7 +8,7 @@ import { DODGE } from '../../game/dodge/config'
 import type { DodgeSim } from '../../game/dodge/sim'
 import { BonusMesh } from '../bonusModels'
 import { placeLabel, useDomLabels } from '../domLabels'
-import { Court, DodgeCrowd } from './Court'
+import { CoverPanel, Court, DodgeCrowd } from './Court'
 import { BallMesh } from './BallMesh'
 import { ballOf } from '../../game/dodge/balls'
 import type { BallId } from '../../game/dodge/types'
@@ -117,6 +117,179 @@ function Ball({ idx }: { idx: number }) {
       </Trail>
     </group>
   )
+}
+
+/**
+ * Balles de la manche : la liste suit le moteur (nouvelle manche, balle réapparue au centre en cours de jeu).
+ */
+function Balls() {
+  const { sim } = useDodge()
+  const [key, setKey] = useState(`${sim.round}:${sim.balls.length}`)
+  useFrame(() => {
+    const k = `${sim.round}:${sim.balls.length}`
+    if (k !== key) setKey(k)
+  })
+  const round = key.split(':')[0]
+  return (
+    <>
+      {sim.balls.map((b) => (
+        <Ball key={`${round}-${b.idx}`} idx={b.idx} />
+      ))}
+    </>
+  )
+}
+
+/** Abris du layout de la manche ; ils rentrent dans le sol quand la fin de manche approche (`coverDrop`). */
+function Covers() {
+  const { sim } = useDodge()
+  const [round, setRound] = useState(sim.round)
+  const ref = useRef<THREE.Group>(null)
+  useFrame(() => {
+    if (sim.round !== round) setRound(sim.round)
+    const g = ref.current
+    if (!g) return
+    const k = 1 - sim.coverDrop
+    g.scale.y = Math.max(0.001, k * k * (3 - 2 * k))
+    g.visible = k > 0.01
+  })
+  return (
+    <group ref={ref} key={round}>
+      {sim.covers.map((c, i) => (
+        <CoverPanel key={i} c={c} />
+      ))}
+    </group>
+  )
+}
+
+/** Rayures diagonales (zone interdite) : texture partagée. */
+function stripeTexture() {
+  const c = document.createElement('canvas')
+  c.width = c.height = 64
+  const g = c.getContext('2d')!
+  g.clearRect(0, 0, 64, 64)
+  g.fillStyle = 'rgba(255,255,255,1)'
+  for (let i = -64; i < 128; i += 32) {
+    g.beginPath()
+    g.moveTo(i, 0)
+    g.lineTo(i + 16, 0)
+    g.lineTo(i + 16 + 64, 64)
+    g.lineTo(i + 64, 64)
+    g.closePath()
+    g.fill()
+  }
+  const tex = new THREE.CanvasTexture(c)
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+  return tex
+}
+
+/** Dégradé vertical (opaque en bas, transparent en haut) pour les rideaux de la zone. */
+function curtainTexture() {
+  const c = document.createElement('canvas')
+  c.width = 4
+  c.height = 64
+  const g = c.getContext('2d')!
+  const grad = g.createLinearGradient(0, 64, 0, 0)
+  grad.addColorStop(0, 'rgba(255,255,255,0.9)')
+  grad.addColorStop(1, 'rgba(255,255,255,0)')
+  g.fillStyle = grad
+  g.fillRect(0, 0, 4, 64)
+  return new THREE.CanvasTexture(c)
+}
+
+/**
+ * Zone qui se resserre (T ≤ 30 s) : bandes rayées violet / rouge au sol depuis chaque extrémité jusqu'au front,
+ * rideau lumineux sur chaque front. Tout est lu sur `sim.safeHalf` chaque image.
+ */
+function Zone() {
+  const { sim } = useDodge()
+  const bands = useRef<(THREE.Mesh | null)[]>([])
+  const curtains = useRef<(THREE.Mesh | null)[]>([])
+  const mats = useMemo(() => {
+    const stripes = stripeTexture()
+    const curtain = curtainTexture()
+    return {
+      band: new THREE.MeshBasicMaterial({ map: stripes, color: new THREE.Color('#ff2b6e').multiplyScalar(1.4), transparent: true, opacity: 0.45, depthWrite: false, toneMapped: false }),
+      curtain: new THREE.MeshBasicMaterial({ map: curtain, color: new THREE.Color('#b44bff').multiplyScalar(1.8), transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }),
+    }
+  }, [])
+  useEffect(() => () => {
+    mats.band.map?.dispose()
+    mats.curtain.map?.dispose()
+    mats.band.dispose()
+    mats.curtain.dispose()
+  }, [mats])
+  useFrame(({ clock }) => {
+    const W = DODGE.halfW + 0.6
+    const on = sim.safeHalf < DODGE.halfW - 0.01 && (sim.phase === 'play' || sim.phase === 'roundEnd')
+    const width = Math.max(0.01, W - sim.safeHalf)
+    const t = clock.elapsedTime
+    mats.band.opacity = 0.32 + Math.sin(t * 6) * 0.12
+    mats.band.map!.offset.x = -t * 0.6
+    mats.band.map!.repeat.set(width / 1.2, (DODGE.halfD * 2 + 1.2) / 1.2)
+    mats.curtain.opacity = 0.55 + Math.sin(t * 9) * 0.15
+    ;[-1, 1].forEach((s, i) => {
+      const b = bands.current[i]
+      if (b) {
+        b.visible = on
+        b.scale.x = width
+        b.position.x = s * (sim.safeHalf + width / 2)
+      }
+      const c = curtains.current[i]
+      if (c) {
+        c.visible = on
+        c.position.x = s * sim.safeHalf
+      }
+    })
+  })
+  return (
+    <group>
+      {[0, 1].map((i) => (
+        <mesh key={`b${i}`} ref={(m) => (bands.current[i] = m)} rotation-x={-Math.PI / 2} position-y={0.02} material={mats.band} visible={false}>
+          <planeGeometry args={[1, DODGE.halfD * 2 + 1.2]} />
+        </mesh>
+      ))}
+      {[0, 1].map((i) => (
+        <mesh key={`c${i}`} ref={(m) => (curtains.current[i] = m)} rotation-y={Math.PI / 2} position-y={1.1} material={mats.curtain} visible={false}>
+          <planeGeometry args={[DODGE.halfD * 2 + 1.2, 2.2]} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+/** Barre de lutte au-dessus de chaque duo : part d'effort du voleur (sa couleur) contre celle du porteur. */
+function StruggleBars() {
+  const { sim } = useDodge()
+  const camera = useThree((s) => s.camera)
+  const size = useThree((s) => s.size)
+  const bars = useDomLabels(3, styles.struggle)
+  const v = useMemo(() => new THREE.Vector3(), [])
+  useEffect(() => {
+    bars.forEach((l) => {
+      l.inner.innerHTML = `<span class="${styles.struggleTitle}">LUTTE !</span><span class="${styles.struggleTrack}"><i></i><b></b></span>`
+    })
+  }, [bars])
+  useFrame(() => {
+    bars.forEach((l, i) => {
+      const s = sim.struggles[i]
+      if (!s || sim.phase !== 'play') {
+        l.wrap.style.visibility = 'hidden'
+        return
+      }
+      const a = sim.players[s.thief]
+      const b = sim.players[s.carrier]
+      const tot = s.eThief + s.eCarrier
+      const k = tot > 0 ? s.eThief / tot : 0.5
+      const fill = l.inner.querySelector('i') as HTMLElement
+      const rest = l.inner.querySelector('b') as HTMLElement
+      fill.style.width = `${(k * 100).toFixed(1)}%`
+      fill.style.background = a.color
+      rest.style.background = b.color
+      l.inner.style.setProperty('--left', `${Math.max(0, 1 - s.t / DODGE.struggleTime)}`)
+      placeLabel(l.wrap, v.set((a.x + b.x) / 2, 2.9, (a.z + b.z) / 2), camera, size.width, size.height, { top: 120, bottom: 20 })
+    })
+  })
+  return null
 }
 
 function Boots() {
@@ -256,11 +429,12 @@ function Scene() {
       {sim.players.map((p) => (
         <DodgePlayer key={p.idx} idx={p.idx} launcher={p.launcher} />
       ))}
-      {sim.balls.map((b) => (
-        <Ball key={`${sim.round}-${b.idx}`} idx={b.idx} />
-      ))}
+      <Covers />
+      <Zone />
+      <Balls />
       <Boots />
       <Labels />
+      <StruggleBars />
       <EffectComposer multisampling={4}>
         <Bloom mipmapBlur intensity={1.1} luminanceThreshold={1} luminanceSmoothing={0.2} radius={0.75} />
         <Vignette offset={0.25} darkness={0.7} />

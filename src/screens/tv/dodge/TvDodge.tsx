@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Bot, Crown, Footprints, Hand, Heart, QrCode, Volleyball, WifiOff, X, Zap } from 'lucide-react'
 import { listen, send, type RoomView } from '../../../net/bus'
 import { DodgeSim, type DodgeSpec } from '../../../game/dodge/sim'
-import { DODGE } from '../../../game/dodge/config'
+import { DODGE, type Cover } from '../../../game/dodge/config'
+import type { BusMsg } from '../../../net/protocol'
 import { launcherOf } from '../../../game/dodge/launchers'
 import type { DodgePlayerSnap, DodgeResult, DodgeSnapshot } from '../../../game/dodge/types'
 import { DodgeArena, type DodgeFx } from '../../../three/dodge/DodgeArena'
@@ -87,11 +88,32 @@ interface Props {
   onOver: (r: DodgeResult) => void
 }
 
+/** Pastille du layout de la manche : nom et mini-carte du stade (contour, ligne médiane, abris). */
+function LayoutChip({ name, covers }: { name: string; covers: Cover[] }) {
+  const W = DODGE.halfW
+  const D = DODGE.halfD
+  return (
+    <div className={styles.layoutChip}>
+      <svg viewBox={`${-W - 0.6} ${-D - 0.6} ${W * 2 + 1.2} ${D * 2 + 1.2}`} className={styles.layoutMap} aria-hidden>
+        <rect x={-W} y={-D} width={W * 2} height={D * 2} rx={0.6} className={styles.layoutField} />
+        <line x1={0} y1={-D} x2={0} y2={D} className={styles.layoutLine} />
+        {covers.map((c, i) => (
+          <rect key={i} x={c.x - c.hw} y={c.z - c.hd} width={c.hw * 2} height={c.hd * 2} rx={0.12} className={c.x < 0 ? styles.layoutCoverL : styles.layoutCoverR} />
+        ))}
+      </svg>
+      <span>
+        Terrain
+        <b>{name}</b>
+      </span>
+    </div>
+  )
+}
+
 /** Manche de Dodgeball Royale sur la TV : terrain 3D + HUD. La simulation tourne ici, le serveur relaie. */
 export function TvDodge({ room, roster, onOver }: Props) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const sim = useMemo(() => {
-    const s = new DodgeSim(roster, { roomCode: room.code, ball: room.dodge.ball })
+    const s = new DodgeSim(roster, { roomCode: room.code, ball: room.dodge.ball, matchId: room.game })
     if (import.meta.env.DEV) (window as unknown as { __dodge?: DodgeSim }).__dodge = s
     return s
   }, [room.game])
@@ -123,7 +145,11 @@ export function TvDodge({ room, roster, onOver }: Props) {
         if (i < 0) return
         if (m.t === 'input') sim.setInput(i, m.jx, -m.jy)
         else if (m.t === 'dash') sim.dash(i, m.jx, -m.jy)
-        else if (m.t === 'dodge:catch') sim.catch(i)
+        else if (m.t === 'dodge:catch') {
+          // Sans `act` : un appui (anciennes manettes)
+          if (m.act === 'release') sim.catchRelease(i)
+          else sim.catch(i)
+        }
         else if (m.t === 'dodge:throw') {
           if (m.act === 'press') sim.throwPress(i)
           else sim.throwRelease(i)
@@ -154,7 +180,7 @@ export function TvDodge({ room, roster, onOver }: Props) {
       setToast({ id: ids.current++, text })
       toastTimer = window.setTimeout(() => setToast(null), ms)
     }
-    const ev = (i: number, kind: 'hit-dealt' | 'hit-taken' | 'hit-strong' | 'ko' | 'bonus' | 'catch' | 'caught' | 'charged') => {
+    const ev = (i: number, kind: Extract<BusMsg, { t: 'event' }>['kind']) => {
       const p = sim.players[i]
       if (p && !p.bot) send({ t: 'event', p: p.slot, kind })
     }
@@ -233,6 +259,43 @@ export function TvDodge({ room, roster, onOver }: Props) {
           if (p) showToast(`${p.name} enfile les Bottes Éclair !`)
           break
         }
+        case 'ballSpawn':
+          sfx.bonusSpawn()
+          showToast('BALLE ! Une nouvelle balle au centre')
+          break
+        case 'zone':
+          sfx.bell(2)
+          showBanner({ title: 'LA ZONE SE RESSERRE !', sub: 'Restez au centre du terrain', tone: 'go' }, 1600)
+          break
+        case 'zoneHurt':
+          sfx.stun()
+          ev(e.target, 'hit-taken')
+          break
+        case 'coverDrop':
+          sfx.whoosh()
+          showToast('Les abris rentrent dans le sol !')
+          break
+        case 'tackle': {
+          sfx.slam()
+          ev(e.who, 'tackle')
+          ev(e.target, 'tackled')
+          const a = sim.players[e.who]
+          const b = sim.players[e.target]
+          if (a && b) showToast(`${a.name} fauche ${b.name} !`, 1800)
+          break
+        }
+        case 'struggle':
+          sfx.lock()
+          ev(e.thief, 'struggle')
+          ev(e.carrier, 'struggle')
+          break
+        case 'struggleEnd': {
+          const w = sim.players[e.winner]
+          if (!w) break
+          sfx.cheer()
+          showToast(e.winner === e.thief ? `${w.name} arrache la balle !` : `${w.name} garde la balle !`, 1800)
+          break
+        }
         case 'over':
           onOverRef.current(sim.result())
           break
@@ -257,6 +320,8 @@ export function TvDodge({ room, roster, onOver }: Props) {
   const left = snap.players.slice(0, half)
   const right = snap.players.slice(half)
   const urgent = snap.phase === 'play' && snap.time <= 10
+  // Layout de la manche : annoncé pendant l'intro et juste après le coup d'envoi
+  const showLayout = snap.phase === 'intro' || (snap.phase === 'play' && DODGE.roundTime - snap.time < 0.8)
 
   return (
     <div className={styles.root}>
@@ -300,6 +365,8 @@ export function TvDodge({ room, roster, onOver }: Props) {
             <Zap size={24} fill="currentColor" /> {toast.text}
           </div>
         )}
+
+        {showLayout && <LayoutChip key={snap.round} name={snap.layout} covers={sim.covers} />}
 
         {snap.phase === 'roundEnd' && <div className={styles.skipHint}>L’hôte peut passer depuis son téléphone</div>}
 

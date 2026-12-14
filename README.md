@@ -206,14 +206,20 @@ Les gardes (`src/three/boxer/styles.ts`) donnent la position de chaque gant (rep
 
 ## Dodgeball Royale
 
-Règles et design : `../docs/cahier_de_charges_dodgeball.md` (refonte en stade). Simulation dans `src/game/dodge/`, rendu dans `src/three/dodge/`.
+Règles et design : `../docs/cahier_de_charges_dodgeball.md` (refonte en stade) et `../docs/cahier_de_charges_dodgeball_ajouts.md` (manches dynamiques, fauchage, lutte). Simulation dans `src/game/dodge/`, rendu dans `src/three/dodge/`.
 
 - **Stade** : 28 × 12,4 m (`DODGE.halfW` / `halfD`), axe long horizontal sur la TV. Deux zones de camp teintées aux extrémités, arches lumineuses, gradins.
 - **Coup d'envoi** : deux camps de départ aux extrémités (⌈n/2⌉ à gauche), face au centre ; les balles sont dans la bande centrale. Les camps ne sont pas des équipes.
-- **Abris** : 4 panneaux bas (`DODGE_COVERS`, `config.ts`), décalés d'une moitié à l'autre. Ils arrêtent les joueurs et les balles. Une balle qui en touche un tombe à son pied ; le Super-Tir de Tank y rebondit une fois. L'aide à la visée ignore les adversaires cachés. Géométrie (collisions, ligne de tir, contournement) dans `covers.ts`.
+- **Abris** : panneaux bas qui arrêtent les joueurs et les balles. Une balle qui en touche un tombe à son pied ; le Super-Tir de Tank y rebondit une fois. L'aide à la visée ignore les adversaires cachés. Géométrie (collisions, ligne de tir, contournement) dans `covers.ts` : chaque fonction reçoit la liste des abris actifs.
+- **Layouts** : 6 dispositions d'abris (`DODGE_LAYOUTS`, `config.ts`) : Couloirs, Forêt, Ouvert, Vent contraire (et son miroir), Citadelle. Chaque manche en tire une selon un hachage de (code de salle, numéro de partie, manche), jamais la même deux manches de suite. La TV affiche son nom et une mini-carte pendant l'intro.
+- **Réapparition de balle** : si aucune balle n'est libre au sol pendant 12 s, une balle apparaît au centre (jamais dans les 5 premières secondes, 5 balles au plus).
+- **Zone** : sous 30 s, deux fronts partent des extrémités et resserrent le terrain jusqu'à ±3,5 m. Hors zone, on perd une vie toutes les 2 s passées dehors (jamais au premier contact). Sous 15 s, s'il reste au moins 3 joueurs, les abris rentrent dans le sol en 2 s.
+- **Fauchage** : un dash qui rencontre un adversaire (1,1 m, ±30° devant) le met à terre 1,2 s. Il ne perd pas de vie et garde sa balle, mais il reste touchable. Le faucheur s'arrête net (0,25 s de récupération) et ne peut plus faucher pendant 4,5 s.
+- **Arracher** : mains vides, maintenir Attraper 0,35 s à moins d'1 m d'un porteur lance une lutte de 1,4 s. Chaque appui ajoute 9 d'effort ; le plus haut l'emporte, le porteur gagne les égalités. Le perdant est sonné 0,5 s. Une balle qui touche un lutteur casse la lutte : balle au sol, les deux sonnés 0,35 s. Recharge du vol : 8 s. Le reste du terrain continue de jouer. Message `dodge:catch` avec `act: 'press' | 'release'`.
 - **Lancer** : état `throw`. Au relâcher, le bras s'arme (0,1 s pour un tir rapide, déjà armé après une charge), puis fouette par-dessus l'épaule. La balle part de la main droite à la fin du fouetté, puis vient l'accompagnement.
 - **Attrape** : garde basse, bras devant. À la réception, les avant-bras se referment sur la balle contre le ventre et le buste encaisse. La balle reste entre les deux mains, puis passe dans la main droite.
-- **Bots** : ils courent aux balles du centre au coup d'envoi (hésitation selon le niveau) et contournent les abris. Ils ne tirent que sur un adversaire à découvert, sinon ils cherchent l'angle. Sans balle face à un adversaire armé, ils se mettent à couvert.
+- **Bots** : ils courent aux balles du centre au coup d'envoi (hésitation selon le niveau) et contournent les abris. Ils ne tirent que sur un adversaire à découvert, sinon ils cherchent l'angle. Sans balle face à un adversaire armé, ils se mettent à couvert, le fauchent ou tentent de lui arracher la balle (selon le niveau). En lutte, ils tapent à 5, 7 ou 9 appuis/s. Ils restent dans la zone sûre.
+- **Gestes** : buste penché en course, léger écrasement à chaque foulée, freinage buste en arrière, plongeon au dash avec traînée qui s'efface, recul marqué au touché, chute sur le dos et relevé à genoux après un fauchage, bras tendus vers la balle en lutte.
 
 Outil : `/dev/dodge?n=2..6` (bots seuls, sans salle).
 

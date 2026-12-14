@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { COVER_HEIGHT, DODGE, DODGE_COVERS, type Cover } from '../../game/dodge/config'
+import { COVER_HEIGHT, DODGE, type Cover } from '../../game/dodge/config'
 import { useDodge } from './context'
 
 const W = DODGE.halfW
@@ -61,8 +61,11 @@ function Arch({ side }: { side: 1 | -1 }) {
   )
 }
 
-/** Abri (cahier § 5.4) : panneau bas sombre, bandeau néon sur le dessus, lisible de loin. */
-function CoverPanel({ c }: { c: Cover }) {
+/**
+ * Abri (cahier § 5.4) : panneau bas sombre, bandeau néon sur le dessus, lisible de loin.
+ * Rendu par `DodgeArena` (layout de la manche, rétractation en fin de manche).
+ */
+export function CoverPanel({ c }: { c: Cover }) {
   const color = c.x < 0 ? CYAN : PINK
   return (
     <group position={[c.x, 0, c.z]}>
@@ -109,7 +112,7 @@ const EDGE = 0.22
 /** Profondeur des zones de camp (départs), aux deux extrémités. */
 const CAMP = 3.4
 
-/** Stade : pelouse synthétique sombre à bandes, lignes néon, zones de camp, abris, murets, arches lumineuses. */
+/** Stade : pelouse synthétique sombre à bandes, lignes néon, zones de camp, murets, arches lumineuses (les abris changent à chaque manche). */
 export function Court() {
   const floorMat = useMemo(() => {
     // Pelouse : bandes tondues alternées (texture procédurale), 2 bandes par motif de 4 m
@@ -190,9 +193,6 @@ export function Court() {
             <meshBasicMaterial color={new THREE.Color(m.c).multiplyScalar(2.2)} toneMapped={false} />
           </mesh>
         </group>
-      ))}
-      {DODGE_COVERS.map((c, i) => (
-        <CoverPanel key={i} c={c} />
       ))}
       <Arch side={1} />
       <Arch side={-1} />
