@@ -102,8 +102,9 @@ export const CLIP_AT = {
   zumbiBencao: [0.49],
   zumbiRasteira: [0.36],
   zumbiCompasso: [0.69],
-  // Aú : jambe droite puis gauche au-dessus de l'adversaire, la dernière touche repousse
-  zumbiAu: [0.45, 0.565, 0.64],
+  // Roda de Fogo (clip enchaîné, build-zumbi.mjs) : les deux jambes de l'aú, puis l'armada après le saut
+  // du macaco, puis le talon de la meia-lua de compasso arrière (finale, fait tomber)
+  zumbiRoda: [0.18, 0.23, 0.71, 0.93],
   zumbiArmada: [0.77],
   zumbiMartelo3: [0.37],
   zumbiChao: [0.53],
@@ -714,26 +715,29 @@ export const KITS: Record<CharacterId, Kit> = {
         color: T2,
         label: ['MEIA-LUA', 'DE COMPASSO'],
       }),
-      move('au', 'Aú', 'zumbiAu', 'R', 'kick', {
-        dur: 1.5,
-        dmg: [8, 8, 16],
-        range: 2,
-        kb: [1, 1, 8],
-        lunge: 2,
+      // Spéciale : aú, saut arrière en macaco, armada, puis meia-lua de compasso arrière qui fait tomber.
+      // Clip de 5,75 s joué en 4 s ; repoussé à peine avant la finale, l'adversaire reste à portée.
+      move('roda', 'Roda de Fogo', 'zumbiRoda', 'R', 'kick', {
+        dur: 4,
+        dmg: [7, 7, 10, 16],
+        range: 2.1,
+        kb: [0.6, 0.6, 1, 9],
+        lunge: 2.5,
         sta: 25,
         cd: SPECIAL_COOLDOWN,
         heavy: true,
         h: 1.4,
-        word: 'AÚ !',
+        downLast: true,
+        word: 'RODA DE FOGO !',
         special: true,
-        label: ['AÚ'],
+        label: ['RODA', 'DE FOGO'],
       }),
     ],
     {
       L: 'martelo',
       R: 'bencao',
       tech: ['rasteira', 'compasso'],
-      special: 'au',
+      special: 'roda',
       combos: [
         { name: 'La Roda', seq: ['L', 'R', 'R'], moves: ['martelo', 'bencao', 'armada'] },
         { name: 'Malandro', seq: ['R', 'L', 'R'], moves: ['bencao', 'rodado', 'chao'] },

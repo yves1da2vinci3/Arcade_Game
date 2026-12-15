@@ -59,7 +59,7 @@ npm run check:motion # fluidité des coups de pied et des combos (animation jou�
 | Mantis (Kofi) | Mante religieuse (Tang Lang Quan) | 75 / 98 | Ciseaux de la Mante | riposte : +35 % au coup qui suit une esquive |
 | Lotus (Mei-Lin) | Kung-fu & Aïkido | 70 / 90 | Rafale du Dragon Blanc | mains collantes : garde levée au bon moment = coup dévié + riposte, coup lourd = projection |
 | Jin-Soo | Zui Quan (boxe de l'homme ivre) | 76 / 88 | Les Huit Immortels | ivresse : penché en arrière, esquive les coups hauts ; contre et riposte +20 % |
-| Zumbi | Capoeira | 72 / 88 | Aú | esquiva : en garde, accroupi très bas, les coups hauts passent au-dessus ; riposte +15 % |
+| Zumbi | Capoeira | 72 / 88 | Roda de Fogo | esquiva : en garde, accroupi très bas, les coups hauts passent au-dessus ; riposte +15 % |
 
 Chaque style a sa garde, ses appuis, son rebond (`src/three/boxer/styles.ts`).
 
@@ -101,7 +101,7 @@ Les mains collantes (`mods.parry`, `parry()` dans `sim.ts`) :
 
 La spéciale enchaîne huit poings (Combo Punch) ; le dernier, lourd, fait tomber (`MoveHit.down`, option `downLast` de `move()`).
 
-Zumbi (capoeira) ne frappe qu'au pied. Tous ses coups sont joués par la mocap Mixamo de son modèle (`look.moveClips`, voir plus bas) ; les clips de poses de `clips/zumbi.ts` (repris de `clips/capoeira.ts` et du taekwondo, recalés sur les impacts de la mocap par `retime`) ne servent que pendant le chargement. Sa spéciale, l'Aú, est une roue qui traverse l'adversaire : trois touches, la dernière repousse loin.
+Zumbi (capoeira) ne frappe qu'au pied. Tous ses coups sont joués par la mocap Mixamo de son modèle (`look.moveClips`, voir plus bas) ; les clips de poses de `clips/zumbi.ts` (repris de `clips/capoeira.ts` et du taekwondo, recalés sur les impacts de la mocap par `retime`) ne servent que pendant le chargement. Sa spéciale, la Roda de Fogo, enchaîne en 4 s une roue (aú, deux touches), un saut arrière sur les mains (macaco), une armada, puis une meia-lua de compasso arrière qui fait tomber. Les trois premières touches repoussent à peine : l'adversaire reste à portée de la finale.
 
 Esquiva (`mods.lowGuard`, `sim.ts`) : quand la garde est tenue depuis 0,15 s au moins (`LOW_GUARD_DOWN`), Zumbi est accroupi très bas. Les coups hauts (hauteur ≥ 1,3, hors balayage et spéciale) passent au-dessus de lui, comme l'esquive passive de Jin-Soo : aucun dégât, la riposte s'ouvre et la manette affiche « Esquivé ! ». Les coups bas et moyens sont bloqués normalement.
 
@@ -258,10 +258,11 @@ Aucun outil de conversion n'est installé (ni Blender, ni assimp, ni FBX2glTF). 
 **Zumbi** (`scripts/build-zumbi.mjs`). Source : le dossier `Zumbi_character/`, riggé sur Mixamo, même chaîne que Nova :
 - `Zumbi_fighting_idle.fbx` : un maillage de 500 k triangles, simplifié à 52 k.
 - Le FBX n'a pas de texture. Les trois textures PBR (PNG 2048) sont lues dans `Zumbi_character/base_basic_pbr.glb`, le modèle d'origine ; les UV du FBX leur correspondent sans retournement. La couleur est réduite à 1024².
-- Coups (`Animations/`) : Martelo 2 (`zumbiMartelo`), Bencao (`zumbiBencao`), Rasteira 1 (`zumbiRasteira`), Meia Lua De Compasso (`zumbiCompasso`), Au (`zumbiAu`, spéciale), et pour les combos Armada (`zumbiArmada`), Martelo 3 (`zumbiMartelo3`), Martelo Do Chau (`zumbiChao`), Rasteira 2 (`zumbiRasteira2`).
-- États (`look.mocap`) : Ginga Sideways 1 sur place (`idle`), la descente d'Esquiva 1 tenue basse (`guard`), Hit Reaction (`hit`). Pas d'animation de déplacement : en marche, la ginga est jouée plus vite (cadence selon la vitesse). L'esquive reste l'esquiva procédurale.
+- Coups (`Animations/`) : Martelo 2 (`zumbiMartelo`), Bencao (`zumbiBencao`), Rasteira 1 (`zumbiRasteira`), Meia Lua De Compasso (`zumbiCompasso`), et pour les combos Armada (`zumbiArmada`), Martelo 3 (`zumbiMartelo3`), Martelo Do Chau (`zumbiChao`), Rasteira 2 (`zumbiRasteira2`).
+- Spéciale (`zumbiRoda`, 5,75 s) : un seul clip qui enchaîne Au, Macaco Side (le saut seulement), Armada et Meia Lua De Compasso Back (option `then` de `bakeClip`). Chaque extrait repart de l'endroit où le précédent s'arrête, et ses articulations glissent depuis la dernière pose du précédent en 0,15 s. Le log du build donne le début et l'impact de chaque extrait (`CLIP_AT.zumbiRoda`).
+- États (`look.mocap`) : Ginga Variation 1 (`idle`, en boucle, de face), la descente d'Esquiva 1 tenue basse (`guard`), Hit Reaction (`hit`). Pas d'animation de déplacement : en marche, la ginga est jouée plus vite (cadence selon la vitesse). L'esquive reste l'esquiva procédurale.
 - Entrée : Macaco Side sur place (`entrance`). Victoire : Backflip (`dance`).
-- Non repris : Armada To Esquiva, Esquiva 2 et 5, Meia Lua De Compasso Back, Stumble Backwards.
+- Non repris : Ginga Sideways 1 (le bassin y tourne de 170° à chaque boucle : Zumbi finissait dos à l'adversaire), Armada To Esquiva, Esquiva 2 et 5, Stumble Backwards.
 
 ~1,3 Mo avec les K.O. communs.
 

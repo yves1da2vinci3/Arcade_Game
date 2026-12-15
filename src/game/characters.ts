@@ -393,7 +393,7 @@ export const CHARACTERS: Record<CharacterId, Character> = {
     className: 'Capoeira',
     tagline: 'Capoeira • Ginga, esquive basse et coups circulaires',
     quote: 'Tu frappes dans le vide. Moi, je danse.',
-    special: 'Aú',
+    special: 'Roda de Fogo',
     accent: '#3fbf5a',
     stats: { force: 72, vitesse: 88 },
     // Il ne bloque pas les coups hauts : il plonge sous eux en esquiva et repart en ginga
@@ -416,7 +416,7 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       model: `${import.meta.env.BASE_URL}models/zumbi.glb`,
       // Rig Mixamo : coups, ginga, garde basse, coup encaissé, entrée et victoire capturés (scripts/build-zumbi.mjs)
       danceClip: 'dance',
-      moveClips: ['zumbiMartelo', 'zumbiBencao', 'zumbiRasteira', 'zumbiCompasso', 'zumbiAu', 'zumbiArmada', 'zumbiMartelo3', 'zumbiChao', 'zumbiRasteira2'],
+      moveClips: ['zumbiMartelo', 'zumbiBencao', 'zumbiRasteira', 'zumbiCompasso', 'zumbiRoda', 'zumbiArmada', 'zumbiMartelo3', 'zumbiChao', 'zumbiRasteira2'],
       mocap: {
         idle: 'idle',
         guard: { clip: 'guard', dur: 0.7 },

@@ -268,13 +268,23 @@ function sampleAt(sampler, t, size) {
  * rapport au plan x = 0), ex. un pas chassé vers la gauche rejoué vers la droite.
  * Le log donne l'instant où une cheville, puis un poignet, est le plus en avant du bassin (impact d'un coup
  * de pied ou de poing, à reporter dans CLIP_AT) ; `trace` ajoute la course des chevilles et des poignets, image par image.
+ * Enchaînement (`then: [{ from, start, end }, …]`) : d'autres extraits joués à la suite du premier, dans un seul
+ * clip (spéciale de Zumbi). Chaque extrait repart de la position horizontale où s'arrête le précédent, et ses
+ * articulations glissent depuis la dernière pose du précédent pendant `THEN_BLEND` s. Le temps du clip reste celui
+ * du premier extrait (`inPlace.from` / `to` y sont donnés) ; le log donne le début et l'impact de chaque extrait.
  *
+ * @typedef {{ from: string, start: number, end: number }} BakeSegment
  * @typedef {{ from: string, as: string, start?: number, end?: number, blend?: number, once?: boolean, trace?: boolean,
- *   inPlace?: { from: number, to: number, linear?: boolean, keep?: number }, mirror?: boolean, warp?: [number, number] }} BakeClip
+ *   inPlace?: { from: number, to: number, linear?: boolean, keep?: number }, mirror?: boolean, warp?: [number, number],
+ *   then?: BakeSegment[] }} BakeClip
  */
 /** Hauteur minimale des poignets et chevilles au-dessus du sol pendant un clip cuit (épaisseur de la main). */
 const FLOOR_GAP = 0.03
 const FLOOR_JOINTS = ['LeftHand', 'RightHand', 'LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase']
+/** Fondu d'un extrait enchaîné (`then`) depuis la dernière pose du précédent, en secondes. */
+const THEN_BLEND = 0.15
+/** Écart entre la dernière clé d'un extrait et la première du suivant, en secondes. */
+const THEN_GAP = 1 / 30
 
 const smooth01 = (x) => {
   const t = Math.min(1, Math.max(0, x))
@@ -290,7 +300,8 @@ function mixValue(a, b, w) {
   return r.map((v) => v / n)
 }
 
-function bakeAnimation(doc, { from, as, start, end, blend = 0.3, once = false, trace = false, inPlace, mirror = false, warp }, bones, norm, log) {
+/** Échantillonne un extrait d'animation source sur le squelette du jeu : temps (source), rotations locales, bassin, sol. */
+function sampleClip(doc, { from, start, end, blend = 0.3, once = false }, bones, norm) {
   const root = doc.getRoot()
   const anim = root.listAnimations().find((a) => a.getName() === from)
   if (!anim) throw new Error(`animation absente : ${from} (présentes : ${root.listAnimations().map((a) => a.getName()).join(', ')})`)
@@ -373,6 +384,71 @@ function bakeAnimation(doc, { from, as, start, end, blend = 0.3, once = false, t
       rot[i].set([q.x, q.y, q.z, q.w], 4 * f)
     })
   })
+  return { times, rot, bodyT, floor, ankles }
+}
+
+/** Membre le plus en avant du bassin : chevilles (`L` / `R`) ou poignets (`hL` / `hR`) ; t depuis t0. */
+function reachOf(ankles, keys, t0) {
+  let r = { d: -Infinity, t: 0, side: 'L', y: 0 }
+  for (const a of ankles)
+    for (const k of keys) {
+      const d = a[k][2] - a.hips[2]
+      if (d > r.d) r = { d, t: a.t - t0, side: k.slice(-1), y: a[k][1] }
+    }
+  return r
+}
+
+/** Cap (rotation autour de la verticale) d'un quaternion, en degrés : partie « twist » de sa décomposition. */
+const yawDeg = (q) => (2 * Math.atan2(q[1], q[3]) * 180) / Math.PI
+
+function bakeAnimation(doc, { from, as, start, end, blend = 0.3, once = false, trace = false, inPlace, mirror = false, warp, then = [] }, bones, norm, log) {
+  const first = sampleClip(doc, { from, start, end, blend, once }, bones, norm)
+  let { times, rot, bodyT, floor } = first
+  const extract = start !== undefined && end !== undefined
+  let ankles = first.ankles
+  const bodyIdx = bones.findIndex((b) => b.name === 'body')
+  // Extraits enchaînés : décalés dans le temps et sur le sol, fondus depuis la dernière pose du précédent
+  const segLog = []
+  for (const seg of then) {
+    const s = sampleClip(doc, { ...seg, once: true }, bones, norm)
+    const n = times.length, m = s.times.length
+    const last = times[n - 1]
+    const shift = last + THEN_GAP - s.times[0]
+    const dx = bodyT[3 * (n - 1)] - s.bodyT[0]
+    const dz = bodyT[3 * (n - 1) + 2] - s.bodyT[2]
+    const qPrev = Array.from(rot[bodyIdx].subarray(4 * (n - 1), 4 * n))
+    const qNext = Array.from(s.rot[bodyIdx].subarray(0, 4))
+    const tNew = s.times.map((t) => t + shift)
+    rot = rot.map((r, i) => {
+      const out = new Float32Array((n + m) * 4)
+      out.set(r)
+      const prev = Array.from(r.subarray(4 * (n - 1), 4 * n))
+      for (let f = 0; f < m; f++) {
+        const w = smooth01((s.times[f] - s.times[0]) / THEN_BLEND)
+        const v = Array.from(s.rot[i].subarray(4 * f, 4 * f + 4))
+        let q = w < 1 ? mixValue(prev, v, w) : v
+        // Continuité avec la clé précédente (q et -q sont la même rotation)
+        const p = out.subarray(4 * (n + f - 1), 4 * (n + f))
+        if (p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] * q[3] < 0) q = q.map((x) => -x)
+        out.set(q, 4 * (n + f))
+      }
+      return out
+    })
+    const bt = new Float32Array((n + m) * 3)
+    bt.set(bodyT)
+    const prevT = Array.from(bodyT.subarray(3 * (n - 1), 3 * n))
+    for (let f = 0; f < m; f++) {
+      const w = smooth01((s.times[f] - s.times[0]) / THEN_BLEND)
+      const v = [s.bodyT[3 * f] + dx, s.bodyT[3 * f + 1], s.bodyT[3 * f + 2] + dz]
+      bt.set(mixValue(prevT, v, w), 3 * (n + f))
+    }
+    bodyT = bt
+    times = [...times, ...tNew]
+    floor = Math.min(floor, s.floor)
+    const r = reachOf(s.ankles, ['L', 'R'], s.times[0])
+    segLog.push({ from: seg.from, at: last + THEN_GAP, len: s.times[m - 1] - s.times[0], reach: r, yaw: [yawDeg(qPrev), yawDeg(qNext)] })
+    ankles = [...ankles, ...s.ankles.map((a) => ({ ...a, t: a.t + shift }))]
+  }
   const lift = Math.max(0, FLOOR_GAP - floor)
   for (let f = 0; f < times.length; f++) bodyT[3 * f + 1] += lift
   let moved = 0
@@ -381,8 +457,10 @@ function bakeAnimation(doc, { from, as, start, end, blend = 0.3, once = false, t
     const dx = bodyT[3 * last] - bodyT[0]
     const dz = bodyT[3 * last + 2] - bodyT[2]
     moved = Math.hypot(dx, dz)
+    // Fin du retrait bornée à la dernière clé (clip enchaîné dont la durée n'est connue qu'ici)
+    const to = Math.min(inPlace.to, times[last])
     times.forEach((t, f) => {
-      const u = (t - inPlace.from) / (inPlace.to - inPlace.from)
+      const u = (t - inPlace.from) / (to - inPlace.from)
       const w = (inPlace.linear ? Math.min(1, Math.max(0, u)) : smooth01(u)) * (1 - (inPlace.keep ?? 0))
       bodyT[3 * f] -= dx * w
       bodyT[3 * f + 2] -= dz * w
@@ -399,18 +477,8 @@ function bakeAnimation(doc, { from, as, start, end, blend = 0.3, once = false, t
     for (let f = 0; f < times.length; f++) bodyT[3 * f] = -bodyT[3 * f]
   }
   const t0 = times[0]
-  /** Membre le plus en avant du bassin : chevilles (`L` / `R`) ou poignets (`hL` / `hR`). */
-  const reachOf = (keys) => {
-    let r = { d: -Infinity, t: 0, side: 'L', y: 0 }
-    for (const a of ankles)
-      for (const k of keys) {
-        const d = a[k][2] - a.hips[2]
-        if (d > r.d) r = { d, t: a.t - t0, side: k.slice(-1), y: a[k][1] }
-      }
-    return r
-  }
-  const reach = reachOf(['L', 'R'])
-  const punch = reachOf(['hL', 'hR'])
+  const reach = reachOf(ankles, ['L', 'R'], t0)
+  const punch = reachOf(ankles, ['hL', 'hR'], t0)
   if (trace)
     for (const a of ankles)
       log(
@@ -418,6 +486,9 @@ function bakeAnimation(doc, { from, as, start, end, blend = 0.3, once = false, t
       )
   const ys = Array.from({ length: times.length }, (_, f) => bodyT[3 * f + 1])
   log(`animation « ${from} »${extract ? ` (${start} → ${end} s${once ? '' : ', bouclé'})` : ''} → « ${as} » : ${times.length} clés sur ${(times[times.length - 1] - t0).toFixed(2)} s, racine de ${Math.min(...ys).toFixed(2)} à ${Math.max(...ys).toFixed(2)} m, relevé de ${lift.toFixed(3)} m${inPlace ? `, déplacement de ${moved.toFixed(2)} m retiré (${inPlace.from} → ${inPlace.to} s)` : ''} ; cheville ${reach.side === 'L' ? 'G' : 'D'} la plus en avant à ${reach.t.toFixed(3)} s (${(reach.t / Math.max(1e-6, times[times.length - 1] - t0)).toFixed(3)} du clip), ${reach.d.toFixed(2)} m devant le bassin, à ${reach.y.toFixed(2)} m ; poignet ${punch.side === 'L' ? 'G' : 'D'} le plus en avant à ${punch.t.toFixed(3)} s (${(punch.t / Math.max(1e-6, times[times.length - 1] - t0)).toFixed(3)}), ${punch.d.toFixed(2)} m devant, à ${punch.y.toFixed(2)} m${mirror ? ' (avant miroir)' : ''}`)
+  const clipLen = times[times.length - 1] - t0
+  for (const g of segLog)
+    log(`  puis « ${g.from} » à ${(g.at - t0).toFixed(2)} s (${((g.at - t0) / clipLen).toFixed(3)} du clip, ${g.len.toFixed(2)} s, cap du bassin ${g.yaw[0].toFixed(0)}° → ${g.yaw[1].toFixed(0)}°) : cheville ${g.reach.side === 'L' ? 'G' : 'D'} la plus en avant à ${(g.at - t0 + g.reach.t).toFixed(3)} s (${((g.at - t0 + g.reach.t) / clipLen).toFixed(3)} du clip), ${g.reach.d.toFixed(2)} m devant, à ${g.reach.y.toFixed(2)} m`)
   // Temps déformé (`warp: [s, frac]`) : l'instant s de l'extrait (secondes depuis son début) tombe à la fraction
   // frac du clip, avant et après étirés linéairement ; la durée ne change pas
   const total = times[times.length - 1] - t0

@@ -49,7 +49,8 @@ const ANIMS = [
   'Martelo 3',
   'Martelo Do Chau',
   'Rasteira 2',
-  'Ginga Sideways 1',
+  'Ginga Variation 1',
+  'Meia Lua De Compasso Back',
   'Esquiva 1',
   'Hit Reaction',
   'Macaco Side',
@@ -92,8 +93,24 @@ await buildRigged({
     { from: 'Rasteira 1', as: 'zumbiRasteira', start: 0.15, end: 1.6, once: true, inPlace: { from: 0.15, to: 1.6 }, trace },
     // Meia-lua de compasso : main au sol, tour complet, talon droit qui passe devant vers 1,2 s
     { from: 'Meia Lua De Compasso', as: 'zumbiCompasso', start: 0.2, end: 1.65, once: true, inPlace: { from: 0.2, to: 1.65 }, trace },
-    // Aú : roue qui avance de 4,4 m (rendue par l'élan de la sim) ; jambes en l'air vers 1,3 et 1,73 s
-    { from: 'Au', as: 'zumbiAu', start: 0.3, end: 2.6, once: true, inPlace: { from: 0.3, to: 2.6 }, trace },
+    // Spéciale « Roda de Fogo » : quatre extraits en un clip (option `then`, 5,75 s, joué en 4 s par la durée du
+    // coup), tout le déplacement retiré (l'élan vient de la sim). Aú (jambes en l'air vers 1,03 et 1,32 s du clip),
+    // saut arrière du macaco sans touche, armada (pied gauche vers 4,08 s), meia-lua de compasso arrière en
+    // finale (talon gauche vers 5,35 s, fait tomber)
+    {
+      from: 'Au',
+      as: 'zumbiRoda',
+      start: 0.3,
+      end: 2.15,
+      once: true,
+      then: [
+        { from: 'Macaco Side', start: 1.0, end: 2.2 },
+        { from: 'Armada', start: 0.3, end: 1.5 },
+        { from: 'Meia Lua De Compasso Back', start: 0.6, end: 2.0 },
+      ],
+      inPlace: { from: 0.3, to: 99 },
+      trace,
+    },
     // Armada : coup de pied retourné, pied gauche devant vers 1,25 s
     { from: 'Armada', as: 'zumbiArmada', start: 0.15, end: 1.6, once: true, inPlace: { from: 0.15, to: 1.6 }, trace },
     // Martelo rodado : pas croisé puis fouetté gauche, vers 0,92 s
@@ -103,8 +120,8 @@ await buildRigged({
     // Rasteira de frente : très bas, la jambe droite fauche vers 0,9 s
     { from: 'Rasteira 2', as: 'zumbiRasteira2', start: 0.3, end: 1.5, once: true, inPlace: { from: 0.3, to: 1.5 }, trace },
     // ── États ──
-    // Ginga en boucle (début et fin dans la même pose), son glissement latéral retiré
-    { from: 'Ginga Sideways 1', as: 'idle', start: 0, end: 1.67, once: true, inPlace: { from: 0, to: 1.67, linear: true } },
+    // Ginga de face, sur place (3,53 s, en boucle) ; la Ginga Sideways tournait le dos à l'adversaire à chaque pas
+    { from: 'Ginga Variation 1', as: 'idle' },
     // Garde basse : descente en esquiva (bassin de 0,78 à 0,46 m), tenue sur la dernière image
     { from: 'Esquiva 1', as: 'guard', start: 1.6, end: 2.3, once: true },
     { from: 'Hit Reaction', as: 'hit', start: 0, end: 1.6, once: true },

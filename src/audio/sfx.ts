@@ -21,7 +21,7 @@ function crowdRoar(o: Out, t: number, dur: number, peak = 0.35) {
 }
 
 const SPECIAL: Record<CharacterId, Recipe> = {
-  // Aú : corde du berimbau et claquement du talon (CAPOEIRA_SPECIAL, défini plus bas : appelé au moment de jouer)
+  // Roda de Fogo : corde du berimbau et claquement du talon (CAPOEIRA_SPECIAL, défini plus bas : appelé au moment de jouer)
   zumbi: (o, t) => CAPOEIRA_SPECIAL(o, t),
   // Les Huit Immortels : une gorgée (glouglou grave), sept claquements en rafale, puis le coup de pied sauté et la chute
   jinsoo: (o, t) => {

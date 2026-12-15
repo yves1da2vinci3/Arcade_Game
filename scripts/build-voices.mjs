@@ -94,7 +94,7 @@ const LINES = {
   // Capoeira (répliques du capoeiriste, autrefois en réserve)
   zumbi: {
     entrance: 'Tu frappes dans le vide. Moi, je danse.',
-    special: 'Aú !',
+    special: 'Roda de Fogo !',
     sweep: 'Au tapis.',
     win: 'La roda est à moi.',
     ko: "La danse s'arrête.",
