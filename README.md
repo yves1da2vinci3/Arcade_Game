@@ -175,7 +175,7 @@ Pour tester au clavier, sans téléphone : `/dev/train?char=nova&diff=vive` (dé
 
 Les huit boxeurs et les trois bonus utilisent des modèles 3D (`public/models/*.glb`, dans le dépôt), générés par des scripts.
 
-Les fichiers sources (`Titan/`, `New_Nova/`, `FLash/`, `Kobra_new/`, `New_Ken/`, `Mantis_Koffi/`, `LOTUS (Mei-Lin)/`, `JinSOO/`, `Pantin/`, `Gant_or/`, `Canette/`, `Botte_eclair/`) pèsent plusieurs centaines de Mo et ne sont pas dans le dépôt (`.gitignore`). Pour reconstruire un modèle, déposer le dossier source à la racine du projet, puis lancer :
+Les fichiers sources (`Titan/`, `new_Nova/`, `FLash/`, `Kobra_new/`, `New_Ken/`, `Mantis_Koffi/`, `LOTUS (Mei-Lin)/`, `JinSOO/`, `Pantin/`, `Gant_or/`, `Canette/`, `Botte_eclair/`) pèsent plusieurs centaines de Mo et ne sont pas dans le dépôt (`.gitignore`). Pour reconstruire un modèle, déposer le dossier source à la racine du projet, puis lancer :
 
 ```bash
 npm run build:models   # tout (boxeurs + bonus)
@@ -193,7 +193,12 @@ npm run build:bonus
 
 **Titan** (`scripts/build-titan.mjs`). Source : `Titan/base_basic_pbr.glb`, texturé en PBR et déjà riggé (squelette de type Mixamo à 52 os). Même traitement que Flash (~1,2 Mo). Sa danse de victoire est un saut (`human_000038`, 3,7 s) : accroupi, détente, réception mains au sol, puis il se relève. Dans la source, il atterrit 1,6 m plus loin. Le script retire ce déplacement pendant le vol (option `inPlace` de `bakeClip`), donc Titan retombe à sa place et la boucle se referme. Ses mains montent à plus de 3 m au sommet du saut.
 
-**Nova** (`scripts/build-nova.mjs`). Source : `New_Nova/base_basic_pbr.glb`, texturée en PBR et déjà riggée : squelette de type Mixamo à 55 os, avec deux os de bassin `Hip_L` / `Hip_R`, et 16 influences par sommet. Le script reprend ses poids d'origine (pipeline de Flash), qui donnent des jambes bien pondérées pour ses coups de pied. Son twerk (extrait 6,20 → 10,47 s de `human_000010`, bouclé ; avant, elle est encore debout) est reciblé et écrit sous le nom `dance`, comme le flare de Mantis. Fichier final : ~1,3 Mo.
+**Nova** (`scripts/build-nova.mjs`). Source : `new_Nova/base_basic_pbr.glb`, texturée en PBR mais **sans squelette ni animation**. Elle passe donc par le rig procédural (`buildBones` / `componentArms` / `skinVertices`, comme les lanceurs). Les repères (aisselle 1,19, poignet 0,95, hanches 0,84, genou 0,5) ont été relevés sur les tranches du modèle.
+
+- Sa coiffure ne partait que d'un côté, l'autre étant rasé. Au-dessus de 1,41, `mirrorHead` (`common.mjs`) garde la moitié gauche (x > 0, mèches violettes et turquoise) et la recopie en miroir sur la droite. Les triangles sont découpés le long des plans y = 1,41 et x = 0, sans fente ni recouvrement. Pour garder l'autre moitié, passer `keep: -1`.
+- Son twerk (`dance`) vient de l'ancien modèle riggé. Le script le relit dans le `public/models/nova.glb` précédent et met la hauteur du bassin à l'échelle des nouvelles jambes. L'original reste dans l'historique git.
+
+Fichier final : ~1,2 Mo.
 
 **Flash** (`scripts/build-flash.mjs`). Source : `FLash/base_basic_pbr.glb`, texturé en PBR et déjà riggé (squelette de type Mixamo à 52 os). Le script le simplifie (52 k triangles) et réduit ses textures (~1,2 Mo). Il reprend les poids d'origine, regroupés sur les articulations du jeu : ses gants touchent la veste, donc un découpage géométrique des bras ne marcherait pas. Sa danse de victoire, un shuffle en garde (`human_000063`, boucle de 2,8 s), est reciblée et écrite sous le nom `dance`.
 

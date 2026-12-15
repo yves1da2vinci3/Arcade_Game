@@ -1,6 +1,6 @@
 /**
  * Pipeline des personnages déjà riggés (squelette de type Mixamo) : Flash (Sam/), Titan (Titan_new/),
- * Mantis (Mantis_Koffi/) et Nova (New_Nova/).
+ * Mantis (Mantis_Koffi/), Kobra, Ken, Lotus, Jin-Soo et le patin. Nova (new_Nova/, sans squelette) passe par le rig procédural (build-nova.mjs).
  *
  * Étapes :
  *   1. simplification (tête plus dense) en gardant texture et poids d'origine ;
@@ -23,7 +23,7 @@ export function gameBone(name) {
   const side = /^(Left|L_)/.test(name) ? 'L' : /^(Right|R_)/.test(name) ? 'R' : ''
   // Lames de Mantis : fixées sur l'avant-bras (leur parent dans le fichier source)
   if (/MantisBlade$/.test(name)) return 'el' + side
-  // Os de bassin de Nova (New_Nova), parents des cuisses : ils restent au bassin
+  // Os de bassin (ancien modèle riggé de Nova), parents des cuisses : ils restent au bassin
   if (/^Hip_[LR]$/.test(name)) return 'body'
   // Orteils nommés par suffixe (Lotus, LOTUS (Mei-Lin)) : ils suivent la cheville
   if (/^Toe_[LR]$/.test(name)) return 'foot' + name.slice(-1)

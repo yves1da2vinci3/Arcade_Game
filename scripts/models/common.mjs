@@ -1,5 +1,5 @@
 /**
- * Outils communs aux scripts de construction des modèles (build-titan, build-nova, build-flash, build-kobra, build-bonus).
+ * Outils communs aux scripts de construction des modèles (build-nova, build-launchers, build-bonus, build-balls, models/rigged.mjs).
  *
  * Conventions : figure de 1,9 de haut (avant look.scale), pieds à y = 0, face vers +z,
  * gauche du personnage = +x. Le squelette reprend les articulations du rig procédural
@@ -160,6 +160,147 @@ export function simplifyPbr(prim, { headFrac, headTris, totalTris, extra = {}, l
     uv: Float32Array.from(t),
     extra: Object.fromEntries(Object.entries(ex).map(([k, a]) => [k, Float32Array.from(a)])),
   }
+}
+
+/**
+ * Tête symétrique : au-dessus de `fromY`, le côté `keep` (+1 = x > 0, gauche du personnage ; -1 = droite)
+ * est gardé et recopié en miroir de l'autre côté, à la place de l'original (coiffure qui part d'un seul côté).
+ * S'applique à la primitive source (POSITION, NORMAL, TEXCOORD_0), avant simplification.
+ *
+ * Les triangles sont découpés le long des plans y = fromY et x = 0, sans recouvrement :
+ * - partout, la partie sous fromY est gardée telle quelle ;
+ * - au-dessus, la partie du côté gardé est conservée puis recopiée (x, normale x opposés, mêmes UV,
+ *   sens des triangles inversé) ;
+ * - les sommets créés sur une arête découpée sont partagés par les deux triangles voisins (pas de fente) ;
+ * - sur le plan x = 0, original et copie partagent les mêmes sommets, normale ramenée dans le plan
+ *   (pas d'arête vive au milieu du visage) ;
+ * - au bord y = fromY du côté remplacé, les sommets de coupe sont aimantés (`weld`) sur ceux de la copie :
+ *   le cou étant symétrique à quelques millimètres près, la jonction se referme.
+ * Pas d'attribut TANGENT : three calcule le repère de la normal map avec les dérivées, la copie reste juste.
+ */
+export function mirrorHead(prim, { fromY, keep = 1, weld = 0.006, log }) {
+  const P0 = prim.getAttribute('POSITION').getArray()
+  const N0 = prim.getAttribute('NORMAL').getArray()
+  const T0 = prim.getAttribute('TEXCOORD_0').getArray()
+  const I0 = prim.getIndices().getArray()
+  const p = Array.from(P0), n = Array.from(N0), t = Array.from(T0)
+  const nv0 = P0.length / 3
+
+  // Sommet interpolé sur l'arête (a, b), partagé par les triangles voisins (une entrée par plan et par arête)
+  const cache = new Map()
+  const cut = (plane, a, b, fa, fb) => {
+    const key = `${plane}:${Math.min(a, b)}:${Math.max(a, b)}`
+    let v = cache.get(key)
+    if (v !== undefined) return v
+    const u = fa / (fa - fb)
+    const lerp = (arr, size) => {
+      for (let c = 0; c < size; c++) arr.push(arr[size * a + c] + (arr[size * b + c] - arr[size * a + c]) * u)
+    }
+    lerp(p, 3)
+    lerp(n, 3)
+    lerp(t, 2)
+    v = p.length / 3 - 1
+    const l = Math.hypot(n[3 * v], n[3 * v + 1], n[3 * v + 2]) || 1
+    for (let c = 0; c < 3; c++) n[3 * v + c] /= l
+    if (plane === 'y') p[3 * v + 1] = fromY
+    else p[3 * v] = 0
+    cache.set(key, v)
+    return v
+  }
+  // Polygone (liste de sommets) découpé à f(v) >= 0 (Sutherland-Hodgman)
+  const clip = (poly, plane, f) => {
+    const out = []
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], b = poly[(i + 1) % poly.length]
+      const fa = f(a), fb = f(b)
+      if (fa >= 0) out.push(a)
+      if ((fa >= 0) !== (fb >= 0) && fa !== 0 && fb !== 0) out.push(cut(plane, a, b, fa, fb))
+    }
+    return out
+  }
+  const below = (v) => fromY - p[3 * v + 1]
+  const above = (v) => p[3 * v + 1] - fromY
+  const side = (v) => keep * p[3 * v]
+  const fan = (poly, list) => {
+    for (let i = 1; i + 1 < poly.length; i++) list.push(poly[0], poly[i], poly[i + 1])
+  }
+
+  const out = [], half = []
+  let removed = 0
+  for (let k = 0; k < I0.length; k += 3) {
+    const tri = [I0[k], I0[k + 1], I0[k + 2]]
+    if (tri.every((v) => below(v) >= 0)) {
+      out.push(...tri)
+      continue
+    }
+    fan(clip(tri, 'y', below), out)
+    const top = clip(clip(tri, 'y', above), 'x', side)
+    fan(top, half)
+    if (!top.length) removed++
+  }
+
+  // Copie en miroir du côté gardé
+  const mirror = new Map()
+  let seam = 0
+  const mirrored = (v) => {
+    let m = mirror.get(v)
+    if (m !== undefined) return m
+    if (Math.abs(p[3 * v]) < 1e-6) {
+      // Sur le plan de symétrie : sommet partagé, normale ramenée dans le plan
+      n[3 * v] = 0
+      const l = Math.hypot(n[3 * v + 1], n[3 * v + 2]) || 1
+      n[3 * v + 1] /= l
+      n[3 * v + 2] /= l
+      m = v
+      seam++
+    } else {
+      p.push(-p[3 * v], p[3 * v + 1], p[3 * v + 2])
+      n.push(-n[3 * v], n[3 * v + 1], n[3 * v + 2])
+      t.push(t[2 * v], t[2 * v + 1])
+      m = p.length / 3 - 1
+    }
+    mirror.set(v, m)
+    return m
+  }
+  const copy = []
+  for (let k = 0; k < half.length; k += 3) copy.push(mirrored(half[k]), mirrored(half[k + 2]), mirrored(half[k + 1]))
+
+  // Jonction du cou côté remplacé : sommets de coupe aimantés sur ceux de la copie
+  const rim = [...new Set(copy)].filter((v) => p[3 * v + 1] === fromY && side(v) < 0)
+  const cell = weld
+  const grid = new Map()
+  for (const v of rim) {
+    const key = `${Math.round(p[3 * v] / cell)},${Math.round(p[3 * v + 2] / cell)}`
+    ;(grid.get(key) ?? grid.set(key, []).get(key)).push(v)
+  }
+  let welded = 0
+  for (const v of new Set(out)) {
+    if (v < nv0 || p[3 * v + 1] !== fromY || side(v) >= 0) continue
+    const gx = Math.round(p[3 * v] / cell), gz = Math.round(p[3 * v + 2] / cell)
+    let best = -1, bd = weld
+    for (let a = -1; a <= 1; a++)
+      for (let b = -1; b <= 1; b++)
+        for (const w of grid.get(`${gx + a},${gz + b}`) ?? []) {
+          const d = Math.hypot(p[3 * w] - p[3 * v], p[3 * w + 2] - p[3 * v + 2])
+          if (d < bd) (bd = d), (best = w)
+        }
+    if (best >= 0) {
+      p[3 * v] = p[3 * best]
+      p[3 * v + 2] = p[3 * best + 2]
+      welded++
+    }
+  }
+
+  const idx = [...out, ...half, ...copy]
+  prim.getAttribute('POSITION').setArray(Float32Array.from(p))
+  prim.getAttribute('NORMAL').setArray(Float32Array.from(n))
+  prim.getAttribute('TEXCOORD_0').setArray(Float32Array.from(t))
+  prim.getIndices().setArray(Uint32Array.from(idx))
+  log(
+    `tête symétrique au-dessus de ${fromY} (côté ${keep > 0 ? 'gauche, x > 0' : 'droit, x < 0'} gardé) :`,
+    `${I0.length / 3} → ${idx.length / 3} triangles (${half.length / 3} gardés + copie, ${removed} retirés),`,
+    `${seam} sommets sur l'axe, ${welded} / ${rim.length} sommets du cou aimantés`,
+  )
 }
 
 /** Textures PBR réduites en JPEG : couleur 2048², normales 1024², métal / rugosité 512². */
