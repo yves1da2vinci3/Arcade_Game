@@ -290,6 +290,19 @@
   transition: box-shadow 0.3s;
 }
 
+.lower {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 8px;
+  min-height: 0;
+}
+
+.grab {
+  border-color: #f7c548;
+  background: #4a3410;
+  color: #f7c548;
+}
+
 .guard small {
   font-family: var(--font-body);
   font-size: 8px;

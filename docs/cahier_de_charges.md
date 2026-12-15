@@ -124,7 +124,18 @@ Le téléphone est tenu à l’horizontale, en paysage.
 | Technique 1 et 2 | Deux boutons à recharge | Coup plus fort, onomatopée | 8 à 20 PV, 9 à 18 d’endurance, recharge 2,2 à 4 s |
 | Spéciale | Bouton à recharge, ou secouer le téléphone | Coup signature : arrêt sur image, gros recul | 27 à 30 PV, 24 ou 25 d’endurance, recharge 8 s. À moitié chargée au début de chaque manche |
 | Garde | Maintenir Garde | Gants levés, halo de la couleur du joueur | Réduit les dégâts de 80 % (88 % pour Kobra) et annule le recul. La garde vide l’endurance et ralentit |
-| Esquive | Pichenette du joystick | Pas de côté avec une traînée | Invulnérable 0,25 s, recharge 1,5 s (1 s pour Nova) |
+| Saisie | Bouton SAISIE | Attrape l’adversaire, le charge sur l’épaule et l’écrase au sol derrière soi (body slam) | 14 PV. À portée de bras. Bat la garde, perd contre un coup. Se dégage en appuyant sur SAISIE dans les 0,25 s |
+| Esquive | Pichenette du joystick, ou poussée sèche en tenant la garde | Pas de côté avec une traînée | Invulnérable 0,25 s, recharge 1,5 s (1 s pour Nova) |
+
+Règle centrale : le coup bat la saisie, la saisie bat la garde, la garde bat le coup.
+
+Défendre au bon moment est récompensé, pour tous les boxeurs :
+
+* **Garde parfaite** : garde levée juste avant le coup (0,15 s). Aucun dégât, l’attaquant est figé un instant.
+* **Esquive parfaite** : un coup traverse l’esquive. La moitié de la recharge est rendue.
+* **Riposte** : après l’une ou l’autre, le coup suivant fait +15 %.
+* **Contre** : toucher un adversaire qui démarre son coup fait +15 %. Toucher un coup raté sonne plus longtemps.
+* **Relevé rapide** : lever la garde en touchant le sol fait se relever plus vite.
 
 Un bouton en recharge est grisé : un voile circulaire se vide et les secondes restantes s’affichent. Quand il est prêt, il flashe et le téléphone vibre. Le Gant d’Or double les dégâts de tous les coups.
 
@@ -164,9 +175,10 @@ Règles :
 * Le coup suivant se lance en appuyant pendant le coup en cours ou dans les 0,28 s qui suivent. Les appuis sont mis en file (3 au plus) : pas besoin d’un rythme parfait.
 * Si un coup touche sans être bloqué, la cible est sonnée jusqu’au coup suivant de la suite : elle ne peut ni frapper, ni se mettre en garde, ni esquiver, ni bouger.
 * Si la cible était en garde, le coup est bloqué : elle n’est pas sonnée, peut riposter, et le compteur repart à zéro.
-* Le compteur « COMBO ×N » s’affiche au-dessus du boxeur à partir de 2 touches. Le nom du combo s’affiche au coup final.
+* Le compteur de coups et les dégâts cumulés s’affichent sous la carte du joueur à partir de 2 touches. Le nom du combo s’affiche au coup final.
 * Le coup final d’une suite complète fait ×1,6 de dégâts et un gros recul. Dans un même combo, chaque touche perd 10 % de dégâts (plancher : 60 %).
 * Après un coup final, 4 coups ou 8 touches d’affilée, la cible est repoussée et intouchable 0,5 s. Marteler un seul bouton ne fait pas de combo sans fin.
+* Un adversaire poussé fort au bord du ring rebondit dans les cordes et revient sonné : l’attaquant a droit à un coup de plus, une seule fois par combo.
 * Les bots font aussi des combos. Ils les terminent plus ou moins souvent selon leur niveau (30 % Facile, 65 % Normal, 90 % Fort).
 
 Au podium, le titre « Roi du combo » va au plus long combo de la partie (3 touches au moins).
@@ -194,12 +206,17 @@ Sur la TV :
 * chronomètre central (`01:24`, manche 1/3) ;
 * code et adresse de la salle ;
 * manches gagnées ;
+* caméra qui cadre les boxeurs debout et se rapproche quand ils sont proches, sans jamais tourner autour du ring ;
+* à deux boxeurs, écran de duel : deux grandes barres de vie face à face, chrono au centre ;
+* lancement d’une spéciale : le combat s’arrête un instant, la salle s’éteint, la caméra fond sur le lanceur ;
+* réaction de la cible selon la zone touchée (tête, corps, jambe, gros choc) ;
 * secousse de caméra sur un coup puissant ou un K.O. ;
 * onomatopées à l’impact.
 
 Sur le téléphone :
 
 * vibration courte quand le joueur touche ;
+* vibration et message « Dégage-toi » quand il est saisi ;
 * vibration longue quand il encaisse un coup puissant ou tombe K.O. ;
 * en K.O., ses émojis partent sur le bord du ring, sur la TV ;
 * l’écran reste allumé pendant la soirée (Wake Lock), pour limiter les déconnexions dues à la veille ;

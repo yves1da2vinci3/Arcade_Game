@@ -1,7 +1,13 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { RoundedBox } from '@react-three/drei'
+import { useSim } from '../game/SimContext'
+import { RULES } from '../game/config'
 import { makeMatTexture } from './textures'
+
+/** Durée de l'enfoncement dans les cordes (simulation). */
+const ROPE_IN = RULES.rope.inT
 
 export const RING = {
   half: 4.7,
@@ -12,17 +18,46 @@ export const RING = {
 
 export const SIDE_COLORS = ['#ff4fd8', '#3fd0ff', '#ff9a3d', '#a04fff']
 
-function Rope({ from, to, y, color }: { from: [number, number]; to: [number, number]; y: number; color: string }) {
+/** Corde qui encaisse un boxeur : elle se tend jusqu'à `PULL` m au point touché, puis vibre en s'amortissant. */
+const PULL = 0.55
+const PLUCK_LIFE = 1.3
+/** Impact sur un côté du ring : position le long de la corde (m, depuis son milieu) et temps écoulé. */
+interface Pluck {
+  at: number
+  t: number
+}
+
+function Rope({ from, to, y, color, pluck }: { from: [number, number]; to: [number, number]; y: number; color: string; pluck: Pluck }) {
   const [x1, z1] = from
   const [x2, z2] = to
   const len = Math.hypot(x2 - x1, z2 - z1)
-  const quat = useMemo(
-    () => new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(x2 - x1, 0, z2 - z1).normalize()),
-    [x1, z1, x2, z2],
-  )
+  // Axe du cylindre (son y) le long de la corde, son x vers l'extérieur du ring : la flèche se fait en x
+  const quat = useMemo(() => {
+    const along = new THREE.Vector3(x2 - x1, 0, z2 - z1).normalize()
+    const out = new THREE.Vector3(x1 + x2, 0, z1 + z2).normalize()
+    return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(out, along, new THREE.Vector3().crossVectors(out, along)))
+  }, [x1, z1, x2, z2])
+  const geo = useMemo(() => new THREE.CylinderGeometry(0.038, 0.038, len, 10, 28), [len])
+  const rest = useMemo(() => Float32Array.from(geo.attributes.position.array), [geo])
+  const bent = useRef(false)
+  // La corde du milieu prend le dos en plein, celles du haut et du bas un peu moins
+  const share = y === RING.ropeY[1] ? 1 : 0.75
+  useFrame(() => {
+    const on = pluck.t < PLUCK_LIFE
+    if (!on && !bent.current) return
+    bent.current = on
+    const k = pluck.t
+    const pull = !on ? 0 : PULL * share * (k < ROPE_IN ? Math.sin((Math.PI / 2) * (k / ROPE_IN)) : Math.exp(-4.2 * (k - ROPE_IN)) * Math.cos(2 * Math.PI * 5.5 * (k - ROPE_IN)))
+    const pos = geo.attributes.position as THREE.BufferAttribute
+    for (let i = 0; i < pos.count; i++) {
+      const s = rest[3 * i + 1]
+      const u = s < pluck.at ? (s + len / 2) / (pluck.at + len / 2) : (len / 2 - s) / (len / 2 - pluck.at)
+      pos.setX(i, rest[3 * i] + pull * Math.pow(Math.min(1, Math.max(0, u)), 1.25))
+    }
+    pos.needsUpdate = true
+  })
   return (
-    <mesh position={[(x1 + x2) / 2, y, (z1 + z2) / 2]} quaternion={quat}>
-      <cylinderGeometry args={[0.038, 0.038, len, 10]} />
+    <mesh position={[(x1 + x2) / 2, y, (z1 + z2) / 2]} quaternion={quat} geometry={geo} frustumCulled={false}>
       <meshStandardMaterial color={color} emissive={color} emissiveIntensity={2.6} roughness={0.35} />
     </mesh>
   )
@@ -37,6 +72,25 @@ export function Ring() {
     [P, P],
     [-P, P],
   ]
+  // Un boxeur projeté dans les cordes : le côté touché se tend puis vibre
+  const sim = useSim()
+  const plucks = useMemo<Pluck[]>(() => corners.map(() => ({ at: 0, t: 99 })), []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(
+    () =>
+      sim.on((e) => {
+        if (e.type !== 'ropes') return
+        // Côtés dans l'ordre des coins : z = -P, x = P, z = P, x = -P
+        const side = Math.abs(e.x) > Math.abs(e.z) ? (e.x > 0 ? 1 : 3) : e.z > 0 ? 2 : 0
+        const [a, b] = [corners[side], corners[(side + 1) % 4]]
+        const s = ((e.x - (a[0] + b[0]) / 2) * (b[0] - a[0]) + (e.z - (a[1] + b[1]) / 2) * (b[1] - a[1])) / (2 * P)
+        plucks[side].at = THREE.MathUtils.clamp(s, -P * 0.85, P * 0.85)
+        plucks[side].t = 0
+      }),
+    [sim, plucks], // eslint-disable-line react-hooks/exhaustive-deps
+  )
+  useFrame((_, dt) => {
+    if (sim.superT <= 0) for (const p of plucks) p.t += Math.min(dt, 0.05) * sim.timeScale
+  })
   const padColors = ['#3fd0ff', '#ff4fd8', '#ff9a3d', '#a04fff']
 
   return (
@@ -105,7 +159,7 @@ export function Ring() {
       {corners.map((c, i) => {
         const next = corners[(i + 1) % 4]
         return RING.ropeY.map((y, k) => (
-          <Rope key={`${i}-${k}`} from={c} to={next} y={y} color={k === 1 ? SIDE_COLORS[(i + 2) % 4] : SIDE_COLORS[i]} />
+          <Rope key={`${i}-${k}`} from={c} to={next} y={y} pluck={plucks[i]} color={k === 1 ? SIDE_COLORS[(i + 2) % 4] : SIDE_COLORS[i]} />
         ))
       })}
 

@@ -330,7 +330,7 @@ export class Hub {
         return
       case 'train':
         if (!this.isHost(room, slotIdx) || !room.console || !room.training || room.stage !== 'combat') return
-        if (!['reset', 'slow', 'statue', 'balancier', 'vive'].includes(msg.cmd)) return
+        if (!['reset', 'slow', 'statue', 'balancier', 'vive', 'garde'].includes(msg.cmd)) return
         room.console.send({ t: 'train', p: slotIdx, cmd: msg.cmd })
         return
     }

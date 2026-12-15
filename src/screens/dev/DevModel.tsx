@@ -1,6 +1,7 @@
 /**
  * Outil de développement : galerie des poses d'un boxeur (/dev/model?c=titan&view=front).
- * ?moves=1 : tous les coups de son kit ; ?combo=i : son combo n° i joué en boucle ; ?all=i : la pose n° i pour chaque perso.
+ * ?moves=1 : tous les coups de son kit ; ?react=tete|corps|jambe|lourd : coup encaissé décomposé (&hside=L : en miroir) ;
+ * ?react=grab|held : saisie décomposée (lanceur, victime) ; ?clip=nom&len=s&n=k : un clip du modèle en k instants ; ?combo=i : son combo n° i joué en boucle ; ?all=i : la pose n° i pour chaque perso.
  * Sert à contrôler la déformation d'un modèle riggé (épaules, coudes, genoux), et les modèles de bonus (?bonus=1).
  */
 import { Suspense, useEffect, useMemo, useRef } from 'react'
@@ -9,8 +10,8 @@ import { OrthographicCamera } from '@react-three/drei'
 import * as THREE from 'three'
 import { useSearchParams } from 'react-router-dom'
 import { CHARACTERS, CHARACTER_IDS, isCharacterId, type CharacterId } from '../../game/characters'
-import type { FighterState, Side } from '../../game/sim'
-import type { BonusType } from '../../game/config'
+import type { FighterState, HitZone, Side } from '../../game/sim'
+import { RULES, type BonusType } from '../../game/config'
 import { KITS, type MoveDef } from '../../game/kits'
 import { BoxerModel, animateRig, createBoxerMats, useBoxerRig } from '../../three/boxer/BoxerModel'
 import { BonusMesh } from '../../three/bonusModels'
@@ -32,6 +33,10 @@ type Pose = {
   show?: 'dance' | 'entrance'
   /** Instant figé du coup, en secondes (planche ?strip). */
   at?: number
+  /** Coup encaissé : zone (planche ?react). */
+  zone?: HitZone
+  /** Clip du modèle joué tel quel, figé à cet avancement (planche ?clip). */
+  clip?: { name: string; p: number }
 }
 
 /** Instant de la dernière touche d'un coup. */
@@ -68,6 +73,13 @@ function stripOf(c: CharacterId, i: number): Pose[] {
   return times.map((t, k) => ({ label: `${k === 3 ? m.name + ' · ' : ''}${t.toFixed(2)} s`, state: 'move', t: 0, move: m, at: t }))
 }
 
+/** ?react=… : réaction à un coup, ou saisie, en 8 instants figés. */
+function reactOf(what: string, side: Side): Pose[] {
+  const state: FighterState = what === 'grab' ? 'grab' : what === 'held' ? 'held' : 'hit'
+  const len = state === 'grab' ? RULES.grab.end : state === 'held' ? RULES.grab.slam : 0.5
+  return Array.from({ length: 8 }, (_, i) => ({ label: `${what} ${((i / 7) * len).toFixed(2)} s`, state, t: 0, at: (i / 7) * len, side, zone: what as HitZone }))
+}
+
 const movesOf = (c: CharacterId): Pose[] => Object.values(KITS[c].moves).map((m) => ({ label: m.name, state: 'move', t: 0, move: m }))
 
 /** Os qui porte le coup, selon sa famille. */
@@ -83,7 +95,7 @@ function Posed({ charId, pose, x, yaw, bind, phase, measure }: { charId: keyof t
   useFrame(({ clock }, dt) => {
     if (bind) return // pose de liaison du modèle (aucune animation)
     let state = pose.state
-    let stateT = pose.t
+    let stateT = pose.at ?? pose.t
     // ?show=dance|entrance : danse de victoire en boucle, ou entrée (boucle avec 0,6 s de pause) ; &p=0..1 fige
     let show = null
     if (pose.show === 'dance') show = evalDance(charId, phase !== null && phase !== 'hit' ? phase * dancePeriod(charId) : clock.elapsedTime)
@@ -128,10 +140,16 @@ function Posed({ charId, pose, x, yaw, bind, phase, measure }: { charId: keyof t
         char: charId,
         move: state === 'move' && move ? { clip: move.clip, p: stateT / move.duration } : null,
         show,
+        stunFor: 0.5,
+        hitZone: pose.zone,
+        hitSide: pose.side,
+        grabbing: state === 'grab',
+        heldT: stateT,
       },
       0.3,
       phase !== null || pose.at !== undefined ? 0.05 : Math.min(dt, 0.05),
     )
+    if (pose.clip) rig.clip.current = { name: pose.clip.name, key: 'dev', t: 0, w: 1, p: pose.clip.p, full: true }
     if (g.current && pose.state === 'ko') g.current.rotation.x = -Math.PI / 2.2
     // ?measure=1 : position de l'os qui frappe dans le repère du perso (x = sa gauche, z = devant lui), lue par les scripts
     if (measure && move && outer.current) {
@@ -184,7 +202,14 @@ export function DevModel() {
   const only = params.get('only')?.split(',').map(Number)
   const listOf = params.get('moves') ? movesOf : posesOf
   const strip = params.get('strip')
-  const list = strip !== null ? stripOf(charId, Number(strip)) : listOf(charId)
+  const react = params.get('react')
+  const clipName = params.get('clip')
+  const list = clipName
+    ? Array.from({ length: Number(params.get('n') ?? 8) }, (_, i): Pose => {
+        const p = i / (Number(params.get('n') ?? 8) - 1)
+        return { label: `${(p * Number(params.get('len') ?? 1)).toFixed(2)} s`, state: 'idle' as FighterState, t: 0, clip: { name: clipName, p } }
+      })
+    : react ? reactOf(react, params.get('hside') === 'L' ? 'L' : 'R') : strip !== null ? stripOf(charId, Number(strip)) : listOf(charId)
   const comboIdx = params.get('combo')
   const showKind = params.get('show') as 'dance' | 'entrance' | null
   /** ?all=i : la pose n° i de la liste pour chaque perso (comparer les gardes de style). */

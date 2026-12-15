@@ -109,6 +109,38 @@ export const RECIPES = {
       tone(o, t, { type: 'triangle', freq: f, peak: p, decay: 0.28 })
     noise(o, t, { filter: 'highpass', freq: 3000, peak: 0.3, decay: 0.03 })
   }) as Recipe,
+  // Garde parfaite : tintement clair et net, deux partiels hauts sans souffle
+  perfect: ((o, t) => {
+    bellAt(o, t, 1480, 0.55, 0.26)
+    tone(o, t + 0.03, { type: 'sine', freq: 2960, peak: 0.12, decay: 0.4 })
+    noise(o, t, { filter: 'highpass', freq: 5200, peak: 0.34, decay: 0.025 })
+  }) as Recipe,
+  // Saisie : deux mains qui claquent sur le tissu
+  grab: ((o, t) => {
+    noise(o, t, { filter: 'bandpass', freq: 1100, q: 1.1, peak: 0.5, decay: 0.05 })
+    noise(o, t + 0.045, { filter: 'bandpass', freq: 850, q: 1.1, peak: 0.45, decay: 0.07 })
+    tone(o, t, { freq: 140, to: 70, peak: 0.4, decay: 0.12 })
+  }) as Recipe,
+  // Dégagement : choc sourd, puis souffle qui s'ouvre
+  tech: ((o, t) => {
+    tone(o, t, { freq: 240, to: 90, peak: 0.6, decay: 0.12 })
+    tone(o, t, { type: 'triangle', freq: 880, to: 1320, glide: 0.08, peak: 0.16, decay: 0.2 })
+    noise(o, t, { filter: 'bandpass', freq: 900, to: 2800, q: 1.2, peak: 0.35, attack: 0.02, decay: 0.16 })
+  }) as Recipe,
+  // Cordes : câble tendu qui grince, puis détente grave
+  ropes: ((o, t) => {
+    noise(o, t, { filter: 'lowpass', freq: 600, peak: 0.45, decay: 0.12 })
+    tone(o, t, { type: 'sawtooth', freq: 62, to: 96, glide: 0.2, peak: 0.16, decay: 0.24 })
+    tone(o, t + 0.22, { type: 'triangle', freq: 128, to: 74, glide: 0.3, peak: 0.5, decay: 0.5 })
+    tone(o, t + 0.22, { type: 'triangle', freq: 193, to: 112, glide: 0.3, peak: 0.2, decay: 0.35 })
+  }) as Recipe,
+  // Lancement d'une spéciale : aspiration puis coup de basse
+  super: ((o, t) => {
+    noise(o, t, { filter: 'bandpass', freq: 500, to: 5200, q: 1.3, peak: 0.34, attack: 0.16, decay: 0.12 })
+    tone(o, t, { type: 'sawtooth', freq: 110, to: 440, glide: 0.2, peak: 0.12, attack: 0.02, decay: 0.26 })
+    tone(o, t + 0.2, { freq: 96, to: 34, peak: 0.95, decay: 0.5 })
+    noise(o, t + 0.2, { filter: 'highpass', freq: 4800, peak: 0.16, decay: 0.4 })
+  }) as Recipe,
   swing: ((o, t) => noise(o, t, { filter: 'bandpass', freq: 600, to: 2600, q: 2, peak: 0.16, attack: 0.03, decay: 0.1 })) as Recipe,
   // Impacts par famille de coup, joués par-dessus le son de base
   // Coup de pied : claquement sourd du tibia
@@ -284,6 +316,11 @@ export const sfx = {
     play(`special_${char}`)
   },
   block: () => play('block'),
+  perfect: () => play('perfect'),
+  grab: () => play('grab'),
+  tech: () => play('tech'),
+  ropes: () => play('ropes'),
+  super: () => play('super'),
   swing: (strong: boolean) => play(strong ? 'swingHeavy' : 'swing'),
   /** Esquive : whoosh propre au perso (sans perso : whoosh générique). */
   dash: (char?: CharacterId) => play(char ? `dash_${char}` : 'dash'),

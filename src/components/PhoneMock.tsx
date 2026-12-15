@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Hand, Move, Shield, Swords } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Grab, Hand, Move, Shield, Swords } from 'lucide-react'
 import { TECH_COLORS } from '../game/kits'
 import styles from './PhoneMock.module.css'
 
@@ -79,8 +79,13 @@ export function PhoneMock({ zone }: { zone: MockZone }) {
                 </div>
               ))}
             </div>
-            <div className={`${styles.guard} ${on('guard')}`}>
-              <Shield size={14} /> GARDE <small>Maintenir</small>
+            <div className={styles.lower}>
+              <div className={`${styles.guard} ${on('guard')}`}>
+                <Shield size={14} /> GARDE <small>Maintenir</small>
+              </div>
+              <div className={`${styles.guard} ${styles.grab} ${on('guard')}`}>
+                <Grab size={14} /> SAISIE
+              </div>
             </div>
           </div>
         </div>

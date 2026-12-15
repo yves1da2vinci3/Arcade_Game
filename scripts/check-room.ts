@@ -84,6 +84,9 @@ for (const id of ACTION_IDS) {
   const got = tv.last('action')
   assert(got?.p === 2 && got.a === id, `bouton ${id} relayé à la console`)
 }
+// Saisie : relayée elle aussi avec la place réelle
+a.say({ t: 'grab', p: 5 })
+assert(tv.last('grab')?.p === 2, 'saisie relayée à la console')
 {
   // Le message relayé lance bien le coup du kit côté console
   const fight = new BoxingSim(tv.view().roster.map((r) => ({ ...r, char: 'ken' as const })))

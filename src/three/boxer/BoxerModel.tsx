@@ -7,7 +7,9 @@ import { RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
 import { CHARACTERS, type CharacterId, type CharacterLook } from '../../game/characters'
 import type { ClipId } from '../../game/kits'
-import { DRUNK_PERIOD, type FighterState, type Side } from '../../game/sim'
+import { RULES } from '../../game/config'
+import { slamProgress } from '../../game/slam'
+import { DRUNK_PERIOD, type FighterState, type HitZone, type Side } from '../../game/sim'
 import { GltfBoxer } from './GltfBoxer'
 import { BASE_POSE, type ArmPose, type LegPose, type MovePose } from './moves'
 import { evalMove } from './clips'
@@ -167,9 +169,10 @@ export interface BoxerRig {
   clip: { current: ModelClip | null }
   /**
    * K.O. et relevé capturés (communs à tous les modèles, cf. `stateClip`) : dernier état vu, chute tirée au
-   * K.O., temps écoulé depuis le début du relevé (null : pas de relevé) et sa durée.
+   * K.O., temps écoulé depuis le début du relevé (null : pas de relevé) et sa durée. `from` : état précédent
+   * (une projection arrive au sol déjà couchée, sans rejouer la chute).
    */
-  koMem: { current: { state: FighterState | null; pick: number; up: number | null; upLen: number; roll: number | null } }
+  koMem: { current: { state: FighterState | null; from: FighterState | null; pick: number; up: number | null; upLen: number; roll: number | null } }
   /**
    * Tangage de l'ivresse (Jin-Soo) à ajouter au buste par-dessus une animation capturée (GltfBoxer) : penché
    * arrière (`lean`, rad, négatif en arrière) et roulis (`roll`). Nuls hors de l'ivresse.
@@ -237,7 +240,7 @@ export function useBoxerRig(): BoxerRig {
     dims: useRef<RigDims | null>(null),
     guards: useRef(null),
     clip: useRef(null),
-    koMem: useRef({ state: null, pick: 0, up: null, upLen: 1, roll: null }),
+    koMem: useRef({ state: null, from: null, pick: 0, up: null, upLen: 1, roll: null }),
     sway: useRef({ lean: 0, roll: 0 }),
   }
 }
@@ -440,6 +443,16 @@ export interface RigInput {
   move?: { clip: ClipId; p: number } | null
   /** État `hit` : durée de l'étourdissement. */
   stunFor?: number
+  /** Coup encaissé : zone touchée, côté du coup (celui de l'attaquant) et numéro de la touche (relance la réaction). */
+  hitZone?: HitZone
+  hitSide?: Side
+  hitSeq?: number
+  /** Temps écoulé depuis le dernier coup bloqué (s) : recul de la garde. */
+  blockT?: number
+  /** État `grab` : adversaire tenu (la projection se joue) ou non (bras tendus, saisie ratée). */
+  grabbing?: boolean
+  /** État `held` : horloge du lanceur (s depuis la prise), pour que les deux corps restent synchrones. */
+  heldT?: number
   /** Entrée sur le ring : avancement du geste après la marche (0..1), pour le geste capturé (`look.mocap.entrance`). */
   entrance?: number
   /** Pose « spectacle » imposée (entrée sur le ring, danse de victoire : showClips.ts), sans miroir. */
@@ -665,13 +678,43 @@ interface MocapWant {
   name: string
   rate: number
   p?: (t: number) => number
+  /** Durée du fondu d'entrée (défaut `STATE_CLIP_FADE`). */
+  fade?: number
 }
+
+/** Réaction au coup encaissé, selon la zone touchée (build-fight-anims.mjs) ; suffixe `M` : coup venu de l'autre côté. */
+const HIT_CLIPS: Record<HitZone, string> = { tete: 'hitHead', corps: 'hitBody', jambe: 'hitLeg', lourd: 'hitHeavy' }
+/** Fondu d'une réaction : presque sec, pour que le choc se lise pendant l'arrêt sur image. */
+const HIT_FADE = 0.05
+/** Avancement au moment du choc : le corps plie déjà pendant l'arrêt sur image. */
+const HIT_START = 0.12
+/** Recul de la garde après un coup bloqué : durée (s) et angle (rad). */
+const BLOCK_RECOIL = { time: 0.3, lean: 0.2 }
+/**
+ * Body slam (build-fight-anims.mjs), ramené sur l'horloge de la simulation (RULES.grab) :
+ *   - `grab` (1,25 s) : mains tendues (0 → 0,2), prise tenue devant (→ 0,6), puis soulevé, pivot et impact
+ *     (0,63 → 1,25). Saisie ratée : les bras se referment sur le vide et reviennent ;
+ *   - `slamEnd` (0,71 s), après l'impact : à genou (0 → 0,33), puis retour en garde (0,36 → 0,71). Il part de
+ *     l'orientation pivotée par la simulation : la bascule de clip et le pivot tombent sur la même image.
+ */
+const GRAB_LEN = 1.25
+const SLAM_END_LEN = 0.71
+const span = (t: number, t0: number, t1: number, a: number, b: number) => a + (b - a) * clamp01((t - t0) / (t1 - t0))
+function grabTime(t: number, holding: boolean) {
+  const g = RULES.grab
+  if (!holding) return t < g.startup ? span(t, 0, g.startup, 0, 0.2) : t < g.startup + 0.1 ? span(t, g.startup, g.startup + 0.1, 0.2, 0.32) : span(t, g.startup + 0.1, g.startup + g.whiff, 0.32, 0)
+  return t < g.tech ? span(t, 0, g.tech, 0.2, 0.6) : span(t, g.tech, g.slam, 0.633, GRAB_LEN)
+}
+const slamEndTime = (t: number) => (t < 0.3 ? span(t, 0, 0.3, 0, 0.33) : span(t, 0.3, RULES.grab.end - RULES.grab.slam, 0.363, SLAM_END_LEN))
+/** Victime tenue : elle se débat (début de `held`, 0 → 0,22 s sur 0,69), puis chute `fall` pendant le vol (slam.ts). */
+const HELD_STRUGGLE = 0.22 / 0.69
 
 /**
  * Animation d'état capturée du modèle pour l'état du boxeur, hors coups, esquive et entrée procédurale :
- *   - tout perso à modèle glTF : chute K.O. tirée au hasard, chute du balayage, relevé (`rig.koMem`) ;
+ *   - tout perso à modèle glTF : coup encaissé selon la zone, saisie et projection, chute K.O. tirée au hasard,
+ *     chute du balayage, relevé (`rig.koMem`) ;
  *   - persos à animations d'état (`look.mocap` : Nova, Lotus) : geste d'entrée, garde, déplacements,
- *     blocage, coup encaissé.
+ *     blocage, étourdissement.
  * Null : pas d'animation d'état (rig procédural).
  */
 function stateClip(f: RigInput, look: CharacterLook, mem: BoxerRig['koMem']['current'], sp: number, vx: number, vz: number): MocapWant | null {
@@ -686,6 +729,25 @@ function stateClip(f: RigInput, look: CharacterLook, mem: BoxerRig['koMem']['cur
   }
   if (f.show || f.dash) return null
   if (look.model) {
+    // Projeté : il arrive au sol déjà couché (fin du clip `held`), même K.O.
+    if ((f.state === 'ko' || f.state === 'down') && mem.from === 'held') return { key: 'thrown', name: FALL_CLIP.clip, rate: 1, p: () => 1 }
+    if (f.state === 'hit') {
+      const len = Math.max(0.35, f.stunFor ?? 0.5)
+      const zone = f.hitZone ?? 'corps'
+      // Un coup de la droite arrive sur le côté gauche : la jambe gauche cède, la tête part vers la droite
+      const name = HIT_CLIPS[zone] + ((f.hitSide === 'L') !== (zone === 'tete') ? 'M' : '')
+      return { key: `hit${f.hitSeq ?? 0}`, name, rate: 1, fade: HIT_FADE, p: () => HIT_START + (1 - HIT_START) * Math.pow(clamp01(f.stateT / len), 0.75) }
+    }
+    if (f.state === 'grab') {
+      // Après l'impact : clip suivant, sans fondu (la racine vient de pivoter)
+      if (f.grabbing && f.stateT >= RULES.grab.slam) return { key: 'slamEnd', name: 'slamEnd', rate: 1, fade: 1e-3, p: () => slamEndTime(f.stateT - RULES.grab.slam) / SLAM_END_LEN }
+      return { key: f.grabbing ? 'grabHold' : 'grab', name: 'grab', rate: 1, fade: 0.07, p: () => grabTime(f.stateT, !!f.grabbing) / GRAB_LEN }
+    }
+    if (f.state === 'held') {
+      const u = slamProgress(f.heldT ?? 0)
+      if (u < 0) return { key: 'held', name: 'held', rate: 1, fade: 0.08, p: () => clamp01((f.heldT ?? 0) / RULES.grab.tech) * HELD_STRUGGLE }
+      return { key: 'slamFall', name: FALL_CLIP.clip, rate: 1, fade: 0.06, p: () => clamp01(slamProgress(f.heldT ?? 0)) }
+    }
     if (f.state === 'ko') {
       // Chute jouée une fois, puis figée au sol
       const c = KO_CLIPS[mem.pick] ?? KO_CLIPS[0]
@@ -696,9 +758,8 @@ function stateClip(f: RigInput, look: CharacterLook, mem: BoxerRig['koMem']['cur
   }
   if (!m) return null
   switch (f.state) {
-    case 'hit':
     case 'stun': {
-      // Coup encaissé calé sur l'étourdissement (reparti du début à chaque coup reçu)
+      // Étourdi (endurance vide) : geste calé sur la durée
       if (!m.hit) return null
       const len = Math.max(0.35, f.stunFor ?? 0.5)
       return { key: 'hit', name: m.hit.clip, rate: 1, p: () => clamp01(f.stateT / len) }
@@ -802,6 +863,7 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
     if (f.state === 'ko') mem.pick = Math.floor(Math.random() * KO_CLIPS.length)
     mem.up = f.state === 'idle' && (mem.state === 'ko' || mem.state === 'down') ? 0 : null
     mem.upLen = mem.state === 'down' ? GETUP_AFTER_DOWN : GETUP_AFTER_KO
+    mem.from = mem.state
     mem.state = f.state
   } else if (mem.up !== null) {
     mem.up += dt
@@ -837,9 +899,9 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
     if (clip && clip.key === w.key) {
       clip.t += dt * w.rate
       clip.p = w.p?.(clip.t)
-      clip.w = Math.min(1, clip.w + dt / STATE_CLIP_FADE)
+      clip.w = Math.min(1, clip.w + dt / (w.fade ?? STATE_CLIP_FADE))
       if (clip.w >= 1) clip.prev = undefined
-      else if (clip.prev) clip.prev.w -= dt / STATE_CLIP_FADE
+      else if (clip.prev && !w.fade) clip.prev.w -= dt / STATE_CLIP_FADE
     } else {
       const prev = clip && clip.w > 0 ? { name: clip.name, t: clip.t, w: clip.w, p: clip.p, full: clip.full } : undefined
       rig.clip.current = { name: w.name, key: w.key, t: 0, w: 0, p: w.p?.(0), prev, full: true }
@@ -1069,6 +1131,15 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
     bx += 0.04 * side * k
     headX = (headX ?? st.headX) + 0.12 * back * k
     lift -= 0.025 * Math.max(0, back) * k
+  }
+
+  // Coup bloqué : la garde encaisse, le buste recule d'un coup puis revient
+  if (f.blockT !== undefined && f.blockT < BLOCK_RECOIL.time && f.state === 'idle' && !show && !dashOn) {
+    const k = f.blockT / BLOCK_RECOIL.time
+    const back = -BLOCK_RECOIL.lean * (1 - k) * (1 - k)
+    lean += back
+    rig.sway.current.lean += back
+    lambda = 34
   }
 
   // Déplacement en garde : pas chassés posés par IK, bassin qui creuse à chaque appui, buste vers le pas

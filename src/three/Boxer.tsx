@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useSim } from '../game/SimContext'
 import { RULES } from '../game/config'
+import { slamProgress, slamVictim } from '../game/slam'
 import { CHARACTERS, PATIN_LOOK } from '../game/characters'
 import type { Fighter } from '../game/sim'
 import { makeFresnelMaterial, makeStarGeometry } from './materials'
@@ -21,6 +22,21 @@ const GHOSTS = 6
 /** Écart d'angle ramené à [-π, π]. */
 const angleDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b))
 const walkPos = { x: 0, z: 0 }
+const flight = { x: 0, y: 0, z: 0, facing: 0 }
+/** Colonne d'énergie du lanceur d'une spéciale : langues de lumière qui partent du sol et s'éteignent en haut. */
+const AURA_GEO = (() => {
+  const g = new THREE.CylinderGeometry(0.82, 0.56, 2.3, 64, 10, true).translate(0, 1.15, 0)
+  const pos = g.attributes.position
+  const col = new Float32Array(pos.count * 3)
+  for (let i = 0; i < pos.count; i++) {
+    const a = Math.atan2(pos.getZ(i), pos.getX(i))
+    const tongue = 0.62 + 0.24 * Math.sin(a * 7) + 0.14 * Math.sin(a * 13 + 1)
+    const k = Math.max(0, 1 - pos.getY(i) / (2.3 * tongue))
+    col.fill(k * k, 3 * i, 3 * i + 3)
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3))
+  return g
+})()
 /** Échelle visuelle du boxeur (le modèle est construit à ~1,75 m). */
 export const BOXER_SCALE = 1.3
 
@@ -36,6 +52,7 @@ export function Boxer({ idx }: { idx: number }) {
   const follow = useRef<G>(null)
   const stars = useRef<G>(null)
   const halo = useRef<THREE.Mesh>(null)
+  const aura = useRef<THREE.Mesh>(null)
   const ring = useRef<THREE.Mesh>(null)
   const ghostRefs = useRef<(THREE.Mesh | null)[]>([])
   const dust = useRef<THREE.Mesh>(null)
@@ -45,6 +62,8 @@ export function Boxer({ idx }: { idx: number }) {
   const fxMats = useMemo(
     () => ({
       halo: makeFresnelMaterial(f0.color, 0.9, 2.4),
+      /** Aura du lanceur pendant la mise en scène d'une spéciale. */
+      aura: new THREE.MeshBasicMaterial({ color: new THREE.Color(character.accent).multiplyScalar(1.6), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, opacity: 0 }),
       ghost: Array.from({ length: GHOSTS }, () => makeFresnelMaterial(character.accent, 0, 1.6)),
       star: new THREE.MeshStandardMaterial({ color: '#ffd54a', emissive: '#ffb800', emissiveIntensity: 3 }),
       ring: new THREE.MeshBasicMaterial({ color: new THREE.Color(f0.color).multiplyScalar(2.2), toneMapped: false, transparent: true }),
@@ -59,29 +78,6 @@ export function Boxer({ idx }: { idx: number }) {
     tag.inner.textContent = f0.dummy ? 'PATIN' : `${f0.name} · ${character.name}`
     tag.inner.style.setProperty('--c', f0.color)
   }, [tag, f0, character])
-  // Compteur de combo au-dessus du boxeur : « COMBO ×3 », puis le nom du combo sur le coup final
-  const [comboTag] = useDomLabels(1, styles.combo)
-  useEffect(() => {
-    comboTag.inner.style.setProperty('--c', character.accent)
-    return sim.on((e) => {
-      if (e.type !== 'combo' || e.who !== idx) return
-      const el = comboTag.inner
-      el.replaceChildren()
-      const count = document.createElement('span')
-      count.textContent = `COMBO ×${e.count}`
-      el.appendChild(count)
-      if (e.name) {
-        const name = document.createElement('b')
-        name.textContent = `${e.name} !`
-        el.appendChild(name)
-      }
-      el.dataset.big = e.name ? '1' : e.count >= 4 ? '1' : ''
-      // Relance l'animation d'apparition à chaque touche
-      el.classList.remove(styles.comboPop)
-      void el.offsetWidth
-      el.classList.add(styles.comboPop)
-    })
-  }, [sim, idx, comboTag, character])
   const tagPos = useMemo(() => new THREE.Vector3(), [])
   const starGeo = useMemo(() => makeStarGeometry(), [])
 
@@ -102,6 +98,7 @@ export function Boxer({ idx }: { idx: number }) {
     dashFwd: 0,
     inDash: false,
     dustT: 0,
+    auraT: 0,
   })
   const camLocal = useMemo(() => new THREE.Vector3(), [])
 
@@ -115,8 +112,9 @@ export function Boxer({ idx }: { idx: number }) {
     // Joueur parti en cours de match : il quitte le ring. Entrées : un boxeur n'apparaît qu'à sa présentation.
     const waiting = sim.phase === 'entrance' && idx > sim.entranceWho
     r.visible = !f.gone && !waiting
-    // Pas d'étiquette pendant l'entrée, hors ring, au tapis (déjà « K.O. » sur la carte) ou sous un bandeau de manche
+    // Pas d'étiquette en duel (les deux grandes cartes suffisent), pendant l'entrée, hors ring, au tapis (déjà « K.O. » sur la carte) ou sous un bandeau de manche
     const hideTag =
+      sim.fighters.length === 2 ||
       sim.phase === 'entrance' || sim.phase === 'roundEnd' || sim.phase === 'matchEnd' || f.gone || f.state === 'ko' || f.state === 'down'
     if (hideTag) tag.wrap.style.visibility = 'hidden'
     if (f.gone || waiting) return
@@ -136,12 +134,26 @@ export function Boxer({ idx }: { idx: number }) {
     // Plan 1 de l'entrée : le boxeur arrive de l'extérieur du ring et marche jusqu'à sa place
     const walking = entering && p < ENTRANCE_WALK
     const w = walking ? entrancePos(f, p, walkPos) : f
-    const wx = w.x
-    const wz = w.z
+    let wx = w.x
+    let wz = w.z
+    // Body slam : la victime quitte les mains du lanceur, passe par-dessus son épaule et retombe derrière lui
+    const thrower = f.state === 'held' ? sim.fighters[f.heldBy] : null
+    const fly = thrower ? slamProgress(thrower.stateT) : -1
+    let lift = 0
+    if (thrower && fly >= 0) {
+      slamVictim(thrower, f, fly, flight)
+      // Raccord depuis la prise (la simulation la tient à bout de bras)
+      const k = Math.min(1, fly / 0.2)
+      wx += (flight.x - wx) * k
+      wz += (flight.z - wz) * k
+      lift = flight.y
+    }
 
     // Racine : position, orientation, chute K.O.
-    r.position.x = wx
-    r.position.z = wz
+    // Arrêt sur image d'un coup : la cible vibre sur place, l'attaquant tient sa pose
+    const shiver = f.freeze > 0 && f.state !== 'move' && f.state !== 'grab' ? 0.035 * Math.sin(t * 95) : 0
+    r.position.x = wx + shiver * Math.cos(f.facing)
+    r.position.z = wz - shiver * Math.sin(f.facing)
     let yawTarget = f.facing
     if (walking) yawTarget = Math.atan2(-f.x, -f.z)
     // Roulade capturée (Jin-Soo) : il roule dans le sens de son esquive, puis se retourne vers l'adversaire
@@ -150,14 +162,16 @@ export function Boxer({ idx }: { idx: number }) {
       r.parent.worldToLocal(camLocal.copy(state.camera.position))
       yawTarget = Math.atan2(camLocal.x - f.x, camLocal.z - f.z)
     }
-    a.yaw += angleDiff(yawTarget, a.yaw) * (1 - Math.exp(-(shown ? 6 : 30) * dt))
+    // Saisie : orientation tenue à l'image près (le lanceur pivote d'un coup à l'impact, comme son animation)
+    if (f.state === 'grab' || f.state === 'held') a.yaw = yawTarget
+    else a.yaw += angleDiff(yawTarget, a.yaw) * (1 - Math.exp(-(shown ? 6 : 30) * dt))
     r.rotation.y = a.yaw
     // Modèle glTF : chute K.O. et chute du balayage capturées (animateRig), la racine reste debout ;
     // modèle procédural : la racine bascule
     const rootFall = !look.model && (ko || down)
     r.rotation.x = damp(r.rotation.x, rootFall ? -Math.PI / 2 + 0.06 : 0, ko ? 4.5 : 9, dt)
     const koProg = -r.rotation.x / (Math.PI / 2)
-    r.position.y = 0.24 * BOXER_SCALE * koProg
+    r.position.y = 0.24 * BOXER_SCALE * koProg + lift
     if (follow.current) follow.current.position.set(wx, 0, wz)
 
     // Vitesse réelle dans le repère du boxeur, en unités du modèle (le pied posé ne glisse pas)
@@ -205,6 +219,12 @@ export function Boxer({ idx }: { idx: number }) {
         char: f.char,
         move: f.state === 'move' && f.move ? { clip: f.move.clip, p: f.stateT / f.move.duration } : null,
         stunFor: f.stunFor,
+        hitZone: f.hitZone,
+        hitSide: f.hitSide,
+        hitSeq: f.hitSeq,
+        blockT: f.blockT,
+        grabbing: f.grabbed >= 0,
+        heldT: f.heldBy >= 0 ? sim.fighters[f.heldBy].stateT : undefined,
         entrance: entering && !walking ? (p - ENTRANCE_WALK) / (1 - ENTRANCE_WALK) : undefined,
         show,
         vel: walking ? undefined : { x: a.vx, z: a.vz },
@@ -215,11 +235,13 @@ export function Boxer({ idx }: { idx: number }) {
       t,
       dt,
     )
+    const casting = sim.superT > 0 && sim.superWho === idx
     updateBoxerMats(mats, {
-      flash: (f.flash / 0.16) * 1.6,
+      // Éclair bref : il ne doit pas cacher la réaction au coup pendant l'arrêt sur image
+      flash: (f.flash / 0.16) * 0.5,
       power: f.power > 0,
       // Spéciale : les gants s'embrasent pendant l'armé, jusqu'à la touche
-      charge: f.state === 'move' && f.move?.special ? clamp01(f.stateT / f.move.hits[0].at) * (f.hitIdx < f.move.hits.length ? 1 : 0.3) : 0,
+      charge: casting ? 1 : f.state === 'move' && f.move?.special ? clamp01(f.stateT / f.move.hits[0].at) * (f.hitIdx < f.move.hits.length ? 1 : 0.3) : 0,
       speedBuff: f.speed > 0,
       accent: character.accent,
       t,
@@ -237,6 +259,15 @@ export function Boxer({ idx }: { idx: number }) {
       halo.current.scale.setScalar(Math.max(0.001, s))
       halo.current.visible = s > 0.02
       fxMats.halo.uniforms.uOpacity.value = 0.7 + Math.sin(t * 14) * 0.15
+    }
+
+    // Aura de la spéciale : monte au lancement, s'efface quand le combat reprend
+    a.auraT = casting ? Math.min(1, a.auraT + dt * 9) : Math.max(0, a.auraT - dt * 2.6)
+    if (aura.current) {
+      aura.current.visible = a.auraT > 0.01
+      aura.current.scale.set(1 + 0.05 * Math.sin(t * 34), 0.3 + 0.8 * a.auraT, 1 + 0.05 * Math.cos(t * 31))
+      fxMats.aura.opacity = a.auraT * (0.75 + 0.2 * Math.sin(t * 46))
+      aura.current.rotation.y = t * 5
     }
 
     // Étoiles d'étourdissement
@@ -281,13 +312,9 @@ export function Boxer({ idx }: { idx: number }) {
       tagPos.set(0, 2.35 * BOXER_SCALE * look.scale, 0)
       follow.current.localToWorld(tagPos)
       // Garde les pastilles sous les cartes HUD et au-dessus de la barre du bas
-      const pad = { top: Math.min(200, state.size.height * 0.22), bottom: Math.min(120, state.size.height * 0.14) }
+      const pad = { top: Math.min(250, state.size.height * 0.26), bottom: Math.min(120, state.size.height * 0.14) }
       if (!hideTag) placeLabel(tag.wrap, tagPos, state.camera, state.size.width, state.size.height, pad)
-      tagPos.set(0, 2.82 * BOXER_SCALE * look.scale, 0)
-      follow.current.localToWorld(tagPos)
-      if (!hideTag) placeLabel(comboTag.wrap, tagPos, state.camera, state.size.width, state.size.height, pad)
     }
-    if (hideTag) comboTag.wrap.style.visibility = 'hidden'
     const tagState = f.state === 'stun' ? 'stun' : f.hp <= RULES.dangerHp ? 'danger' : ''
     if (tagState !== a.lastTag) {
       a.lastTag = tagState
@@ -302,6 +329,7 @@ export function Boxer({ idx }: { idx: number }) {
         <mesh ref={halo} position={[0, 1.0, 0.05]} material={fxMats.halo} visible={false}>
           <sphereGeometry args={[0.85, 32, 24]} />
         </mesh>
+        <mesh ref={aura} geometry={AURA_GEO} material={fxMats.aura} visible={false} />
       </group>
 
       {/* Éléments qui suivent la position sans tourner */}

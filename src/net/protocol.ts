@@ -118,7 +118,7 @@ export interface SelectPick {
 }
 
 /** Difficulté du patin d'entraînement. */
-export type TrainDiff = 'statue' | 'balancier' | 'vive'
+export type TrainDiff = 'statue' | 'balancier' | 'vive' | 'garde'
 /** Ordres de l'hôte pendant un entraînement. `slow` : bascule des esquives lentes. */
 export type TrainCmd = 'reset' | 'slow' | TrainDiff
 
@@ -158,6 +158,8 @@ export type BusMsg =
   /** Bouton d'attaque : coup de base gauche / droit, technique 1 / 2, spéciale. */
   | { t: 'action'; p: number; a: ActionId }
   | { t: 'dash'; p: number; jx: number; jy: number }
+  /** Saisie : projeter un adversaire en garde, ou se dégager quand on est saisi. */
+  | { t: 'grab'; p: number }
   | { t: 'emote'; p: number; emoji: string }
   | { t: 'force'; p: number; state: ForcedState }
   | { t: 'pick'; p: number; char: CharacterId; locked: boolean }
@@ -203,7 +205,7 @@ export type BusMsg =
   | { t: 'dodge:state'; s: DodgeSnapshot }
   | { t: 'chase:select'; picks: ChasePick[]; timeLeft: number; done: boolean }
   | { t: 'chase:state'; s: ChaseSnapshot }
-  | { t: 'event'; p: number; kind: 'hit-dealt' | 'hit-taken' | 'hit-strong' | 'ko' | 'bonus' | 'catch' | 'caught' | 'charged' | 'tackle' | 'tackled' | 'struggle' | 'riposte' | 'dodged' | 'dodge-tip' | 'tagged' | 'tag' | 'escaped' | 'stumble' | 'hunt' | 'jammed'; bonus?: BonusType }
+  | { t: 'event'; p: number; kind: 'hit-dealt' | 'hit-taken' | 'hit-strong' | 'ko' | 'bonus' | 'catch' | 'caught' | 'charged' | 'tackle' | 'tackled' | 'struggle' | 'grabbed' | 'riposte' | 'dodged' | 'dodge-tip' | 'tagged' | 'tag' | 'escaped' | 'stumble' | 'hunt' | 'jammed'; bonus?: BonusType }
   // Serveur → clients
   | { t: 'welcome'; token: string; code: string; slot: number | null }
   | { t: 'room'; v: RoomView }
@@ -213,6 +215,6 @@ export type BusMsg =
   | { t: 'quiz:pack'; questions: QuizQuestion[] }
 
 /** Ordres d'une manette relayés vers la console. */
-export const PAD_TO_CONSOLE = new Set<BusMsg['t']>(['input', 'action', 'dash', 'emote', 'force', 'pick', 'quiz:pick', 'quiz:answer', 'dodge:pick', 'dodge:catch', 'dodge:throw', 'dodge:kick', 'dodge:ghost', 'chase:pick', 'chase:act', 'chase:vote', 'chase:cheer'])
+export const PAD_TO_CONSOLE = new Set<BusMsg['t']>(['input', 'action', 'dash', 'grab', 'emote', 'force', 'pick', 'quiz:pick', 'quiz:answer', 'dodge:pick', 'dodge:catch', 'dodge:throw', 'dodge:kick', 'dodge:ghost', 'chase:pick', 'chase:act', 'chase:vote', 'chase:cheer'])
 /** Diffusions de la console vers toutes les manettes de la salle. */
 export const CONSOLE_BROADCAST = new Set<BusMsg['t']>(['state', 'select', 'quiz:avatars', 'quiz:state', 'dodge:select', 'dodge:state', 'chase:select', 'chase:state'])

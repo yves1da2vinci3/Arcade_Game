@@ -23,11 +23,27 @@ interface Fx {
   punch: number
   /** Point d'impact, repère monde. */
   focus: THREE.Vector3
+  /** Décor assombri pendant le lancement d'une spéciale (0 → 1). */
+  dim: number
 }
 
 const CAM_POS = new THREE.Vector3(0, 10.2, 12.4)
 const LOOK_AT = new THREE.Vector3(0, -0.2, 0.6)
 const FLOOR_Y = -RING.height
+
+/** Cadrage du combat : distance de la caméra (m) et plongée (rad) du plus serré au plus large. */
+const FRAME = {
+  /** Duel : près des boxeurs, presque à leur hauteur. */
+  duel: { near: 7.4, far: 14.2, low: 0.5, high: 0.7 },
+  /** 3 boxeurs et plus : plan large, resserré seulement si le groupe est ramassé. */
+  melee: { near: 11.5, far: 15.8, low: 0.62, high: 0.72 },
+}
+/** Poursuite du lanceur d'une spéciale : au-dessus de lui, côté caméra. */
+const SPOT_AT = new THREE.Vector3(0.8, 3, 2.4)
+/** Éclairage d'ambiance de la salle. */
+const ENV_INTENSITY = 0.45
+/** Demi-angle de vue vertical (focale de 40°). */
+const TAN_V = Math.tan((20 * Math.PI) / 180)
 
 function SimDriver() {
   const sim = useSim()
@@ -35,11 +51,54 @@ function SimDriver() {
   return null
 }
 
+/** Plan de combat : position et point visé (repère monde) pour cadrer les boxeurs debout et le bonus au sol. */
+function frameFight(sim: BoxingSim, aspect: number, t: number, pos: THREE.Vector3, look: THREE.Vector3, tmp: THREE.Vector3) {
+  let n = 0
+  let x0 = 99
+  let x1 = -99
+  let z0 = 99
+  let z1 = -99
+  const add = (x: number, z: number) => {
+    ringToWorld(x, 0, z, tmp)
+    x0 = Math.min(x0, tmp.x)
+    x1 = Math.max(x1, tmp.x)
+    z0 = Math.min(z0, tmp.z)
+    z1 = Math.max(z1, tmp.z)
+  }
+  // À deux, celui qui tombe reste dans le cadre jusqu'à la fin de la manche
+  const duo = sim.fighters.filter((f) => !f.gone).length === 2
+  for (const f of sim.fighters) {
+    if (f.gone || (f.state === 'ko' && !duo)) continue
+    n++
+    add(f.x, f.z)
+  }
+  if (n < 2) {
+    pos.copy(CAM_POS)
+    look.copy(LOOK_AT)
+    return
+  }
+  if (sim.bonus) add(sim.bonus.x, sim.bonus.z)
+  const F = n === 2 ? FRAME.duel : FRAME.melee
+  const pitch0 = (F.low + F.high) / 2
+  // Largeur : écart des boxeurs plus une marge ; hauteur : profondeur vue en plongée, corps et bandeau du haut
+  const needW = (x1 - x0 + 3.6) / (2 * TAN_V * aspect)
+  const needH = ((z1 - z0) * Math.sin(pitch0) + 4.6) / (2 * TAN_V)
+  const d = THREE.MathUtils.clamp(Math.max(needW, needH), F.near, F.far)
+  const k = (d - F.near) / (F.far - F.near)
+  // Duel dans l'axe de la caméra : un peu plus de hauteur, pour que le boxeur de devant ne cache pas l'autre
+  const inLine = n === 2 ? THREE.MathUtils.clamp(1 - (x1 - x0) / 1.4, 0, 1) : 0
+  const pitch = F.low + (F.high - F.low) * k + 0.15 * inLine
+  // Le point visé passe au-dessus des têtes quand le plan est serré : les cartes du haut ne cachent personne
+  look.set((x0 + x1) / 2, 1.55 - 1.5 * k, (z0 + z1) / 2 + 0.3 * k)
+  pos.set(look.x + Math.sin(t * 0.13) * 0.35, look.y + Math.sin(pitch) * d + Math.sin(t * 0.21) * 0.12, look.z + Math.cos(pitch) * d)
+}
+
 /**
- * Caméra : légère dérive + tremblements sur les gros coups, petit zoom vers l'impact des coups
- * spéciaux. Entrées façon arcade en 3 plans coupés net (arrivée en contre-plongée, gros plan
- * sur le visage en lent travelling pendant la réplique, pose signature en pied) ; victoire en
- * plan large, puis rapproché, puis travelling circulaire autour du boxeur qui danse.
+ * Caméra : elle cadre les boxeurs debout et se rapproche quand ils sont proches (jamais de rotation autour du
+ * ring : le joystick ne correspondrait plus). Légère dérive, tremblements sur les gros coups, petit zoom vers
+ * l'impact, plongée sur le lanceur d'une spéciale. Entrées façon arcade en 3 plans coupés net (arrivée en
+ * contre-plongée, gros plan sur le visage en lent travelling pendant la réplique, pose signature en pied) ;
+ * victoire en plan large, puis rapproché, puis travelling circulaire autour du boxeur qui danse.
  */
 function CameraRig({ fx }: { fx: Fx }) {
   const sim = useSim()
@@ -67,14 +126,26 @@ function CameraRig({ fx }: { fx: Fx }) {
     fx.punch = Math.max(0, fx.punch - dt * 3.2)
     const s = fx.shake * fx.shake
 
-    // Plan large par défaut
-    const wide = st.tmp.set(CAM_POS.x + Math.sin(t * 0.13) * 0.9, CAM_POS.y + Math.sin(t * 0.21) * 0.25, CAM_POS.z + Math.cos(t * 0.11) * 0.4)
-    let wantPos = wide
-    let wantLook = LOOK_AT
+    // Plan de combat par défaut
+    let wantPos = st.want
+    let wantLook = st.wantLook
     let lam = 3
     let shotFov = 40
     let shot = ''
+    frameFight(sim, camera.aspect, t, st.want, st.wantLook, st.tmp)
     const spot = spotlightOf(sim)
+    // Lancement d'une spéciale : la caméra fond sur le lanceur, puis revient d'elle-même au plan de combat
+    const casting = sim.superT > 0 && sim.phase === 'fight' ? sim.fighters[sim.superWho] : null
+    fx.dim = THREE.MathUtils.damp(fx.dim, casting ? 1 : 0, casting ? 22 : 6, dt)
+    if (casting) {
+      ringToWorld(casting.x, 0, casting.z, st.target)
+      // Au-delà de 2 boxeurs l'arrêt est plus court : simple rapprochement
+      const near = sim.fighters.filter((f) => !f.gone && f.state !== 'ko').length <= 2 ? 0.8 : 0.4
+      st.tmp.set(st.target.x, 2.5, st.target.z + 4.8)
+      st.want.lerp(st.tmp, near)
+      st.wantLook.lerp(st.tmp.set(st.target.x, 1.35, st.target.z), near)
+      lam = 13
+    } else if (fx.dim > 0.02) lam = 6
     if (spot?.kind === 'entrance') {
       const f = sim.fighters[spot.idx]
       const p = sim.entranceT / sim.entranceTime
@@ -183,9 +254,29 @@ function Effects({ fx }: { fx: Fx }) {
   )
 }
 
-function Lights() {
+function Lights({ fx }: { fx: Fx }) {
+  const group = useRef<THREE.Group>(null)
+  const scene = useThree((s) => s.scene)
+  const sim = useSim()
+  const spot = useRef<THREE.PointLight>(null)
+  // Lancement d'une spéciale : la salle s'éteint, une poursuite éclaire le lanceur ; néons et aura restent
+  useFrame(() => {
+    const caster = sim.fighters[sim.superWho]
+    if (spot.current) {
+      spot.current.intensity = caster ? 55 * fx.dim : 0
+      if (caster) ringToWorld(caster.x, 0, caster.z, spot.current.position).add(SPOT_AT)
+    }
+    const k = 1 - 0.78 * fx.dim
+    for (const l of (group.current?.children ?? []) as THREE.Light[]) {
+      l.userData.full ??= l.intensity
+      l.intensity = l.userData.full * k
+    }
+    scene.environmentIntensity = ENV_INTENSITY * k
+  })
   return (
     <>
+    <pointLight ref={spot} intensity={0} distance={7} color="#fff3e0" />
+    <group ref={group}>
       <ambientLight intensity={0.35} color="#7a5ab8" />
       <hemisphereLight args={['#8f74ff', '#1a0f2e', 0.7]} />
       <directionalLight
@@ -206,6 +297,7 @@ function Lights() {
       <pointLight position={[-7, 3, -6]} intensity={60} distance={18} color="#ff4fd8" />
       <pointLight position={[7, 3, -6]} intensity={60} distance={18} color="#3fd0ff" />
       <pointLight position={[0, 2.5, 7]} intensity={25} distance={12} color="#b48cff" />
+    </group>
     </>
   )
 }
@@ -239,11 +331,14 @@ function Scene({ fx }: { fx: Fx }) {
         if (e.type === 'hit') {
           const chained = e.combo >= 2
           fx.shake = Math.max(fx.shake, e.blocked ? 0.15 : e.strong ? 0.75 : chained ? 0.42 : 0.28)
+          if (e.perfect) fx.shake = Math.max(fx.shake, 0.3)
           if ((e.strong || chained) && !e.blocked) {
             fx.aberr = e.strong ? 0.0035 : 0.0025
             fx.punch = 1
             ringToWorld(e.x, e.y, e.z, fx.focus)
           }
+        } else if (e.type === 'ropes') {
+          fx.shake = Math.max(fx.shake, 0.6)
         } else if (e.type === 'ko') {
           fx.shake = 1
           fx.aberr = 0.007
@@ -256,8 +351,8 @@ function Scene({ fx }: { fx: Fx }) {
     <>
       <SimDriver />
       <CameraRig fx={fx} />
-      <Lights />
-      <Environment resolution={256} environmentIntensity={0.45}>
+      <Lights fx={fx} />
+      <Environment resolution={256} environmentIntensity={ENV_INTENSITY}>
         <Lightformer form="rect" intensity={3} color="#ff4fd8" position={[-6, 4, -4]} scale={[8, 1.5, 1]} />
         <Lightformer form="rect" intensity={3} color="#3fd0ff" position={[6, 4, -4]} scale={[8, 1.5, 1]} />
         <Lightformer form="circle" intensity={4} color="#ffffff" position={[0, 8, 0]} rotation-x={Math.PI / 2} scale={4} />
@@ -282,7 +377,7 @@ function Scene({ fx }: { fx: Fx }) {
 }
 
 export function Arena({ sim }: { sim: BoxingSim }) {
-  const fx = useMemo<Fx>(() => ({ shake: 0, aberr: 0, punch: 0, focus: new THREE.Vector3() }), [])
+  const fx = useMemo<Fx>(() => ({ shake: 0, aberr: 0, punch: 0, focus: new THREE.Vector3(), dim: 0 }), [])
   return (
     <Canvas
       shadows

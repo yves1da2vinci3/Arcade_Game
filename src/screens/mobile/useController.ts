@@ -3,11 +3,11 @@ import { RULES } from '../../game/config'
 import { listen, send, type BusMsg, type ForcedState, type PlayerSnapshot } from '../../net/bus'
 import type { TrainSnapshot } from '../../net/protocol'
 
-/** Puce brève affichée sur la manette (riposte, esquive réussie, astuce). */
+/** Puce brève affichée sur la manette (riposte, esquive réussie, saisie à casser, astuce). */
 export interface PadCue {
   id: number
   text: string
-  tone: 'riposte' | 'dodged' | 'tip'
+  tone: 'riposte' | 'dodged' | 'grabbed' | 'tip'
 }
 
 /** Joueur tenu par ce téléphone : place de la salle, pseudo, couleur. */
@@ -68,17 +68,19 @@ export function useController({ slot, name, color }: PadPlayer) {
           setFlash((f) => f + 1)
         } else if (m.kind === 'ko') vibrate([300, 80, 400])
         else if (m.kind === 'bonus') vibrate([30, 30, 30])
-        else if (m.kind === 'riposte' || m.kind === 'dodged' || m.kind === 'dodge-tip') {
+        else if (m.kind === 'riposte' || m.kind === 'dodged' || m.kind === 'grabbed' || m.kind === 'dodge-tip') {
           const c: Omit<PadCue, 'id'> =
             m.kind === 'riposte'
               ? { text: 'Riposte !', tone: 'riposte' }
               : m.kind === 'dodged'
                 ? { text: 'Esquivé !', tone: 'dodged' }
-                : { text: 'Pichenette = esquive !', tone: 'tip' }
-          vibrate(m.kind === 'dodge-tip' ? [20, 40, 20] : 25)
+                : m.kind === 'grabbed'
+                  ? { text: 'Dégage-toi : SAISIE !', tone: 'grabbed' }
+                  : { text: 'Pichenette = esquive !', tone: 'tip' }
+          vibrate(m.kind === 'dodge-tip' ? [20, 40, 20] : m.kind === 'grabbed' ? 70 : 25)
           window.clearTimeout(cueTimer.current)
           setCue({ ...c, id: performance.now() })
-          cueTimer.current = window.setTimeout(() => setCue(null), m.kind === 'dodge-tip' ? 2600 : 1300)
+          cueTimer.current = window.setTimeout(() => setCue(null), m.kind === 'dodge-tip' ? 2600 : m.kind === 'grabbed' ? 650 : 1300)
         }
       }
     })

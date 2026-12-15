@@ -43,7 +43,7 @@ Le serveur de salle tourne dans le même process que Vite (`server/plugin.ts`, S
 
 ```bash
 npm run check:room   # scénarios de la salle : pairing, solo, rejouer, reconnexion, libération à 30 s, relais des boutons
-npm run check:kits   # coups et combos des 6 boxeurs : portée, endurance, recharges, suites garanties, garde, bots
+npm run check:kits   # coups et combos des 9 boxeurs : portée, endurance, recharges, suites garanties, garde, saisie, contres, cordes, bots
 npm run check:motion # fluidité des coups de pied et des combos (animation jouée sans navigateur) : coupures, membres qui sautent, tête
 ```
 
@@ -117,7 +117,7 @@ Sa spéciale, les Huit Immortels, s'ouvre sur une gorgée à la gourde (sans tou
 - **tangage** (`mods.sway`) : le buste tangue sur une période de 2,6 s (`Fighter.swayT`, `swayLean`). Le rendu lit la même horloge, donc ce qu'on voit est ce que la sim compte. Par-dessus l'idle ivre capturé, ce penché est ajouté au buste après l'animation (`BoxerRig.sway`, `GltfBoxer`) ;
 - **esquive passive** : au repos, sans garde, penché en arrière (un tiers du temps environ), les coups hauts (hauteur ≥ 1,3, hors balayage et spéciale) passent dans le vide. La riposte s'ouvre, et la manette affiche « Esquivé ! » ;
 - **marche titubante** : la vitesse oscille entre 0,8× et 1,2× ;
-- **contre** (`mods.counterHit`) : +20 % sur un adversaire en plein démarrage de coup (mot « CONTRE ! ») ;
+- **contre** (`mods.counterHit`) : +20 %, en plus des 15 % communs, sur un adversaire en plein démarrage de coup (mot « CONTRE ! ») ;
 - **piège de l'ivrogne** (`mods.trap`) : si GAUCHE touche, DROITE pressé entre 60 et 85 % du coup l'annule vers le coup de pied plongé, qui fait alors tomber (coup `piege` du kit). Pressé plus tôt, l'appui attend dans le tampon que la fenêtre s'ouvre. Aucun combo ne commence par G D, et un combo qui continue par DROITE passe avant le piège (le pied ivre au milieu de « Retour de bâton »). En fin de combo, le coup de pied plongé ne fait pas tomber.
 
 Un combo est une suite de 3 appuis GAUCHE / DROITE. Chaque appui joue un coup différent (la suite « D G D » de Titan : direct, crochet, uppercut). Règles (`src/game/sim.ts`) :
@@ -125,13 +125,14 @@ Un combo est une suite de 3 appuis GAUCHE / DROITE. Chaque appui joue un coup di
 - un coup non bloqué sonne la cible le temps que le coup suivant de la suite arrive : elle ne peut ni frapper, ni se mettre en garde, ni esquiver ;
 - seuls les coups d'une même suite sont garantis. Une nouvelle suite relâche la cible : marteler le premier coup ne l'enferme pas. Elle a le temps du démarrage du coup pour se défendre, et une garde tenue pendant qu'elle est sonnée bloque le coup suivant ;
 - un coup bloqué ne sonne pas : la cible peut riposter, et le compteur repart à zéro. La cible recule un peu. La suite de l'attaquant est coupée et ses coups de base attendent 0,3 s : c'est la fenêtre de riposte ;
-- le compteur « COMBO ×N » s'affiche au-dessus du boxeur, et le nom du combo au coup final ;
+- le compteur de coups et les dégâts cumulés s'affichent sous la carte du joueur, et le nom du combo au coup final ;
 - le coup final d'une suite complète fait ×1,6 de dégâts et un gros recul ; les touches d'un même combo perdent 10 % de dégâts chacune (plancher 60 %) ;
 - après un coup final, 4 coups ou 8 touches, la cible est repoussée et intouchable 0,5 s (pas de combo infini).
 
 Les bots ont des réflexes, réglés par niveau dans `BOT_LEVELS` (`config.ts`) :
 - `react` : leur délai de réaction ;
-- `escape` : leur chance de se dégager.
+- `escape` : leur chance de se dégager d'une pression ;
+- `grab`, `tech`, `perfect` : leurs chances de saisir un adversaire qui reste en garde, de se dégager d'une saisie, de réussir une garde parfaite.
 
 Ils se mettent en garde quand un coup part à portée. Touchés, ils tiennent la garde ou prévoient une esquive. Après un blocage, ils ripostent avec leur coup de base le plus rapide, puis poursuivent un combo. Un perso aux coups de base lents esquive plutôt que de riposter.
 
@@ -139,6 +140,29 @@ Ils se mettent en garde quand un coup part à portée. Touchés, ils tiennent la
 
 Plusieurs joueurs peuvent prendre le même boxeur : l'anneau au sol et l'étiquette gardent la couleur du joueur.
 Les modèles 3D (`src/three/boxer/`) servent à la fois au ring et aux portraits des écrans de sélection.
+
+### Règles du duel
+
+Le cœur du combat est un triangle : **le coup bat la saisie, la saisie bat la garde, la garde bat le coup**. Tous les réglages sont dans `RULES` (`src/game/config.ts`).
+
+| Action | Comment | Effet |
+| --- | --- | --- |
+| Saisie (`RULES.grab`) | Bouton **SAISIE**, à portée de bras (1,35 m) | Démarrage 0,12 s. Prend un adversaire en garde, au repos ou en fin de coup raté, et le projette en body slam : 14 dégâts, au tapis. Le lanceur la charge sur l'épaule, pivote et l'écrase au sol derrière lui (projection à 0,75 s, fin à 1,25 s). Le joystick oriente le lanceur pendant la prise. Un coup reçu pendant le démarrage l'annule ; ratée, 0,4 s à découvert |
+| Dégagement | SAISIE dans les 0,25 s quand on est saisi | Les deux sont repoussés, aucun dégât |
+| Garde parfaite (`RULES.perfect`) | Garde levée 0,15 s au plus avant le coup, relâchée depuis 0,3 s au moins | Aucun dégât, endurance rendue, attaquant figé 0,3 s, riposte |
+| Esquive parfaite | Un coup traverse l'esquive | Moitié de la recharge rendue, riposte, court ralenti en duel |
+| Riposte (`RULES.riposte`) | Frapper dans les 0,5 s qui suivent | +15 % pour tous ; un bonus de boxeur supérieur l'emporte |
+| Contre, punition (`RULES.counter`) | Toucher pendant le démarrage d'un coup, ou pendant la fin d'un coup raté | « CONTRE ! » : +15 %, 0,15 s de plus sonné. « PUNI ! » : 0,1 s de plus sonné |
+| Pas de côté | Marcher de côté | Les coups droits ne touchent qu'à 30° de chaque côté, les circulaires à 60° (`MoveDef.arc`) |
+| Relevé rapide (`RULES.quickRise`) | Lever la garde en touchant le sol | Debout en 0,55 s au lieu de 0,9 s |
+| Cordes (`RULES.rope`) | Pousser fort un adversaire au bord du ring | Il s'enfonce dans les cordes et revient sonné 0,55 s : un coup de plus, une seule fois par combo |
+
+Impact :
+- chaque touche fige seulement l'attaquant et la cible (`Fighter.freeze`, de 0,04 à 0,16 s selon le coup) ; l'arrêt général est réservé au K.O. ;
+- le lancement d'une spéciale arrête le combat 0,45 s à deux boxeurs, 0,2 s au-delà (`RULES.superStop`) : la salle s'éteint, la caméra fond sur le lanceur et sa réplique joue une fois. L'adversaire peut encore réagir ensuite ;
+- la réaction de la cible dépend de la zone touchée : tête, corps, jambe, ou gros choc (`Fighter.hitZone`).
+
+À la TV, la caméra cadre les boxeurs debout et se rapproche quand ils sont proches (`frameFight`, `Arena.tsx`). Elle ne tourne jamais autour du ring, sinon le joystick ne correspondrait plus. À deux boxeurs, l'écran passe en duel : deux grandes barres face à face, chrono au centre.
 
 ### Entraînement et esquives
 
@@ -149,13 +173,14 @@ Au salon, en mode Boxe, l'hôte a un bouton **Entraînement**. Il ouvre une part
   - **Statue** : immobile ; il revient à sa place s'il est repoussé.
   - **Balancier** (par défaut) : va-et-vient latéral devant le joueur.
   - **Cible vive** : marche irrégulière, garde dans 20 % des cas, une esquive au plus toutes les 4 s, et de temps en temps un jab lent, à 30 % des dégâts.
+  - **En garde** : garde levée en permanence, pour apprendre la saisie.
   - À 0 PV, le patin et les joueurs se relèvent après 1,5 s.
 - **HUD TV** :
   - remplace le chrono par **ENTRAÎNEMENT** ;
   - affiche le dernier combo porté sur le patin (« Combo : Jab → Direct → … », fenêtre de 1,2 s) et les compteurs de coups et d'esquives réussies ;
   - donne une astuce quand le joueur encaisse 3 jabs du patin sans esquiver.
 - **Manette de l'hôte** : le bouton ⚙ ouvre la difficulté du patin, **Reset patin**, **Esquives lentes** (dash à 70 %, seulement en entraînement) et **Quitter**.
-- **Manettes des joueurs** : une puce « Riposte ! » s'affiche quand la fenêtre de Mantis ou Kobra s'ouvre après une esquive, et « Esquivé ! » quand un coup du patin passe dans le vide.
+- **Manettes des joueurs** : une puce « Riposte ! » s'affiche quand une fenêtre de riposte s'ouvre, « Esquivé ! » quand un coup du patin passe dans le vide, et « Dégage-toi » quand le boxeur est saisi.
 
 **Esquives** : chaque style a sa signature (`FightStyle.dash`, `dashSig` dans `BoxerModel.tsx`). La pose monte vite, se tient pendant le dash, puis se réceptionne (le bassin amortit) avant le retour en garde.
 
@@ -175,7 +200,8 @@ S'y ajoutent :
 - des images rémanentes à la couleur du perso ;
 - un anneau de poussière à la réception ;
 - un whoosh propre à chaque perso (grave pour Titan, aigu pour Nova) ;
-- sur la manette, une pastille de recharge sous le joystick et un flash du mot ESQUIVE.
+- sur la manette, une pastille de recharge sous le joystick et un flash du mot ESQUIVE ;
+- garde tenue, une poussée sèche du joystick suffit : l'esquive part sans attendre le relâcher.
 
 **Déplacements** : les boxeurs se déplacent en pas chassés, sur des poses clés (`chasse`, `placeChasse`). Le pied de tête part, l'autre le rejoint, les pieds ne se croisent jamais. Les chevilles sont posées par IK et la phase avance avec la distance parcourue : le pied d'appui ne glisse pas. Longueur, hauteur et creux du bassin sont propres à chaque style (`FightStyle.footwork`).
 
@@ -189,7 +215,8 @@ Pour tester au clavier, sans téléphone : `/dev/train?char=nova&diff=vive` (dé
 | O | Spéciale |
 | Espace | Esquive |
 | Maj | Garde |
-| 1 / 2 / 3 | Difficulté du patin |
+| P | Saisie |
+| 1 / 2 / 3 / 4 | Mode du patin (4 : en garde) |
 | R | Reset |
 | L | Esquives lentes |
 
@@ -212,7 +239,8 @@ npm run build:jinsoo
 npm run build:zumbi
 npm run build:pantin
 npm run build:bonus
-npm run build:knockouts  # K.O. communs, recopiés de lotus.glb dans chaque modèle
+npm run build:knockouts  # K.O. communs, recopiés de lotus.glb dans chaque modèle, puis build:fight-anims
+npm run build:fight-anims  # coups encaissés, saisie et projection, communs à tous les modèles
 ```
 
 Chaque script de boxeur (`npm run build:titan`…) enchaîne `build:knockouts`, puisqu'il réécrit son glb. Pour la trace d'un build, lancer le script directement (`node scripts/build-nova.mjs --trace`).
@@ -228,6 +256,14 @@ En jeu (`stateClip` dans `BoxerModel.tsx`, mémoire `rig.koMem`), pour tout pers
 - K.O. : une des trois chutes est tirée au hasard, jouée une fois puis figée au sol. La racine du boxeur ne bascule plus (elle le fait encore pour le modèle procédural affiché pendant le chargement) ;
 - balayage (`down`, 0,9 s) : `fall` en 0,45 s, puis au sol ;
 - retour en garde après un K.O. (nouvelle manche, reset de l'entraînement) ou un balayage : `getUp`, en 2 s ou 1,1 s. La garde ou un déplacement l'interrompent.
+
+**Coups encaissés et saisie** (`scripts/build-fight-anims.mjs`, enchaîné après `build:knockouts`). Onze clips communs, copiés dans les neuf boxeurs et le patin (environ 100 Ko par modèle) :
+- `hitHead` (Hit Reaction, repris de Zumbi), `hitBody` (Hit To Body, repris de Nova), `hitLeg` (fait main), `hitHeavy` (Stumble Backwards), et leurs miroirs `…M` pour un coup venu de l'autre côté ;
+- `grab` et `slamEnd` (Grab And Slam en entier) pour le lanceur, `held` (fait main) puis `fall` pour la victime.
+
+Le body slam : `grab` (1,25 s) enchaîne la prise (1,25 → 1,85 s du clip source) puis la levée sur l'épaule et l'impact (2,95 → 3,57 s). Le lanceur pivote de 132° dans le clip ; le script retire ce pivot et le déplacement des hanches, et la simulation tourne son orientation au moment de l'impact (`RULES.grab.turn`), où le clip passe sans fondu à `slamEnd` (genou au sol puis retour en garde). La victime suit les mains du lanceur, dont le trajet est relevé par le script et recopié dans `src/game/slam.ts` (`slamVictim`, partagé par la simulation et le rendu), en jouant `fall` ; la simulation la pose là où la chute se termine.
+
+`stateClip` choisit la réaction selon `Fighter.hitZone` et `hitSide`, et la relance à chaque touche. Pendant une saisie, la simulation place les deux corps et les deux clips suivent l'horloge du lanceur. Pour les contrôler : `/dev/model?c=titan&react=tete` (ou `corps`, `jambe`, `lourd`, `grab`, `held`).
 
 **Titan** (`scripts/build-titan.mjs`). Source : `Titan/base_basic_pbr.glb`, texturé en PBR et déjà riggé (squelette de type Mixamo à 52 os). Même traitement que Flash (~1,2 Mo). Sa danse de victoire est un saut (`human_000038`, 3,7 s) : accroupi, détente, réception mains au sol, puis il se relève. Dans la source, il atterrit 1,6 m plus loin. Le script retire ce déplacement pendant le vol (option `inPlace` de `bakeClip`), donc Titan retombe à sa place et la boucle se referme. Ses mains montent à plus de 3 m au sommet du saut.
 

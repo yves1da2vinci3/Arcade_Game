@@ -6,6 +6,7 @@
  */
 import { CHARACTER_IDS, type CharacterId } from '../src/game/characters'
 import { ACTION_IDS, CLIP_AT, KITS, buttonMove, chainMove, type ActionId, type MoveDef } from '../src/game/kits'
+import { RULES } from '../src/game/config'
 import { BoxingSim, DOWN_TIME, type SimEvent } from '../src/game/sim'
 
 function assert(cond: unknown, msg: string) {
@@ -42,6 +43,8 @@ function duel(char: CharacterId, d: number, other: CharacterId = 'titan') {
 function step(sim: BoxingSim, seconds: number, each?: () => void) {
   for (let t = 0; t < seconds; t += DT) {
     sim.hitStopT = 0
+    sim.superT = 0
+    for (const f of sim.fighters) f.freeze = 0
     sim.slowMoT = 0
     sim.timeScale = 1
     sim.step(DT)
@@ -325,6 +328,120 @@ for (const char of CHARACTER_IDS) {
   axe.sim.action(0, 'T2')
   untilIdle(axe.sim)
   assert(hits(axe.events)[0]?.blocked && axe.b.stamina < st - 20, 'le marteau ne brise pas la garde')
+}
+
+// ── Coup > saisie > garde > coup ──
+{
+  const g = RULES.grab
+  // Saisie contre garde : la cible est projetée
+  const s = duel('titan', 1.3)
+  s.sim.setInput(1, 0, 0, true)
+  step(s.sim, 0.5)
+  s.sim.grab(0)
+  step(s.sim, g.startup + 0.05)
+  assert(s.b.state === 'held', 'la saisie ne prend pas un adversaire en garde')
+  step(s.sim, g.slam + 0.05)
+  assert(s.b.state === 'down' && s.b.hp < 100, 'la saisie ne projette pas')
+
+  // Dégagement : à temps, personne n'est blessé ; trop tard, la projection passe
+  for (const [wait, ok] of [[0.1, true], [g.tech + 0.1, false]] as const) {
+    const t = duel('titan', 1.3)
+    t.sim.grab(0)
+    step(t.sim, g.startup + 0.05 + wait)
+    t.sim.grab(1)
+    step(t.sim, 1)
+    assert((t.b.hp === 100) === ok, `dégagement à ${wait} s : ${t.b.hp} PV`)
+  }
+
+  // Un coup pendant le démarrage l'annule, une esquive y échappe, trop loin elle rate
+  const c = duel('titan', 1.3)
+  c.sim.action(1, 'L')
+  step(c.sim, 0.04)
+  c.sim.grab(0)
+  step(c.sim, 0.12)
+  assert(c.a.state === 'hit' && c.b.state !== 'held', 'un coup n’annule pas la saisie')
+  const e = duel('titan', 1.3)
+  e.sim.grab(0)
+  e.sim.dash(1, 1, 0)
+  step(e.sim, g.startup + 0.05)
+  assert(e.b.state !== 'held', 'l’esquive n’échappe pas à la saisie')
+  const far = duel('titan', 2.4)
+  far.sim.grab(0)
+  step(far.sim, g.startup + 0.1)
+  assert(far.b.state === 'idle' && far.a.state === 'grab', 'la saisie prend de trop loin')
+  step(far.sim, g.whiff)
+  assert(far.a.state === 'idle', 'une saisie ratée ne se termine pas')
+}
+
+// ── Garde parfaite : levée au dernier moment, aucun dégât, attaquant figé ; pas en martelant ──
+{
+  const m = KITS.titan.moves.direct
+  const p = duel('titan', 1.4)
+  p.sim.action(0, 'R')
+  step(p.sim, m.hits[0].at - 0.06)
+  p.sim.setInput(1, 0, 0, true)
+  step(p.sim, 0.1)
+  assert(p.b.hp === 100 && p.a.state === 'hit' && p.b.counterT > 0, 'garde parfaite sans effet')
+  const spam = duel('titan', 1.4)
+  for (let k = 0; k < 6; k++) {
+    spam.sim.setInput(1, 0, 0, k % 2 === 0)
+    step(spam.sim, 0.05)
+  }
+  spam.sim.action(0, 'R')
+  for (let t = 0, on = false; t < m.hits[0].at + 0.05; t += 0.05) {
+    on = !on
+    spam.sim.setInput(1, 0, 0, on)
+    step(spam.sim, 0.05)
+  }
+  assert(!hits(spam.events).some((x) => x.perfect), 'marteler la garde donne une garde parfaite')
+}
+
+// ── Contre, pas de côté, cordes, relevé rapide ──
+{
+  const c = duel('titan', 1.4)
+  c.sim.action(1, 'SP')
+  step(c.sim, 0.05)
+  c.sim.action(0, 'L')
+  step(c.sim, 0.15)
+  assert(hits(c.events).some((x) => x.word === 'CONTRE !'), 'un coup dans le démarrage adverse n’est pas un contre')
+
+  // Coup droit lent : un pas de côté l'évite ; coup circulaire : il rattrape
+  const side = (char: CharacterId, btn: ActionId) => {
+    const s = duel(char, 1.5)
+    s.sim.action(0, btn)
+    s.b.x = Math.sin((42 * Math.PI) / 180) * 1.5
+    s.b.z = s.a.z + Math.cos((42 * Math.PI) / 180) * 1.5
+    s.a.lunge = 0
+    untilIdle(s.sim)
+    return hits(s.events).length
+  }
+  assert(side('titan', 'SP') === 0, 'un pas de côté n’évite pas un coup droit')
+  assert(side('ken', 'T2') === 1, 'un pas de côté évite un coup circulaire')
+
+  // Cordes : un uppercut près du bord renvoie la cible vers le centre, une seule fois par combo
+  const r = duel('titan', 1.3)
+  r.a.z = RULES.ringHalf - 1.5
+  r.b.z = RULES.ringHalf - 0.2
+  r.b.hp = 1000
+  r.sim.action(0, 'T2')
+  untilIdle(r.sim)
+  step(r.sim, 0.15)
+  assert(r.events.filter((x) => x.type === 'ropes').length === 1, 'pas de rebond dans les cordes')
+  assert(r.b.state === 'hit' && r.b.z < RULES.ringHalf - 0.1, 'la cible ne revient pas des cordes')
+  r.a.z = r.b.z - 1.3
+  r.sim.action(0, 'R')
+  step(r.sim, 1.5)
+  const n = combos(r.events)
+  assert(n.length === 1 && n[0].count === 2, 'le coup après les cordes ne continue pas le combo')
+  assert(r.events.filter((x) => x.type === 'ropes').length === 1, 'deux rebonds dans le même combo')
+
+  const q = duel('ken', 1.3)
+  q.sim.action(0, 'T1')
+  step(q.sim, KITS.ken.moves.ashibarai.hits[0].at + 0.1)
+  assert(q.b.state === 'down', 'le balayage ne fait pas tomber')
+  q.sim.setInput(1, 0, 0, true)
+  step(q.sim, RULES.quickRise.time)
+  assert(q.b.state === 'idle', 'pas de relevé rapide')
 }
 
 // ── Bots : chaque perso contre le suivant, 60 s de combat sans erreur, avec des coups et des combos ──

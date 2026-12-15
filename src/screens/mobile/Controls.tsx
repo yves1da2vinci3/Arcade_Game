@@ -4,9 +4,13 @@ import { vibrate } from './useController'
 import { sfx } from '../../audio/sfx'
 import styles from './MobileController.module.css'
 
+/** Poussée sèche : du centre (`low`) au bord (`high`) en moins de `ms`. */
+const SNAP = { low: 0.35, high: 0.8, ms: 140 }
+
 /**
  * Joystick virtuel. Maintenir = se déplacer.
  * « Pichenette » (pousser vite puis relâcher en < 220 ms) = esquive dans cette direction.
+ * Garde tenue (`snapDash`) : la poussée sèche suffit, l'esquive part sans attendre le relâcher.
  */
 export function Joystick({
   disabled,
@@ -15,6 +19,7 @@ export function Joystick({
   dashCd = 0,
   dashColor,
   dashHot,
+  snapDash = false,
 }: {
   disabled: boolean
   onMove: (x: number, y: number) => void
@@ -24,13 +29,23 @@ export function Joystick({
   /** Couleur de la pastille d'esquive ; `dashHot` : recharge courte (Nova), pastille plus vive. */
   dashColor?: string
   dashHot?: boolean
+  snapDash?: boolean
 }) {
   const base = useRef<HTMLDivElement>(null)
   /** Relance le flash du libellé ESQUIVE à chaque déclenchement. */
   const [dashKey, setDashKey] = useState(0)
   const [knob, setKnob] = useState({ x: 0, y: 0, active: false })
   const start = useRef({ t: 0, max: 0, x: 0, y: 0 })
+  /** Dernier instant près du centre, et esquive déjà partie pour cet appui. */
+  const snap = useRef({ low: 0, fired: false })
   const pid = useRef<number | null>(null)
+
+  const fire = (x: number, y: number) => {
+    snap.current.fired = true
+    vibrate(20)
+    setDashKey((k) => k + 1)
+    onDash(x, y)
+  }
 
   const update = (e: PointerEvent) => {
     const el = base.current
@@ -48,6 +63,9 @@ export function Joystick({
     const dead = mag < 0.12
     setKnob({ x: dx, y: dy, active: true })
     if (mag > start.current.max) start.current = { ...start.current, max: mag, x: dx, y: -dy }
+    const now = performance.now()
+    if (mag < SNAP.low) snap.current = { low: now, fired: false }
+    else if (snapDash && !snap.current.fired && mag > SNAP.high && now - snap.current.low < SNAP.ms) fire(dx, -dy)
     onMove(dead ? 0 : dx, dead ? 0 : -dy)
   }
 
@@ -56,6 +74,7 @@ export function Joystick({
     pid.current = e.pointerId
     e.currentTarget.setPointerCapture(e.pointerId)
     start.current = { t: performance.now(), max: 0, x: 0, y: 0 }
+    snap.current = { low: performance.now(), fired: false }
     update(e)
   }
   const move = (e: PointerEvent<HTMLDivElement>) => {
@@ -65,11 +84,7 @@ export function Joystick({
     if (e.pointerId !== pid.current) return
     pid.current = null
     const s = start.current
-    if (!disabled && performance.now() - s.t < 220 && s.max > 0.6) {
-      vibrate(20)
-      setDashKey((k) => k + 1)
-      onDash(s.x, s.y)
-    }
+    if (!disabled && !snap.current.fired && performance.now() - s.t < 220 && s.max > 0.6) fire(s.x, s.y)
     setKnob({ x: 0, y: 0, active: false })
     onMove(0, 0)
   }
@@ -210,6 +225,26 @@ export function CooldownBtn({
         )}
       </span>
       {charging && <span className={styles.cdLeft}>{left}</span>}
+    </button>
+  )
+}
+
+/** Saisie : un appui = un essai. `alert` : le boxeur est tenu, un appui immédiat le dégage. */
+export function GrabPad({ disabled, alert, onPress, children }: { disabled: boolean; alert: boolean; onPress: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      className={`${styles.grab} ${alert ? styles.grabAlert : ''} ${disabled ? styles.disabled : ''}`}
+      onPointerDown={(e) => {
+        e.preventDefault()
+        if (disabled) return
+        vibrate(14)
+        sfx.click()
+        onPress()
+      }}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      {children}
     </button>
   )
 }

@@ -52,7 +52,26 @@ function playBubble(el: HTMLDivElement | null | undefined, b: HitBubble) {
   el.className = `${styles.cardFx} ${styles[`fx_${b.kind}`]} ${styles.fxPlay}`
 }
 
-function PlayerCard({ p, graceLeft, fxRef }: { p: PlayerSnapshot; graceLeft?: number; fxRef: (el: HTMLDivElement | null) => void }) {
+/** Compteur de combo sous la carte de l'attaquant : touches d'affilée et dégâts cumulés. */
+function playCombo(el: HTMLDivElement | null | undefined, count: number, dmg: number) {
+  if (!el) return
+  el.innerHTML = '<b></b> coups <i></i>'
+  el.querySelector('b')!.textContent = String(count)
+  el.querySelector('i')!.textContent = `−${Math.round(dmg)}`
+  el.classList.toggle(styles.comboBig, count >= 4)
+  el.classList.remove(styles.comboPlay)
+  void el.offsetWidth // relance l'animation CSS
+  el.classList.add(styles.comboPlay)
+}
+
+interface CardProps {
+  p: PlayerSnapshot
+  graceLeft?: number
+  fxRef: (el: HTMLDivElement | null) => void
+  comboRef: (el: HTMLDivElement | null) => void
+}
+
+function PlayerCard({ p, graceLeft, fxRef, comboRef }: CardProps) {
   const prevHp = useRef(p.hp)
   const [hitKey, setHitKey] = useState(0)
   useEffect(() => {
@@ -104,6 +123,7 @@ function PlayerCard({ p, graceLeft, fxRef }: { p: PlayerSnapshot; graceLeft?: nu
       )}
       {/* Onomatopée du dernier coup (« BAM ! », « BLOQUÉ »…), écrite directement dans le DOM par playBubble */}
       <div ref={fxRef} className={styles.cardFx} />
+      <div ref={comboRef} className={styles.cardCombo} />
     </div>
   )
 }
@@ -145,6 +165,7 @@ export function TvFight({ room, roster, entrance, onOver, training = false }: Pr
   const [tip, setTip] = useState<{ id: number; text: string } | null>(null)
   const ids = useRef(1)
   const cardFx = useRef<(HTMLDivElement | null)[]>([])
+  const cardCombo = useRef<(HTMLDivElement | null)[]>([])
 
   // Instantané HUD + diffusion aux manettes (10 Hz)
   useEffect(() => {
@@ -167,7 +188,7 @@ export function TvFight({ room, roster, entrance, onOver, training = false }: Pr
           else sim.trainDifficulty(m.cmd)
           return
         }
-        if (m.t !== 'input' && m.t !== 'action' && m.t !== 'dash' && m.t !== 'force' && m.t !== 'emote' && m.t !== 'gone') return
+        if (m.t !== 'input' && m.t !== 'action' && m.t !== 'dash' && m.t !== 'grab' && m.t !== 'force' && m.t !== 'emote' && m.t !== 'gone') return
         // Le réseau parle en places de salle (0 à 5), la simulation en index de combattant
         const i = sim.indexOf(m.p)
         if (i < 0) return
@@ -175,6 +196,7 @@ export function TvFight({ room, roster, entrance, onOver, training = false }: Pr
           const [mx, mz] = screenToRing(m.jx, m.jy)
           sim.setInput(i, mx, mz, m.guard)
         } else if (m.t === 'action') sim.action(i, m.a)
+        else if (m.t === 'grab') sim.grab(i)
         else if (m.t === 'dash') {
           const [mx, mz] = screenToRing(m.jx, m.jy)
           sim.dash(i, mx, mz)
@@ -218,6 +240,7 @@ export function TvFight({ room, roster, entrance, onOver, training = false }: Pr
     const off = sim.on((e) => {
       const bubble = hitBubble(e, sim)
       if (bubble) playBubble(cardFx.current[bubble.card], bubble)
+      if (e.type === 'combo') playCombo(cardCombo.current[e.who], e.count, e.dmg)
       if (e.type === 'bonusSpawn') {
         const b = BONUS_INFO[e.bonus]
         showToast({ text: `Bonus apparu au centre : ${b.label} (${b.effect}) !`, bonus: e.bonus })
@@ -228,6 +251,9 @@ export function TvFight({ room, roster, entrance, onOver, training = false }: Pr
       } else if (e.type === 'hit') {
         send({ t: 'event', p: sim.fighters[e.attacker].slot, kind: 'hit-dealt' })
         send({ t: 'event', p: sim.fighters[e.target].slot, kind: e.strong && !e.blocked ? 'hit-strong' : 'hit-taken' })
+      } else if (e.type === 'grab') {
+        // La victime a un court instant pour se dégager : vibration et puce sur sa manette
+        send({ t: 'event', p: sim.fighters[e.target].slot, kind: 'grabbed' })
       } else if (e.type === 'ko') {
         send({ t: 'event', p: sim.fighters[e.target].slot, kind: 'ko' })
       } else if (e.type === 'riposte') {
@@ -235,13 +261,13 @@ export function TvFight({ room, roster, entrance, onOver, training = false }: Pr
         if (!f || f.dummy) return
         // Fenêtre ouverte : astuce sur la manette ; riposte qui porte : annonce sur la TV (entraînement)
         if (!e.landed) send({ t: 'event', p: f.slot, kind: 'riposte' })
-        else if (sim.training) showToast({ text: `Riposte de ${CHARACTERS[f.char].name} : +${Math.round(f.mods.counterBonus * 100)} % !` }, 1800)
+        else if (sim.training) showToast({ text: `Riposte de ${CHARACTERS[f.char].name} : +${Math.round((e.bonus ?? f.mods.counterBonus) * 100)} % !` }, 1800)
       } else if (e.type === 'dodged') {
         const f = sim.fighters[e.who]
         if (!f || f.dummy) return
         send({ t: 'event', p: f.slot, kind: 'dodged' })
         // Hors entraînement, l'esquive passive de l'ivresse (Jin-Soo) reste discrète : puce sur la manette seulement
-        if (sim.training) showToast({ text: `Esquive réussie, ${f.name} !` }, 1600)
+        if (sim.training) showToast({ text: e.perfect ? `Esquive parfaite, ${f.name} : riposte !` : `Esquive réussie, ${f.name} !` }, 1600)
       } else if (e.type === 'tip') {
         const f = sim.fighters[e.who]
         send({ t: 'event', p: f.slot, kind: 'dodge-tip' })
@@ -283,6 +309,8 @@ export function TvFight({ room, roster, entrance, onOver, training = false }: Pr
   // Son : effets sur les événements du combat, musique selon la phase, foule selon l'action
   useEffect(() => {
     let hype = 0.3
+    /** Spéciale lancée dont le son signature n'a pas encore joué (une fois, à la première touche). */
+    let superSound = false
     music.play('fight')
     const off = sim.on((e) => {
       switch (e.type) {
@@ -293,10 +321,11 @@ export function TvFight({ room, roster, entrance, onOver, training = false }: Pr
           sfx.dash(sim.fighters[e.who]?.char)
           break
         case 'hit':
-          if (e.blocked) sfx.block()
-          else if (e.special) {
+          if (e.perfect) sfx.perfect()
+          else if (e.blocked) sfx.block()
+          else if (e.special && superSound) {
+            superSound = false
             sfx.special(e.char)
-            speak(e.char, 'special')
           } else sfx.hit(e.kind, e.strong, e.combo)
           // Voix : réplique du balayage qui fait tomber ; kiai sur les techniques (elles ont une onomatopée)
           // et les coups lourds ou finaux d'un combo, touchés ou bloqués. La spéciale a déjà sa réplique.
@@ -305,6 +334,24 @@ export function TvFight({ room, roster, entrance, onOver, training = false }: Pr
             else if (e.word || e.strong) speakKiai(e.char, e.attacker)
           }
           hype = Math.min(1, hype + (e.strong ? 0.4 : e.combo >= 2 ? 0.18 : 0.08))
+          break
+        case 'super':
+          // Réplique jouée une fois, au lancement, pendant l'arrêt sur image
+          superSound = true
+          sfx.super()
+          speak(sim.fighters[e.who].char, 'special')
+          hype = 1
+          break
+        case 'grab':
+          sfx.grab()
+          break
+        case 'tech':
+          sfx.tech()
+          hype = Math.min(1, hype + 0.2)
+          break
+        case 'ropes':
+          sfx.ropes()
+          hype = Math.min(1, hype + 0.3)
           break
         case 'entrance':
           sfx.cheer()
@@ -357,6 +404,8 @@ export function TvFight({ room, roster, entrance, onOver, training = false }: Pr
 
   const urgent = !training && snap.phase === 'fight' && snap.time <= 10
   const train = snap.train
+  /** Deux boxeurs : écran de duel (grandes barres face à face, chrono au centre). */
+  const duel = snap.players.length === 2
 
   return (
     <div className={styles.root}>
@@ -364,10 +413,10 @@ export function TvFight({ room, roster, entrance, onOver, training = false }: Pr
         <Arena sim={sim} />
       </div>
 
-      <ScaledStage className={`${styles.hud} ${snap.phase === 'entrance' ? styles.cinema : ''}`}>
+      <ScaledStage className={`${styles.hud} ${snap.phase === 'entrance' ? styles.cinema : ''} ${duel ? styles.duel : ''}`}>
         <div className={styles.cards}>
           {snap.players.map((p, i) => (
-            <PlayerCard key={i} p={p} graceLeft={room.slots[p.slot]?.graceLeft} fxRef={(el) => void (cardFx.current[i] = el)} />
+            <PlayerCard key={i} p={p} graceLeft={room.slots[p.slot]?.graceLeft} fxRef={(el) => void (cardFx.current[i] = el)} comboRef={(el) => void (cardCombo.current[i] = el)} />
           ))}
         </div>
 
@@ -382,7 +431,7 @@ export function TvFight({ room, roster, entrance, onOver, training = false }: Pr
             </div>
           ) : (
             <div className={`${styles.timer} ${urgent ? styles.urgent : ''}`}>
-              <span className={styles.timerLabel}>Mêlée générale</span>
+              <span className={styles.timerLabel}>{duel ? 'Duel' : 'Mêlée générale'}</span>
               <span className={styles.timerValue}>{fmt(snap.time)}</span>
               <span className={styles.timerRound}>
                 Manche {snap.round}/{RULES.maxRounds}

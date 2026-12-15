@@ -11,15 +11,15 @@ import { TvFight } from '../tv/TvFight'
 
 /**
  * Outil de développement : entraînement de Boxe Royale au clavier, sans salle ni téléphone (/dev/train).
- * ?char=titan|nova|flash|kobra|ken|mantis : boxeur joué ; ?diff=statue|balancier|vive : mode du patin.
+ * ?char=titan|nova|flash|kobra|ken|mantis : boxeur joué ; ?diff=statue|balancier|garde|vive : mode du patin.
  * ZQSD / WASD / flèches : se déplacer · J / K : gauche / droite · U / I : techniques · O : spéciale
- * Espace : esquive · Maj : garde · 1 / 2 / 3 : difficulté · R : reset · L : esquives lentes.
+ * Espace : esquive · Maj : garde · P : saisie · 1 / 2 / 3 / 4 : mode du patin (4 : en garde) · R : reset · L : esquives lentes.
  */
 export function DevTrain() {
   const q = new URLSearchParams(location.search)
   const raw = q.get('char') ?? ''
   const char: CharacterId = isCharacterId(raw) ? raw : 'titan'
-  const diff = (['statue', 'balancier', 'vive'] as const).find((d) => d === q.get('diff')) ?? 'balancier'
+  const diff = (['statue', 'balancier', 'vive', 'garde'] as const).find((d) => d === q.get('diff')) ?? 'balancier'
   const roster = useMemo(() => [{ slot: 0, name: PLAYER_PRESETS[0].name, color: PLAYER_PRESETS[0].color, char }], [char])
   const room: RoomView = {
     code: '0000',
@@ -55,7 +55,7 @@ export function DevTrain() {
       return [jx, jy] as const
     }
     const ACTIONS: Record<string, ActionId> = { j: 'L', k: 'R', u: 'T1', i: 'T2', o: 'SP' }
-    const DIFFS: Record<string, TrainDiff> = { '1': 'statue', '2': 'balancier', '3': 'vive' }
+    const DIFFS: Record<string, TrainDiff> = { '1': 'statue', '2': 'balancier', '3': 'vive', '4': 'garde' }
     const down = (e: KeyboardEvent) => {
       const key = e.key.toLowerCase()
       if (e.repeat) return
@@ -63,6 +63,7 @@ export function DevTrain() {
       const s = sim()
       if (!s) return
       if (ACTIONS[key]) s.action(0, ACTIONS[key])
+      else if (key === 'p') s.grab(0)
       else if (key === ' ') {
         e.preventDefault()
         const [jx, jy] = dir()

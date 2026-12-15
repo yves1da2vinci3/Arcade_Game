@@ -177,6 +177,11 @@ export interface MoveDef {
   heavy: boolean
   /** Hauteur de l'impact (mètres), pour les effets. */
   height: number
+  /**
+   * Demi-ouverture du coup (degrés) : 30 pour un coup droit, qu'un pas de côté évite s'il est lent ; 60 pour un
+   * coup circulaire, qui rattrape la cible. Cf. CIRCULAR.
+   */
+  arc: number
   color: string
   word?: string
   special?: boolean
@@ -236,6 +241,7 @@ interface Opts {
   lunge?: number
   heavy?: boolean
   h?: number
+  arc?: number
   word?: string
   color?: string
   label?: [string, string?]
@@ -249,6 +255,15 @@ interface Opts {
   counter?: [number, number]
   track?: boolean
 }
+
+/** Clips des coups circulaires (crochets, coups tournants, balayages). Les autres sont droits. */
+const CIRCULAR = new Set<ClipId>([
+  ...(['hook', 'bodyHook', 'lowKick', 'roundKick', 'highKick', 'axeKick', 'tornado', 'novaRound', 'novaHurricane'] as const),
+  ...(['elbow', 'spinElbow', 'midKick', 'ashiBarai', 'ushiroMawashi', 'mantisHook', 'mantisSlash', 'mantisCross', 'mantisScissor'] as const),
+  ...(['lotusCrescent', 'lotusSweep', 'dragonWhirl', 'zumbiMartelo', 'zumbiRasteira', 'zumbiCompasso', 'zumbiRoda', 'zumbiArmada'] as const),
+  ...(['zumbiMartelo3', 'zumbiChao', 'zumbiRasteira2', 'jinsooKick', 'jinsooCoupe', 'jinsooHook', 'jinsooSweep', 'jinsooCartwheel'] as const),
+  ...(['jinsooClub', 'jinsooImmortals', 'meiaLua', 'martelo', 'queixada', 'armada', 'rasteira', 'compasso'] as const),
+])
 
 const DEFAULT_HEIGHT: Record<MoveKind, number> = { punch: 1.4, kick: 1.2, elbow: 1.45, knee: 1.1, sweep: 0.25, slash: 1.35 }
 
@@ -272,6 +287,7 @@ function move(id: string, name: string, clip: ClipId, side: Side, kind: MoveKind
     cooldown: o.cd ?? 0.3,
     heavy: o.heavy ?? false,
     height: o.h ?? DEFAULT_HEIGHT[kind],
+    arc: o.arc ?? (CIRCULAR.has(clip) ? 60 : 30),
     color: o.color ?? BASIC_COLOR,
     word: o.word,
     special: o.special,

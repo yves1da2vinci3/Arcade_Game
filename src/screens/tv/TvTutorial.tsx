@@ -13,7 +13,7 @@ import styles from './TvTutorial.module.css'
 const STEPS: { zone: MockZone; title: string; text: string; color: string; Icon: typeof Hand }[] = [
   { zone: 'punch', title: 'Enchaînez gauche et droite', text: 'Chaque boxeur a ses coups. 3 appuis à la suite (G G D, G D G…) = combo : le dernier coup fait très mal.', color: '#F4A6A6', Icon: Hand },
   { zone: 'moves', title: 'Techniques et Spéciale', text: 'Trois boutons qui se rechargent : deux techniques, et la Spéciale de votre boxeur (8 s).', color: '#B79BFF', Icon: Flame },
-  { zone: 'guard', title: 'Maintenez GARDE pour bloquer', text: 'Bloque 80 % des dégâts, mais vide votre endurance.', color: '#6CCFF0', Icon: Shield },
+  { zone: 'guard', title: 'Garde et Saisie', text: 'Le coup bat la saisie, la saisie bat la garde, la garde bat le coup. Garde levée au dernier moment = garde parfaite.', color: '#6CCFF0', Icon: Shield },
   { zone: 'move', title: 'Joystick pour bouger', text: 'Balayez d’un coup sec pour esquiver (invulnérable 0,25 s).', color: '#B79BFF', Icon: Move },
   { zone: 'bonus', title: 'Attrapez les bonus sur le ring', text: 'Dernier boxeur debout remporte la manche !', color: '#F7C548', Icon: Zap },
 ]

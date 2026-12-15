@@ -95,7 +95,7 @@ function makeRig() {
     }),
     guards: ref(null),
     clip: ref(null),
-    koMem: ref({ state: null, pick: 0, up: null, upLen: 1, roll: null }),
+    koMem: ref({ state: null, from: null, pick: 0, up: null, upLen: 1, roll: null }),
     sway: ref({ lean: 0, roll: 0 }),
   } as BoxerRig
   return { root, rig, head, points: { 'pied G': lL.toe, 'pied D': lR.toe, 'poing G': aL.fist, 'poing D': aR.fist } }
@@ -161,7 +161,7 @@ function measure(char: CharacterId, presses: ActionId[] | MoveDef, dist: number,
     // Seuls les coups de pied (et le retour en garde) sont jugés ; les poings d'un combo ne comptent pas,
     // ni la reprise après un arrêt sur image (le gel à l'impact est voulu)
     // (le compteur de gel tombe à zéro pendant le pas : les deux images qui suivent sont encore la reprise)
-    sinceFreeze = sim.hitStopT > 0 ? 0 : sinceFreeze + 1
+    sinceFreeze = sim.hitStopT > 0 || sim.superT > 0 || sim.fighters[0].freeze > 0 ? 0 : sinceFreeze + 1
     const kick = (f.state !== 'move' || !f.move || isKick(f.move)) && sinceFreeze > 2
     for (const [name, obj] of Object.entries(points)) {
       obj.getWorldPosition(tmp)

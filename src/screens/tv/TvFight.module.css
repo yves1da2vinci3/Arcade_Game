@@ -63,6 +63,12 @@
   opacity: 0;
 }
 
+/* Première carte : le mot part du bord gauche, sinon un nom long sort de l'écran */
+.card:first-child .cardFx {
+  right: auto;
+  left: 16px;
+}
+
 .cardFx:empty {
   display: none;
 }
@@ -88,6 +94,15 @@
   color: #0e2733;
   background: #9be8ff;
   box-shadow: 0 4px 0 #1b0f2a, 0 0 18px rgba(108, 207, 240, 0.6);
+}
+
+.fx_perfect {
+  font-size: 30px;
+  color: #06212e;
+  background: linear-gradient(180deg, #fff, #7fe3ff);
+  box-shadow: 0 5px 0 #1b0f2a, 0 0 36px rgba(108, 220, 255, 0.9);
+  padding: 3px 18px 5px;
+  animation-duration: 1.1s;
 }
 
 .fx_ko {
@@ -354,6 +369,159 @@
   color: #ff5a6e;
   text-shadow: 0 0 18px rgba(255, 90, 110, 0.8);
   animation: pulse-red 0.5s infinite;
+}
+
+/* ───────── Compteur de combo (sous la carte de l'attaquant) ───────── */
+.cardCombo {
+  position: absolute;
+  left: 18px;
+  top: calc(100% - 10px);
+  z-index: 3;
+  pointer-events: none;
+  white-space: nowrap;
+  font-weight: 700;
+  font-size: 20px;
+  line-height: 1;
+  color: #fff;
+  background: #1b0f2a;
+  border: 3px solid var(--c);
+  border-radius: 14px;
+  padding: 4px 14px 6px;
+  opacity: 0;
+  transform-origin: left top;
+}
+
+.cardCombo b {
+  font-size: 30px;
+  color: var(--c);
+}
+
+.cardCombo i {
+  margin-left: 8px;
+  font-style: normal;
+  color: #ffb3c1;
+}
+
+.cardCombo.comboBig b {
+  font-size: 40px;
+}
+
+.comboPlay {
+  animation: combo-card 1.5s cubic-bezier(0.2, 1.4, 0.4, 1) forwards;
+}
+
+@keyframes combo-card {
+  0% {
+    opacity: 1;
+    transform: scale(1.35);
+  }
+  14% {
+    transform: scale(1);
+  }
+  80% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+
+/* ───────── Écran de duel : deux grandes barres face à face, chrono au centre ───────── */
+.duel .cards {
+  gap: 300px;
+}
+
+.duel .card {
+  padding: 14px 24px 16px;
+}
+
+.duel .cardName {
+  font-size: 32px;
+}
+
+.duel .pct {
+  font-size: 32px;
+}
+
+.duel .hpTrack {
+  height: 38px;
+}
+
+.duel .stTrack {
+  height: 11px;
+  width: 78%;
+}
+
+/* Barres qui se vident vers le bord de l'écran : la vie restante touche le chrono */
+.duel .card:first-child .hpFill,
+.duel .card:first-child .hpTrail,
+.duel .card:first-child .stFill {
+  inset: 0 0 0 auto;
+}
+
+.duel .card:first-child .stTrack {
+  margin-left: auto;
+}
+
+/* Carte de droite en miroir */
+.duel .card:last-child .cardHead {
+  flex-direction: row-reverse;
+}
+
+.duel .card:last-child .cardName {
+  text-align: right;
+}
+
+.duel .cardCombo {
+  font-size: 28px;
+}
+
+.duel .cardCombo b {
+  font-size: 46px;
+}
+
+.duel .card:first-child .cardFx {
+  right: 16px;
+  left: auto;
+}
+
+.duel .card:last-child .cardFx {
+  right: auto;
+  left: 16px;
+}
+
+.duel .card:last-child .cardCombo {
+  left: auto;
+  right: 18px;
+  transform-origin: right top;
+}
+
+.duel .timerRow {
+  top: 24px;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.duel .timer {
+  flex-direction: column;
+  gap: 4px;
+  width: 260px;
+  box-sizing: border-box;
+  padding: 10px 12px 12px;
+  border-radius: 28px;
+  text-align: center;
+}
+
+.duel .timerValue {
+  font-size: 66px;
+  line-height: 1;
+}
+
+.duel .timerRound {
+  padding-left: 0;
+  border-left: 0;
 }
 
 /* ───────── Bannières ───────── */

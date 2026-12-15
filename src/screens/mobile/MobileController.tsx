@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
-import { FastForward, Footprints, Hand, LogOut, Maximize2, RotateCcw, Settings, Shield, Snail, Swords, Tv, X, Zap } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { FastForward, Footprints, Grab, Hand, LogOut, Maximize2, RotateCcw, Settings, Shield, Snail, Swords, Tv, X, Zap } from 'lucide-react'
 import { KITS, TECH_COLORS, buttonMove, seqLabel, type ActionId } from '../../game/kits'
 import { CHARACTERS } from '../../game/characters'
 import { send } from '../../net/bus'
 import type { ForcedState } from '../../net/bus'
 import type { TrainCmd } from '../../net/protocol'
 import { TRAIN_DIFFS } from '../../game/config'
-import { CooldownBtn, GuardPad, Joystick, StrikePad } from './Controls'
+import { CooldownBtn, GrabPad, GuardPad, Joystick, StrikePad } from './Controls'
 import { useController, vibrate, type PadPlayer } from './useController'
 import { RotateHint } from './RotateHint'
 import { enterFullscreen } from './fullscreen'
@@ -55,14 +55,18 @@ export function MobileController({ player }: { player: PadPlayer }) {
   const ko = me.state === 'ko'
   const locked = stunned || ko
 
-  // Envoi périodique de l'état du joystick et de la garde (20 Hz)
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      const i = input.current
-      send({ t: 'input', p: idx, jx: i.jx, jy: i.jy, guard: i.guard })
-    }, 50)
-    return () => window.clearInterval(id)
+  // État du joystick et de la garde : envoi régulier (20 Hz), et tout de suite quand la garde change ou que le
+  // joystick change franchement de direction (la garde parfaite se joue à quelques centièmes)
+  const sent = useRef({ jx: 0, jy: 0 })
+  const sendInput = useCallback(() => {
+    const i = input.current
+    sent.current = { jx: i.jx, jy: i.jy }
+    send({ t: 'input', p: idx, jx: i.jx, jy: i.jy, guard: i.guard })
   }, [idx])
+  useEffect(() => {
+    const id = window.setInterval(sendInput, 50)
+    return () => window.clearInterval(id)
+  }, [sendInput])
 
   useEffect(() => {
     if (flash) setHitFx(flash)
@@ -179,11 +183,13 @@ export function MobileController({ player }: { player: PadPlayer }) {
           onMove={(x, y) => {
             input.current.jx = x
             input.current.jy = y
+            if (Math.hypot(x - sent.current.jx, y - sent.current.jy) > 0.35) sendInput()
           }}
           onDash={(x, y) => send({ t: 'dash', p: idx, jx: x, jy: y })}
           dashCd={me.dash}
           dashColor={character.accent}
           dashHot={character.mods.dashCooldown < 1.5}
+          snapDash={guard}
         />
         <div className={styles.right}>
           <div className={styles.pads}>
@@ -196,19 +202,27 @@ export function MobileController({ player }: { player: PadPlayer }) {
               return <CooldownBtn key={b.a} lines={m.label} color={b.color} cd={me.cd[i]} seconds={m.cooldown} special={b.special} disabled={locked} onPress={() => press(b.a)} />
             })}
           </div>
-          <GuardPad
-            disabled={locked}
-            active={guard || me.guard}
-            onChange={(v) => {
-              setGuard(v)
-              input.current.guard = v
-            }}
-          >
-            <Shield size={24} />
-            <span className={styles.guardLabel}>GARDE</span>
-            {/* Mains collantes (Lotus) : la garde levée au bon moment dévie le coup */}
-            <span className={styles.guardHint}>{character.mods.parry ? 'Au bon moment = dévie' : 'Maintenir'}</span>
-          </GuardPad>
+          <div className={styles.lower}>
+            <GuardPad
+              disabled={locked}
+              active={guard || me.guard}
+              onChange={(v) => {
+                setGuard(v)
+                input.current.guard = v
+                sendInput()
+              }}
+            >
+              <Shield size={24} />
+              <span className={styles.guardLabel}>GARDE</span>
+              {/* Mains collantes (Lotus) : la garde levée au bon moment dévie le coup */}
+              <span className={styles.guardHint}>{character.mods.parry ? 'Au bon moment = dévie' : 'Maintenir'}</span>
+            </GuardPad>
+            {/* Saisie : bat la garde, perd contre un coup ; appuyer quand on est saisi = se dégager */}
+            <GrabPad disabled={locked} alert={me.state === 'held' || cue?.tone === 'grabbed'} onPress={() => send({ t: 'grab', p: idx })}>
+              <Grab size={24} />
+              <span className={styles.guardLabel}>SAISIE</span>
+            </GrabPad>
+          </div>
         </div>
       </main>
 
