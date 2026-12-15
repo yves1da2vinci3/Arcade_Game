@@ -393,6 +393,87 @@ Règles et design : `../docs/cahier_de_charges_dodgeball.md` (refonte en stade) 
 
 Outil : `/dev/dodge?n=2..6` (bots seuls, sans salle).
 
+## Chat & Souris
+
+Course-poursuite parkour en 1 contre 1, inspirée du chase tag. Cahier des charges : `docs/cahier_de_charges_chase.md`. Simulation dans `src/game/chase/`, rendu dans `src/three/chase/`, écrans dans `src/screens/tv/chase/` et `src/screens/mobile/chase/`.
+
+### Règles
+
+- **Arène** : 14 × 14 m. Départ aux coins (−5, −5) et (+5, +5), après le décompte 3-2-1-CHASE !
+- **Manche** : 20 s. Le Chat (rouge `#FF2A4B`) doit toucher la Souris (cyan `#00E5FF`). Une capture donne +1 au Chat, avec une image figée de 0,4 s. Si le temps s'écoule, la Souris marque +1.
+- **Rôles** : ils s'inversent à chaque manche ; le coin de départ du Chat alterne aussi. Premier à 3 points gagne le duel.
+- **Plus de 2 joueurs** : tournoi en rotation. Toutes les paires se rencontrent une fois. L'ordre des duels laisse souffler chacun quand c'est possible. Chaque duel est annoncé 4 s à l'avance (« Prochain duel »), avec le classement en cours.
+- **Classement final** : duels gagnés, puis points, puis capture la plus rapide.
+- **Téléphones hors duel** : ils affichent un écran spectateur, qui prévient quand le joueur joue le duel suivant.
+
+### Obstacles
+
+Leurs boîtes de collision sont exactes (`arena.ts`), et la disposition est symétrique par rapport au centre.
+
+| Obstacle | Dimensions | Comment le passer |
+| --- | --- | --- |
+| Blocs | 4 blocs de 1,1 m | Franchissement : Sauter à moins de 1,2 m devant. Le perso retombe derrière le bloc. |
+| Barres basses | 2 barres à 0,85 m | Glissade dessous. Leurs poteaux bloquent toujours. |
+| Murs de course | 2 murs de 2,4 × 3,5 m, à gauche et à droite | Course murale : Sauter le long du mur, à moins de 35° de son axe (7,4 m/s), puis sprint. |
+| Portique central | Barre à 2,3 m au-dessus d'un couloir | Sauter dessous en le traversant : accroche, balancement, envol de 2,8 m, puis roulade. |
+
+### Mouvements
+
+- **Course** : le sprint se lance seul après 0,8 s en ligne droite (4,6 puis 6 m/s).
+- **Demi-tour** : joystick inversé à plus de 135° à pleine vitesse. Le perso garde 35 % de sa vitesse.
+- **Regard arrière** : la Souris regarde derrière elle quand le Chat est à moins de 2,5 m dans son dos.
+- **Choc** : foncer de face dans un obstacle à plus de 4 m/s fait trébucher (0,9 s).
+- **Fente du Chat** : 1,5 m en 0,28 s, avec une zone de capture élargie. Ratée, le Chat trébuche et attend 1,2 s avant de recommencer.
+- **Esquive / feinte de la Souris** : roulade de 2,2 m, insaisissable pendant 0,25 s. Recharge de 2,5 s.
+
+### Persos et passifs
+
+Leurs modèles texturés sont repris du Dodgeball et de la Boxe (`chars.ts`).
+
+| Perso | Passif |
+| --- | --- |
+| Blaze | Fente +0,3 m |
+| Spark | Fente ratée : trébuchement et recharge −35 % |
+| Vortex | Esquive rechargée −30 % |
+| Mantis | Sprint +8 %, franchissement plus rapide |
+| Zumbi | Glissade +20 %, demi-tour sans perte de vitesse |
+
+### Manette
+
+En paysage :
+
+- à gauche : rôle, perso et chrono, puis le joystick flottant « Course & esquive » ;
+- à droite : **Sauter** et **Glisser**, puis le gros bouton du rôle (**Tag Lunge** pour le Chat, **Esquive / Feinte** pour la Souris), avec sa recharge.
+
+Messages réseau :
+
+- `chase:act` (`jump` | `slide` | `action`) ; le joystick passe par `input` ;
+- `chase:pick` et `chase:select` pour le choix ;
+- `chase:state` pour l'instantané à 10 Hz ;
+- `chase:result` pour le résultat.
+
+### HUD TV
+
+- **Caméra** : vue isométrique unique, qui suit le milieu des deux coureurs.
+- **Chrono** : géant ; il passe au rouge et pulse sous 5 s.
+- **Bandeau haut** : les deux duellistes, leur rôle et leurs points.
+- **Marquage au sol** : cercle rouge et cône de portée de la fente sous le Chat (éteint pendant la recharge), cercle cyan sous la Souris. Aucun texte au-dessus des persos.
+- **Bannières** : « ATTRAPÉ EN XX.XXs ! », « ÉCHAPPÉ ! (20.00s) », « INVERSION DES RÔLES ».
+
+### Animations
+
+`npm run build:chase` (`scripts/build-chase.mjs`) cuit les clips du dossier `Blaze_chasing/` (Mixamo) sur le squelette de jeu, à partir de Blaze. Il les transpose ensuite sur les 5 persos.
+
+- **Sortie** : `public/models/chase/{blaze,spark,vortex,mantis,zumbi}.glb`. Ces fichiers ne contiennent que les animations ; le modèle texturé reste celui du perso.
+- **Racine** : verrouillée en X/Z (`inPlace`). La simulation déplace les persos ; le clip ne garde que la hauteur du bassin.
+- **Lecture** : `AnimationMixer`, avec un fondu `crossFadeTo(0.15)` à chaque changement d'état. Les boucles suivent la vitesse ; les gestes sont calés sur la durée de l'état dans la simulation.
+- **Clips** : idle, ready, jog, run, sprint, lookBack, turn180, jump, vault, slide, wallRun, hang, swing, lunge, grab, stumble, roll, caught, flip, taunt.
+- **Écart avec le cahier** :
+  - pas de FBXLoader à l'exécution : les FBX sont lourds et doivent être reciblés, donc les clips sont cuits au build ;
+  - « Swing To Land » n'est pas repris (il finit hissé sur un rebord de 2,4 m) : après l'envol du portique, le perso fait un salto puis une roulade.
+
+Outil : `/dev/chase?n=2..4` (bots seuls, à partir de 3 bots : tournoi) ; `?screen=select` affiche l'écran de choix.
+
 ## Son
 
 Musique et effets sont synthétisés en direct (WebAudio) : `src/audio/`.

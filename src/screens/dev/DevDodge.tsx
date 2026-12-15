@@ -35,6 +35,7 @@ export function DevDodge() {
     result: null,
     quizResult: null,
     dodgeResult: null,
+    chaseResult: null,
     quizGenerating: false,
     quizGenError: null,
   }

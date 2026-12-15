@@ -8,9 +8,10 @@ import type { FighterState, Phase } from '../game/sim'
 import type { CharacterId } from '../game/characters'
 import type { AvatarId, QuizAvatarPick, QuizQuestion, QuizResult, QuizSettings, QuizStateMsg } from '../game/quiz/types'
 import type { DodgePick, DodgeResult, DodgeSettings, DodgeSnapshot, LauncherId } from '../game/dodge/types'
+import type { ChaseAct, ChaseCharId, ChasePick, ChaseResult, ChaseSnapshot } from '../game/chase/types'
 
 /** Jeu choisi par l'hôte au salon. */
-export type GameMode = 'boxe' | 'quiz' | 'dodge'
+export type GameMode = 'boxe' | 'quiz' | 'dodge' | 'chase'
 
 /** Étape de la soirée : la console et chaque manette affichent l'écran de leur rôle pour cette étape. */
 export type Stage = 'salon' | 'choix' | 'tutoriel' | 'combat' | 'quiz' | 'podium'
@@ -58,7 +59,7 @@ export interface RoomView {
   /** Adresse à ouvrir sur le téléphone (IP du PC sur le Wi-Fi). */
   joinUrl: string
   stage: Stage
-  /** Jeu de la soirée (Boxe Royale, Quiz Éclair ou Dodgeball Royale). */
+  /** Jeu de la soirée (Boxe Royale, Quiz Éclair, Dodgeball Royale ou Chat & Souris). */
   mode: GameMode
   quiz: QuizSettings
   /** Réglages de Dodgeball Royale (balle de la partie). */
@@ -77,6 +78,7 @@ export interface RoomView {
   result: MatchResult | null
   quizResult: QuizResult | null
   dodgeResult: DodgeResult | null
+  chaseResult: ChaseResult | null
   /** Génération Anthropic en cours (thème libre). */
   quizGenerating: boolean
   /** Dernière erreur de génération (salon). */
@@ -169,6 +171,9 @@ export type BusMsg =
   | { t: 'dodge:catch'; p: number; act?: 'press' | 'release' }
   /** Bouton Lancer : appui (début de charge) et relâcher (tir). La console mesure la charge. */
   | { t: 'dodge:throw'; p: number; act: 'press' | 'release' }
+  | { t: 'chase:pick'; p: number; char: ChaseCharId; locked: boolean }
+  /** Boutons de Chat & Souris : sauter, glisser, action du rôle (fente du Chat, esquive de la Souris). */
+  | { t: 'chase:act'; p: number; a: ChaseAct }
   // Console → serveur
   /** `resume` : même page, reconnectée après une coupure réseau (la partie en cours continue). */
   | { t: 'hello-console'; token?: string; resume?: boolean }
@@ -176,6 +181,7 @@ export type BusMsg =
   | { t: 'result'; r: MatchResult }
   | { t: 'quiz:result'; r: QuizResult }
   | { t: 'dodge:result'; r: DodgeResult }
+  | { t: 'chase:result'; r: ChaseResult }
   /** Console : demande le pack généré (thème custom) après montage de TvQuiz. */
   | { t: 'quiz:need-pack' }
   // Console → manettes
@@ -185,7 +191,9 @@ export type BusMsg =
   | { t: 'quiz:state'; s: QuizStateMsg }
   | { t: 'dodge:select'; picks: DodgePick[]; timeLeft: number; done: boolean }
   | { t: 'dodge:state'; s: DodgeSnapshot }
-  | { t: 'event'; p: number; kind: 'hit-dealt' | 'hit-taken' | 'hit-strong' | 'ko' | 'bonus' | 'catch' | 'caught' | 'charged' | 'tackle' | 'tackled' | 'struggle' | 'riposte' | 'dodged' | 'dodge-tip'; bonus?: BonusType }
+  | { t: 'chase:select'; picks: ChasePick[]; timeLeft: number; done: boolean }
+  | { t: 'chase:state'; s: ChaseSnapshot }
+  | { t: 'event'; p: number; kind: 'hit-dealt' | 'hit-taken' | 'hit-strong' | 'ko' | 'bonus' | 'catch' | 'caught' | 'charged' | 'tackle' | 'tackled' | 'struggle' | 'riposte' | 'dodged' | 'dodge-tip' | 'tagged' | 'tag' | 'escaped' | 'stumble'; bonus?: BonusType }
   // Serveur → clients
   | { t: 'welcome'; token: string; code: string; slot: number | null }
   | { t: 'room'; v: RoomView }
@@ -195,6 +203,6 @@ export type BusMsg =
   | { t: 'quiz:pack'; questions: QuizQuestion[] }
 
 /** Ordres d'une manette relayés vers la console. */
-export const PAD_TO_CONSOLE = new Set<BusMsg['t']>(['input', 'action', 'dash', 'emote', 'force', 'pick', 'quiz:pick', 'quiz:answer', 'dodge:pick', 'dodge:catch', 'dodge:throw'])
+export const PAD_TO_CONSOLE = new Set<BusMsg['t']>(['input', 'action', 'dash', 'emote', 'force', 'pick', 'quiz:pick', 'quiz:answer', 'dodge:pick', 'dodge:catch', 'dodge:throw', 'chase:pick', 'chase:act'])
 /** Diffusions de la console vers toutes les manettes de la salle. */
-export const CONSOLE_BROADCAST = new Set<BusMsg['t']>(['state', 'select', 'quiz:avatars', 'quiz:state', 'dodge:select', 'dodge:state'])
+export const CONSOLE_BROADCAST = new Set<BusMsg['t']>(['state', 'select', 'quiz:avatars', 'quiz:state', 'dodge:select', 'dodge:state', 'chase:select', 'chase:state'])

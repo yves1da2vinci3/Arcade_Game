@@ -39,7 +39,7 @@ function GamePicker({ view }: { view: RoomView }) {
                 send({ t: 'mode', mode: g.id })
               }}
             >
-              <GameIcon id={g.id} size={18} /> {g.name.split(' ')[0]}
+              <GameIcon id={g.id} size={18} /> {g.short ?? g.name.split(' ')[0]}
             </button>
           )
         })}

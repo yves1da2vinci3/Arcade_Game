@@ -9,7 +9,7 @@ import { RotateHint } from '../RotateHint'
 import styles from './MobileDodge.module.css'
 
 /** Joystick flottant : il se pose là où le pouce touche, dans tout le panneau gauche. */
-function FloatingStick({ disabled, onMove }: { disabled: boolean; onMove: (x: number, y: number) => void }) {
+export function FloatingStick({ disabled, onMove }: { disabled: boolean; onMove: (x: number, y: number) => void }) {
   const zone = useRef<HTMLDivElement>(null)
   const pid = useRef<number | null>(null)
   const [st, setSt] = useState<{ ox: number; oy: number; x: number; y: number } | null>(null)

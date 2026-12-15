@@ -1,0 +1,103 @@
+/** Types de Chat & Souris (cf. docs/cahier_de_charges_chase.md). Sans dépendance : importés aussi par le serveur de salle. */
+
+export type ChaseCharId = 'blaze' | 'spark' | 'vortex' | 'mantis' | 'zumbi'
+export const CHASE_CHAR_IDS: ChaseCharId[] = ['blaze', 'spark', 'vortex', 'mantis', 'zumbi']
+
+export interface ChasePick {
+  slot: number
+  char: ChaseCharId
+  locked: boolean
+}
+
+/** Rôle dans la manche : le Chat doit toucher la Souris avant la fin du temps. */
+export type ChaseRole = 'cat' | 'mouse'
+
+/**
+ * `versus` : annonce du duel (tournoi) ; `intro` : décompte 3-2-1 ; `play` : 20 s de chasse ; `freeze` : image
+ * figée de la capture ; `roundEnd` : bannière de fin de manche ; `matchEnd` : vainqueur du duel ; `over` : fin.
+ */
+export type ChasePhase = 'versus' | 'intro' | 'play' | 'freeze' | 'roundEnd' | 'matchEnd' | 'over'
+
+/** Boutons de la manette (le joystick passe par `input`). `action` : fente du Chat ou esquive de la Souris. */
+export type ChaseAct = 'jump' | 'slide' | 'action'
+
+/** États d'un coureur (machine à états de la sim, un clip d'animation chacun). */
+export type ChaseState =
+  | 'idle'
+  | 'ready'
+  | 'run'
+  | 'turn180'
+  | 'jump'
+  | 'vault'
+  | 'slide'
+  | 'wallRun'
+  | 'hang'
+  | 'swing'
+  | 'release'
+  | 'lunge'
+  | 'stumble'
+  | 'roll'
+  | 'caught'
+  | 'grab'
+  | 'cheer'
+  | 'taunt'
+
+/** Un joueur vu par le HUD et les manettes (10 instantanés par seconde). */
+export interface ChasePlayerSnap {
+  slot: number
+  name: string
+  color: string
+  char: ChaseCharId
+  /** Rôle dans le duel en cours, ou null pour un joueur qui attend son duel. */
+  role: ChaseRole | null
+  /** Points dans le duel en cours. */
+  points: number
+  /** Duels gagnés dans le tournoi. */
+  matchWins: number
+  state: ChaseState
+  /** Reste de recharge du bouton d'action (1 = vient de servir, 0 = prêt). */
+  cd: number
+  bot?: string
+  offline?: boolean
+}
+
+export interface ChaseSnapshot {
+  phase: ChasePhase
+  /** Temps restant de la manche (s). */
+  time: number
+  /** Manche du duel en cours (à partir de 1). */
+  round: number
+  /** Duel en cours (à partir de 0) et nombre de duels du tournoi. */
+  duel: number
+  duels: number
+  /** Places des deux duellistes (A à gauche du HUD, B à droite), ou null. */
+  pair: [number, number] | null
+  /** Duel suivant (places), ou null. */
+  next: [number, number] | null
+  /** Temps de la dernière capture (s depuis le départ de la manche), ou null. */
+  capture: number | null
+  players: ChasePlayerSnap[]
+}
+
+export interface ChaseResultEntry {
+  slot: number
+  name: string
+  color: string
+  char: ChaseCharId
+  bot?: string
+  rank: number
+  /** Duels gagnés. */
+  matchWins: number
+  /** Points marqués (captures en Chat, manches tenues en Souris). */
+  points: number
+  captures: number
+  escapes: number
+  /** Capture la plus rapide (s), ou null. */
+  bestCapture: number | null
+}
+
+export interface ChaseResult {
+  winner: number
+  ranking: ChaseResultEntry[]
+  titles: { label: string; slot: number }[]
+}

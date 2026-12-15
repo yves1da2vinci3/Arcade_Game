@@ -22,6 +22,7 @@
     "build:zumbi": "node scripts/build-zumbi.mjs && npm run build:knockouts",
     "build:pantin": "node scripts/build-pantin.mjs && npm run build:knockouts",
     "build:knockouts": "node scripts/build-knockouts.mjs",
+    "build:chase": "node scripts/build-chase.mjs",
     "build:launchers": "node scripts/build-launchers.mjs",
     "build:balls": "node scripts/build-balls.mjs",
     "build:bonus": "node scripts/build-bonus.mjs",

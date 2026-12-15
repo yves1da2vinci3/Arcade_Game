@@ -11,6 +11,8 @@ export interface GameInfo {
   cover: string
   /** Indication manette, affichée sous la carte. */
   controls: string
+  /** Nom court (bouton du téléphone), sinon le premier mot du nom. */
+  short?: string
 }
 
 export const GAMES: GameInfo[] = [
@@ -39,6 +41,16 @@ export const GAMES: GameInfo[] = [
     players: '2–6 J',
     accent: '#3fc8ff',
     cover: '/lobby/dodge.jpg',
+    controls: 'Paysage • Joystick',
+  },
+  {
+    id: 'chase',
+    name: 'Chat & Souris',
+    short: 'Chat',
+    tagline: 'Course-poursuite parkour : 20 s pour toucher ou s’échapper',
+    players: '2–6 J',
+    accent: '#FF2A4B',
+    cover: '/lobby/chase.jpg',
     controls: 'Paysage • Joystick',
   },
 ]

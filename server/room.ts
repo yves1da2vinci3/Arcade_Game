@@ -5,6 +5,7 @@
  */
 import { BOT_NAMES, MAX_PLAYERS, PLAYER_PRESETS, RECONNECT_GRACE, type BotLevel } from '../src/game/config.ts'
 import { BALL_IDS, DEFAULT_DODGE_SETTINGS, type DodgeResult, type DodgeSettings } from '../src/game/dodge/types.ts'
+import type { ChaseResult } from '../src/game/chase/types.ts'
 import {
   CUSTOM_THEME_MAX,
   DEFAULT_QUIZ_SETTINGS,
@@ -59,6 +60,7 @@ interface Room {
   dodge: DodgeSettings
   quizResult: QuizResult | null
   dodgeResult: DodgeResult | null
+  chaseResult: ChaseResult | null
   /** Pack généré (thème custom) — hors RoomView. */
   quizQuestions: QuizQuestion[] | null
   quizGenerating: boolean
@@ -191,6 +193,7 @@ export class Hub {
       dodge: { ...DEFAULT_DODGE_SETTINGS },
       quizResult: null,
       dodgeResult: null,
+      chaseResult: null,
       quizQuestions: null,
       quizGenerating: false,
       quizGenError: null,
@@ -220,6 +223,9 @@ export class Hub {
       this.broadcastRoom(room)
     } else if (msg.t === 'dodge:result') {
       room.dodgeResult = msg.r
+      this.broadcastRoom(room)
+    } else if (msg.t === 'chase:result') {
+      room.chaseResult = msg.r
       this.broadcastRoom(room)
     } else if (msg.t === 'advance') {
       if (room.stage !== msg.from) return
@@ -287,7 +293,7 @@ export class Hub {
         return this.hostCmd(room, msg.cmd)
       case 'mode':
         if (!this.isHost(room, slotIdx) || room.stage !== 'salon') return
-        room.mode = msg.mode === 'quiz' || msg.mode === 'dodge' ? msg.mode : 'boxe'
+        room.mode = msg.mode === 'quiz' || msg.mode === 'dodge' || msg.mode === 'chase' ? msg.mode : 'boxe'
         return this.broadcastRoom(room)
       case 'quiz:settings': {
         if (!this.isHost(room, slotIdx) || room.stage !== 'salon' || !msg.s || typeof msg.s !== 'object') return
@@ -394,6 +400,7 @@ export class Hub {
       room.result = null
       room.quizResult = null
       room.dodgeResult = null
+      room.chaseResult = null
       room.game += 1
       room.quizGenerating = false
       room.quizGenError = null
@@ -442,6 +449,7 @@ export class Hub {
     room.result = null
     room.quizResult = null
     room.dodgeResult = null
+    room.chaseResult = null
     room.quizQuestions = null
     room.quizGenerating = false
     room.quizGenError = null
@@ -546,6 +554,7 @@ export class Hub {
       result: room.result,
       quizResult: room.quizResult,
       dodgeResult: room.dodgeResult,
+      chaseResult: room.chaseResult,
       quizGenerating: room.quizGenerating,
       quizGenError: room.quizGenError,
     }

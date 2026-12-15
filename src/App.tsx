@@ -9,6 +9,7 @@ const PadApp = lazy(() => import('./screens/mobile/PadApp').then((m) => ({ defau
 // Outil de développement (galerie des poses), absent du build de production
 const DevModel = import.meta.env.DEV ? lazy(() => import('./screens/dev/DevModel').then((m) => ({ default: m.DevModel }))) : null
 const DevDodge = import.meta.env.DEV ? lazy(() => import('./screens/dev/DevDodge').then((m) => ({ default: m.DevDodge }))) : null
+const DevChase = import.meta.env.DEV ? lazy(() => import('./screens/dev/DevChase').then((m) => ({ default: m.DevChase }))) : null
 const DevTrain = import.meta.env.DEV ? lazy(() => import('./screens/dev/DevTrain').then((m) => ({ default: m.DevTrain }))) : null
 
 export function App() {
@@ -49,6 +50,16 @@ export function App() {
           element={
             <Suspense fallback={null}>
               <DevDodge />
+            </Suspense>
+          }
+        />
+      )}
+      {DevChase && (
+        <Route
+          path="/dev/chase"
+          element={
+            <Suspense fallback={null}>
+              <DevChase />
             </Suspense>
           }
         />

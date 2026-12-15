@@ -25,7 +25,7 @@ export function Hub() {
         <div className={styles.kicker}>Arcade Party</div>
         <h1>Arcade Party</h1>
         <p>
-          Le PC branché à la TV est la console, les téléphones sont les manettes. Au salon, l’hôte choisit le jeu : Boxe Royale, Quiz Éclair ou Dodgeball Royale. Tout le monde sur le même Wi-Fi, rien à installer. De 1 à 6 joueurs :
+          Le PC branché à la TV est la console, les téléphones sont les manettes. Au salon, l’hôte choisit le jeu : Boxe Royale, Quiz Éclair, Dodgeball Royale ou Chat & Souris. Tout le monde sur le même Wi-Fi, rien à installer. De 1 à 6 joueurs :
           l’hôte peut ajouter des bots pour jouer seul ou compléter la partie.
         </p>
       </header>

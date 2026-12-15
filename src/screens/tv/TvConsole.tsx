@@ -4,6 +4,7 @@ import { defaultCharacters, type CharacterId } from '../../game/characters'
 import { connectConsole, send, useRoom } from '../../net/bus'
 import type { AvatarId } from '../../game/quiz/types'
 import { LAUNCHER_IDS, type LauncherId } from '../../game/dodge/types'
+import { CHASE_CHAR_IDS, type ChaseCharId } from '../../game/chase/types'
 import { TvLobby } from './TvLobby'
 import styles from './TvLobby.module.css'
 
@@ -21,6 +22,11 @@ const TvDodgeSelect = lazy(() => import('./dodge/TvDodgeSelect').then((m) => ({ 
 const TvDodgeTutorial = lazy(() => import('./dodge/TvDodgeTutorial').then((m) => ({ default: m.TvDodgeTutorial })))
 const TvDodge = lazy(() => import('./dodge/TvDodge').then((m) => ({ default: m.TvDodge })))
 const TvDodgePodium = lazy(() => import('./dodge/TvDodgePodium').then((m) => ({ default: m.TvDodgePodium })))
+// Chat & Souris
+const TvChaseSelect = lazy(() => import('./chase/TvChaseSelect').then((m) => ({ default: m.TvChaseSelect })))
+const TvChaseTutorial = lazy(() => import('./chase/TvChaseTutorial').then((m) => ({ default: m.TvChaseTutorial })))
+const TvChase = lazy(() => import('./chase/TvChase').then((m) => ({ default: m.TvChase })))
+const TvChasePodium = lazy(() => import('./chase/TvChasePodium').then((m) => ({ default: m.TvChasePodium })))
 
 function Waiting({ text }: { text: string }) {
   return (
@@ -48,6 +54,9 @@ export function TvConsole() {
   /** Lanceurs du dodgeball, par partie, et dernier lanceur de chaque place. */
   const [launchers, setLaunchers] = useState<{ game: number; launchers: LauncherId[] } | null>(null)
   const lastLauncher = useRef(new Map<number, LauncherId>())
+  /** Coureurs de Chat & Souris, par partie, et dernier coureur de chaque place. */
+  const [runners, setRunners] = useState<{ game: number; chars: ChaseCharId[] } | null>(null)
+  const lastRunner = useRef(new Map<number, ChaseCharId>())
 
   useEffect(() => connectConsole(), [])
 
@@ -119,6 +128,40 @@ export function TvConsole() {
           roster={roster.map((r, i) => ({ ...r, launcher: picked[i] }))}
           onOver={(r) => {
             send({ t: 'dodge:result', r })
+            send({ t: 'advance', from: 'combat' })
+          }}
+        />
+      )
+    }
+    return <Suspense fallback={<Waiting text="Chargement…" />}>{screen}</Suspense>
+  }
+
+  if (view.mode === 'chase' && view.stage !== 'salon') {
+    if (view.stage === 'choix')
+      screen = (
+        <TvChaseSelect
+          key={game}
+          roster={roster}
+          initial={view.quick ? roster.map((r) => lastRunner.current.get(r.slot)) : undefined}
+          onDone={(c) => {
+            roster.forEach((r, i) => lastRunner.current.set(r.slot, c[i]))
+            setRunners({ game, chars: c })
+            send({ t: 'advance', from: 'choix' })
+          }}
+        />
+      )
+    else if (view.stage === 'tutoriel') screen = <TvChaseTutorial key={game} roster={roster} onDone={() => send({ t: 'advance', from: 'tutoriel' })} />
+    else if (view.stage === 'podium') screen = <TvChasePodium view={view} />
+    else {
+      // Console rechargée en plein choix : coureurs par défaut
+      const picked = runners?.game === game ? runners.chars : roster.map((r, i) => lastRunner.current.get(r.slot) ?? CHASE_CHAR_IDS[i % CHASE_CHAR_IDS.length])
+      screen = (
+        <TvChase
+          key={game}
+          room={view}
+          roster={roster.map((r, i) => ({ ...r, char: picked[i] }))}
+          onOver={(r) => {
+            send({ t: 'chase:result', r })
             send({ t: 'advance', from: 'combat' })
           }}
         />
