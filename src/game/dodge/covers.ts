@@ -96,7 +96,8 @@ export function hideSpot(c: Cover, tx: number, tz: number, r: number) {
  * sinon vers le coin (élargi) de l'abri gênant qui raccourcit le détour.
  */
 export function steer(covers: Cover[], px: number, pz: number, tx: number, tz: number, r: number): { x: number; z: number } {
-  const block = segCover(covers, px, pz, tx, tz, r)
+  // Marge à peine réduite : un joueur collé à l'abri est sur le bord du rectangle élargi, il doit encore le voir
+  const block = segCover(covers, px, pz, tx, tz, r * 0.97)
   let gx = tx
   let gz = tz
   if (block) {

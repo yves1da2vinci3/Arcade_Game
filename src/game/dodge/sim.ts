@@ -7,12 +7,15 @@
  * Ajouts (cahier ajouts) : layout d'abris tiré à chaque manche, balle qui réapparaît au centre, zone qui
  * se resserre sous 30 s, abris qui se rétractent sous 15 s, fauchage (dash dans un adversaire),
  * arracher la balle avec une lutte locale entre deux joueurs (le reste du terrain continue).
+ * Balle d'or : une par manche, seule à enlever une vie ; les autres sonnent et font lâcher. Sous 40 s, il ne reste
+ * qu'elle (chasse finale). Les éliminés peuvent lâcher une balle normale ou brouiller un joueur (`ghost`).
  */
 import type { BotLevel } from '../config'
-import { BALL_RULES, ballCount, DODGE, DODGE_BOTS, DODGE_LAYOUTS, type Cover, type DodgeLayout } from './config'
+import { DODGE_ARENAS } from './arenas'
+import { BALL_RULES, ballCount, DODGE, DODGE_BOTS, type Cover, type DodgeLayout } from './config'
 import { clearShot, hideSpot, pushOut, segCover, steer } from './covers'
 import { launcherOf, type LauncherMods } from './launchers'
-import type { BallId, DodgePhase, DodgePlayerState, DodgeResult, DodgeSnapshot, LauncherId } from './types'
+import { DODGE_ARENA_IDS, type BallId, type DodgeArenaId, type DodgeArenaPick, type DodgePhase, type DodgePlayerState, type DodgeResult, type DodgeSnapshot, type GhostAct, type LauncherId } from './types'
 
 export interface DodgeSpec {
   slot: number
@@ -84,6 +87,13 @@ export interface DodgePlayer extends DodgeSpec {
   mashT: number
   /** Bot qui tente d'arracher la balle : index du porteur visé, ou -1. */
   stealOn: number
+  /** Brouillé (s restantes) : joystick inversé. */
+  jam: number
+  /** Éliminé : recharges de « lâcher une balle » et de « brouiller » (s), actions réussies (partie), prochaine action d'un bot. */
+  dropCd: number
+  jamCd: number
+  ghosts: number
+  ghostT: number
 }
 
 /** Lutte pour une balle : voleur contre porteur, efforts (0–100), durée écoulée. */
@@ -95,10 +105,15 @@ export interface Struggle {
   eCarrier: number
 }
 
-export type BallState = 'ground' | 'held' | 'flying'
+/** `gone` : balle normale retirée par la chasse finale (elle s'enfonce, puis reste cachée ; son index ne change pas). */
+export type BallState = 'ground' | 'held' | 'flying' | 'gone'
 
 export interface Ball {
   idx: number
+  /** Balle d'or : la seule qui enlève une vie. */
+  gold: boolean
+  /** Temps depuis son retrait (`gone`). */
+  goneT: number
   state: BallState
   x: number
   z: number
@@ -123,11 +138,11 @@ export interface DodgeBonus {
 export type DodgeEvent =
   | { type: 'phase'; phase: DodgePhase; round: number; winner?: number; reason?: 'last' | 'time' | 'draw' }
   | { type: 'throw'; who: number; super: boolean }
-  | { type: 'hit'; attacker: number; target: number; x: number; z: number; super: boolean }
+  | { type: 'hit'; attacker: number; target: number; x: number; z: number; super: boolean; gold: boolean }
   /** `vx` / `vz` : vitesse de la balle à l'arrivée (recul de l'attrapeur). */
-  | { type: 'catch'; who: number; thrower: number; x: number; z: number; vx: number; vz: number }
+  | { type: 'catch'; who: number; thrower: number; x: number; z: number; vx: number; vz: number; gold: boolean }
   | { type: 'out'; target: number; by: number }
-  | { type: 'pickup'; who: number }
+  | { type: 'pickup'; who: number; gold: boolean }
   | { type: 'dash'; who: number }
   | { type: 'charged'; who: number }
   | { type: 'bonusSpawn' }
@@ -138,6 +153,11 @@ export type DodgeEvent =
   | { type: 'zone' }
   | { type: 'zoneHurt'; target: number }
   | { type: 'coverDrop' }
+  /** Chasse finale : les balles normales disparaissent. */
+  | { type: 'hunt' }
+  /** Un éliminé lâche une balle (position de départ), ou brouille un joueur. */
+  | { type: 'ghostDrop'; who: number; x: number; z: number }
+  | { type: 'jam'; who: number; target: number }
   | { type: 'tackle'; who: number; target: number }
   | { type: 'struggle'; thief: number; carrier: number }
   /** `winner` : index du gagnant, -1 si la lutte est interrompue (balle au sol). */
@@ -171,12 +191,16 @@ export class DodgeSim {
   roomCode: string
   matchId: number
   /** Layout d'abris de la manche, ses abris, et leur rétractation (0 → 1) en fin de manche. */
-  layout: DodgeLayout = DODGE_LAYOUTS[0]
+  layout: DodgeLayout = DODGE_ARENAS.neon.layouts[0]
   covers: Cover[] = []
   coverDrop = 0
   /** Demi-longueur de la zone sûre (la zone se resserre sous `DODGE.zoneAt`). */
   safeHalf = DODGE.halfW
   struggles: Struggle[] = []
+  /** Arène de la partie (décor et layouts). */
+  arenaId: DodgeArenaId
+  /** Chasse finale en cours. */
+  hunt = false
   /** Temps sans balle libre au sol (réapparition au centre). */
   private dryT = 0
   private lastLayout = -1
@@ -187,9 +211,11 @@ export class DodgeSim {
   private listeners = new Set<(e: DodgeEvent) => void>()
   private overSent = false
 
-  constructor(roster: DodgeSpec[], opts: { roomCode?: string; ball?: BallId; matchId?: number } = {}) {
+  constructor(roster: DodgeSpec[], opts: { roomCode?: string; ball?: BallId; matchId?: number; arena?: DodgeArenaPick } = {}) {
     this.roomCode = opts.roomCode ?? ''
     this.matchId = opts.matchId ?? 0
+    const pick = opts.arena ?? 'random'
+    this.arenaId = pick === 'random' ? DODGE_ARENA_IDS[hash(`${this.roomCode}|arène|${this.matchId}`) % DODGE_ARENA_IDS.length] : pick
     // La balle de la partie module la vitesse des tirs et la fenêtre d'attrape de tous les joueurs
     const ball = BALL_RULES[opts.ball ?? 'classic']
     this.players = roster.map((r, idx) => {
@@ -242,6 +268,11 @@ export class DodgeSim {
         lookAt: null,
         mashT: 0,
         stealOn: -1,
+        jam: 0,
+        dropCd: 0,
+        jamCd: 0,
+        ghosts: 0,
+        ghostT: 0,
       }
     })
     this.resetRound()
@@ -296,17 +327,21 @@ export class DodgeSim {
     return this.coverDrop >= 0.6 ? [] : this.covers
   }
 
-  /** Layout de la manche : tiré de (salle, partie, manche), jamais le même que la manche précédente. */
+  /**
+   * Layout de la manche : tiré de (salle, partie, manche), jamais le même que la manche précédente ; ou dans
+   * l'ordre de la fiche, pour que la première manche reprenne la disposition de l'image de l'arène.
+   */
   private pickLayout() {
-    let i = hash(`${this.roomCode}|${this.matchId}|${this.round}`) % DODGE_LAYOUTS.length
-    if (i === this.lastLayout && DODGE_LAYOUTS.length > 1) i = (i + 1) % DODGE_LAYOUTS.length
+    const { layouts, shuffle } = DODGE_ARENAS[this.arenaId]
+    let i = shuffle ? hash(`${this.roomCode}|${this.matchId}|${this.round}`) % layouts.length : (this.round - 1) % layouts.length
+    if (i === this.lastLayout && layouts.length > 1) i = (i + 1) % layouts.length
     this.lastLayout = i
-    this.layout = DODGE_LAYOUTS[i]
+    this.layout = layouts[i]
     this.covers = this.layout.covers
   }
 
-  private newBall(x: number, z: number): Ball {
-    const b: Ball = { idx: this.balls.length, state: 'ground', x, z, y: DODGE.ballRadius, vx: 0, vz: 0, owner: -1, thrower: -1, super: false, bounces: 0, travelled: 0, curve: 0 }
+  private newBall(x: number, z: number, gold = false): Ball {
+    const b: Ball = { idx: this.balls.length, gold, goneT: 0, state: 'ground', x, z, y: DODGE.ballRadius, vx: 0, vz: 0, owner: -1, thrower: -1, super: false, bounces: 0, travelled: 0, curve: 0 }
     pushOut(this.covers, b, DODGE.ballRadius)
     return b
   }
@@ -318,6 +353,7 @@ export class DodgeSim {
     this.safeHalf = DODGE.halfW
     this.struggles = []
     this.zoneOn = false
+    this.hunt = false
     this.dryT = 0
     // Deux camps aux extrémités : ⌈n/2⌉ à gauche (index pairs), le reste à droite. Ce ne sont pas des équipes.
     const sides = [this.players.filter((_, i) => i % 2 === 0), this.players.filter((_, i) => i % 2 === 1)]
@@ -345,14 +381,18 @@ export class DodgeSim {
       p.lookAt = null
       p.roundOuts = 0
       p.goal = null
+      p.jam = p.dropCd = p.jamCd = 0
       // Coup d'envoi : chaque bot hésite un peu avant de courir aux balles
       const lv = DODGE_BOTS[p.bot ?? 'normal']
       p.think = rand(lv.kickoff[0], lv.kickoff[1])
     })
-    // Balles dans la bande centrale, étalées sur la largeur
-    const nb = ballCount(n)
+    // Balles sur la ligne médiane, à égale distance des deux camps : l'or au centre, les normales de part et d'autre
+    const side = Math.random() < 0.5 ? 1 : -1
+    const mid = this.covers.find((c) => Math.abs(c.x) < c.hw && Math.abs(c.z) < c.hd)
     this.balls = []
-    for (let i = 0; i < nb; i++) this.balls.push(this.newBall((i % 2 ? 0.45 : -0.45) * (nb > 1 ? 1 : 0), (i - (nb - 1) / 2) * Math.min(2.2, (DODGE.halfD * 2 - 2) / nb)))
+    // Abri au centre (Citadelle) : l'or contre lui, sur la ligne médiane
+    this.balls.push(this.newBall(0, mid ? side * (mid.hd + DODGE.ballRadius + 0.1) : 0, true))
+    for (const z of [-2.2 * side, 2.2 * side, -4.2 * side, 4.2 * side].slice(0, ballCount(n) - 1)) this.balls.push(this.newBall(0, mid ? z * 1.15 : z))
     this.bonus = null
     this.bonusT = DODGE.bonusEvery * 0.6
     this.time = DODGE.roundTime
@@ -376,11 +416,44 @@ export class DodgeSim {
     p.mz = len > 1 ? mz / len : mz
   }
 
+  /**
+   * Action d'un joueur éliminé : `drop` fait rouler une balle normale depuis le bord le plus proche vers le centre
+   * (pas pendant la chasse) ; `jam` inverse le joystick d'un joueur en vie. Renvoie faux si l'action est refusée.
+   */
+  ghost(i: number, act: GhostAct, target = -1): boolean {
+    const p = this.players[i]
+    if (!p || p.gone || p.state !== 'out' || this.phase !== 'play') return false
+    if (act === 'jam') {
+      const o = this.players[target]
+      if (p.jamCd > 0 || !o || o.gone || o.lives <= 0 || o.jam > 0) return false
+      o.jam = DODGE.ghost.jamTime
+      p.jamCd = DODGE.ghost.cooldown
+      p.ghosts += 1
+      this.emit({ type: 'jam', who: p.idx, target: o.idx })
+      return true
+    }
+    if (act !== 'drop' || p.dropCd > 0 || this.hunt || this.balls.filter((b) => b.state !== 'gone').length >= DODGE.ghost.maxBalls) return false
+    const W = DODGE.halfW - DODGE.ballRadius
+    const D = DODGE.halfD - DODGE.ballRadius
+    const alongX = W - Math.abs(p.x) < D - Math.abs(p.z)
+    const b = this.newBall(alongX ? (Math.sign(p.x) || 1) * W : clamp(p.x, -W, W), alongX ? clamp(p.z, -D, D) : (Math.sign(p.z) || 1) * D)
+    const a = Math.atan2(-b.z, rand(-2, 2) - b.x)
+    b.vx = Math.cos(a) * DODGE.ghost.dropSpeed
+    b.vz = Math.sin(a) * DODGE.ghost.dropSpeed
+    this.balls.push(b)
+    p.dropCd = DODGE.ghost.cooldown
+    p.ghosts += 1
+    this.emit({ type: 'ghostDrop', who: p.idx, x: b.x, z: b.z })
+    return true
+  }
+
   dash(i: number, mx: number, mz: number) {
     const p = this.players[i]
     if (!p || !this.canAct(p) || p.dashCd > 0 || p.state === 'dash' || (p.state === 'throw' && p.throwAt >= 0)) return
-    let dx = mx
-    let dz = mz
+    // Brouillé : le joystick est inversé, ici comme en course et au lancer
+    const inv = p.jam > 0 ? -1 : 1
+    let dx = mx * inv
+    let dz = mz * inv
     if (Math.hypot(dx, dz) < 0.2) {
       dx = Math.sin(p.face)
       dz = -Math.cos(p.face)
@@ -433,8 +506,9 @@ export class DodgeSim {
     const charge = clamp(held / DODGE.chargeTime, 0, 1)
     p.chargeAt = -1
     // Direction figée au relâcher : le joystick, sinon la face ; légère aide vers un adversaire à découvert
-    let dx = p.mx
-    let dz = p.mz
+    const inv = p.jam > 0 ? -1 : 1
+    let dx = p.mx * inv
+    let dz = p.mz * inv
     if (Math.hypot(dx, dz) < 0.25) {
       dx = Math.sin(p.face)
       dz = -Math.cos(p.face)
@@ -515,6 +589,9 @@ export class DodgeSim {
     p.boots = Math.max(0, p.boots - dt)
     p.tackleCd = Math.max(0, p.tackleCd - dt)
     p.stealCd = Math.max(0, p.stealCd - dt)
+    p.jam = Math.max(0, p.jam - dt)
+    p.dropCd = Math.max(0, p.dropCd - dt)
+    p.jamCd = Math.max(0, p.jamCd - dt)
     if (p.state === 'out') {
       // Éliminé : il glisse encore un peu sur l'élan du coup, puis reste au sol
       const f = Math.exp(-dt * 7)
@@ -570,8 +647,9 @@ export class DodgeSim {
       if (p.chargeAt >= 0) speed *= DODGE.chargeMove
       if (p.state === 'catch' || p.state === 'recover') speed *= 0.45
       if (p.state === 'throw') speed *= DODGE.throwMove
-      const mx = active ? p.mx : 0
-      const mz = active ? p.mz : 0
+      const inv = p.jam > 0 ? -1 : 1
+      const mx = active ? p.mx * inv : 0
+      const mz = active ? p.mz * inv : 0
       // Inertie : ~0,25 s pour atteindre sa vitesse, freinage un peu plus vif
       const mag = Math.hypot(mx, mz)
       const k = 1 - Math.exp(-dt * (mag > 0.1 ? 9 : 11))
@@ -620,12 +698,13 @@ export class DodgeSim {
 
     // Ramassage auto : mains vides, à côté d'une balle au sol
     if (playing && p.ball < 0 && (p.state === 'idle' || p.state === 'move')) {
+      // La balle d'or d'abord, si elle est à portée (elle est la première de la liste)
       const near = this.balls.find((b) => b.state === 'ground' && Math.hypot(b.x - p.x, b.z - p.z) < DODGE.pickupRadius)
       if (near) {
         p.pickupT += dt
         if (p.pickupT >= DODGE.pickupTime) {
           this.hold(p, near)
-          this.emit({ type: 'pickup', who: p.idx })
+          this.emit({ type: 'pickup', who: p.idx, gold: near.gold })
         }
       } else p.pickupT = 0
     }
@@ -732,6 +811,12 @@ export class DodgeSim {
     const W = DODGE.halfW - DODGE.ballRadius
     const D = DODGE.halfD - DODGE.ballRadius
     for (const b of this.balls) {
+      if (b.state === 'gone') {
+        // Chasse finale : elle s'enfonce dans le sol, puis reste cachée
+        b.goneT += dt
+        b.y = Math.min(b.y, DODGE.ballRadius) - (dt / DODGE.huntSink) * DODGE.ballRadius * 2.4
+        continue
+      }
       if (b.state === 'held') {
         const p = this.players[b.owner]
         if (!p) {
@@ -850,14 +935,18 @@ export class DodgeSim {
       const sp = Math.hypot(vx, vz) || 1
       p.vx += (vx / sp) * 1.6
       p.vz += (vz / sp) * 1.6
-      this.emit({ type: 'catch', who: p.idx, thrower: by, x: p.x, z: p.z, vx, vz })
-      if (thrower && thrower.lives > 0) this.damage(thrower, p.idx)
+      this.emit({ type: 'catch', who: p.idx, thrower: by, x: p.x, z: p.z, vx, vz, gold: b.gold })
+      // Le tireur le paie : une vie avec l'or, sonné avec une balle normale
+      if (thrower && thrower.lives > 0) {
+        if (b.gold) this.damage(thrower, p.idx)
+        else this.knock(thrower)
+      }
       return
     }
     for (const p of this.players) {
       if (p.idx === by || p.state === 'out' || p.gone || p.invuln > 0) continue
       if (Math.hypot(b.x - p.x, b.z - p.z) > DODGE.bodyRadius + DODGE.ballRadius) continue
-      this.emit({ type: 'hit', attacker: by, target: p.idx, x: b.x, z: b.z, super: b.super })
+      this.emit({ type: 'hit', attacker: by, target: p.idx, x: b.x, z: b.z, super: b.super, gold: b.gold })
       if (thrower) thrower.hits += 1
       const len = Math.hypot(b.vx, b.vz) || 1
       p.vx = (b.vx / len) * (b.super ? 6 : 3.5)
@@ -865,7 +954,8 @@ export class DodgeSim {
       b.vx = -b.vx * 0.2 + rand(-1.5, 1.5)
       b.vz = -b.vz * 0.2 + rand(-1.5, 1.5)
       this.ground(b, 1)
-      this.damage(p, by)
+      if (b.gold) this.damage(p, by)
+      else this.knock(p)
       return
     }
   }
@@ -878,6 +968,13 @@ export class DodgeSim {
       this.eliminate(p, by)
       return
     }
+    this.knock(p)
+    p.invuln = DODGE.hurtInvuln
+  }
+
+  /** Sonné, et balle lâchée : effet d'une balle normale (et d'une vie perdue qui n'élimine pas). */
+  private knock(p: DodgePlayer) {
+    if (p.state === 'struggle') this.breakStruggle(p)
     this.dropBall(p)
     // Au sol (fauché) : il y reste ; lutte cassée : déjà sonné
     if (p.state !== 'down' && p.state !== 'stun') this.stun(p, DODGE.stunTime)
@@ -896,6 +993,9 @@ export class DodgeSim {
     p.lives = 0
     this.dropBall(p)
     this.setState(p, 'out')
+    p.jam = 0
+    p.dropCd = p.jamCd = DODGE.ghost.first
+    p.ghostT = rand(DODGE.ghost.botEvery[0], DODGE.ghost.botEvery[1]) * 0.5
     const killer = this.players[by]
     if (killer && killer !== p) {
       killer.outs += 1
@@ -929,8 +1029,11 @@ export class DodgeSim {
 
   /** Réapparition de balle, zone qui se resserre, abris qui se rétractent (cahier ajouts § 2-3). */
   private updateArena(dt: number) {
-    // Plus aucune balle libre au sol depuis `respawnAfter` s : une balle revient au centre (jamais au début)
-    if (!this.balls.some((b) => b.state === 'ground')) {
+    // Chasse finale : toutes les balles normales disparaissent, même en main ou en vol
+    if (!this.hunt && this.time <= DODGE.huntAt) this.startHunt()
+
+    // Plus aucune balle libre au sol depuis `respawnAfter` s : une balle revient au centre (ni au début, ni pendant la chasse)
+    if (!this.hunt && !this.balls.some((b) => b.state === 'ground')) {
       this.dryT += dt
       if (this.dryT >= DODGE.respawnAfter && this.phaseT >= DODGE.respawnFrom && this.balls.length < DODGE.maxBalls) {
         this.balls.push(this.newBall(0, Math.random() < 0.5 ? -1.5 : 1.5))
@@ -953,6 +1056,37 @@ export class DodgeSim {
       if (this.coverDrop === 0) this.emit({ type: 'coverDrop' })
       this.coverDrop = Math.min(1, this.coverDrop + dt / DODGE.coverDropTime)
     }
+  }
+
+  private startHunt() {
+    this.hunt = true
+    for (const s of [...this.struggles]) {
+      const pair = [this.players[s.thief], this.players[s.carrier]]
+      if (this.balls[pair[1].ball]?.gold) continue
+      // Lutte pour une balle qui disparaît : elle s'arrête, sans perdant
+      this.struggles = this.struggles.filter((x) => x !== s)
+      for (const q of pair) {
+        q.duel = -1
+        this.setState(q, 'idle')
+      }
+      this.emit({ type: 'struggleEnd', thief: s.thief, carrier: s.carrier, winner: -1 })
+    }
+    for (const b of this.balls) {
+      if (b.gold || b.state === 'gone') continue
+      const p = b.state === 'held' ? this.players[b.owner] : null
+      if (p) {
+        p.ball = -1
+        p.chargeAt = -1
+        // Lancer pas encore parti : le geste s'arrête là
+        if (p.state === 'throw' && p.throwAt >= 0) this.setState(p, 'idle')
+        p.throwAt = -1
+      }
+      b.state = 'gone'
+      b.owner = b.thrower = -1
+      b.super = false
+      b.vx = b.vz = 0
+    }
+    this.emit({ type: 'hunt' })
   }
 
   // ───────────────────────── Fauchage ─────────────────────────
@@ -1122,7 +1256,8 @@ export class DodgeSim {
   private runAI(p: DodgePlayer, dt: number) {
     this.aiDt = dt
     p.lookAt = null
-    if (p.state === 'out' || p.gone) return
+    if (p.gone) return
+    if (p.state === 'out') return this.ghostAI(p, dt)
     const lv = DODGE_BOTS[p.bot ?? 'normal']
     // Lutte : appuis au rythme du niveau, avec un peu d'aléa
     if (p.state === 'struggle') {
@@ -1142,6 +1277,12 @@ export class DodgeSim {
     const dist = (o: { x: number; z: number }) => Math.hypot(o.x - p.x, o.z - p.z)
     const near = enemies.reduce((a, b) => (dist(b) < dist(a) ? b : a))
     const r = DODGE.bodyRadius
+    /** Porteur de la balle d'or : la cible de tous. */
+    const king = enemies.find((o) => o.ball >= 0 && this.balls[o.ball].gold) ?? null
+    // Un seul bot sans balle court après l'or (deux à partir de 5 joueurs), le plus proche : les autres s'arment ou se placent
+    const gold = this.balls.find((b) => b.gold)!
+    const ahead = enemies.filter((o) => o.ball < 0 && o.state !== 'down' && Math.hypot(o.x - gold.x, o.z - gold.z) < dist(gold)).length
+    const chaser = ahead < (this.players.length >= 5 ? 2 : 1)
 
     // Réflexes : une balle arrive sur moi
     if (p.ball < 0 && p.state !== 'catch' && p.state !== 'recover' && p.state !== 'dash' && p.state !== 'throw') {
@@ -1178,7 +1319,18 @@ export class DodgeSim {
       const d = steer(this.cover, p.x, p.z, x, z, r)
       const left = Math.hypot(x - p.x, z - p.z)
       const s = left < 0.3 ? 0 : Math.min(1, left / 0.8) * k
-      this.botInput(p, d.x * s, d.z * s)
+      // Garder ses distances avec les autres (sauf la proie d'un vol) : pas de mêlée
+      let mx = d.x * s
+      let mz = d.z * s
+      for (const o of enemies) {
+        const l = dist(o)
+        if (o.idx === p.stealOn || l > 2.2 || l < 0.01) continue
+        const push = (1 - l / 2.2) * 0.9
+        mx += ((p.x - o.x) / l) * push
+        mz += ((p.z - o.z) / l) * push
+      }
+      const m = Math.max(1, Math.hypot(mx, mz))
+      this.botInput(p, mx / m, mz / m)
     }
 
     p.think -= dt
@@ -1186,7 +1338,8 @@ export class DodgeSim {
     if (p.ball >= 0) {
       // Balle en main : viser un adversaire à découvert, sinon chercher l'angle
       const open = enemies.filter((o) => clearShot(this.cover, p.x, p.z, o.x, o.z, DODGE.ballRadius))
-      const target = open.length ? open.reduce((a, b) => (dist(b) < dist(a) ? b : a)) : near
+      // Le porteur de l'or d'abord (une balle normale le lui fait lâcher), sinon le plus proche à découvert
+      const target = king && (open.includes(king) || !open.length) ? king : open.length ? open.reduce((a, b) => (dist(b) < dist(a) ? b : a)) : near
       const d = dist(target) || 1
       const ux = (target.x - p.x) / d
       const uz = (target.z - p.z) / d
@@ -1236,9 +1389,11 @@ export class DodgeSim {
     if (p.think <= 0) {
       p.think = rand(lv.think[0], lv.think[1])
       // Adversaire armé tout près : l'arracher (maintenir Attraper) ou le faucher (dash dedans)
-      const prey = enemies.filter((o) => o.ball >= 0 && o.state !== 'down' && o.state !== 'struggle' && dist(o) < 3)
-      const mark = prey.length ? prey.reduce((a, b) => (dist(b) < dist(a) ? b : a)) : null
-      if (mark && p.stealCd <= 0 && Math.random() < lv.steal * 0.6) {
+      // Le porteur de l'or est repéré de plus loin, et tenté plus souvent (surtout pendant la chasse)
+      const prey = enemies.filter((o) => o.ball >= 0 && o.state !== 'down' && o.state !== 'struggle' && dist(o) < (o === king ? (this.hunt ? 4 : 3.6) : 3))
+      if (king && !chaser && prey.includes(king)) prey.splice(prey.indexOf(king), 1)
+      const mark = king && prey.includes(king) ? king : prey.length ? prey.reduce((a, b) => (dist(b) < dist(a) ? b : a)) : null
+      if (mark && p.stealCd <= 0 && Math.random() < lv.steal * (mark === king ? (this.hunt ? 1.4 : 1) : 0.6)) {
         p.stealOn = mark.idx
         return
       }
@@ -1247,11 +1402,13 @@ export class DodgeSim {
         this.dash(p.idx, (mark.x - p.x) / d, (mark.z - p.z) / d)
         return
       }
-      const free = this.balls.filter((b) => b.state === 'ground' && Math.abs(b.x) <= edge + 0.6)
-      const ball = free.length ? free.reduce((a, c) => (dist(c) < dist(a) ? c : a)) : null
-      // Menace : l'adversaire armé le plus proche
+      const free = this.balls.filter((b) => b.state === 'ground' && Math.abs(b.x) <= edge + 0.6 && (chaser || !b.gold))
+      // La balle d'or compte comme deux fois plus proche ; une balle qu'un autre va atteindre avant, comme deux fois plus loin
+      const want = (b: Ball) => dist(b) * (b.gold ? 0.5 : enemies.some((o) => o.ball < 0 && Math.hypot(o.x - b.x, o.z - b.z) < dist(b)) ? 2 : 1)
+      const ball = free.length ? free.reduce((a, c) => (want(c) < want(a) ? c : a)) : null
+      // Menace : le porteur de l'or, sinon l'adversaire armé le plus proche
       const armed = enemies.filter((o) => o.ball >= 0)
-      const threat = armed.length ? armed.reduce((a, b) => (dist(b) < dist(a) ? b : a)) : null
+      const threat = king && dist(king) < 12 ? king : armed.length ? armed.reduce((a, b) => (dist(b) < dist(a) ? b : a)) : null
       const exposed = threat && dist(threat) < 10 && clearShot(this.cover, threat.x, threat.z, p.x, p.z, DODGE.ballRadius)
       // À couvert si une balle le menace et qu'aucune balle libre n'est plus proche que l'adversaire armé
       const hide = threat && (!ball || (exposed && dist(ball) > dist(threat) * 0.6)) && Math.random() < lv.cover
@@ -1263,10 +1420,23 @@ export class DodgeSim {
         // Ni balle ni menace : tourner autour de l'adversaire le plus proche, à distance
         const d = dist(near) || 1
         const side = p.idx % 2 ? 1 : -1
-        p.goal = { x: p.x + (-(near.z - p.z) / d) * side * 2 - ((near.x - p.x) / d) * 0.6, z: p.z + ((near.x - p.x) / d) * side * 2 - ((near.z - p.z) / d) * 0.6 }
+        const back = d < 4 ? 1.4 : 0.6
+        p.goal = { x: p.x + (-(near.z - p.z) / d) * side * 2 - ((near.x - p.x) / d) * back, z: p.z + ((near.x - p.x) / d) * side * 2 - ((near.z - p.z) / d) * back }
       }
     }
     if (p.goal) go(p.goal.x, p.goal.z)
+  }
+
+  /** Bot éliminé : de temps en temps, il lâche une balle ou brouille quelqu'un (le porteur de l'or de préférence). */
+  private ghostAI(p: DodgePlayer, dt: number) {
+    p.ghostT -= dt
+    if (p.ghostT > 0) return
+    p.ghostT = rand(DODGE.ghost.botEvery[0], DODGE.ghost.botEvery[1])
+    if (Math.random() < 0.5 && this.ghost(p.idx, 'drop')) return
+    const alive = this.alive()
+    const king = alive.find((o) => o.ball >= 0 && this.balls[o.ball].gold)
+    const o = king && Math.random() < 0.6 ? king : alive[Math.floor(Math.random() * alive.length)]
+    if (o) this.ghost(p.idx, 'jam', o.idx)
   }
 
   // ───────────────────────── Sorties ─────────────────────────
@@ -1277,6 +1447,9 @@ export class DodgeSim {
       round: this.round,
       time: this.time,
       layout: this.layout.name,
+      arena: this.arenaId,
+      gold: this.players[this.balls.find((b) => b.gold)?.owner ?? -1]?.slot ?? -1,
+      hunt: this.hunt,
       players: this.players.map((p) => ({
         slot: p.slot,
         name: p.name,
@@ -1293,6 +1466,8 @@ export class DodgeSim {
         bot: p.bot,
         offline: p.offline || undefined,
         struggle: this.struggleShare(p),
+        jam: p.jam > 0 || undefined,
+        ghost: p.state === 'out' && !p.gone ? { drop: p.dropCd / DODGE.ghost.cooldown, jam: p.jamCd / DODGE.ghost.cooldown } : undefined,
       })),
     }
   }
@@ -1320,6 +1495,8 @@ export class DodgeSim {
     if (velcro?.catches) titles.push({ label: 'Mains de velcro', slot: velcro.slot })
     const acc = [...this.players].filter((p) => p.throws >= 3).sort((a, b) => b.hits / b.throws - a.hits / a.throws)[0]
     if (acc) titles.push({ label: 'Œil de lynx', slot: acc.slot })
+    const ghost = [...this.players].sort((a, b) => b.ghosts - a.ghosts)[0]
+    if (ghost?.ghosts) titles.push({ label: 'Fantôme', slot: ghost.slot })
     return { winner: ranked[0]?.slot ?? -1, ranking, titles }
   }
 }

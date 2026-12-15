@@ -4,6 +4,7 @@ import { Bot, Check, Crown, Heart, MapPin, Smartphone, Sparkles, Timer, Users, W
 import { GameIcon } from '../../components/GameIcon'
 import { BallSwatch } from '../../components/BallSwatch'
 import { ballOf } from '../../game/dodge/balls'
+import { dodgeArenaOf } from '../../game/dodge/arenas'
 import { chaseArenaOf } from '../../game/chase/arenas'
 import { BOT_LEVELS, MAX_PLAYERS, PLAYER_PRESETS } from '../../game/config'
 import type { NetStatus, RoomView } from '../../net/bus'
@@ -146,10 +147,13 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
                     ) : g.id === 'dodge' && on ? (
                       <div className={styles.gameSettings}>
                         <span>
-                          <Heart size={16} /> 3 vies
+                          <Heart size={16} /> 2 vies
                         </span>
                         <span>
                           <BallSwatch id={view.dodge.ball} size={18} /> {ballOf(view.dodge.ball).name}
+                        </span>
+                        <span>
+                          <MapPin size={16} /> {view.dodge.arena && view.dodge.arena !== 'random' ? dodgeArenaOf(view.dodge.arena).name : 'Arène aléatoire'}
                         </span>
                       </div>
                     ) : g.id === 'chase' && on ? (

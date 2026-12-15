@@ -1,21 +1,23 @@
-import { Flame, Hand, HandMetal, Move, Shield, Zap } from 'lucide-react'
+import { Flame, Hand, HandMetal, Move, Skull, Timer, Trophy, Volleyball } from 'lucide-react'
 import { useCountdown } from '../../../components/ScaledStage'
 import type { PadPlayer } from '../useController'
 import { RotateHint } from '../RotateHint'
 import styles from './MobileDodge.module.css'
 
 const ROWS = [
-  { Icon: Move, color: '#6ccff0', title: 'Bouger (360°) + Dash', text: 'Pouce gauche n’importe où · Dash : bond invulnérable 0,25 s' },
-  { Icon: Flame, color: '#f4a6a6', title: 'Lancer / Charger', text: 'Appui court = tir rapide · maintenir = Super-Tir' },
-  { Icon: Hand, color: '#6fd8a0', title: 'Attraper au vol', text: 'Mains vides, au bon moment : le lanceur perd une vie' },
-  { Icon: Shield, color: '#b79bff', title: 'Abris', text: 'Balles au centre · un abri arrête les tirs' },
-  { Icon: Zap, color: '#ffc53d', title: 'Faucher', text: 'Dash dans un adversaire : à terre 1 s' },
-  { Icon: HandMetal, color: '#ff8fb1', title: 'Arracher', text: 'Maintenir Attraper près d’un porteur, puis taper LUTTE !' },
+  { Icon: Trophy, color: '#f7c548', title: 'Balle d’or', text: 'La seule qui enlève une vie' },
+  { Icon: Volleyball, color: '#ff9a2e', title: 'Autres balles', text: 'Elles sonnent et font lâcher la balle' },
+  { Icon: Move, color: '#6ccff0', title: 'Bouger + Dash', text: 'Pouce gauche · dash dans un adversaire : fauché' },
+  { Icon: Flame, color: '#f4a6a6', title: 'Lancer / Charger', text: 'Appui court = rapide · maintenir = Super-Tir' },
+  { Icon: Hand, color: '#6fd8a0', title: 'Attraper au vol', text: 'Mains vides : le lanceur est sonné' },
+  { Icon: HandMetal, color: '#ff8fb1', title: 'Arracher', text: 'Maintenir Attraper près d’un porteur, puis taper' },
+  { Icon: Timer, color: '#ffc53d', title: 'Chasse à l’or', text: 'À 40 s de la fin : plus que la balle d’or' },
+  { Icon: Skull, color: '#c9a7ff', title: 'Éliminé ?', text: 'Lâchez une balle ou brouillez un joueur' },
 ]
 
 /** Prise en main pendant le tutoriel de la TV (paysage obligatoire). */
 export function MobileDodgeTutorial({ player }: { player: PadPlayer }) {
-  const n = useCountdown(6)
+  const n = useCountdown(9)
   return (
     <div className={styles.tutoRoot} style={{ ['--c' as string]: player.color }}>
       <RotateHint />

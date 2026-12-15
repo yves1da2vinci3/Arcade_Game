@@ -7,7 +7,7 @@ import type { ActionId } from '../game/kits'
 import type { FighterState, Phase } from '../game/sim'
 import type { CharacterId } from '../game/characters'
 import type { AvatarId, QuizAvatarPick, QuizQuestion, QuizResult, QuizSettings, QuizStateMsg } from '../game/quiz/types'
-import type { DodgePick, DodgeResult, DodgeSettings, DodgeSnapshot, LauncherId } from '../game/dodge/types'
+import type { DodgePick, DodgeResult, DodgeSettings, DodgeSnapshot, GhostAct, LauncherId } from '../game/dodge/types'
 import type { ChaseAct, ChaseCharId, ChasePick, ChaseResult, ChaseSettings, ChaseSnapshot } from '../game/chase/types'
 
 /** Jeu choisi par l'hôte au salon. */
@@ -174,6 +174,8 @@ export type BusMsg =
   | { t: 'dodge:catch'; p: number; act?: 'press' | 'release' }
   /** Bouton Lancer : appui (début de charge) et relâcher (tir). La console mesure la charge. */
   | { t: 'dodge:throw'; p: number; act: 'press' | 'release' }
+  /** Joueur éliminé : lâcher une balle, ou brouiller le joueur de la place `target`. */
+  | { t: 'dodge:ghost'; p: number; act: GhostAct; target?: number }
   | { t: 'chase:pick'; p: number; char: ChaseCharId; locked: boolean }
   /** Boutons de Chat & Souris : sauter, glisser, action du rôle (fente du Chat, esquive de la Souris). */
   | { t: 'chase:act'; p: number; a: ChaseAct }
@@ -199,7 +201,7 @@ export type BusMsg =
   | { t: 'dodge:state'; s: DodgeSnapshot }
   | { t: 'chase:select'; picks: ChasePick[]; timeLeft: number; done: boolean }
   | { t: 'chase:state'; s: ChaseSnapshot }
-  | { t: 'event'; p: number; kind: 'hit-dealt' | 'hit-taken' | 'hit-strong' | 'ko' | 'bonus' | 'catch' | 'caught' | 'charged' | 'tackle' | 'tackled' | 'struggle' | 'riposte' | 'dodged' | 'dodge-tip' | 'tagged' | 'tag' | 'escaped' | 'stumble'; bonus?: BonusType }
+  | { t: 'event'; p: number; kind: 'hit-dealt' | 'hit-taken' | 'hit-strong' | 'ko' | 'bonus' | 'catch' | 'caught' | 'charged' | 'tackle' | 'tackled' | 'struggle' | 'riposte' | 'dodged' | 'dodge-tip' | 'tagged' | 'tag' | 'escaped' | 'stumble' | 'hunt' | 'jammed'; bonus?: BonusType }
   // Serveur → clients
   | { t: 'welcome'; token: string; code: string; slot: number | null }
   | { t: 'room'; v: RoomView }
@@ -209,6 +211,6 @@ export type BusMsg =
   | { t: 'quiz:pack'; questions: QuizQuestion[] }
 
 /** Ordres d'une manette relayés vers la console. */
-export const PAD_TO_CONSOLE = new Set<BusMsg['t']>(['input', 'action', 'dash', 'emote', 'force', 'pick', 'quiz:pick', 'quiz:answer', 'dodge:pick', 'dodge:catch', 'dodge:throw', 'chase:pick', 'chase:act', 'chase:vote', 'chase:cheer'])
+export const PAD_TO_CONSOLE = new Set<BusMsg['t']>(['input', 'action', 'dash', 'emote', 'force', 'pick', 'quiz:pick', 'quiz:answer', 'dodge:pick', 'dodge:catch', 'dodge:throw', 'dodge:ghost', 'chase:pick', 'chase:act', 'chase:vote', 'chase:cheer'])
 /** Diffusions de la console vers toutes les manettes de la salle. */
 export const CONSOLE_BROADCAST = new Set<BusMsg['t']>(['state', 'select', 'quiz:avatars', 'quiz:state', 'dodge:select', 'dodge:state', 'chase:select', 'chase:state'])

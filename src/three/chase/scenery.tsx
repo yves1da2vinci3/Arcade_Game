@@ -1,5 +1,5 @@
 /**
- * Morceaux de décor partagés par les arènes de Chat & Souris : repère écran, horizon peint, ciel, soleil et ses
+ * Morceaux de décor partagés par les arènes de Chat & Souris et du dodgeball : repère écran, horizon peint, ciel, soleil et ses
  * ombres, sol unique peint au canvas, public animé, palmiers. L'architecture, elle, est propre à chaque arène.
  */
 import { useEffect, useMemo, useRef } from 'react'
@@ -15,8 +15,11 @@ const D = Math.SQRT1_2
 /** Repère de la caméra : `r` vers la droite de l'écran, `f` vers la caméra → (x, z) du monde. */
 export const rf = (r: number, f: number): [number, number] => [(r + f) * D, (f - r) * D]
 
-/** Bande d'horizon (image) sur un fond courbe au bout de la vue ; les bords se prolongent en miroir. */
-export function Horizon({ src, y = 1.5, h = 11.4, radius = 62, arc = 1.95, tint = '#ffffff' }: { src: string; y?: number; h?: number; radius?: number; arc?: number; tint?: string }) {
+/**
+ * Bande d'horizon (image) sur un fond courbe au bout de la vue ; les bords se prolongent en miroir. `dir` : angle du
+ * centre de l'image autour du terrain (0 : vers +z) ; par défaut, en face de la caméra de Chat & Souris.
+ */
+export function Horizon({ src, y = 1.5, h = 11.4, radius = 62, arc = 1.95, tint = '#ffffff', dir = (5 * Math.PI) / 4 }: { src: string; y?: number; h?: number; radius?: number; arc?: number; tint?: string; dir?: number }) {
   const base = useTexture(src)
   const n = 1.7
   const tex = useMemo(() => {
@@ -32,7 +35,7 @@ export function Horizon({ src, y = 1.5, h = 11.4, radius = 62, arc = 1.95, tint 
   useEffect(() => () => tex.dispose(), [tex])
   return (
     <mesh position-y={y}>
-      <cylinderGeometry args={[radius, radius, h, 72, 1, true, (5 * Math.PI) / 4 - (arc * n) / 2, arc * n]} />
+      <cylinderGeometry args={[radius, radius, h, 72, 1, true, dir - (arc * n) / 2, arc * n]} />
       <meshBasicMaterial map={tex} color={tint} side={THREE.BackSide} fog={false} toneMapped={false} />
     </mesh>
   )
@@ -95,8 +98,8 @@ export interface FloorPen {
   rnd: (a: number, b: number) => number
 }
 
-/** Sol unique de `half`×2 mètres, peint en coordonnées du monde. */
-export function Floor({ half, res = 2048, paint, y = 0, rough = 0.9, metal = 0, roughPaint, bump = 0 }: { half: number; res?: number; paint: (p: FloorPen) => void; y?: number; rough?: number; metal?: number; roughPaint?: (p: FloorPen) => void; bump?: number }) {
+/** Sol unique de `half`×2 mètres, peint en coordonnées du monde. `area` [x0, z0, x1, z1] : n'en garder que ce rectangle. */
+export function Floor({ half, area, res = 2048, paint, y = 0, rough = 0.9, metal = 0, roughPaint, bump = 0 }: { half: number; area?: [number, number, number, number]; res?: number; paint: (p: FloorPen) => void; y?: number; rough?: number; metal?: number; roughPaint?: (p: FloorPen) => void; bump?: number }) {
   const [map, rmap] = useMemo(() => {
     const make = (fn: (p: FloorPen) => void, srgb: boolean, size: number) => {
       const t = canvasTex(
@@ -139,9 +142,20 @@ export function Floor({ half, res = 2048, paint, y = 0, rough = 0.9, metal = 0, 
     },
     [map, rmap],
   )
+  const geo = useMemo(() => {
+    const [x0, z0, x1, z1] = area ?? [-half, -half, half, half]
+    const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0)
+    g.rotateX(-Math.PI / 2)
+    g.translate((x0 + x1) / 2, 0, (z0 + z1) / 2)
+    const p = g.getAttribute('position')
+    const uv = g.getAttribute('uv')
+    for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + half) / (half * 2), 1 - (p.getZ(i) + half) / (half * 2))
+    return g
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  useEffect(() => () => geo.dispose(), [geo])
   return (
-    <mesh rotation-x={-Math.PI / 2} position-y={y} receiveShadow>
-      <planeGeometry args={[half * 2, half * 2]} />
+    <mesh geometry={geo} position-y={y} receiveShadow>
       <meshStandardMaterial map={map} roughnessMap={rmap} bumpMap={bump ? map : null} bumpScale={bump} roughness={rmap ? 1 : rough} metalness={metal} />
     </mesh>
   )
@@ -212,8 +226,19 @@ function fanGeometry(far: boolean) {
   return a
 }
 
-/** Public : un seul maillage instancié, animé dans le shader. L'ambiance suit le soutien et les temps forts du duel. */
-export function Fans({ list, sim, calm = 0.25, dim = 1, mute = 0, far = false }: { list: Fan[]; sim: ChaseSim; far?: boolean; calm?: number; dim?: number; mute?: number }) {
+/** Ambiance du public pendant un duel de Chat & Souris : temps forts, dernières secondes, soutien aux coureurs. */
+function chaseEnergy(sim: ChaseSim, calm: number) {
+  const hot = sim.phase === 'matchEnd' || sim.phase === 'roundEnd' ? 1 : sim.phase === 'freeze' ? 0.8 : 0
+  const tense = sim.phase === 'play' ? 0.15 + (sim.time < 5 ? 0.3 : 0) : 0
+  const sup = Math.max(0, ...sim.active.map((p) => (p ? Math.max(p.support, p.boostT > 0 ? 1 : 0) : 0)))
+  return Math.min(1, Math.max(hot, calm + tense + sup * 0.6))
+}
+
+/**
+ * Public : un seul maillage instancié, animé dans le shader. Son ambiance suit le duel (`sim`), ou `energy` (0 à 1)
+ * pour un autre jeu.
+ */
+export function Fans({ list, sim, energy, calm = 0.25, dim = 1, mute = 0, far = false }: { list: Fan[]; sim?: ChaseSim; energy?: () => number; far?: boolean; calm?: number; dim?: number; mute?: number }) {
   const ref = useRef<THREE.InstancedMesh>(null)
   const uni = useMemo(() => ({ uT: { value: 0 }, uE: { value: calm } }), [calm])
   const geo = useMemo(() => {
@@ -275,10 +300,7 @@ export function Fans({ list, sim, calm = 0.25, dim = 1, mute = 0, far = false }:
     [geo, mat],
   )
   useFrame((_, dt) => {
-    const hot = sim.phase === 'matchEnd' || sim.phase === 'roundEnd' ? 1 : sim.phase === 'freeze' ? 0.8 : 0
-    const tense = sim.phase === 'play' ? 0.15 + (sim.time < 5 ? 0.3 : 0) : 0
-    const sup = Math.max(0, ...sim.active.map((p) => (p ? Math.max(p.support, p.boostT > 0 ? 1 : 0) : 0)))
-    const want = Math.min(1, Math.max(hot, calm + tense + sup * 0.6))
+    const want = sim ? chaseEnergy(sim, calm) : Math.min(1, calm + (energy?.() ?? 0))
     uni.uE.value += (want - uni.uE.value) * Math.min(1, dt * 4)
     uni.uT.value += Math.min(dt, 0.05)
   })

@@ -3,6 +3,7 @@ import { Bot, Crown, Footprints, Hand, Heart, QrCode, Volleyball, WifiOff, X, Za
 import { listen, send, type RoomView } from '../../../net/bus'
 import { DodgeSim, type DodgeSpec } from '../../../game/dodge/sim'
 import { DODGE, type Cover } from '../../../game/dodge/config'
+import { stickToField } from '../../../game/dodge/view'
 import type { BusMsg } from '../../../net/protocol'
 import { launcherOf } from '../../../game/dodge/launchers'
 import type { DodgePhase, DodgePlayerSnap, DodgeResult, DodgeSnapshot } from '../../../game/dodge/types'
@@ -17,7 +18,7 @@ interface Banner {
   id: number
   title: string
   sub?: string
-  tone: 'intro' | 'go' | 'end' | 'win'
+  tone: 'intro' | 'go' | 'end' | 'win' | 'gold'
   color?: string
   /** Phase où il a été montré : il disparaît dès qu'elle change. */
   phase: DodgePhase
@@ -33,7 +34,7 @@ const fmt = (s: number) => {
 const initials = (name: string) => name.slice(0, 2).toUpperCase()
 
 /** Cartouche joueur du bandeau haut : initiales, pseudo, cœurs, pastille d'état (maquette TV). */
-function PlayerCard({ p, graceLeft }: { p: DodgePlayerSnap; graceLeft?: number }) {
+function PlayerCard({ p, gold, graceLeft }: { p: DodgePlayerSnap; gold: boolean; graceLeft?: number }) {
   const out = p.state === 'out'
   const prev = useRef(p.lives)
   const [hit, setHit] = useState(0)
@@ -81,7 +82,7 @@ function PlayerCard({ p, graceLeft }: { p: DodgePlayerSnap; graceLeft?: number }
           </div>
         )}
       </div>
-      {badge && <span className={`${styles.badge} ${out ? styles.badgeOut : p.holding ? styles.badgeBall : ''}`}>{badge}</span>}
+      {badge && <span className={`${styles.badge} ${out ? styles.badgeOut : gold ? styles.badgeGold : p.holding ? styles.badgeBall : ''}`}>{badge}</span>}
     </div>
   )
 }
@@ -117,7 +118,7 @@ function LayoutChip({ name, covers }: { name: string; covers: Cover[] }) {
 export function TvDodge({ room, roster, onOver }: Props) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const sim = useMemo(() => {
-    const s = new DodgeSim(roster, { roomCode: room.code, ball: room.dodge.ball, matchId: room.game })
+    const s = new DodgeSim(roster, { roomCode: room.code, ball: room.dodge.ball, arena: room.dodge.arena, matchId: room.game })
     if (import.meta.env.DEV) (window as unknown as { __dodge?: DodgeSim }).__dodge = s
     return s
   }, [room.game])
@@ -139,16 +140,16 @@ export function TvDodge({ room, roster, onOver }: Props) {
     return () => window.clearInterval(id)
   }, [sim])
 
-  // Manettes → simulation (le joystick parle en écran : haut = -z)
+  // Manettes → simulation (le joystick parle en écran : tourné selon la vue du terrain)
   useEffect(
     () =>
       listen((m) => {
         if (m.t === 'skip') return sim.skipRoundEnd()
-        if (m.t !== 'input' && m.t !== 'dash' && m.t !== 'dodge:catch' && m.t !== 'dodge:throw' && m.t !== 'gone') return
+        if (m.t !== 'input' && m.t !== 'dash' && m.t !== 'dodge:catch' && m.t !== 'dodge:throw' && m.t !== 'dodge:ghost' && m.t !== 'gone') return
         const i = sim.indexOf(m.p)
         if (i < 0) return
-        if (m.t === 'input') sim.setInput(i, m.jx, -m.jy)
-        else if (m.t === 'dash') sim.dash(i, m.jx, -m.jy)
+        if (m.t === 'input') sim.setInput(i, ...stickToField(m.jx, m.jy))
+        else if (m.t === 'dash') sim.dash(i, ...stickToField(m.jx, m.jy))
         else if (m.t === 'dodge:catch') {
           // Sans `act` : un appui (anciennes manettes)
           if (m.act === 'release') sim.catchRelease(i)
@@ -157,7 +158,8 @@ export function TvDodge({ room, roster, onOver }: Props) {
         else if (m.t === 'dodge:throw') {
           if (m.act === 'press') sim.throwPress(i)
           else sim.throwRelease(i)
-        } else if (m.t === 'gone') sim.drop(i)
+        } else if (m.t === 'dodge:ghost') sim.ghost(i, m.act, m.target === undefined ? -1 : sim.indexOf(m.target))
+        else if (m.t === 'gone') sim.drop(i)
       }),
     [sim],
   )
@@ -225,6 +227,11 @@ export function TvDodge({ room, roster, onOver }: Props) {
           sfx.slam()
           ev(e.attacker, 'hit-dealt')
           ev(e.target, e.super ? 'hit-strong' : 'hit-taken')
+          if (e.gold) {
+            const a = sim.players[e.attacker]
+            const t = sim.players[e.target]
+            if (a && t) showToast(`${a.name} touche ${t.name} avec la balle d’or : une vie en moins !`, 2000)
+          }
           break
         case 'catch': {
           sfx.lock()
@@ -233,7 +240,7 @@ export function TvDodge({ room, roster, onOver }: Props) {
           ev(e.thrower, 'caught')
           const c = sim.players[e.who]
           const t = sim.players[e.thrower]
-          if (c && t) showToast(`${c.name} intercepte la balle de ${t.name} !`)
+          if (c && t) showToast(e.gold ? `${c.name} attrape la balle d’or : ${t.name} perd une vie !` : `${c.name} intercepte la balle de ${t.name} !`)
           break
         }
         case 'out': {
@@ -246,9 +253,37 @@ export function TvDodge({ room, roster, onOver }: Props) {
         case 'dash':
           sfx.dash()
           break
-        case 'pickup':
-          sfx.click()
+        case 'pickup': {
+          if (!e.gold) {
+            sfx.click()
+            break
+          }
+          sfx.bonusPick()
+          const p = sim.players[e.who]
+          if (p) showToast(`${p.name} tient la balle d’or !`, 1600)
           break
+        }
+        case 'hunt':
+          sfx.swell()
+          sfx.bell(2)
+          fx.hype = 1
+          showBanner({ title: 'CHASSE À L’OR !', sub: 'Une seule balle, une vie par touche', tone: 'gold', color: '#f7c548' }, 2000)
+          sim.players.forEach((_, i) => ev(i, 'hunt'))
+          break
+        case 'ghostDrop': {
+          sfx.whoosh()
+          const p = sim.players[e.who]
+          if (p) showToast(`${p.name} (éliminé) lâche une balle !`, 1600)
+          break
+        }
+        case 'jam': {
+          sfx.stun()
+          ev(e.target, 'jammed')
+          const a = sim.players[e.who]
+          const b = sim.players[e.target]
+          if (a && b) showToast(`${a.name} (éliminé) brouille ${b.name} !`, 1600)
+          break
+        }
         case 'charged':
           ev(e.who, 'charged')
           break
@@ -337,7 +372,7 @@ export function TvDodge({ room, roster, onOver }: Props) {
         <div className={styles.topBar}>
           <div className={styles.side}>
             {left.map((p) => (
-              <PlayerCard key={p.slot} p={p} graceLeft={room.slots[p.slot]?.graceLeft} />
+              <PlayerCard key={p.slot} p={p} gold={snap.gold === p.slot} graceLeft={room.slots[p.slot]?.graceLeft} />
             ))}
           </div>
           <div className={`${styles.clock} ${urgent ? styles.clockHot : ''}`}>
@@ -348,14 +383,14 @@ export function TvDodge({ room, roster, onOver }: Props) {
           </div>
           <div className={styles.side}>
             {right.map((p) => (
-              <PlayerCard key={p.slot} p={p} graceLeft={room.slots[p.slot]?.graceLeft} />
+              <PlayerCard key={p.slot} p={p} gold={snap.gold === p.slot} graceLeft={room.slots[p.slot]?.graceLeft} />
             ))}
           </div>
         </div>
 
         {banner && banner.phase === sim.phase && (
           <div
-            key={banner.id}
+            key={`b${banner.id}`}
             className={`${styles.banner} ${styles[`banner_${banner.tone}`]}`}
             style={{ ['--c' as string]: banner.color ?? '#3fc8ff', ['--ms' as string]: `${banner.ms}ms` }}
           >
@@ -369,12 +404,12 @@ export function TvDodge({ room, roster, onOver }: Props) {
         )}
 
         {toast && (
-          <div key={toast.id} className={styles.toast}>
+          <div key={`t${toast.id}`} className={styles.toast}>
             <Zap size={24} fill="currentColor" /> {toast.text}
           </div>
         )}
 
-        {showLayout && <LayoutChip key={snap.round} name={snap.layout} covers={sim.covers} />}
+        {showLayout && <LayoutChip key={`l${snap.round}`} name={snap.layout} covers={sim.covers} />}
 
         {snap.phase === 'roundEnd' && <div className={styles.skipHint}>L’hôte peut passer depuis son téléphone</div>}
 

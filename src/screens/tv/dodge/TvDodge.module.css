@@ -196,6 +196,13 @@
   color: #fff;
 }
 
+.badgeGold {
+  background: #f7c548;
+  border-color: #fff3c4;
+  color: #4a2c00;
+  box-shadow: 0 0 18px rgba(247, 197, 72, 0.8);
+}
+
 .badgeOut {
   background: var(--danger);
   border-color: #ffb3bf;
@@ -290,6 +297,12 @@
 .banner_go .bannerTitle {
   font-size: 110px;
   color: var(--gold);
+}
+
+.banner_gold .bannerTitle {
+  font-size: 120px;
+  color: #ffd76a;
+  text-shadow: 0 0 44px rgba(247, 180, 40, 0.75);
 }
 
 .banner_end .bannerTitle {

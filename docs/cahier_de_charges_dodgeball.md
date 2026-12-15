@@ -38,9 +38,9 @@ Au salon, l’hôte choisit **Boxe**, **Quiz** ou **Dodgeball Royale**. Seul l�
 | --- | --- | --- |
 | Salon | Code, QR, places, mode Dodgeball | Pseudo, couleur, **Prêt**. Hôte : bots + **Lancer** |
 | Choix | Grille des 4 lanceurs, compte à rebours **20 s**, « n / m verrouillés » | Faire défiler / verrouiller son lanceur |
-| Tutoriel | 3 cartes + « Coup d’envoi » 5 s + pastilles joueurs OK | Même contenu, **paysage obligatoire** |
+| Tutoriel | 8 cartes + « Coup d’envoi » 9 s + pastilles joueurs OK | Même contenu, **paysage obligatoire** |
 | Manche | Terrain, HUD vies / timer / manches, balles, bonus | Joystick, Esquive, Attraper **ou** Lancer / Super-Tir |
-| Éliminé | Cartouche ÉLIMINÉ | Commandes verrouillées |
+| Éliminé | Cartouche ÉLIMINÉ | **Lâcher une balle** ou **Brouiller** un joueur en vie |
 | Fin de manche | Vainqueur de la manche | Attente ; hôte peut **Passer** |
 | Podium | Classement, titres, stats | Rang. Hôte : **Rejouer** / **Retour au salon** |
 
@@ -48,7 +48,7 @@ Au salon, l’hôte choisit **Boxe**, **Quiz** ou **Dodgeball Royale**. Seul l�
 
 ## 4. Dodgeball Royale
 
-Chacun pour soi, terrain néon gymnase / street (maquette TV). Vue ¾. Une manche dure **90 s**. Partie en **3 manches au plus** : premier à **2 manches** gagne.
+Chacun pour soi, dans l’une des **4 arènes** : Plage, Toit, Gymnase, Néon (ou Aléatoire), au choix de l’hôte. Vue ¾ en diagonale. Une manche dure **90 s**. Partie en **3 manches au plus** : premier à **2 manches** gagne.
 
 Fin de manche : **un seul survivant**, ou chrono à 0 (plus de vies restantes, puis plus d’éliminations infligées, puis ordre d’arrivée).
 
@@ -61,21 +61,24 @@ Plusieurs joueurs peuvent prendre le même lanceur. La **couleur de place** (sal
 | **Blaze** | Canonnier — tirs enflammés | 95 | 60 | Tir et Super-Tir plus rapides / dégât de trajectoire plus long (vitesse de balle ×1,15) |
 | **Vortex** | Agile — esquives et tirs courbés | 65 | 95 | Dash recharge **1,0 s** (au lieu de 1,5) ; léger cintrage du tir |
 | **Spark** | Interception — réflexe éclair | 70 | 80 | Fenêtre d’attrape **0,5 s** (au lieu de 0,4) ; rayon d’attrape ×1,15 |
-| **Tank** | Défense solide — tirs rebondissants | 85 | 55 | +1 vie de départ (**4 cœurs**) ; Super-Tir rebondit 1 fois sur un mur |
+| **Tank** | Défense solide — tirs rebondissants | 85 | 55 | +1 vie de départ (**3 cœurs**) ; Super-Tir rebondit 1 fois sur un mur |
 
 Écran de choix : portraits, barres Puissance / Vitesse, verrouillage (maquette select). Compte à rebours 20 s ; à 0, verrouillage auto. L’hôte peut **Passer** dès qu’au moins un joueur a verrouillé.
 
 ### 4.2. Vies et élimination
 
-* Départ : **3 vies** (4 pour Tank), cœurs dans le HUD.
-* Touché par une balle adverse en vol → **−1 vie**, court stun, balle au sol.
-* 0 vie → **éliminé** (grisé, plus d’ordres).
-* **Attrape réussie** → le **lanceur** perd **1 vie** ; l’attrapeur **tient** la balle.
+* Départ : **2 vies** (3 pour Tank), cœurs dans le HUD.
+* **Balle d’or** : une seule par manche, au centre au coup d’envoi. Touché par elle → **−1 vie**, puis 2 s de protection. Attrapée → son **lanceur** perd **1 vie**.
+* **Balle normale** : touché → sonné 0,6 s et balle lâchée, sans vie perdue. Attrapée → son lanceur est sonné.
+* L’attrapeur **tient** la balle dans les deux cas. Hors de la zone sûre, on perd toujours des vies.
+* 0 vie → **éliminé** : grisé, mais il agit encore (voir 4.11).
 
 ### 4.3. Terrain et balles
 
 * Rectangle néon, ligne médiane visuelle ; free-for-all (pas de camps fermés en v1).
-* Nombre de balles : `max(3, joueurs − 1)` plafonné à **5**.
+* Terrain de 24 × 12,4 m, identique dans les 4 arènes ; les abris et leur disposition changent avec l’arène.
+* Nombre de balles : `max(3, joueurs − 1)` plafonné à **5**, balle d’or comprise.
+* **Chasse à l’or** : à **40 s** de la fin, les balles normales s’enfoncent dans le sol. Il ne reste que la balle d’or.
 * États : **au sol** / **tenue** / **en vol**.
 * Ramassage auto (mains vides, proximité, 0,15 s).
 * Direction de tir = joystick au moment du lancer (sinon face actuelle).
@@ -98,7 +101,7 @@ Pastille : **Mains vides** / **Balle en main**. Pendant le dash : pas de ramasse
 Bouton **Attraper / Intercepter** (maquette pad) :
 
 * Tap → posture **0,4 s** (0,5 s Spark).
-* Balle adverse dans le rayon pendant la fenêtre → interception : balle tenue, lanceur −1 vie, vibration + feedback TV.
+* Balle adverse dans le rayon pendant la fenêtre → interception : balle tenue, lanceur sonné (−1 vie si c’est la balle d’or), vibration + feedback TV.
 * Échec → recovery 0,2 s.
 
 ### 4.6. Lancer et Super-Tir (balle en main)
@@ -122,13 +125,18 @@ Messages : `throw` avec `charge` 0–1 (ou `press` / `release` selon l’implém
 
 ### 4.7. Tutoriel express
 
-Maquettes tutoriel + TV. Durée **5 s** (« Coup d’envoi »), non bloquant sur le contenu (compte à rebours commun).
+Maquettes tutoriel + TV. Durée **9 s** (« Coup d’envoi »), non bloquant sur le contenu (compte à rebours commun).
 
-Trois cartes :
+Huit cartes :
 
-1. **Bouger (360°)** — pouce gauche + Dash.
-2. **Lancer / Charger** — appui court vs maintien → Super-Tir.
-3. **Attraper au vol** — 0,4 s, élimine / blesse le lanceur.
+1. **La balle d’or** — elle seule enlève une vie.
+2. **Les autres balles** — elles sonnent et font lâcher la balle.
+3. **Bouger et esquiver** — pouce gauche + Dash, fauchage.
+4. **Lancer / Charger** — appui court vs maintien → Super-Tir.
+5. **Attraper au vol** — sonne le lanceur, ou lui coûte une vie avec l’or.
+6. **Arracher** — maintenir Attraper près d’un porteur, puis marteler.
+7. **Chasse à l’or** — à 40 s de la fin.
+8. **Éliminé ? Jouez encore** — lâcher une balle ou brouiller.
 
 Bas d’écran : « Manettes en mode Paysage obligatoire » + pastilles `Pseudo • OK` par joueur connecté.
 
@@ -144,13 +152,24 @@ Apparition périodique. Icône éclair au-dessus du joueur (HUD + pastille).
 
 * Cartouches joueurs : avatar lanceur, pseudo, **cœurs**, pastille (balle / bottes / attrape / éliminé).
 * Centre : **MANCHE x / 3** + chrono.
-* Terrain : anneaux couleur, traînées dash, balles néon, « POW! » à l’impact.
+* Terrain : anneaux couleur, traînées dash, balles néon. Aucun texte au-dessus des personnages à l’impact.
+* Porteur de l’or : anneau doré et colonne de lumière au sol, pastille dorée dans sa cartouche. Bandeau « CHASSE À L’OR ! » au début de la chasse.
 
 ### 4.10. Manette (détail UI)
 
 * Mains vides : [`dodge-pad.png`](ref/dodge-pad.png) — Esquive + Attraper.
 * Balle en main : [`dodge-pad-throw.png`](ref/dodge-pad-throw.png) — Esquive + Lancer (barre Super-Tir, texte charge, vibreur).
-* Éliminé : overlay, plus d’ordres.
+* Balle d’or en main : écran doré, « Vous êtes la cible ! ».
+* Éliminé : panneau des deux actions ci-dessous, avec leurs recharges.
+
+### 4.11. Éliminés
+
+| Action | Effet | Limites |
+| --- | --- | --- |
+| **Lâcher une balle** | Une balle normale roule du bord vers le centre | Recharge 10 s, refusée pendant la chasse et au-delà de 7 balles |
+| **Brouiller** | Joystick de la cible inversé **1 s** | Recharge 10 s, pas de cumul sur une même cible |
+
+Les bots éliminés agissent aussi. Le joueur qui réussit le plus d’actions peut recevoir le titre « Fantôme » au podium.
 
 ## 5. Mode solo et bots
 
@@ -170,6 +189,7 @@ Même serveur. Mode `dodge` (ou `dodgeball`) au salon.
 | `dash` | esquive |
 | `dodge:catch` | posture attrape |
 | `dodge:throw` | `{ charge: 0…1 }` ou press/release |
+| `dodge:ghost` | `{ act: 'drop' \| 'jam', target? }`, action d’un éliminé |
 | `lancer` / `rejouer` / `salon` / `advance` / `result` | flow partie |
 
 Étapes : `salon` → `choix` → `tutoriel` → `combat` → `podium`.
@@ -182,7 +202,7 @@ Même serveur. Mode `dodge` (ou `dodgeball`) au salon.
 | Joystick + `input` | Sim terrain |
 | Dash 1,5 s + invuln 0,25 s | CD selon lanceur (Vortex 1,0 s) |
 | Écran choix + verrouillage 20 s | 4 lanceurs (pas les boxeurs) |
-| Tutoriel 5 s | 3 cartes dodge |
+| Tutoriel | 8 cartes dodge, 9 s |
 | Bonus au sol | Bottes Éclair |
 | Manette paysage 2 actions | Dash + Attraper/Lancer chargé |
 | Sim boxe (coups, garde, stamina) | **Non** : sim balles / vies / charge |
@@ -191,15 +211,17 @@ Même serveur. Mode `dodge` (ou `dodgeball`) au salon.
 
 * Équipes / demi-terrains fermés.
 * Autres lanceurs ou skins payants.
-* Plus de 5 balles, armes hors balle.
+* Armes hors balle.
 * Classement en ligne, hors Wi-Fi.
 
 ## 9. Critères d’acceptation
 
-1. L’hôte lance Dodgeball Royale ; choix des 4 lanceurs puis tutoriel 3 cartes ; manche jouable 2–6 places.
+1. L’hôte lance Dodgeball Royale ; choix des 4 lanceurs puis tutoriel 8 cartes ; manche jouable 2–6 places.
 2. Joystick + dash fonctionnent ; Vortex a un dash plus court.
-3. Attrape 0,4 s (0,5 s Spark) blesse le lanceur et donne la balle.
+3. Attrape 0,4 s (0,5 s Spark) donne la balle et sonne le lanceur ; avec la balle d’or, il perd une vie.
 4. Appui court = tir ; maintien = Super-Tir avec barre + vibreur à 100 %.
-5. Tank démarre à 4 vies ; son Super-Tir rebondit une fois.
-6. 0 vie → manette verrouillée ; fin de manche au dernier survivant ou au timer.
+5. Tank démarre à 3 vies ; son Super-Tir rebondit une fois.
+6. 0 vie → panneau de l’éliminé sur la manette ; fin de manche au dernier survivant ou au timer.
 7. Jouable en local sans Internet ; Rejouer / Salon OK.
+8. Une seule balle d’or à tout instant ; plus aucune balle normale sous 40 s.
+9. Les 4 arènes se choisissent au salon et se jouent avec les mêmes dimensions de terrain.

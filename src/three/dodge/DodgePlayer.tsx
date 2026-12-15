@@ -3,9 +3,11 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { DODGE } from '../../game/dodge/config'
 import { launcherOf } from '../../game/dodge/launchers'
+import { FACE_CAMERA } from '../../game/dodge/view'
 import type { DodgeSim, DodgePlayer as SimPlayer } from '../../game/dodge/sim'
 import type { LauncherId } from '../../game/dodge/types'
 import { useDodge } from './context'
+import { coverNear, pickClip, useClipPlayer, type ClipInput } from './launcherClips'
 import { palmWorld, setArm, setRot, useLauncherRig } from './launcherRig'
 
 const SKIN = '#c98b5e'
@@ -48,7 +50,7 @@ interface Pose {
 }
 
 /** Minuteries d'animation d'un joueur, avancées par <DodgePlayer> et lues par son corps. */
-interface Anim {
+interface Anim extends ClipInput {
   /** Phase de la foulée, avancée selon la distance parcourue (les pieds ne patinent pas). */
   run: number
   /** Depuis l'entrée dans le geste de lancer, et durée de son armé (jusqu'au départ de la balle). */
@@ -58,11 +60,6 @@ interface Anim {
   releaseT: number
   catchT: number
   hitT: number
-  /** Depuis la fin du dernier dash (réception, traînée qui s'efface). */
-  dashEnd: number
-  /** Direction du dash dans le repère du corps (avant, droite). */
-  dashF: number
-  dashR: number
   /** Accélération vers l'avant et vitesse de rotation, lissées (inclinaisons). */
   fwdPrev: number
   acc: number
@@ -70,10 +67,12 @@ interface Anim {
   turn: number
   /** Orientation affichée (le gagnant se tourne vers la caméra). */
   dispFace: number
-  /** Depuis l'élimination, et direction de la chute dans le repère du corps (avant, droite). */
-  outT: number
+  /** Direction de la chute dans le repère du corps (avant, droite). */
   fallF: number
   fallR: number
+  /** Arrêté contre un abri depuis (s), et normale de sa face. */
+  stillT: number
+  coverN: { nx: number; nz: number } | null
   prev: string
   /** Pose affichée (lissée vers la pose voulue). */
   pose: Pose
@@ -87,7 +86,8 @@ function celebrating(sim: DodgeSim, p: SimPlayer) {
 
 /**
  * Un lanceur sur le terrain : son modèle glTF (ou la silhouette provisoire tant qu'il charge ou s'il
- * manque), animé en course, pas chassés, esquive, charge, lancer, attrape, chute, célébration.
+ * manque). Déplacements, esquives, chutes, abri et célébrations : clips capturés (launcherClips.ts) ; charge, lancer,
+ * attrape et lutte : poses codées ci-dessous, fondues par-dessus.
  * Au sol : anneau néon à la couleur de la place, comme sur la maquette.
  */
 export function DodgePlayer({ idx, launcher }: { idx: number; launcher: LauncherId }) {
@@ -122,6 +122,13 @@ export function DodgePlayer({ idx, launcher }: { idx: number; launcher: Launcher
     outT: 9,
     fallF: -1,
     fallR: 0,
+    ko: 'koA',
+    receiving: false,
+    coverT: -1,
+    coverTurnT: 9,
+    coverUpT: -1,
+    stillT: 0,
+    coverN: null,
     prev: 'idle',
     pose: mk({}),
   })
@@ -176,6 +183,7 @@ export function DodgePlayer({ idx, launcher }: { idx: number; launcher: Launcher
     if (a.prev === 'dash' && p.state !== 'dash') a.dashEnd = 0
     if (p.state === 'out' && a.prev !== 'out') {
       a.outT = 0
+      a.ko = (['koA', 'koB', 'koC'] as const)[Math.floor(Math.random() * 3)]
       if (sp > 0.5) {
         a.fallF = fwd / sp
         a.fallR = right / sp
@@ -190,12 +198,34 @@ export function DodgePlayer({ idx, launcher }: { idx: number; launcher: Launcher
       a.windup = Math.max(p.throwAt, DODGE.throwWhip)
     }
     a.prev = p.state
+    a.receiving = p.ball >= 0 && a.catchT < RECEIVE_T
+
+    // À couvert (visuel seulement) : arrêté contre un abri, il s'accroupit, dos à lui ; se relève dès qu'il agit
+    const quiet = (p.state === 'idle' || p.state === 'move') && sp < 0.35 && sim.chargeOf(p) < 0 && sim.phase === 'play'
+    const near = quiet && sim.coverDrop < 0.05 ? coverNear(sim.covers, p.x, p.z) : null
+    a.stillT = near ? a.stillT + dt : 0
+    a.coverTurnT += dt
+    if (a.coverUpT >= 0) a.coverUpT += dt
+    if (near && a.stillT > 0.3) {
+      if (a.coverT < 0) a.coverT = 0
+      else if (a.coverN && (a.coverN.nx !== near.nx || a.coverN.nz !== near.nz)) a.coverTurnT = 0
+      a.coverT += dt
+      a.coverN = near
+      a.coverUpT = -1
+    } else if (a.coverT >= 0) {
+      a.coverT = -1
+      a.coverUpT = 0
+    }
     const t = clock.elapsedTime
     const out = p.state === 'out'
 
     // Le gagnant se tourne vers la caméra pour célébrer
     const celeb = celebrating(sim, p)
-    a.dispFace += wrap((celeb ? Math.PI : f) - a.dispFace) * (celeb ? 1 - Math.exp(-dt * 5) : 1)
+    const hide = a.coverT >= 0 && a.coverN
+    const turned = celeb || hide || a.coverUpT >= 0
+    const face = celeb ? FACE_CAMERA : hide ? Math.atan2(hide.nx, -hide.nz) : f
+    a.dispFace += wrap(face - a.dispFace) * (turned ? 1 - Math.exp(-dt * (celeb ? 5 : 14)) : 1)
+    if (!hide && a.coverUpT > 0.3 && Math.abs(wrap(f - a.dispFace)) < 0.05 && a.coverUpT > 0.8) a.coverUpT = -1
     g.position.set(p.x, 0, p.z)
     g.rotation.y = -a.dispFace
 
@@ -1120,6 +1150,7 @@ function fallOf(p: SimPlayer, a: Anim, P: Pose) {
 function ModelBody({ idx, launcher, anim }: { idx: number; launcher: LauncherId; anim: RefObject<Anim> }) {
   const { sim, hands } = useDodge()
   const rig = useLauncherRig(launcher)
+  const clips = useClipPlayer(launcher, rig)
   const wrapRef = useRef<THREE.Group>(null)
   const palm = useMemo(() => new THREE.Vector3(), [])
   const palmL = useMemo(() => new THREE.Vector3(), [])
@@ -1142,14 +1173,6 @@ function ModelBody({ idx, launcher, anim }: { idx: number; launcher: LauncherId;
     follow(P, want.pose, want.rate, dt)
     const out = p.state === 'out'
 
-    // Corps entier : hauteur, bascule dans le sens du coup (pivot aux pieds), tour sur soi-même
-    const fall = fallOf(p, a, P)
-    w.position.y = P.y
-    w.rotation.set(-fall.f * fall.amt - P.tilt, P.spin, -fall.r * fall.amt)
-    // Écrasement / étirement léger à chaque appui de la foulée
-    const sq = 1 + Math.cos(a.run * 2) * 0.025 * strideOf(p)
-    w.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq))
-
     // Bassin (os racine : hanches et jambes), le buste le compense puis ajoute la torsion des épaules
     setRot(rig.body, 0, P.pelvis, 0)
     setRot(rig.torso, P.lean * 0.5, P.twist * 0.4 - P.pelvis, P.side)
@@ -1168,6 +1191,14 @@ function ModelBody({ idx, launcher, anim }: { idx: number; launcher: LauncherId;
     setArm(rig.armL, P.L[0], P.L[1], P.L[2], P.L[3])
     setArm(rig.armR, P.R[0], P.R[1], P.R[2], P.R[3])
 
+    // Clip capturé dessous, pose codée fondue par groupe d'os
+    const k = clips.update(pickClip(sim, p, a, celebrating(sim, p)), dt)
+
+    // Corps entier, pour la part codée : hauteur, bascule (pivot aux pieds), tour sur soi-même
+    const fall = fallOf(p, a, P)
+    w.position.y = P.y * k
+    w.rotation.set((-fall.f * fall.amt - P.tilt) * k, wrap(P.spin) * k, -fall.r * fall.amt * k)
+
     // Grisé progressivement une fois au sol, flash blanc au touché
     rig.mat.color.copy(WHITE).lerp(GREY, out ? 0.75 * clamp01((a.outT - 0.3) / 0.9) : 0)
     rig.mat.emissive.copy(WHITE).multiplyScalar(a.hitT < 0.18 ? (0.18 - a.hitT) * 4 : 0)
@@ -1175,10 +1206,11 @@ function ModelBody({ idx, launcher, anim }: { idx: number; launcher: LauncherId;
     // Balle tenue : entre les deux mains pendant la réception d'une attrape, puis dans la paume droite
     if (p.ball >= 0 && p.state !== 'struggle') {
       w.updateWorldMatrix(true, true)
+      const r = sim.balls[p.ball]?.gold ? DODGE.ballShow.gold : DODGE.ballShow.normal
       if (a.catchT < RECEIVE_T) {
-        palmWorld(rig.armL, DODGE.ballRadius, palmL)
-        hands[idx] = palmWorld(rig.armR, DODGE.ballRadius, palm).add(palmL).multiplyScalar(0.5)
-      } else hands[idx] = palmWorld(rig.armR, DODGE.ballRadius, palm)
+        palmWorld(rig.armL, r, palmL)
+        hands[idx] = palmWorld(rig.armR, r, palm).add(palmL).multiplyScalar(0.5)
+      } else hands[idx] = palmWorld(rig.armR, r, palm)
     } else hands[idx] = null
   })
 

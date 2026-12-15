@@ -3,7 +3,8 @@ import { GameIcon } from '../../components/GameIcon'
 import { BOT_LEVELS, MAX_PLAYERS, type BotLevel } from '../../game/config'
 import { GAMES, gameOf } from '../../game/games'
 import { BALLS } from '../../game/dodge/balls'
-import { BALL_IDS, type DodgeSettings } from '../../game/dodge/types'
+import { DODGE_ARENAS } from '../../game/dodge/arenas'
+import { BALL_IDS, DODGE_ARENA_PICKS, type DodgeSettings } from '../../game/dodge/types'
 import { BallSwatch } from '../../components/BallSwatch'
 import { CHASE_ARENAS } from '../../game/chase/arenas'
 import { CHASE_ARENA_PICKS, type ChaseSettings } from '../../game/chase/types'
@@ -15,7 +16,30 @@ import styles from './Pad.module.css'
 
 const LEVELS = Object.keys(BOT_LEVELS) as BotLevel[]
 
-/** Hôte : choix du jeu, puis réglages du quiz (thème, questions, durée, ambiance), du dodgeball (balle) ou de Chat & Souris (arène). */
+/** Choix de l'arène (dodgeball, Chat & Souris) : vignettes, et « Aléatoire ». */
+function ArenaPicks<T extends string>({ picks, arenas, value, random, onPick }: { picks: (T | 'random')[]; arenas: Record<T, { name: string; tagline: string; image: string; accent: string }>; value: T | 'random'; random: string; onPick: (id: T | 'random') => void }) {
+  return (
+    <div>
+      <div className={styles.optLabel}>Arène</div>
+      <div className={styles.balls}>
+        {picks.map((id) => {
+          const a = id === 'random' ? null : arenas[id as T]
+          return (
+            <button key={id} type="button" className={value === id ? styles.ballOn : undefined} style={{ ['--a' as string]: a?.accent ?? '#c9a7ff' }} onClick={() => onPick(id)}>
+              {a ? <img className={styles.arenaThumb} src={a.image} alt="" /> : <Shuffle className={styles.arenaThumb} size={26} />}
+              <span>
+                <b>{a?.name ?? 'Aléatoire'}</b>
+                <em>{a ? a.tagline : random}</em>
+              </span>
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+/** Hôte : choix du jeu, puis réglages du quiz (thème, questions, durée, ambiance), du dodgeball (balle, arène) ou de Chat & Souris (arène). */
 function GamePicker({ view }: { view: RoomView }) {
   const quiz = view.quiz
   const set = (s: Partial<QuizSettings>) => {
@@ -137,33 +161,12 @@ function GamePicker({ view }: { view: RoomView }) {
               })}
             </div>
           </div>
+          <ArenaPicks picks={DODGE_ARENA_PICKS} arenas={DODGE_ARENAS} value={view.dodge.arena ?? 'random'} random="Une arène tirée au sort à chaque partie" onPick={(arena) => setDodge({ arena })} />
         </div>
       )}
       {view.mode === 'chase' && (
         <div className={styles.quizPanel}>
-          <div>
-            <div className={styles.optLabel}>Arène</div>
-            <div className={styles.balls}>
-              {CHASE_ARENA_PICKS.map((id) => {
-                const a = id === 'random' ? null : CHASE_ARENAS[id]
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    className={(view.chase?.arena ?? 'random') === id ? styles.ballOn : undefined}
-                    style={{ ['--a' as string]: a?.accent ?? '#c9a7ff' }}
-                    onClick={() => setChase({ arena: id })}
-                  >
-                    {a ? <img className={styles.arenaThumb} src={a.image} alt="" /> : <Shuffle className={styles.arenaThumb} size={26} />}
-                    <span>
-                      <b>{a?.name ?? 'Aléatoire'}</b>
-                      <em>{a ? a.tagline : 'Une arène différente à chaque duel'}</em>
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
+          <ArenaPicks picks={CHASE_ARENA_PICKS} arenas={CHASE_ARENAS} value={view.chase?.arena ?? 'random'} random="Une arène différente à chaque duel" onPick={(arena) => setChase({ arena })} />
         </div>
       )}
     </>

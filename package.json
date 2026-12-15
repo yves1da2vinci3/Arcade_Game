@@ -25,6 +25,7 @@
     "build:chase": "node scripts/build-chase.mjs",
     "build:launchers": "node scripts/build-launchers.mjs",
     "build:balls": "node scripts/build-balls.mjs",
+    "build:dodge-anims": "node scripts/build-dodge-anims.mjs",
     "build:bonus": "node scripts/build-bonus.mjs",
     "build:voices": "node scripts/build-voices.mjs",
     "build:models": "npm run build:titan && npm run build:nova && npm run build:flash && npm run build:kobra && npm run build:ken && npm run build:mantis && npm run build:lotus && npm run build:jinsoo && npm run build:zumbi && npm run build:pantin && npm run build:launchers && npm run build:balls && npm run build:bonus"

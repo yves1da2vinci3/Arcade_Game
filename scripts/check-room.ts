@@ -158,6 +158,14 @@ a.say({ t: 'dodge:settings', s: { ball: 'nope' as never } })
 assert(tv.view().dodge.ball === 'classic', 'balle inconnue refusée')
 a.say({ t: 'dodge:settings', s: { ball: 'lightning' } })
 assert(tv.view().dodge.ball === 'lightning', 'l’hôte choisit la balle Éclair')
+// Arène du dodgeball : même règle, sans toucher à la balle
+assert(tv.view().dodge.arena === 'random', 'dodgeball : arène aléatoire par défaut')
+b.say({ t: 'dodge:settings', s: { arena: 'plage' } })
+assert(tv.view().dodge.arena === 'random', 'dodgeball : seul l’hôte choisit l’arène')
+a.say({ t: 'dodge:settings', s: { arena: 'nope' as never } })
+assert(tv.view().dodge.arena === 'random', 'dodgeball : arène inconnue refusée')
+a.say({ t: 'dodge:settings', s: { arena: 'toit' } })
+assert(tv.view().dodge.arena === 'toit' && tv.view().dodge.ball === 'lightning', 'l’hôte choisit le toit, la balle ne change pas')
 // Arène de Chat & Souris : réglage de l'hôte, au salon seulement
 assert(tv.view().chase.arena === 'random', 'arène aléatoire par défaut')
 b.say({ t: 'chase:settings', s: { arena: 'dojo' } })
@@ -176,6 +184,9 @@ b.say({ t: 'chase:vote', p: 5, for: 2 })
 assert(tv.last('chase:vote')?.p === 0 && tv.last('chase:vote')?.for === 2, 'pronostic relayé, expéditeur vérifié')
 a.say({ t: 'chase:cheer', p: 2, for: 0 })
 assert(tv.last('chase:cheer')?.p === 2 && tv.last('chase:cheer')?.for === 0, 'encouragement relayé')
+// Dodgeball : actions d'un éliminé relayées à la console, avec la place réelle de l'expéditeur
+b.say({ t: 'dodge:ghost', p: 4, act: 'jam', target: 2 })
+assert(tv.last('dodge:ghost')?.p === 0 && tv.last('dodge:ghost')?.target === 2, 'action d’éliminé relayée, expéditeur vérifié')
 
 // Veille de 10 s : même navigateur, même place
 hub.disconnect(a)

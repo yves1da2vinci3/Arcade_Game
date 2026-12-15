@@ -5,12 +5,15 @@ export const DODGE = {
   roundTime: 90,
   roundsToWin: 2,
   maxRounds: 3,
-  lives: 3,
+  /** Seule la balle d'or (ou la zone) enlève une vie. Tank en a une de plus (launchers.ts). */
+  lives: 2,
   /** Demi-longueur (axe des camps, x) et demi-largeur (z) jouables du stade. */
-  halfW: 14,
+  halfW: 12,
   halfD: 6.2,
   bodyRadius: 0.42,
   ballRadius: 0.22,
+  /** Rayon affiché des balles (m), plus petit que la collision : une balle de 30 cm tient dans une main. */
+  ballShow: { normal: 0.15, gold: 0.18 },
   moveSpeed: 5.0,
   /** Pendant la charge d'un tir, on avance moins vite. */
   chargeMove: 0.6,
@@ -36,10 +39,12 @@ export const DODGE = {
   chargeMin: 0.35,
   superMul: 1.45,
   /** Distance parcourue avant qu'une balle retombe au sol. */
-  throwRange: 22,
+  throwRange: 19,
   groundFriction: 2.2,
   dash: { speed: 12, duration: 0.18, invuln: 0.25, cooldown: 1.5 },
   stunTime: 0.6,
+  /** Après une vie perdue sous l'or : intouchable un instant (pas de doublé à bout portant). */
+  hurtInvuln: 2,
   bootsMul: 1.35,
   bootsTime: 3,
   bonusEvery: 15,
@@ -50,9 +55,17 @@ export const DODGE = {
   respawnAfter: 12,
   respawnFrom: 5,
   maxBalls: 5,
+  /** Chasse finale (temps restant) : les balles normales s'enfoncent en `huntSink` s, il ne reste que la balle d'or. */
+  huntAt: 40,
+  huntSink: 0.6,
+  /**
+   * Éliminés : recharge de chaque action, délai avant la première, nombre de balles en jeu au-delà duquel ils
+   * n'en lâchent plus, vitesse de la balle lâchée, durée du brouillage, intervalle entre deux actions d'un bot.
+   */
+  ghost: { cooldown: 10, first: 1.5, maxBalls: 7, dropSpeed: 8, jamTime: 1, botEvery: [8, 16] },
   /** Zone qui se resserre : départ (temps restant), demi-longueur sûre à la fin, perte d'une vie toutes les `zoneTick` s dehors. */
   zoneAt: 30,
-  zoneMin: 3.5,
+  zoneMin: 3,
   zoneTick: 2,
   /** Abris qui se rétractent (temps restant, durée), s'il reste au moins 3 joueurs. */
   coverDropAt: 15,
@@ -79,43 +92,48 @@ export interface Cover {
   z: number
   hw: number
   hd: number
+  /** Objet dessiné (le plus long côté du rectangle est sa longueur). */
+  kind: CoverKind
 }
 
+/** Panneau néon ; plage : glacières, transats empilés, planches de surf ; toit : climatiseurs ; gymnase : tapis, bancs, plinth. */
+export type CoverKind = 'panel' | 'coolers' | 'loungers' | 'surf' | 'acCrate' | 'acVent' | 'matsVault' | 'benchCase' | 'plinth'
+
 /** Panneau long en z (coupe les tirs d'un camp à l'autre), panneau long en x (trace un couloir), plot carré. */
-const V = (x: number, z: number): Cover => ({ x, z, hw: 0.3, hd: 0.95 })
-const H = (x: number, z: number): Cover => ({ x, z, hw: 0.95, hd: 0.3 })
-const PLOT = (x: number, z: number): Cover => ({ x, z, hw: 0.45, hd: 0.45 })
+const V = (x: number, z: number): Cover => ({ x, z, hw: 0.3, hd: 0.95, kind: 'panel' })
+const H = (x: number, z: number): Cover => ({ x, z, hw: 0.95, hd: 0.3, kind: 'panel' })
+const PLOT = (x: number, z: number): Cover => ({ x, z, hw: 0.45, hd: 0.45, kind: 'panel' })
 
 export interface DodgeLayout {
-  id: 'couloirs' | 'foret' | 'ouvert' | 'asym_a' | 'asym_b' | 'central'
+  id: string
   name: string
   covers: Cover[]
 }
 
-const ASYM_A = [V(-9, -2.6), V(-6.8, 2.4), PLOT(-4.2, -0.2), V(7, 2.6), V(9.2, -2.2)]
+const ASYM_A = [V(-7.7, -2.6), V(-5.8, 2.4), PLOT(-3.6, -0.2), V(6, 2.6), V(7.9, -2.2)]
 
 /**
- * Layouts d'abris (cahier ajouts § 1), un tiré à chaque manche. Contraintes communes : rien dans la
- * bande centrale des balles (|x| < 1,8, sauf la Citadelle) ni dans les camps de départ (|x| > 10,8).
- * Le camp A est à gauche (x < 0).
+ * Layouts d'abris du stade néon (cahier ajouts § 1), un tiré à chaque manche ; ceux des autres arènes sont dans
+ * arenas.ts. Contraintes communes : rien dans la bande centrale des balles (|x| < 1,6, sauf la Citadelle) ni
+ * dans les camps de départ (|x| > 9,2). Le camp A est à gauche (x < 0).
  */
-export const DODGE_LAYOUTS: DodgeLayout[] = [
-  { id: 'couloirs', name: 'Couloirs', covers: [H(-7.5, -2.4), H(-3.5, 2.4), H(3.5, -2.4), H(7.5, 2.4), V(-10.2, 0.6), V(10.2, -0.6)] },
+export const NEON_LAYOUTS: DodgeLayout[] = [
+  { id: 'couloirs', name: 'Couloirs', covers: [H(-6.4, -2.4), H(-3, 2.4), H(3, -2.4), H(6.4, 2.4), V(-8.7, 0.6), V(8.7, -0.6)] },
   {
     id: 'foret',
     name: 'Forêt',
-    covers: [PLOT(-9.5, -3.4), PLOT(-7.2, 0.8), PLOT(-4.6, -2.2), PLOT(-3.2, 3.6), PLOT(3.6, 2.4), PLOT(5.2, -3.2), PLOT(7.6, 0.2), PLOT(9.6, 3.4)],
+    covers: [PLOT(-8.1, -3.4), PLOT(-6.2, 0.8), PLOT(-3.9, -2.2), PLOT(-2.7, 3.6), PLOT(3.1, 2.4), PLOT(4.5, -3.2), PLOT(6.5, 0.2), PLOT(8.2, 3.4)],
   },
-  { id: 'ouvert', name: 'Ouvert', covers: [V(-6.5, 1.6), V(6.5, -1.6)] },
+  { id: 'ouvert', name: 'Ouvert', covers: [V(-5.6, 1.6), V(5.6, -1.6)] },
   { id: 'asym_a', name: 'Vent contraire', covers: ASYM_A },
   { id: 'asym_b', name: 'Vent contraire (miroir)', covers: ASYM_A.map((c) => ({ ...c, x: -c.x })) },
-  { id: 'central', name: 'Citadelle', covers: [{ x: 0, z: 0, hw: 0.7, hd: 1.5 }, V(-7.5, 3.2), V(7.5, -3.2)] },
+  { id: 'central', name: 'Citadelle', covers: [{ x: 0, z: 0, hw: 0.7, hd: 1.5, kind: 'panel' }, V(-6.4, 3.2), V(6.4, -3.2)] },
 ]
 
 /** Hauteur des abris (une balle en vol passe à `flightY`, en dessous). */
 export const COVER_HEIGHT = 1.45
 
-/** Nombre de balles : max(3, joueurs − 1), plafonné à 5. */
+/** Nombre de balles, balle d'or comprise : max(3, joueurs − 1), plafonné à 5. */
 export const ballCount = (players: number) => Math.min(5, Math.max(3, players - 1))
 
 /**

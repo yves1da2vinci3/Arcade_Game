@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
-import { FastForward, Flame, Hand, HandMetal, Move, Skull, Tv, Vibrate, Zap } from 'lucide-react'
+import { FastForward, Flame, Hand, HandMetal, Move, RadioTower, Skull, Trophy, Tv, Vibrate, Volleyball, Zap } from 'lucide-react'
 import { listen, send } from '../../../net/bus'
 import { DODGE } from '../../../game/dodge/config'
 import { launcherOf } from '../../../game/dodge/launchers'
@@ -63,9 +63,68 @@ export function FloatingStick({ disabled, onMove }: { disabled: boolean; onMove:
 }
 
 /**
+ * Panneau d'un joueur éliminé : lâcher une balle normale sur le terrain, ou brouiller un joueur en vie (joystick
+ * inversé 1 s). Chaque action a sa recharge, comptée par la console.
+ */
+function GhostPanel({ me, snap }: { me: DodgePlayerSnap; snap: DodgeSnapshot }) {
+  const { drop, jam } = me.ghost ?? { drop: 0, jam: 0 }
+  const alive = snap.players.filter((p) => p.slot !== me.slot && p.state !== 'out' && !p.offline)
+  const left = (k: number) => `${Math.ceil(k * DODGE.ghost.cooldown)} s`
+  const act = (go: () => void) => (e: PointerEvent<HTMLButtonElement>) => {
+    e.preventDefault()
+    vibrate(25)
+    go()
+  }
+  const dropOff = drop > 0 || snap.hunt
+  return (
+    <div className={styles.ghost}>
+      <header className={styles.ghostHead}>
+        <Skull size={26} />
+        <h1>Éliminé !</h1>
+        <p>Vous pouvez encore peser sur la manche</p>
+      </header>
+      <button
+        type="button"
+        className={styles.ghostDrop}
+        style={{ ['--cd' as string]: drop }}
+        disabled={dropOff}
+        onPointerDown={act(() => send({ t: 'dodge:ghost', p: me.slot, act: 'drop' }))}
+        onContextMenu={(e) => e.preventDefault()}
+      >
+        <Volleyball size={46} />
+        <b>Lâcher une balle</b>
+        <small>{snap.hunt ? 'Impossible pendant la chasse à l’or' : drop > 0 ? `Recharge ${left(drop)}` : 'Elle roule du bord vers le centre'}</small>
+      </button>
+      <section className={styles.ghostJam}>
+        <h2>
+          <RadioTower size={18} /> Brouiller · {jam > 0 ? `recharge ${left(jam)}` : 'joystick inversé 1 s'}
+        </h2>
+        <div className={styles.ghostTargets}>
+          {alive.map((p) => (
+            <button
+              key={p.slot}
+              type="button"
+              className={p.jam ? styles.ghostJammed : undefined}
+              style={{ ['--c' as string]: p.color, ['--cd' as string]: jam }}
+              disabled={jam > 0 || p.jam}
+              onPointerDown={act(() => send({ t: 'dodge:ghost', p: me.slot, act: 'jam', target: p.slot }))}
+              onContextMenu={(e) => e.preventDefault()}
+            >
+              <b>{p.name}</b>
+              <small>{p.jam ? 'Brouillé !' : snap.gold === p.slot ? 'Tient la balle d’or' : `${p.lives} vie${p.lives > 1 ? 's' : ''}`}</small>
+            </button>
+          ))}
+        </div>
+      </section>
+    </div>
+  )
+}
+
+/**
  * Manette Dodgeball (paysage) : joystick flottant à gauche ; Esquive en haut à droite (dans un adversaire :
  * fauchage) ; en bas à droite, Attraper (mains vides, maintenu près d'un porteur : arracher) ou Lancer avec
- * charge du Super-Tir (balle en main). Pendant une lutte, ce bouton devient « LUTTE ! » à marteler.
+ * charge du Super-Tir (balle en main). Pendant une lutte, ce bouton devient « LUTTE ! » à marteler. Balle d'or en
+ * main : écran doré. Éliminé : `GhostPanel`.
  */
 export function MobileDodgePad({ player }: { player: PadPlayer }) {
   const idx = player.slot
@@ -108,6 +167,8 @@ export function MobileDodgePad({ player }: { player: PadPlayer }) {
             vibrate([120, 40, 80])
             setFlash((f) => f + 1)
           } else if (m.kind === 'struggle') vibrate([50, 30, 50])
+          else if (m.kind === 'hunt') vibrate([80, 50, 80, 50, 160])
+          else if (m.kind === 'jammed') vibrate([30, 20, 30, 20, 30, 20, 120])
         }
       }),
     [idx],
@@ -183,6 +244,7 @@ export function MobileDodgePad({ player }: { player: PadPlayer }) {
 
   const dashReady = !!me && me.dashCd <= 0.01
   const holding = !!me?.holding
+  const gold = holding && snap?.gold === idx
   const pct = Math.round((charge < 0 ? 0 : charge) * 100)
 
   let overlay = null
@@ -192,7 +254,7 @@ export function MobileDodgePad({ player }: { player: PadPlayer }) {
   else if (snap.phase === 'matchEnd') overlay = { icon: <Tv size={40} />, title: 'Fin de la partie', text: 'Regardez la TV !' }
 
   return (
-    <div className={`${styles.root} ${holding ? styles.rootBall : ''}`} style={{ ['--c' as string]: player.color, ['--a' as string]: launcher.accent }}>
+    <div className={`${styles.root} ${holding ? styles.rootBall : ''} ${gold ? styles.rootGold : ''}`} style={{ ['--c' as string]: player.color, ['--a' as string]: launcher.accent }}>
       <RotateHint />
       {flash > 0 && <div key={flash} className={styles.hitFlash} />}
 
@@ -202,7 +264,11 @@ export function MobileDodgePad({ player }: { player: PadPlayer }) {
             J{idx + 1} • {player.name}
           </span>
           <span className={`${styles.hands} ${holding ? styles.handsBall : ''}`}>
-            {holding ? (
+            {gold ? (
+              <>
+                <Trophy size={14} /> Balle d’or !
+              </>
+            ) : holding ? (
               <>
                 <Vibrate size={14} /> Balle en main
               </>
@@ -217,7 +283,7 @@ export function MobileDodgePad({ player }: { player: PadPlayer }) {
             stick.current = { x, y }
           }}
         />
-        <footer className={`${styles.leftFoot} ${full ? styles.leftFootHot : ''}`}>{full ? 'Vibreur : Super-Tir chargé !' : 'Joystick flottant 360°'}</footer>
+        <footer className={`${styles.leftFoot} ${full ? styles.leftFootHot : ''}`}>{me?.jam ? 'Brouillé : joystick inversé !' : full ? 'Vibreur : Super-Tir chargé !' : gold ? 'Vous êtes la cible !' : snap?.hunt ? 'Chasse à l’or : une seule balle !' : 'Joystick flottant 360°'}</footer>
       </section>
 
       <section className={styles.right}>
@@ -292,7 +358,9 @@ export function MobileDodgePad({ player }: { player: PadPlayer }) {
           <b>À terre !</b> Vous vous relevez…
         </div>
       )}
-      {out && !overlay && (
+      {me && snap && out && !overlay && me.ghost && <GhostPanel me={me} snap={snap} />}
+      {me?.jam && !out && !overlay && <div className={styles.jamFx} />}
+      {out && !overlay && !me?.ghost && (
         <div className={styles.overlay}>
           <div className={styles.overlayIcon}>
             <Skull size={44} />

@@ -21,7 +21,7 @@ export interface BallInfo {
   catchMul: number
 }
 
-const model = (id: BallId) => `${import.meta.env.BASE_URL}models/dodge/ball_${id}.glb`
+const model = (id: BallId | 'gold') => `${import.meta.env.BASE_URL}models/dodge/ball_${id}.glb`
 
 export const BALLS: Record<BallId, BallInfo> = {
   classic: {
@@ -49,5 +49,8 @@ export const BALLS: Record<BallId, BallInfo> = {
     ...BALL_RULES.lightning,
   },
 }
+
+/** Balle d'or : une par manche, en plus des balles choisies au salon (mêmes vitesse et fenêtre d'attrape). */
+export const GOLD_BALL = { model: model('gold'), trail: '#ffd24a', accent: '#f7c548' }
 
 export const ballOf = (id: BallId | undefined) => BALLS[id ?? 'classic'] ?? BALLS.classic

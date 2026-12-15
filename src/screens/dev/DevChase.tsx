@@ -3,6 +3,7 @@ import type { RoomView } from '../../net/bus'
 import { DEFAULT_QUIZ_SETTINGS } from '../../game/quiz/types'
 import { PLAYER_PRESETS } from '../../game/config'
 import { CHASE_ARENA_PICKS, CHASE_CHAR_IDS, type ChaseArenaPick } from '../../game/chase/types'
+import { DEFAULT_DODGE_SETTINGS } from '../../game/dodge/types'
 import { TvChase } from '../tv/chase/TvChase'
 import { TvChaseSelect } from '../tv/chase/TvChaseSelect'
 
@@ -26,7 +27,7 @@ export function DevChase() {
     stage: 'combat',
     mode: 'chase',
     quiz: DEFAULT_QUIZ_SETTINGS,
-    dodge: { ball: 'classic' },
+    dodge: DEFAULT_DODGE_SETTINGS,
     chase: { arena },
     slots: Array(6).fill(null),
     bots: { count: n, level: 'normal' },

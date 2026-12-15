@@ -2,18 +2,20 @@ import { useMemo } from 'react'
 import type { RoomView } from '../../net/bus'
 import { DEFAULT_QUIZ_SETTINGS } from '../../game/quiz/types'
 import { PLAYER_PRESETS } from '../../game/config'
-import { BALL_IDS, LAUNCHER_IDS, type BallId } from '../../game/dodge/types'
+import { BALL_IDS, DODGE_ARENA_PICKS, LAUNCHER_IDS, type BallId, type DodgeArenaPick } from '../../game/dodge/types'
 import { TvDodge } from '../tv/dodge/TvDodge'
 import { TvDodgeSelect } from '../tv/dodge/TvDodgeSelect'
 
 /**
  * Outil de développement : une manche de Dodgeball entre 4 bots, sans salle ni téléphone (/dev/dodge).
- * ?n=2..6 : nombre de bots ; ?ball=classic|lightning : balle ; ?screen=select : écran de choix des lanceurs.
+ * ?n=2..6 : nombre de bots ; ?ball=classic|lightning : balle ;
+ * ?arena=plage|toit|gymnase|neon|random : arène ; ?screen=select : écran de choix des lanceurs.
  */
 export function DevDodge() {
   const q = new URLSearchParams(location.search)
   const n = Math.max(2, Math.min(6, Number(q.get('n')) || 4))
   const ball = BALL_IDS.find((b) => b === q.get('ball')) ?? ('classic' as BallId)
+  const arena = DODGE_ARENA_PICKS.find((a) => a === q.get('arena')) ?? ('random' as DodgeArenaPick)
   const roster = useMemo(
     () => PLAYER_PRESETS.slice(0, n).map((p, i) => ({ slot: i, name: p.name, color: p.color, launcher: LAUNCHER_IDS[i % 4], bot: 'normal' as const })),
     [n],
@@ -24,7 +26,7 @@ export function DevDodge() {
     stage: 'combat',
     mode: 'dodge',
     quiz: DEFAULT_QUIZ_SETTINGS,
-    dodge: { ball },
+    dodge: { ball, arena },
     chase: { arena: 'random' },
     slots: Array(6).fill(null),
     bots: { count: n, level: 'normal' },

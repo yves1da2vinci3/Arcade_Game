@@ -7,11 +7,21 @@ export const LAUNCHER_IDS: LauncherId[] = ['blaze', 'vortex', 'spark', 'tank']
 export type BallId = 'classic' | 'lightning'
 export const BALL_IDS: BallId[] = ['classic', 'lightning']
 
+/** Arènes (décor et layouts d'abris, fiches dans arenas.ts). L'hôte en choisit une au salon, ou « Aléatoire ». */
+export type DodgeArenaId = 'plage' | 'toit' | 'gymnase' | 'neon'
+export const DODGE_ARENA_IDS: DodgeArenaId[] = ['plage', 'toit', 'gymnase', 'neon']
+export type DodgeArenaPick = DodgeArenaId | 'random'
+export const DODGE_ARENA_PICKS: DodgeArenaPick[] = ['random', ...DODGE_ARENA_IDS]
+
 /** Réglages de Dodgeball Royale (salon). */
 export interface DodgeSettings {
   ball: BallId
+  arena: DodgeArenaPick
 }
-export const DEFAULT_DODGE_SETTINGS: DodgeSettings = { ball: 'classic' }
+export const DEFAULT_DODGE_SETTINGS: DodgeSettings = { ball: 'classic', arena: 'random' }
+
+/** Action d'un joueur éliminé : lâcher une balle normale sur le terrain, ou brouiller un joueur en vie. */
+export type GhostAct = 'drop' | 'jam'
 
 export interface DodgePick {
   slot: number
@@ -48,6 +58,10 @@ export interface DodgePlayerSnap {
   offline?: boolean
   /** En lutte : ma part de l'effort (0–1). */
   struggle?: number
+  /** Brouillé par un éliminé : joystick inversé. */
+  jam?: boolean
+  /** Éliminé : recharges de ses deux actions (1 = vient de servir, 0 = prête). */
+  ghost?: { drop: number; jam: number }
 }
 
 export interface DodgeSnapshot {
@@ -56,6 +70,11 @@ export interface DodgeSnapshot {
   time: number
   /** Layout d'abris de la manche (nom affiché). */
   layout: string
+  arena: DodgeArenaId
+  /** Place du porteur de la balle d'or, ou -1. */
+  gold: number
+  /** Chasse finale : il ne reste que la balle d'or. */
+  hunt: boolean
   players: DodgePlayerSnap[]
 }
 

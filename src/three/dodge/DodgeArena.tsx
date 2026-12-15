@@ -1,6 +1,10 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+/**
+ * Arène de Dodgeball Royale : décor (envs/), joueurs, balles, abris, zone, caméra. La simulation avance ici, à chaque
+ * image.
+ */
+import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Environment, Lightformer, Trail } from '@react-three/drei'
+import { PerformanceMonitor, Trail } from '@react-three/drei'
 import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
 import * as THREE from 'three'
@@ -8,20 +12,38 @@ import { DODGE } from '../../game/dodge/config'
 import type { DodgeSim } from '../../game/dodge/sim'
 import { BonusMesh } from '../bonusModels'
 import { placeLabel, useDomLabels } from '../domLabels'
-import { CoverPanel, Court, DodgeCrowd } from './Court'
+import { Static } from '../chase/Static'
+import { GOLD_BALL, ballOf } from '../../game/dodge/balls'
+import type { BallId, DodgeArenaId } from '../../game/dodge/types'
+import { view } from '../../game/dodge/view'
 import { BallMesh } from './BallMesh'
-import { ballOf } from '../../game/dodge/balls'
-import type { BallId } from '../../game/dodge/types'
+import { COVER_MATS, drawCovers } from './coverKit'
+import { CoverPanel } from './Court'
 import { DodgePlayer } from './DodgePlayer'
 import { DodgeCtx, useDodge, type DodgeFx } from './context'
+import { GymnaseEnv } from './envs/Gymnase'
+import { NeonEnv } from './envs/Neon'
+import { PlageEnv } from './envs/Plage'
+import { ToitEnv } from './envs/Toit'
+import { GhostFlashes, GoldMark, JamMarks } from './marks'
 import styles from './DodgeArena.module.css'
 
 export type { DodgeFx }
 
 
-/** Vue ¾ reculée : les deux extrémités du stade (28 m) tiennent dans le 16:9. */
-const CAM_POS = new THREE.Vector3(0, 18, 20)
-const LOOK_AT = new THREE.Vector3(0, 0, -0.8)
+/**
+ * Caméra fixe, en diagonale (`VIEW_YAW`) : tout le terrain sous le bandeau du haut. Plongée en jeu, et plus rasante à
+ * l'annonce de la manche, comme sur les images de référence.
+ */
+const PITCH = (28 * Math.PI) / 180
+const PITCH_WIDE = (23.5 * Math.PI) / 180
+const DIST = 30.8
+const FOV = 38
+const LOOK_AT = new THREE.Vector3(...place(0.3, 1.1, 0))
+function place(r: number, f: number, y: number): [number, number, number] {
+  const [x, z] = view(r, f)
+  return [x, y, z]
+}
 
 function SimDriver() {
   const { sim } = useDodge()
@@ -30,102 +52,82 @@ function SimDriver() {
 }
 
 /**
- * Caméra : vue ¾ fixe qui respire, tremble aux impacts, et glisse vers le gagnant pendant sa célébration
+ * Caméra : vue fixe qui respire, tremble aux impacts, et glisse vers le gagnant pendant sa célébration
  * (un peu en fin de manche, nettement en fin de partie), puis revient.
  */
 function CameraRig() {
   const { sim, fx } = useDodge()
   const camera = useThree((s) => s.camera)
-  const st = useMemo(() => ({ k: 0, focus: new THREE.Vector3(), look: new THREE.Vector3(), pos: new THREE.Vector3() }), [])
+  const st = useMemo(() => ({ k: 0, pitch: PITCH_WIDE, base: new THREE.Vector3(), focus: new THREE.Vector3(), look: new THREE.Vector3(), pos: new THREE.Vector3() }), [])
   useFrame(({ clock }, rawDt) => {
     const dt = Math.min(rawDt, 0.05)
     const t = clock.elapsedTime
     fx.shake = Math.max(0, fx.shake - dt * 2.4)
     fx.hype = Math.max(0.25, fx.hype - dt * 0.3)
     const s = fx.shake * fx.shake * 0.35
+    const pitch = sim.phase === 'intro' && sim.phaseT < 1.2 ? PITCH_WIDE : PITCH
+    st.pitch += (pitch - st.pitch) * (1 - Math.exp(-dt * 3))
+    const sway = Math.sin(t * 0.17) * 0.45
+    st.base.set(...place(sway, Math.cos(st.pitch) * DIST, Math.sin(st.pitch) * DIST + Math.sin(t * 0.23) * 0.12)).add(LOOK_AT)
     const wi = sim.phase === 'roundEnd' ? sim.roundWinner : sim.phase === 'matchEnd' ? sim.matchWinner : -1
     const w = sim.players[wi]
-    const want = w && w.state !== 'out' ? (sim.phase === 'matchEnd' ? 0.7 : 0.35) : 0
+    const want = w && w.state !== 'out' ? (sim.phase === 'matchEnd' ? 0.72 : 0.38) : 0
     if (w && want > 0) st.focus.set(w.x, 0.9, w.z)
     st.k += (want - st.k) * (1 - Math.exp(-dt * (want > st.k ? 2.2 : 3)))
     st.look.copy(LOOK_AT).lerp(st.focus, st.k)
-    st.pos.set(st.focus.x, 6.5, st.focus.z + 9)
-    st.pos.lerpVectors(CAM_POS, st.pos, st.k)
-    camera.position.set(
-      st.pos.x + Math.sin(t * 0.17) * 0.5 + (Math.random() - 0.5) * s,
-      st.pos.y + Math.sin(t * 0.23) * 0.15 + (Math.random() - 0.5) * s,
-      st.pos.z + (Math.random() - 0.5) * s,
-    )
+    const [bx, bz] = view(0, 10)
+    st.pos.set(st.focus.x + bx, 5, st.focus.z + bz)
+    st.pos.lerpVectors(st.base, st.pos, st.k)
+    camera.position.set(st.pos.x + (Math.random() - 0.5) * s, st.pos.y + (Math.random() - 0.5) * s, st.pos.z + (Math.random() - 0.5) * s)
     camera.lookAt(st.look)
   })
   return null
-}
-
-function Lights() {
-  return (
-    <>
-      <ambientLight intensity={0.4} color="#7a5ab8" />
-      <hemisphereLight args={['#9a7bff', '#160b29', 0.75]} />
-      <directionalLight
-        position={[2, 14, 7]}
-        intensity={2}
-        color="#fff1e6"
-        castShadow
-        shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-17}
-        shadow-camera-right={17}
-        shadow-camera-top={11}
-        shadow-camera-bottom={-11}
-        shadow-camera-near={1}
-        shadow-camera-far={50}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.02}
-      />
-      <pointLight position={[-16, 3.5, -5]} intensity={110} distance={28} color="#3fd0ff" />
-      <pointLight position={[16, 3.5, -5]} intensity={110} distance={28} color="#ff4fd8" />
-      <pointLight position={[0, 4, 6]} intensity={60} distance={24} color="#b48cff" />
-    </>
-  )
 }
 
 /** Repli pendant le chargement du modèle de balle : sphère orange. */
 function BallFallback() {
   return (
     <mesh castShadow>
-      <sphereGeometry args={[DODGE.ballRadius, 24, 16]} />
+      <sphereGeometry args={[DODGE.ballShow.normal, 24, 16]} />
       <meshStandardMaterial color="#ffb21f" emissive="#ffb21f" emissiveIntensity={1.1} roughness={0.35} toneMapped={false} />
     </mesh>
   )
 }
 
-/** Balles de la partie (modèle 3D choisi au salon), plus grosses et brûlantes en Super-Tir. Traînée en vol. */
+/**
+ * Balle de la partie (modèle 3D choisi au salon), ou balle d'or, un peu plus grosse. Brûlante en Super-Tir, traînée en vol ;
+ * la chasse finale enfonce les balles normales dans le sol.
+ */
 function Ball({ idx }: { idx: number }) {
   const { sim, hands, ball } = useDodge()
-  const info = ballOf(ball)
+  const gold = sim.balls[idx]?.gold ?? false
+  const info = gold ? GOLD_BALL : ballOf(ball)
+  const R = gold ? DODGE.ballShow.gold : DODGE.ballShow.normal
   const ref = useRef<THREE.Group>(null)
   const heat = useRef(0)
   useFrame(() => {
     const b = sim.balls[idx]
     const g = ref.current
     if (!g) return
-    g.visible = !!b
-    if (!b) return
+    g.visible = !!b && !(b.state === 'gone' && b.goneT >= DODGE.huntSink)
+    if (!b || !g.visible) return
     // Balle tenue : dans la main du modèle s'il la donne, sinon à la position du moteur
     const hand = b.state === 'held' ? hands[b.owner] : null
     if (hand) g.position.copy(hand)
-    else g.position.set(b.x, b.y, b.z)
+    // Rayon affiché plus petit que la collision : la balle reste posée sur le sol
+    else g.position.set(b.x, b.y - DODGE.ballRadius + R, b.z)
+    if (b.state === 'gone') g.position.y -= (b.goneT / DODGE.huntSink) * (b.y + R * 1.3)
     g.scale.setScalar(b.super ? 1.35 : 1)
     heat.current = b.super && b.state === 'flying' ? 1 : 0
     if (b.state === 'flying') g.rotation.x += 0.4
-    else if (b.state === 'ground') g.rotation.z = -b.x / DODGE.ballRadius
+    else if (b.state === 'ground') g.rotation.z = -b.x / R
   })
   return (
     <group ref={ref}>
-      <Trail width={1.4} length={5} color={info.trail} attenuation={(w) => w * w} decay={2}>
+      <Trail width={gold ? 1.6 : 1} length={gold ? 7 : 5} color={info.trail} attenuation={(w) => w * w} decay={2}>
         <group>
           <Suspense fallback={<BallFallback />}>
-            {/* un peu plus grosse qu'en collision : lisible de loin sur la TV */}
-            <BallMesh id={ball} heat={heat} radius={DODGE.ballRadius * 1.25} />
+            <BallMesh id={gold ? 'gold' : ball} heat={heat} radius={R} />
           </Suspense>
         </group>
       </Trail>
@@ -168,9 +170,8 @@ function Covers() {
   })
   return (
     <group ref={ref} key={round}>
-      {sim.covers.map((c, i) => (
-        <CoverPanel key={i} c={c} />
-      ))}
+      {sim.covers.map((c, i) => c.kind === 'panel' && <CoverPanel key={i} c={c} />)}
+      {sim.covers.some((c) => c.kind !== 'panel') && <Static mats={COVER_MATS} build={(k) => drawCovers(k, sim.covers)} />}
     </group>
   )
 }
@@ -340,7 +341,7 @@ function Labels() {
   const camera = useThree((s) => s.camera)
   const size = useThree((s) => s.size)
   const names = useDomLabels(sim.players.length, styles.name)
-  const free = useDomLabels(5, styles.free)
+  const free = useDomLabels(DODGE.ghost.maxBalls, styles.free)
   const bonus = useDomLabels(1, styles.bonus)
   const v = useMemo(() => new THREE.Vector3(), [])
 
@@ -397,52 +398,48 @@ function Shake() {
   return null
 }
 
+/** Décor, lumières et brouillard de chaque arène. */
+const ENVS: Record<DodgeArenaId, () => ReactNode> = { plage: PlageEnv, toit: ToitEnv, gymnase: GymnaseEnv, neon: NeonEnv }
+
 function Scene() {
   const { sim } = useDodge()
+  const neon = sim.arenaId === 'neon'
+  const Env = ENVS[sim.arenaId]
   return (
     <>
       <SimDriver />
       <CameraRig />
       <Shake />
-      <Lights />
-      <Environment resolution={256} environmentIntensity={0.45}>
-        <Lightformer form="rect" intensity={3} color="#3fd0ff" position={[-10, 4, -5]} scale={[12, 1.5, 1]} />
-        <Lightformer form="rect" intensity={3} color="#ff4fd8" position={[10, 4, -5]} scale={[12, 1.5, 1]} />
-        <Lightformer form="circle" intensity={4} color="#ffffff" position={[0, 9, 0]} rotation-x={Math.PI / 2} scale={5} />
-      </Environment>
-      <Court />
-      <DodgeCrowd />
+      <Env />
       {sim.players.map((p) => (
         <DodgePlayer key={p.idx} idx={p.idx} launcher={p.launcher} />
       ))}
       <Covers />
       <Zone />
+      <GoldMark />
+      <JamMarks />
+      <GhostFlashes />
       <Balls />
       <Boots />
       <Labels />
       <StruggleBars />
       <EffectComposer multisampling={4}>
-        <Bloom mipmapBlur intensity={1.1} luminanceThreshold={1} luminanceSmoothing={0.2} radius={0.75} />
-        <Vignette offset={0.25} darkness={0.7} />
-        <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+        <Bloom mipmapBlur intensity={neon ? 1.1 : 0.8} luminanceThreshold={1} luminanceSmoothing={0.2} radius={0.72} />
+        <Vignette offset={neon ? 0.25 : 0.3} darkness={neon ? 0.7 : 0.5} />
+        <ToneMapping mode={neon ? ToneMappingMode.ACES_FILMIC : ToneMappingMode.NEUTRAL} />
       </EffectComposer>
     </>
   )
 }
 
-/** Stade néon de Dodgeball Royale, vue ¾. La simulation avance ici, à chaque image. */
 export function DodgeArena({ sim, fx, ball = 'classic' }: { sim: DodgeSim; fx: DodgeFx; ball?: BallId }) {
   const value = useMemo(() => ({ sim, fx, ball, hands: sim.players.map(() => null) }), [sim, fx, ball])
+  // Résolution adaptée à la machine : baisse si la cadence chute, remonte si elle tient
+  const [dpr, setDpr] = useState(1.25)
+  const max = Math.min(1.75, window.devicePixelRatio || 1)
   return (
-    <Canvas
-      shadows
-      dpr={[1, 1.75]}
-      camera={{ position: CAM_POS.toArray(), fov: 42, near: 0.1, far: 120 }}
-      gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}
-    >
-      <color attach="background" args={['#0b0614']} />
-      {/* Le brouillard fait reculer la foule ; le terrain (36 m de la caméra au plus) reste net */}
-      <fog attach="fog" args={['#0b0614', 36, 58]} />
+    <Canvas shadows dpr={Math.min(max, dpr)} camera={{ position: place(0, 28, 16), fov: FOV, near: 0.2, far: 220 }} gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}>
+      <PerformanceMonitor bounds={() => [45, 57]} flipflops={4} onFallback={() => setDpr(1)} onChange={({ factor }) => setDpr(0.85 + factor * 0.9)} />
       <DodgeCtx.Provider value={value}>
         <Suspense fallback={null}>
           <Scene />

@@ -32,12 +32,12 @@ function Arc({ x, z, r, start, length, color }: { x: number; z: number; r: numbe
   )
 }
 
-/** Arche lumineuse derrière une ligne de fond (décor façon but de stade), avec un léger halo au sol. */
-function Arch({ side }: { side: 1 | -1 }) {
-  const color = side > 0 ? PINK : CYAN
+/** Arche lumineuse derrière la ligne de fond du camp bleu (décor façon but de stade), avec un léger halo au sol. */
+function Arch() {
+  const color = PINK
   const glow = new THREE.Color(color).multiplyScalar(2.4)
   return (
-    <group position={[side * (W + 1.3), 0, 0]} rotation-y={(-side * Math.PI) / 2}>
+    <group position={[W + 1.3, 0, 0]} rotation-y={-Math.PI / 2}>
       {/* Cadre : deux montants et une traverse, néon */}
       {[-1, 1].map((k) => (
         <mesh key={k} position={[k * 2.2, 1.25, 0]}>
@@ -155,12 +155,19 @@ export function Court() {
       {/* Contour : lignes épaisses, lisibles de loin */}
       <Line a={[-W - EDGE / 2, -D]} b={[W + EDGE / 2, -D]} color={VIOLET} w={EDGE} />
       <Line a={[-W - EDGE / 2, D]} b={[W + EDGE / 2, D]} color={VIOLET} w={EDGE} />
-      <Line a={[-W, -D]} b={[-W, D]} color={CYAN} w={EDGE} />
+      <Line a={[-W, -D]} b={[-W, D]} color={CYAN} w={EDGE * 1.3} />
       <Line a={[W, -D]} b={[W, D]} color={PINK} w={EDGE} />
-      {/* Côté caméra : pas de muret (il cacherait le jeu), une large bande néon au sol */}
+      {/* Les deux côtés proches de la caméra : pas de muret (il cacherait le jeu), une large bande néon au sol */}
       <mesh position={[0, 0.008, D + WALL_GAP]} rotation-x={-Math.PI / 2}>
         <planeGeometry args={[W * 2 + WALL_GAP * 2, 0.5]} />
         <meshBasicMaterial color={VIOLET} transparent opacity={0.28} toneMapped={false} depthWrite={false} />
+      </mesh>
+      <mesh position={[-W - WALL_GAP, 0.007, 0]} rotation-x={-Math.PI / 2}>
+        <planeGeometry args={[0.5, D * 2 + WALL_GAP * 2]} />
+        <meshBasicMaterial color={CYAN} transparent opacity={0.32} toneMapped={false} depthWrite={false} />
+      </mesh>
+      <mesh position={[-W - 2.4, 0.006, 0]} rotation-x={-Math.PI / 2} material={glowMat(CYAN)}>
+        <circleGeometry args={[2.8, 40]} />
       </mesh>
       {/* Ligne médiane, rond central et point de remise en jeu */}
       <Line a={[0, -D]} b={[0, D]} color={VIOLET} w={0.16} />
@@ -179,7 +186,6 @@ export function Court() {
       {/* Murets néon (pas devant la caméra), rapprochés de la ligne, bandeau lumineux épais */}
       {[
         { p: [0, 0.35, -D - WALL_GAP] as const, s: [W * 2 + WALL_GAP * 2 + 0.3, 0.7, 0.3] as const, c: VIOLET },
-        { p: [-W - WALL_GAP, 0.35, 0] as const, s: [0.3, 0.7, D * 2 + WALL_GAP * 2] as const, c: CYAN },
         { p: [W + WALL_GAP, 0.35, 0] as const, s: [0.3, 0.7, D * 2 + WALL_GAP * 2] as const, c: PINK },
       ].map((m, i) => (
         <group key={i}>
@@ -194,8 +200,7 @@ export function Court() {
           </mesh>
         </group>
       ))}
-      <Arch side={1} />
-      <Arch side={-1} />
+      <Arch />
     </group>
   )
 }
@@ -210,7 +215,10 @@ const SEAT = 0.75
 /** Part de places vides. */
 const EMPTY = 0.3
 
-/** Public en gradins derrière et sur les côtés du terrain, qui saute quand ça tape. */
+/** Gradin du premier plan, à droite (il ne couvre pas le terrain) : début, longueur, recul. */
+const FRONT = { x: 3.5, w: 14, z: D + 4.6 }
+
+/** Public en gradins autour du terrain, qui saute quand ça tape. */
 export function DodgeCrowd() {
   const { fx } = useDodge()
   const bodies = useRef<THREE.InstancedMesh>(null)
@@ -228,6 +236,9 @@ export function DodgeCrowd() {
         for (let z = -D - 1.5; z <= D - 0.5; z += SEAT)
           if (Math.random() > EMPTY) list.push({ x: xs, y: h, z: z + (Math.random() - 0.5) * 0.15, rot: (-s * Math.PI) / 2, phase: Math.random() * 6.28, speed: 6 + Math.random() * 5 })
       }
+      // Premier plan, à droite
+      for (let x = FRONT.x; x <= FRONT.x + FRONT.w; x += SEAT)
+        if (Math.random() > EMPTY) list.push({ x: x + (Math.random() - 0.5) * 0.15, y: h, z: FRONT.z + row * 0.9, rot: Math.PI, phase: Math.random() * 6.28, speed: 6 + Math.random() * 5 })
     }
     return list
   }, [])
@@ -235,6 +246,7 @@ export function DodgeCrowd() {
     () =>
       Array.from({ length: ROWS }, (_, row) => ({
         back: { pos: [0, (0.5 + row * 0.55) / 2, -D - 2 - row * 0.9] as [number, number, number], size: [W * 2 + 7, 0.5 + row * 0.55, 0.9] as [number, number, number] },
+        front: { pos: [FRONT.x + FRONT.w / 2, (0.5 + row * 0.55) / 2, FRONT.z + row * 0.9] as [number, number, number], size: [FRONT.w + 1, 0.5 + row * 0.55, 0.9] as [number, number, number] },
         side: [-1, 1].map((s) => ({ pos: [s * (W + 3.2 + row * 0.9), (0.5 + row * 0.55) / 2, -0.7] as [number, number, number], size: [0.9, 0.5 + row * 0.55, D * 2 + 1.6] as [number, number, number] })),
       })),
     [],
@@ -277,6 +289,10 @@ export function DodgeCrowd() {
         <group key={i}>
           <mesh position={r.back.pos}>
             <boxGeometry args={r.back.size} />
+            <meshStandardMaterial color="#100920" roughness={0.9} />
+          </mesh>
+          <mesh position={r.front.pos}>
+            <boxGeometry args={r.front.size} />
             <meshStandardMaterial color="#100920" roughness={0.9} />
           </mesh>
           {r.side.map((s, k) => (

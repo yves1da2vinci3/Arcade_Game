@@ -1,7 +1,8 @@
 /**
  * Construit les balles de Dodgeball Royale (public/models/dodge/ball_<id>.glb) :
  *   - classic   : Ball_2/         — balle de gymnase noir et blanc, logo « DODGEBALL » ;
- *   - lightning : ball_lighting/  — balle néon bleue à éclairs, avec texture émissive (texture_emissive.png).
+ *   - lightning : ball_lighting/  — balle néon bleue à éclairs, avec texture émissive (texture_emissive.png) ;
+ *   - gold      : Balle_dor/      — balle d'or, seule à enlever une vie (toujours en jeu, pas au choix du salon).
  *
  * Chaque source est un objet seul texturé en PBR (couleur, normales, métal / rugosité en 2048²),
  * ~500 k triangles, ~1,8 m de diamètre. Ce script :
@@ -12,7 +13,7 @@
  *
  * Les fichiers base_basic_shaded.glb (éclairage figé) ne sont pas utilisés.
  *
- * Usage : npm run build:balls
+ * Usage : npm run build:balls (ou `node scripts/build-balls.mjs gold` pour une seule balle)
  */
 import { Document } from '@gltf-transform/core'
 import { EXTMeshoptCompression } from '@gltf-transform/extensions'
@@ -25,8 +26,11 @@ import { bbox, createIO, fmtBox, simplifyPbr } from './models/common.mjs'
 const BALLS = [
   { id: 'classic', src: 'Ball_2/base_basic_pbr.glb' },
   { id: 'lightning', src: 'ball_lighting/base_basic_pbr.glb', emissive: 'ball_lighting/texture_emissive.png' },
+  { id: 'gold', src: 'Balle_dor/base_basic_pbr.glb' },
 ]
 const TARGET_TRIS = 6000
+/** Balles demandées en argument (toutes par défaut). */
+const only = process.argv.slice(2)
 
 const jpeg = (input, size, quality) => sharp(input).resize(size, size).removeAlpha().jpeg({ quality, mozjpeg: true }).toBuffer()
 
@@ -34,6 +38,7 @@ const io = await createIO()
 fs.mkdirSync('public/models/dodge', { recursive: true })
 
 for (const { id, src, emissive } of BALLS) {
+  if (only.length && !only.includes(id)) continue
   const log = (...a) => console.log(`[balle ${id}]`, ...a)
   const srcPrim = (await io.read(src)).getRoot().listMeshes()[0].listPrimitives()[0]
 

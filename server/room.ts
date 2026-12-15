@@ -4,7 +4,7 @@
  * le plugin Socket.io (server/plugin.ts) lui passe des `Peer`.
  */
 import { BOT_NAMES, MAX_PLAYERS, PLAYER_PRESETS, RECONNECT_GRACE, type BotLevel } from '../src/game/config.ts'
-import { BALL_IDS, DEFAULT_DODGE_SETTINGS, type DodgeResult, type DodgeSettings } from '../src/game/dodge/types.ts'
+import { BALL_IDS, DEFAULT_DODGE_SETTINGS, DODGE_ARENA_PICKS, type DodgeResult, type DodgeSettings } from '../src/game/dodge/types.ts'
 import { CHASE_ARENA_PICKS, DEFAULT_CHASE_SETTINGS, type ChaseResult, type ChaseSettings } from '../src/game/chase/types.ts'
 import {
   CUSTOM_THEME_MAX,
@@ -314,6 +314,7 @@ export class Hub {
       case 'dodge:settings': {
         if (!this.isHost(room, slotIdx) || room.stage !== 'salon' || !msg.s || typeof msg.s !== 'object') return
         if (BALL_IDS.includes(msg.s.ball as never)) room.dodge.ball = msg.s.ball!
+        if (DODGE_ARENA_PICKS.includes(msg.s.arena as never)) room.dodge.arena = msg.s.arena!
         return this.broadcastRoom(room)
       }
       case 'chase:settings': {

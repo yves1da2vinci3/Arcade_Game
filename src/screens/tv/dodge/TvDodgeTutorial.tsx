@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Flame, Hand, HandMetal, Move, Shield, Smartphone, Timer, Volleyball, Zap } from 'lucide-react'
+import { Flame, Hand, HandMetal, Move, Skull, Smartphone, Timer, Trophy, Volleyball } from 'lucide-react'
 import type { RosterEntry } from '../../../net/bus'
 import { ScaledStage, useCountdown } from '../../../components/ScaledStage'
 import { SoundToggle } from '../../../components/SoundToggle'
@@ -8,17 +8,19 @@ import { sfx } from '../../../audio/sfx'
 import styles from './TvDodgeScreens.module.css'
 
 export const DODGE_TUTO = [
-  { Icon: Move, color: '#6ccff0', title: '1. Bouger (360°)', text: 'Glissez le pouce gauche n’importe où pour déplacer votre joueur, et esquivez avec le Dash.' },
-  { Icon: Flame, color: '#f4a6a6', title: '2. Lancer / Charger', text: 'Appui court pour un tir rapide, ou maintenez pour charger et déclencher un Super-Tir.' },
-  { Icon: Hand, color: '#6fd8a0', title: '3. Attraper au vol', text: 'Mains vides, appuyez au bon moment (0,4 s) pour intercepter la balle et blesser le lanceur !' },
-  { Icon: Shield, color: '#b79bff', title: '4. Abris', text: 'Les balles sont au centre : foncez les chercher, puis tirez à couvert. Les abris changent à chaque manche.' },
-  { Icon: Zap, color: '#ffc53d', title: '5. Faucher', text: 'Dashez dans un adversaire pour le mettre à terre 1 s. Il ne perd pas de vie, mais il est sans défense.' },
+  { Icon: Trophy, color: '#f7c548', title: '1. La balle d’or', text: 'Elle seule enlève une vie. Au départ, elle est au centre : qui la tient devient la cible.' },
+  { Icon: Volleyball, color: '#ff9a2e', title: '2. Les autres balles', text: 'Elles sonnent un instant et font lâcher la balle : parfait pour faire tomber l’or.' },
+  { Icon: Move, color: '#6ccff0', title: '3. Bouger et esquiver', text: 'Glissez le pouce gauche pour courir. Dashez dans un adversaire pour le faucher.' },
+  { Icon: Flame, color: '#f4a6a6', title: '4. Lancer / Charger', text: 'Appui court : tir rapide. Maintenez pour charger un Super-Tir.' },
+  { Icon: Hand, color: '#6fd8a0', title: '5. Attraper au vol', text: 'Mains vides, au bon moment : le lanceur est sonné. Si c’est l’or, il perd une vie !' },
   { Icon: HandMetal, color: '#ff8fb1', title: '6. Arracher', text: 'Maintenez Attraper collé à un porteur, puis tapez LUTTE ! Le plus rapide garde la balle.' },
+  { Icon: Timer, color: '#ffc53d', title: '7. Chasse à l’or', text: 'À 40 s de la fin, les balles normales disparaissent. Il ne reste que la balle d’or.' },
+  { Icon: Skull, color: '#c9a7ff', title: '8. Éliminé ? Jouez encore', text: 'Lâchez une balle sur le terrain, ou brouillez le joystick d’un joueur.' },
 ]
 
-/** Tutoriel express : 6 cartes et « Coup d'envoi » dans 6 s, pendant que les manettes passent en paysage. */
+/** Tutoriel express : 8 cartes et « Coup d'envoi » dans 9 s, pendant que les manettes passent en paysage. */
 export function TvDodgeTutorial({ roster, onDone }: { roster: RosterEntry[]; onDone: () => void }) {
-  const count = useCountdown(6, () => {
+  const count = useCountdown(9, () => {
     sfx.gong()
     onDone()
   })
