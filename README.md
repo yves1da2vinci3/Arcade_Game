@@ -61,7 +61,7 @@ npm run check:motion # fluidité des coups de pied et des combos (animation jou�
 | Nova | Taekwondo | 70 / 92 | Pas de Comète | esquive rechargée en 1 s |
 | Flash | Kickboxing | 65 / 96 | Rafale Éclair | endurance régénérée ×1,35 |
 | Kobra | Muay-thaï | 82 / 78 | Fureur du Cobra | garde 88 % + riposte +30 % juste après un blocage ou une esquive |
-| Ken (Ken Nakamura) | Karaté full contact (Kyokushin) | 82 / 80 | Ichigeki | garde de fer : bloque 85 % des dégâts |
+| Ken (Kai) | Karaté full contact (Kyokushin) | 82 / 80 | Ichigeki | garde de fer : bloque 85 % des dégâts |
 | Mantis (Kofi) | Mante religieuse (Tang Lang Quan) | 75 / 98 | Ciseaux de la Mante | riposte : +35 % au coup qui suit une esquive |
 | Lotus (Mei-Lin) | Kung-fu & Aïkido | 70 / 90 | Rafale du Dragon Blanc | mains collantes : garde levée au bon moment = coup dévié + riposte, coup lourd = projection |
 | Jin-Soo | Zui Quan (boxe de l'homme ivre) | 76 / 88 | Les Huit Immortels | ivresse : penché en arrière, esquive les coups hauts ; contre et riposte +20 % |
@@ -85,7 +85,7 @@ Chaque boxeur a son propre kit de coups (`src/game/kits.ts`), selon son art mart
 | Nova | Jab | Direct | Latéral (repousse loin) | Coup de pied volant (élan de 1,6 m, brise la garde, fait tomber) | Éventail G G D (fin : circulaire) · La Toupie G D D (fin : coup de pied sauté) · Expulsion D G D (fin : latéral) |
 | Flash | Jab | Low kick (ralentit) | Crochet | Superman punch | Un-Deux-Low G G D · La Feinte G D G · Coup de Foudre D G D |
 | Kobra | Jab | Teep | Clinch du Cobra (2 genoux, brise-garde, vide l'endurance) | Coude retourné | La Morsure Rapide G G D · Tempête de Coudes G D G · Brise-Côtes D G D |
-| Ken | Seiken-zuki | Gyaku-zuki | Ashi-barai (balayage : passe la garde, fait tomber) | Ushiro-mawashi-geri | Sanbon G D D · Kumite D G D · Osu G G D |
+| Ken | Seiken-zuki (jab au corps) | Gyaku-zuki | Kakato-otoshi (talon en hache : brise-garde) | Ushiro-mawashi-geri (tournant à la tête, repousse loin) | Sanbon G D D (fin : pied au corps, vide l'endurance) · Kumite D G D (fin : crochet plongeant) · Osu G G D (fin : kakato) |
 | Mantis | Griffe | Taille | Crochet de mante (accroche la garde : brise-garde) | Envol de la mante | La Prière G G D · Coupe-Vent G D G · Fauchage D G D |
 | Lotus | Poing en chaîne | Croissant intérieur (coup de pied haut, long) | Posture du Lotus (contre : coup reçu = projection) | Fauchage du Lotus (balayage : fait tomber) | Lien Wan Kuen G G G · Porte ouverte G D G · Fleur de Lotus D G D |
 | Jin-Soo | Coup de pied ivre | Coupe de vin (crochet puis backfist, deux touches) | Roulade ivre (balayage : fait tomber) | Roue de l'ivrogne (roue, deux touches, fait tomber) | La Gourde qui roule G G G (fin : chute de l'ivrogne) · Sourire de l'ivrogne G G D (fin : coup de pied plongé) · Retour de bâton D G D (fin : gourde en massue) |
@@ -112,6 +112,8 @@ Zumbi (capoeira) ne frappe qu'au pied. Tous ses coups sont joués par la mocap M
 Esquiva (`mods.lowGuard`, `sim.ts`) : quand la garde est tenue depuis 0,15 s au moins (`LOW_GUARD_DOWN`), Zumbi est accroupi très bas. Les coups hauts (hauteur ≥ 1,3, hors balayage et spéciale) passent au-dessus de lui, comme l'esquive passive de Jin-Soo : aucun dégât, la riposte s'ouvre et la manette affiche « Esquivé ! ». Les coups bas et moyens sont bloqués normalement.
 
 Nova (taekwondo) frappe des poings avec ses coups de base et finit ses combos au pied. Tous ses coups sont joués par la mocap Mixamo de son modèle (`look.moveClips`, voir plus bas) ; les clips de poses de `clips/nova.ts` (repris de la boxe, du taekwondo et de Jin-Soo, recalés sur les impacts de la mocap par `retime`) ne servent que pendant le chargement. Sa spéciale, le Pas de Comète, est le Hurricane Kick : un tourbillon aérien qui avance, quatre touches, la dernière repousse.
+
+Ken (Kyokushin) : striker lourd, posture basse. Tous ses coups sont joués par des animations de son modèle (`look.moveClips`, voir plus bas) : mocap Mixamo, crochet et coup de pied marteau repris du mannequin Unreal. Les clips de `clips/ken.ts` (ses anciens clips de karaté de `clips/karate.ts`, recalés par `retime`) ne servent que pendant le chargement. Sa spéciale, Ichigeki, porte deux touches (un pied puis l'autre, depuis un appui renversé), la seconde met au tapis ; il finit au sol et se relève d'un kip-up.
 
 Jin-Soo (Zui Quan) : tous ses coups sont joués par des animations de son modèle (`look.moveClips`, voir plus bas) : mocap Mixamo, un backfist repris d'un autre squelette, et des gestes faits main. Les clips de poses de `clips/jinsoo.ts` (ses anciens clips de `clips/drunken.ts`, recalés sur les impacts par `retime`) ne servent que pendant le chargement. Poings et pieds alternent : GAUCHE donne un coup de pied, DROITE la Coupe de vin, un crochet suivi du revers du même poing (deux touches).
 
@@ -196,7 +198,7 @@ Au salon, en mode Boxe, l'hôte a un bouton **Entraînement**. Il ouvre une part
 | Nova | Saut pivoté |
 | Flash | Slip arrière-latéral |
 | Kobra | Esquive muay, jambe chargée |
-| Ken | Irimi en diagonale |
+| Ken | Plongeon sur place, face à l'adversaire (Dodge duck right, `look.mocap.dash` avec `facing`) ; pendant le chargement : irimi en diagonale |
 | Mantis | Plongée basse, crochets levés |
 | Lotus | Tenkan : pivot circulaire, bassin bas, bras avant en arc |
 | Jin-Soo | Roulade capturée (Stand To Roll, `look.mocap.dash`) ; pendant le chargement : chute ivre rattrapée, bascule basse sur le côté, bras qui battent |
@@ -230,7 +232,7 @@ Pour tester au clavier, sans téléphone : `/dev/train?char=nova&diff=vive` (dé
 
 Les neuf boxeurs et les trois bonus utilisent des modèles 3D (`public/models/*.glb`, dans le dépôt), générés par des scripts.
 
-Les fichiers sources (`Titan/`, `Nova/`, `FLash/`, `Kobra_new/`, `New_Ken/`, `Mantis_Koffi/`, `Lotus/`, `Jinsoo/`, `Zumbi_character/`, `Pantin/`, `Gant_or/`, `Canette/`, `Botte_eclair/`) pèsent plusieurs centaines de Mo et ne sont pas dans le dépôt (`.gitignore`). Pour reconstruire un modèle, déposer le dossier source à la racine du projet, puis lancer :
+Les fichiers sources (`Titan/`, `Nova/`, `FLash/`, `Kobra_new/`, `Ken_character/`, `Mantis_Koffi/`, `Lotus/`, `Jinsoo/`, `Zumbi_character/`, `Pantin/`, `Gant_or/`, `Canette/`, `Botte_eclair/`) pèsent plusieurs centaines de Mo et ne sont pas dans le dépôt (`.gitignore`). Pour reconstruire un modèle, déposer le dossier source à la racine du projet, puis lancer :
 
 ```bash
 npm run build:models   # tout (boxeurs + bonus)
@@ -289,7 +291,12 @@ Aucun outil de conversion n'est installé (ni Blender, ni assimp, ni FBX2glTF). 
 
 **Kobra** (`scripts/build-kobra.mjs`). Source : `Kobra_new/base_basic_pbr.glb`, texturée en PBR et déjà riggée : squelette de type Mixamo à 53 os, avec un os `Chest`, et 8 influences par sommet. Ce squelette est fait pour le muay-thaï : genoux et coudes bien pondérés. Le script reprend ses poids d'origine (pipeline de Flash). Sa danse de victoire (`human_000079`, boucle de 4,5 s) est reciblée et écrite sous le nom `dance`. ~1,2 Mo.
 
-**Ken** (`scripts/build-ken.mjs`). Source : `New_Ken/base_basic_pbr.glb`, texturé en PBR et déjà riggé : squelette de type Mixamo à 52 os (pas d'os `Chest`, `Spine2` porte le cou et les épaules), 8 influences par sommet. Le script reprend ses poids d'origine (pipeline de Flash). Son salut (`human_000052`, boucle de 2,8 s) est reciblé et écrit sous le nom `dance`. Il a les mains nues : les primitives `gloveL` / `gloveR` portent ses mains (`look.gloves.bare` retire le vernis des gants). ~1 Mo.
+**Ken** (`scripts/build-ken.mjs`). Sources dans `Ken_character/` :
+- `Ken_Fighting Idle.fbx` : Ken riggé sur Mixamo, avec sa garde basse. Il a été fait à partir de l'ancien `ken.glb` (exporté en OBJ), donc mêmes sommets et mêmes UV ;
+- `ancien_ken.glb` : cet ancien `public/models/ken.glb` (construit depuis `New_Ken/`). Le script en reprend les trois textures PBR et le salut (`dance`, main au front), joué en entrée et en victoire ;
+- `Animations/` : Jab Cross, Mma Kick, Roundhouse Kick et Inverted Double Kick To Kip Up (Mixamo) ; Hook, Axe kick, Block et Dodge (mannequin Unreal, transposés comme le backfist de Jin-Soo).
+
+Il emprunte aussi Body Jab Cross à `Lotus/` (le jab seul) et les pas arrière et chassés à `Nova/`. Les impacts des coups sont dans le log du build (`--trace` pour la course des chevilles et poignets). Il a les mains nues : les primitives `gloveL` / `gloveR` portent ses mains (`look.gloves.bare` retire le vernis des gants). ~1,3 Mo.
 
 **Mantis** (`scripts/build-mantis.mjs`). Source : `Mantis_Koffi/base_basic_pbr.glb`, déjà riggé comme Flash (squelette de type Mixamo à 55 os), ~1 Mo. Les lames `L_MantisBlade` / `R_MantisBlade` suivent l'avant-bras. Le fichier contient aussi un flare de breakdance (`human_000017`, boucle de 1 s). Le script le recible sur le squelette du jeu et l'écrit dans `mantis.glb` sous le nom `dance` (`bakeClip` dans `rigged.mjs`). Il relève le clip si une main ou un pied passe sous le sol.
 
@@ -582,7 +589,7 @@ Musique et effets sont synthétisés en direct (WebAudio) : `src/audio/`.
 Les répliques des boxeurs (entrée, spéciale, victoire, K.O.) sont des mp3 dans `public/voices/<perso>/`, générés par ElevenLabs avec `npm run build:voices` (clé `ELEVENLABS_API_KEY` dans `.env`, voix dans `scripts/voice-ids.json`). Le script ne génère que les fichiers manquants : pour refaire une réplique, supprimer son mp3. Ken a en plus :
 
 - 4 kiai (`kiai1` à `kiai4`), joués sur ses techniques et ses coups lourds ou finaux de combo : variante au hasard, jamais deux fois la même d'affilée, un cri au plus toutes les 0,6 s (`KIAI` et `speakKiai`, `src/audio/voices.ts`) ;
-- `sweep`, quand son ashi-barai fait tomber.
+- `sweep` (« Au sol ! »), en réserve : il n'a plus de balayage depuis son kit capturé.
 
 Zumbi a aussi une réplique `sweep` (rasteira), dans `public/voices/zumbi/`.
 Le navigateur bloque le son jusqu'au premier geste : sur la TV, cliquer la pastille « Cliquez pour activer le son ».

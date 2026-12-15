@@ -9,8 +9,11 @@ export type VoiceLine = 'entrance' | 'special' | 'win' | 'ko' | 'sweep' | `kiai$
 
 /** Nombre de cris d'effort (kiai1.mp3, kiai2.mp3…) par boxeur. Ceux qui n'en ont pas restent muets. */
 export const KIAI: Partial<Record<CharacterId, number>> = { ken: 4 }
-/** Boxeurs qui ont une réplique quand leur balayage fait tomber. */
-const SWEEP_LINE: Partial<Record<CharacterId, true>> = { ken: true, zumbi: true }
+/**
+ * Boxeurs qui ont une réplique quand leur balayage fait tomber. Ken n'a plus de balayage : son « Au sol ! »
+ * (public/voices/ken/sweep.mp3) reste en réserve.
+ */
+const SWEEP_LINE: Partial<Record<CharacterId, true>> = { zumbi: true }
 
 const cache = new Map<string, Promise<AudioBuffer | null>>()
 

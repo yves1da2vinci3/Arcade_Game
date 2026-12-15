@@ -58,12 +58,24 @@ export const CLIP_AT = {
   downElbow: [0.42],
   clinchKnee: [0.34, 0.68],
   venomStrike: [0.22, 0.55, 0.78],
-  // Karaté full contact (Kyokushin)
+  // Karaté full contact (Kyokushin) : anciens clips de poses de Ken, base de ses clips de repli (clips/ken.ts)
   tsuki: [0.38],
   gyakuZuki: [0.42],
   ashiBarai: [0.45],
   ushiroMawashi: [0.55],
   ichigeki: [0.52],
+  // Ken (Kyokushin), riggé sur Mixamo : ses coups sont des animations capturées du modèle (look.moveClips), impacts
+  // relevés par scripts/build-ken.mjs (poing placé par `warp`, cheville la plus en avant ou talon qui tombe)
+  kenJab: [0.4],
+  kenCross: [0.42],
+  // Crochet (0,27 s) puis retour en garde : 0,68 s
+  kenHook: [0.39],
+  kenMma: [0.436],
+  kenRound: [0.4],
+  // Talon qui retombe, à 1,2 m
+  kenAxe: [0.55],
+  // Les deux pieds, l'un après l'autre, depuis l'appui renversé
+  kenSpecial: [0.222, 0.256],
   // Mante religieuse (Mantis) — lames sur les avant-bras
   mantisHook: [0.4],
   mantisSlash: [0.42],
@@ -263,6 +275,7 @@ const CIRCULAR = new Set<ClipId>([
   ...(['lotusCrescent', 'lotusSweep', 'dragonWhirl', 'zumbiMartelo', 'zumbiRasteira', 'zumbiCompasso', 'zumbiRoda', 'zumbiArmada'] as const),
   ...(['zumbiMartelo3', 'zumbiChao', 'zumbiRasteira2', 'jinsooKick', 'jinsooCoupe', 'jinsooHook', 'jinsooSweep', 'jinsooCartwheel'] as const),
   ...(['jinsooClub', 'jinsooImmortals', 'meiaLua', 'martelo', 'queixada', 'armada', 'rasteira', 'compasso'] as const),
+  ...(['kenHook', 'kenMma', 'kenRound', 'kenAxe'] as const),
 ])
 
 const DEFAULT_HEIGHT: Record<MoveKind, number> = { punch: 1.4, kick: 1.2, elbow: 1.45, knee: 1.1, sweep: 0.25, slash: 1.35 }
@@ -501,18 +514,38 @@ export const KITS: Record<CharacterId, Kit> = {
     },
   ),
 
-  // Karaté full contact (Kyokushin) : les poings vont au corps (jamais au visage), les pieds au corps et à la tête.
+  // Karaté full contact (Kyokushin), tout en animations capturées (look.moveClips, scripts/build-ken.mjs) : striker
+  // lourd, posture basse. Les poings vont au corps, les pieds au corps et à la tête.
+  // - GAUCHE : seiken, jab au corps, rapide ; DROITE : gyaku-zuki, direct arrière sec ;
+  // - T1 : kakato-otoshi, le talon tombe comme une hache et casse la garde ;
+  // - T2 : ushiro-mawashi-geri, coup de pied tournant à la tête, repousse loin ;
+  // - SP : Ichigeki, élan, appui renversé, les deux pieds dans la cible (au tapis), chute sur le dos et kip-up.
+  // Les trois combos finissent chacun autrement : vider l'endurance (pied au corps), repousser (crochet plongeant),
+  // casser la garde (kakato).
   ken: kit(
     [
-      move('seiken', 'Seiken-zuki', 'tsuki', 'L', 'punch', { dur: 0.26, dmg: 7, range: 1.55, kb: 1, lunge: 0.12, sta: 3, cd: 0.28, h: 1.15, label: ['SEIKEN', 'ZUKI'] }),
-      move('gyaku', 'Gyaku-zuki', 'gyakuZuki', 'R', 'punch', { dur: 0.34, dmg: 11, range: 1.6, kb: 2, lunge: 0.2, sta: 5, cd: 0.38, h: 1.15, label: ['GYAKU', 'ZUKI'] }),
-      move('maegeri', 'Mae-geri', 'snapKick', 'L', 'kick', { dur: 0.58, dmg: 10, range: 1.85, kb: 2.4, lunge: 0.15, sta: 5, cd: 0.38, h: 1.1 }),
-      move('gedan', 'Gedan mawashi', 'lowKick', 'R', 'kick', { dur: 0.43, dmg: 12, range: 1.75, kb: 1.4, lunge: 0.15, sta: 6, cd: 0.4, h: 0.45, slow: 1 }),
-      move('hiza', 'Hiza-geri', 'knee', 'R', 'knee', { dur: 0.45, dmg: 12, range: 1.35, kb: 1.6, lunge: 0.35, sta: 6, cd: 0.4 }),
-      move('jodan', 'Jodan mawashi-geri', 'highKick', 'R', 'kick', { dur: 0.72, dmg: 15, range: 2, kb: 3.5, lunge: 0.2, sta: 8, cd: 0.45, h: 1.7 }),
-      move('ashibarai', 'Ashi-barai', 'ashiBarai', 'L', 'sweep', { dur: 0.46, dmg: 8, range: 1.6, kb: 0.6, lunge: 0.3, sta: 12, cd: 4, sweep: true, word: 'AU SOL !', color: T1, label: ['ASHI', 'BARAI'] }),
-      move('ushiro', 'Ushiro-mawashi-geri', 'ushiroMawashi', 'R', 'kick', {
-        dur: 0.72,
+      move('seiken', 'Seiken-zuki', 'kenJab', 'L', 'punch', { dur: 0.3, dmg: 7, range: 1.55, kb: 1, lunge: 0.12, sta: 3, cd: 0.28, h: 1.1, label: ['SEIKEN', 'ZUKI'] }),
+      move('gyaku', 'Gyaku-zuki', 'kenCross', 'R', 'punch', { dur: 0.38, dmg: 11, range: 1.6, kb: 2, lunge: 0.2, sta: 5, cd: 0.38, h: 1.25, label: ['GYAKU', 'ZUKI'] }),
+      // Crochet plongeant au corps
+      move('kagi', 'Kagi-zuki', 'kenHook', 'R', 'punch', { dur: 0.5, dmg: 13, range: 1.5, kb: 3.2, lunge: 0.35, sta: 6, cd: 0.4, h: 1.05, label: ['KAGI', 'ZUKI'] }),
+      move('chudan', 'Chudan mawashi-geri', 'kenRound', 'L', 'kick', { dur: 0.62, dmg: 12, range: 1.85, kb: 2.2, lunge: 0.2, sta: 6, cd: 0.42, h: 1.2, drain: 12, label: ['CHUDAN', 'MAWASHI'] }),
+      move('kakato', 'Kakato-otoshi', 'kenAxe', 'R', 'kick', {
+        dur: 0.85,
+        dmg: 16,
+        range: 1.8,
+        kb: 2.5,
+        lunge: 0.3,
+        sta: 13,
+        cd: 3.2,
+        heavy: true,
+        guardBreak: true,
+        h: 1.6,
+        word: 'KAKATO !',
+        color: T1,
+        label: ['KAKATO', 'OTOSHI'],
+      }),
+      move('ushiro', 'Ushiro-mawashi-geri', 'kenMma', 'R', 'kick', {
+        dur: 0.8,
         dmg: 19,
         range: 2.05,
         kb: 5.5,
@@ -525,16 +558,18 @@ export const KITS: Record<CharacterId, Kit> = {
         color: T2,
         label: ['USHIRO', 'MAWASHI'],
       }),
-      move('ichigeki', 'Ichigeki', 'ichigeki', 'R', 'punch', {
-        dur: 0.78,
-        dmg: 30,
+      // Deux touches (un pied puis l'autre), la seconde met au tapis ; il finit au sol et se relève d'un kip-up
+      move('ichigeki', 'Ichigeki', 'kenSpecial', 'R', 'kick', {
+        dur: 1.6,
+        dmg: [12, 18],
         range: 2.1,
-        kb: 9,
-        lunge: 1.1,
+        kb: [0.5, 9],
+        lunge: 1.6,
         sta: 25,
         cd: SPECIAL_COOLDOWN,
         heavy: true,
-        h: 1.2,
+        h: 1.0,
+        downLast: true,
         word: 'ICHIGEKI !',
         special: true,
         label: ['ICHIGEKI'],
@@ -543,12 +578,12 @@ export const KITS: Record<CharacterId, Kit> = {
     {
       L: 'seiken',
       R: 'gyaku',
-      tech: ['ashibarai', 'ushiro'],
+      tech: ['kakato', 'ushiro'],
       special: 'ichigeki',
       combos: [
-        { name: 'Sanbon', seq: ['L', 'R', 'R'], moves: ['seiken', 'gyaku', 'gedan'] },
-        { name: 'Kumite', seq: ['R', 'L', 'R'], moves: ['gyaku', 'hiza', 'jodan'] },
-        { name: 'Osu', seq: ['L', 'L', 'R'], moves: ['seiken', 'maegeri', 'jodan'] },
+        { name: 'Sanbon', seq: ['L', 'R', 'R'], moves: ['seiken', 'gyaku', 'chudan'] },
+        { name: 'Kumite', seq: ['R', 'L', 'R'], moves: ['gyaku', 'seiken', 'kagi'] },
+        { name: 'Osu', seq: ['L', 'L', 'R'], moves: ['seiken', 'chudan', 'kakato'] },
       ],
     },
   ),

@@ -49,6 +49,8 @@ export interface MocapClip {
   speed?: number
   /** Joué en boucle (sur son temps) plutôt qu'une fois puis tenu. */
   loop?: boolean
+  /** Esquive (`dash`) jouée face à l'adversaire (Ken : plongeon sur place), sans tourner vers la direction du dash. */
+  facing?: boolean
 }
 
 export interface MocapLook {
@@ -265,9 +267,9 @@ export const CHARACTERS: Record<CharacterId, Character> = {
   ken: {
     id: 'ken',
     name: 'Ken',
-    fullName: 'Ken Nakamura',
+    fullName: 'Kai',
     className: 'Karaté full contact',
-    tagline: 'Karaté Kyokushin • Un coup, une victoire',
+    tagline: 'Karaté Kyokushin • Posture basse, frappes sèches, brise-garde',
     quote: 'Un coup. Une victoire. Osu !',
     special: 'Ichigeki',
     accent: '#ff7a3d',
@@ -292,6 +294,18 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       belt: '#4a3b2a',
       model: `${import.meta.env.BASE_URL}models/ken.glb`,
       danceClip: 'dance',
+      // Rig Mixamo : coups capturés (Mixamo et mannequin Unreal), garde basse, blocage des deux bras, plongeon en
+      // esquive ; pas repris de Nova ; salut (main au front) en entrée et en victoire (scripts/build-ken.mjs)
+      moveClips: ['kenJab', 'kenCross', 'kenHook', 'kenMma', 'kenRound', 'kenAxe', 'kenSpecial'],
+      mocap: {
+        idle: 'idle',
+        back: { clip: 'back', dur: 0.8, speed: 0.78 },
+        left: { clip: 'left', dur: 0.667, speed: 3.6 },
+        right: { clip: 'right', dur: 0.667, speed: 3.6 },
+        guard: { clip: 'guard', dur: 0.35 },
+        dash: { clip: 'dash', dur: 0.7, facing: true },
+        entrance: { clip: 'dance', dur: 2.8 },
+      },
     },
   },
   mantis: {

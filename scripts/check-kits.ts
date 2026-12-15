@@ -289,17 +289,17 @@ for (const char of CHARACTER_IDS) {
   assert(cd[0] === 0 && cd[1] === 0 && Math.abs(cd[2] - 0.5) < 0.02, `recharges de début de manche : ${cd}`)
 }
 
-// ── Balayage de Ken (ashi-barai) : passe sous la garde, met au tapis, la cible se relève intouchable ──
+// ── Balayage de Lotus (fauchage) : passe sous la garde, met au tapis, la cible se relève intouchable ──
 {
-  const m = KITS.ken.moves.ashibarai
-  const s = duel('ken', inReach(m))
+  const m = KITS.lotus.moves.fauchage
+  const s = duel('lotus', inReach(m))
   s.sim.setInput(1, 0, 0, true)
   step(s.sim, 0.1)
-  s.sim.action(0, 'T1')
+  s.sim.action(0, 'T2')
   step(s.sim, m.hits[0].at + 0.03)
   const h = hits(s.events)
-  assert(h.length === 1 && !h[0].blocked, 'l’ashi-barai est bloqué par la garde')
-  assert(s.b.state === 'down', 'l’ashi-barai ne met pas au tapis')
+  assert(h.length === 1 && !h[0].blocked, 'le fauchage est bloqué par la garde')
+  assert(s.b.state === 'down', 'le fauchage ne met pas au tapis')
   const hp = s.b.hp
   s.a.cds = [0, 0, 0]
   s.sim.setInput(1, 0, 0, false)
@@ -435,9 +435,9 @@ for (const char of CHARACTER_IDS) {
   assert(n.length === 1 && n[0].count === 2, 'le coup après les cordes ne continue pas le combo')
   assert(r.events.filter((x) => x.type === 'ropes').length === 1, 'deux rebonds dans le même combo')
 
-  const q = duel('ken', 1.3)
-  q.sim.action(0, 'T1')
-  step(q.sim, KITS.ken.moves.ashibarai.hits[0].at + 0.1)
+  const q = duel('lotus', inReach(KITS.lotus.moves.fauchage))
+  q.sim.action(0, 'T2')
+  step(q.sim, KITS.lotus.moves.fauchage.hits[0].at + 0.1)
   assert(q.b.state === 'down', 'le balayage ne fait pas tomber')
   q.sim.setInput(1, 0, 0, true)
   step(q.sim, RULES.quickRise.time)

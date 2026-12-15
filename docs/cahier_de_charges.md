@@ -71,7 +71,7 @@ Plusieurs joueurs peuvent prendre le même boxeur. La couleur du joueur reste ce
 | Nova | Taekwondo | 70 / 92 | Pas de Comète | Esquive rechargée en 1 s |
 | Flash | Kickboxing | 65 / 96 | Rafale Éclair | Endurance régénérée ×1,35 |
 | Kobra | Muay-thaï | 82 / 78 | Morsure du Cobra | Garde 88 %, et +30 % de dégâts juste après un blocage réussi |
-| Ken (Ken Nakamura) | Karaté full contact (Kyokushin) | 82 / 80 | Ichigeki | Garde de fer : bloque 85 % des dégâts |
+| Ken (Kai) | Karaté full contact (Kyokushin) | 82 / 80 | Ichigeki | Garde de fer : bloque 85 % des dégâts |
 
 Chaque style a sa garde, ses appuis et son rebond, sur le ring comme dans les portraits du choix des boxeurs. Les gardes sont définies par la position des gants (le visage reste visible au-dessus) ; les pieds sont écartés avant / arrière pour que la garde se lise aussi vue de haut :
 
@@ -81,7 +81,7 @@ Chaque style a sa garde, ses appuis et son rebond, sur le ring comme dans les po
 | Nova | De profil, main avant basse et longue, main arrière devant la poitrine. Rebond haut et élastique | Ses combos |
 | Flash | Garde haute, gants à hauteur des joues, gant avant plus loin. Sautillement rapide | Ses combos |
 | Kobra | Presque de face, gants écartés loin devant le visage, talon avant levé. Balancement d’un côté à l’autre | Ses combos |
-| Ken | Debout, presque de face, poings fermés devant le menton, coudes serrés sur les côtes. Petit sautillement | Ses combos |
+| Ken | Posture basse et ancrée, de trois quarts, mains ouvertes devant le buste. Léger balancement | Ses combos |
 
 Les portraits du choix des boxeurs et du podium sont cadrés en pied. Au podium, le vainqueur danse en boucle, les autres se tiennent debout, détendus.
 
@@ -101,7 +101,7 @@ Le HUD est masqué et l’image passe en bandes cinéma. Après la dernière ent
 | Nova | « Tu me vois ? Plus maintenant. » | Salut taekwondo (garde-à-vous, salut incliné), puis high kick vers la caméra |
 | Flash | « Cligne des yeux. C’est déjà fini. » | Shadow-boxing (jab, jab, direct, crochet, uppercut), puis pointe la caméra du gant |
 | Kobra | « Le cobra ne prévient qu’une fois. » | Wai Kru abrégé : à genoux, trois saluts mains jointes, puis ram muay, genou levé |
-| Ken | « Un coup. Une victoire. Osu ! » | Salut « Osu » (bras croisés devant le visage, rabattus) et inclinaison, puis fente avant, gedan-barai et gyaku-zuki tenu |
+| Ken | « Un coup. Une victoire. Osu ! » | Salut, main droite au front, tenue, puis redescendue |
 
 **Danse de victoire.** Le vainqueur d’une manche danse 6 s, celui de la partie 11 s. La caméra passe d’un plan large à un plan rapproché, puis tourne autour de lui.
 
@@ -149,14 +149,14 @@ Chaque boxeur a ses propres coups, selon son art martial.
 | Nova | Coup de pied avant | Circulaire | Latéral : repousse très loin | Marteau : brise la garde | Pas de Comète : circulaire puis retourné sauté (2 touches) |
 | Flash | Jab | Low kick : ralentit la cible 1,2 s | Crochet | Superman punch : s’élance de loin | Rafale Éclair : 5 touches rapides |
 | Kobra | Teep : repousse | Coude : corps à corps | Genou : retire 8 d’endurance | Middle kick | Morsure du Cobra : genou sauté |
-| Ken | Seiken-zuki : poing avant au corps | Gyaku-zuki : poing arrière au corps | Ashi-barai : balayage debout | Ushiro-mawashi-geri : pied retourné, talon à la tête | Ichigeki : grand pas en fente, poing au plexus |
+| Ken | Seiken-zuki : jab au corps | Gyaku-zuki : direct arrière | Kakato-otoshi : le talon tombe comme une hache, brise la garde | Ushiro-mawashi-geri : coup de pied tournant à la tête, repousse loin | Ichigeki : élan, appui renversé, les deux pieds dans la cible (au tapis), puis chute sur le dos et kip-up |
 
 Effets particuliers :
 
 * **Brise-garde** (Marteau) : la garde n’absorbe que la moitié des dégâts et perd 22 d’endurance.
-* **Balayage** (Ashi-barai) : passe sous la garde. La cible tombe 0,9 s, puis reste intouchable un court instant en se relevant.
+* **Balayage** (Fauchage de Lotus, rasteira de Zumbi) : passe sous la garde. La cible tombe 0,9 s, puis reste intouchable un court instant en se relevant.
 
-Ken pratique le karaté full contact (Kyokushin) : ses poings vont au corps, jamais au visage ; ses pieds vont au corps et à la tête. Il pousse un kiai (cri d’effort) sur ses techniques et ses coups finaux de combo, et une réplique quand son ashi-barai fait tomber.
+Ken pratique le karaté full contact (Kyokushin) : ses poings vont au corps, jamais au visage ; ses pieds vont au corps et à la tête. Posture basse, frappes sèches, brise-garde : un striker lourd. Il pousse un kiai (cri d’effort) sur ses techniques et ses coups finaux de combo.
 
 #### 4.2.2. Combos
 
@@ -168,7 +168,7 @@ Un combo est une suite de 3 appuis GAUCHE (G) / DROITE (D). Chaque appui joue un
 | Nova | Éventail (G G D) : avant, avant, circulaire haut | La Toupie (G D D) : avant, circulaire, retourné | Expulsion (D D G) : circulaire, circulaire haut, latéral |
 | Flash | Un-Deux-Low (G G D) : jab, direct, low kick | La Feinte (G D G) : jab, low kick, crochet | Coup de Foudre (D G D) : low kick, direct, high kick |
 | Kobra | Double Tranchant (G D D) : teep, coude, coude retourné | L’Étau (D D G) : coude, genou, teep | Le Venin (G G D) : teep, middle kick, genou |
-| Ken | Sanbon (G D D) : seiken-zuki, gyaku-zuki, gedan mawashi | Kumite (D G D) : gyaku-zuki, hiza-geri, jodan mawashi-geri | Osu (G G D) : seiken-zuki, mae-geri, jodan mawashi-geri |
+| Ken | Sanbon (G D D) : seiken-zuki, gyaku-zuki, chudan mawashi-geri (vide l’endurance) | Kumite (D G D) : gyaku-zuki, seiken-zuki, kagi-zuki (crochet plongeant, repousse) | Osu (G G D) : seiken-zuki, chudan mawashi-geri, kakato-otoshi (brise la garde) |
 
 Règles :
 
