@@ -21,6 +21,8 @@ import { addSpineAndFeet, bbox, createIO, fmtBox, normalize, pbrMaterial, pbrTex
 /** Articulation d'origine → os du jeu (la main et les doigts forment le gant, qui suit le poignet). */
 export function gameBone(name) {
   name = name.replace(/^mixamorig:?/, '')
+  // Os secondaire suffixé (torsion, doigt du mannequin Unreal, unreal.mjs) : suit son segment
+  name = name.replace(/~.*$/, '')
   const side = /^(Left|L_)/.test(name) ? 'L' : /^(Right|R_)/.test(name) ? 'R' : ''
   // Lames de Mantis : fixées sur l'avant-bras (leur parent dans le fichier source)
   if (/MantisBlade$/.test(name)) return 'el' + side
@@ -29,6 +31,8 @@ export function gameBone(name) {
   // Orteils nommés par suffixe (Lotus, LOTUS (Mei-Lin)) : ils suivent la cheville
   if (/^Toe_[LR]$/.test(name)) return 'foot' + name.slice(-1)
   if (name === 'Hips') return 'body'
+  // Racine et cibles d'IK d'un squelette Unreal (backfist de Jin-Soo, unreal.mjs) : sans poids, au bassin
+  if (name === 'root' || /^ik_/.test(name)) return 'body'
   if (name === 'Spine') return 'torso'
   if (/^Spine\d/.test(name) || name === 'Chest' || /Shoulder$/.test(name)) return 'chest'
   if (name === 'Neck' || name === 'Head' || name === 'HeadTop_End') return 'head'

@@ -112,6 +112,9 @@ export const CLIP_AT = {
   // Zui Quan, boxe de l'homme ivre (Jin-Soo) : animations Mixamo de son modèle (look.moveClips), impacts
   // relevés dans le log de scripts/build-jinsoo.mjs
   jinsooKick: [0.35],
+  // Coupe de vin : crochet (Hook), puis backfist capturé sur le mannequin Unreal (enchaînement du build) ;
+  // le crochet seul sert dans les suites
+  jinsooCoupe: [0.172, 0.758],
   jinsooHook: [0.34],
   jinsooSweep: [0.578],
   // Roue : pied droit puis pied gauche qui passent devant
@@ -120,8 +123,10 @@ export const CLIP_AT = {
   // Genou au sommet de l'envol
   jinsooKnee: [0.23],
   jinsooClub: [0.36],
-  // Quatre coups de massue, puis le Drop Kick (deuxième extrait du clip, option `then`)
-  jinsooImmortals: [0.066, 0.199, 0.297, 0.383, 0.713],
+  // Chute de l'ivrogne (faite main) : le pied droit part du sol, adossé à la main gauche
+  jinsooFall: [0.37],
+  // Gorgée (faite main, sans touche), quatre coups de massue, puis le Drop Kick
+  jinsooImmortals: [0.306, 0.405, 0.478, 0.542, 0.787],
   // Anciens clips de poses de Jin-Soo (clips/drunken.ts) : repli de ses coups pendant le chargement, et base
   // du coup de pied volant de Nova
   drunkKick: [0.4],
@@ -659,28 +664,34 @@ export const KITS: Record<CharacterId, Kit> = {
   ),
 
   // Zui Quan (boxe de l'homme ivre) : il tangue, titube, et frappe d'un coup sec quand on ne l'attend pas.
-  // Poings et pieds alternent : GAUCHE = coup de pied ivre (mocap du modèle), DROITE = coupe de vin (poing).
+  // Poings et pieds alternent : GAUCHE = coup de pied ivre (mocap du modèle), DROITE = coupe de vin (crochet
+  // puis revers du même poing, deux touches). « Retour de bâton » s'ouvre sur elle : quatre touches en trois
+  // appuis, le final garde sa majoration (sim.ts).
   // Le coup de pied volant (mocap) n'est pas un coup de base : technique T2 (`envol`, fait tomber), fin du combo
-  // « Sourire de l'ivrogne » (`volant`) et piège de l'ivrogne : GAUCHE qui touche, puis DROITE entre 60 et 85 %
-  // du coup, annule vers le coup de pied volant qui fait tomber (`piege`, mods.trap, sim.ts).
+  // « Sourire de l'ivrogne » (`volant`). Piège de l'ivrogne : GAUCHE qui touche, puis DROITE entre 60 et 85 %
+  // du coup, annule vers le genou volant qui fait tomber (`piege`, mods.trap, sim.ts).
   // Aucun combo ne commence par G D : cette suite est réservée au piège.
   jinsoo: kit(
     [
       move('pied', 'Coup de pied ivre', 'jinsooKick', 'L', 'kick', { dur: 0.55, dmg: 7, range: 1.75, kb: 1.2, lunge: 0.15, sta: 3.5, cd: 0.3, h: 1.5, label: ['COUP DE PIED', 'IVRE'] }),
-      move('coupe', 'Coupe de vin', 'jinsooHook', 'R', 'punch', { dur: 0.45, dmg: 9, range: 1.55, kb: 1.6, lunge: 0.2, sta: 4, cd: 0.36, h: 1.45, label: ['COUPE', 'DE VIN'] }),
+      // Coupe de vin : crochet du droit, puis le revers du même poing (backfist)
+      move('coupe', 'Coupe de vin', 'jinsooCoupe', 'R', 'punch', { dur: 0.9, dmg: [5, 6], range: 1.55, kb: [0.4, 1.6], lunge: 0.2, sta: 5, cd: 0.45, h: 1.45, label: ['COUPE', 'DE VIN'] }),
+      // Milieu des suites : le crochet seul (une touche ; la Coupe de vin en ferait quatre en trois appuis)
+      move('crochet', 'Crochet de l’ivrogne', 'jinsooHook', 'R', 'punch', { dur: 0.45, dmg: 9, range: 1.55, kb: 1.6, lunge: 0.2, sta: 4, cd: 0.36, h: 1.45, label: ['CROCHET', 'IVRE'] }),
       // Fins de combo : recharge courte (elle devient celle des coups de base après la suite), sans chute
-      move('chute', 'Genou de l’ivrogne', 'jinsooKnee', 'R', 'knee', { dur: 1.1, dmg: 12, range: 1.7, kb: 4.5, lunge: 0.6, sta: 8, cd: 0.5, heavy: true, h: 1.4, label: ['GENOU', 'DE L’IVROGNE'] }),
+      // Chute de l'ivrogne (faite main) : il bascule en arrière, main au sol, et le pied part du sol
+      move('chute', 'Chute de l’ivrogne', 'jinsooFall', 'R', 'kick', { dur: 0.85, dmg: 12, range: 1.7, kb: 4.5, lunge: 0.4, sta: 8, cd: 0.5, heavy: true, h: 1.1, label: ['CHUTE DE', 'L’IVROGNE'] }),
       move('volant', 'Coup de pied plongé', 'jinsooDrop', 'R', 'kick', { dur: 1.2, dmg: 14, range: 1.9, kb: 5, lunge: 1.2, sta: 7, cd: 0.5, heavy: true, h: 1.2, label: ['COUP DE PIED', 'PLONGÉ'] }),
       move('gourde', 'Gourde fracassée', 'jinsooClub', 'R', 'punch', { dur: 0.5, dmg: 14, range: 1.6, kb: 4.5, lunge: 0.3, sta: 8, cd: 0.5, heavy: true, h: 1.5 }),
-      // Piège : GAUCHE qui a touché, annulé par DROITE vers le coup de pied plongé, qui fait tomber
-      move('piege', 'Piège de l’ivrogne', 'jinsooDrop', 'R', 'kick', { dur: 1.2, dmg: 14, range: 1.9, kb: 3, lunge: 1.2, sta: 7, cd: 0.8, heavy: true, h: 1.2, downLast: true, word: 'PIÈGE IVRE !', label: ['PIÈGE', 'IVRE'] }),
+      // Piège : GAUCHE qui a touché, annulé par DROITE vers le genou volant, qui fait tomber
+      move('piege', 'Piège de l’ivrogne', 'jinsooKnee', 'R', 'knee', { dur: 1.1, dmg: 14, range: 1.7, kb: 3, lunge: 0.6, sta: 7, cd: 0.8, heavy: true, h: 1.4, downLast: true, word: 'PIÈGE IVRE !', label: ['PIÈGE', 'IVRE'] }),
       move('roulade', 'Roulade ivre', 'jinsooSweep', 'R', 'sweep', { dur: 0.75, dmg: 8, range: 1.7, kb: 0.6, lunge: 0.35, sta: 12, cd: 4, sweep: true, word: 'AU SOL !', color: T1, label: ['ROULADE', 'IVRE'] }),
       // Technique : la roue passe les jambes par-dessus, deux touches, la seconde fait tomber
       move('roue', 'Roue de l’ivrogne', 'jinsooCartwheel', 'R', 'kick', { dur: 1.3, dmg: [7, 11], range: 1.9, kb: [0.5, 3], lunge: 1.2, sta: 12, cd: 3.5, heavy: true, h: 1.3, downLast: true, word: 'ROUE IVRE !', color: T2, label: ['ROUE DE', 'L’IVROGNE'] }),
-      // Spéciale : quatre coups de gourde en massue, puis le coup de pied plongé qui fait tomber. Suivie : un
-      // pas de côté ne la fait pas passer à côté (cf. Roda de Fogo de Zumbi)
+      // Spéciale : une gorgée à la gourde, quatre coups de gourde en massue, puis le coup de pied plongé qui fait
+      // tomber. Suivie : un pas de côté ne la fait pas passer à côté (cf. Roda de Fogo de Zumbi)
       move('immortels', 'Les Huit Immortels', 'jinsooImmortals', 'R', 'punch', {
-        dur: 3,
+        dur: 4,
         dmg: [5, 5, 5, 6, 14],
         range: 1.8,
         kb: [0.3, 0.3, 0.3, 0.3, 7],
@@ -702,8 +713,8 @@ export const KITS: Record<CharacterId, Kit> = {
       tech: ['roulade', 'roue'],
       special: 'immortels',
       combos: [
-        { name: 'La Gourde qui roule', seq: ['L', 'L', 'L'], moves: ['pied', 'coupe', 'chute'] },
-        { name: 'Sourire de l’ivrogne', seq: ['L', 'L', 'R'], moves: ['pied', 'coupe', 'volant'] },
+        { name: 'La Gourde qui roule', seq: ['L', 'L', 'L'], moves: ['pied', 'crochet', 'chute'] },
+        { name: 'Sourire de l’ivrogne', seq: ['L', 'L', 'R'], moves: ['pied', 'crochet', 'volant'] },
         { name: 'Retour de bâton', seq: ['R', 'L', 'R'], moves: ['coupe', 'pied', 'gourde'] },
       ],
     },

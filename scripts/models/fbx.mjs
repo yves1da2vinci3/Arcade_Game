@@ -36,7 +36,7 @@ export async function loadFbx(path) {
   return new FBXLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '')
 }
 
-const boneName = (n) => n.replace(/^mixamorig:?/, '')
+const mixamoName = (n) => n.replace(/^mixamorig:?/, '')
 
 /**
  * @param {object} o
@@ -46,9 +46,15 @@ const boneName = (n) => n.replace(/^mixamorig:?/, '')
  * @param {{ color: Buffer, normal?: Buffer, metalRough?: Buffer, mime?: string }} o.textures
  * @param {string} [o.material]  nom du matériau (défaut 'nova')
  * @param {boolean} [o.flipV]    retourne les UV (v → 1 − v)
+ * @param {(name: string) => string} [o.rename]  noms d'os d'un autre squelette ramenés aux noms Mixamo (cf.
+ *   `unrealToMixamo`, unreal.mjs) ; plusieurs os renommés pareil se fondent dans le premier
+ * @param {boolean} [o.bindFromRest]  pose de liaison prise sur la pose de repos des os, et non sur celle de la
+ *   peau : le backfist Unreal a une liaison dans d'autres axes d'os que ses pistes (écart repos / liaison ~1),
+ *   ce qui tord tout le corps. Le maillage ne suit plus le squelette : à réserver à une source d'animation seule
  * @param {(...a: unknown[]) => void} o.log
  */
-export async function fbxDocument({ model, animations, textures, material: matName = 'nova', flipV = false, log }) {
+export async function fbxDocument({ model, animations, textures, material: matName = 'nova', flipV = false, rename, bindFromRest = false, log }) {
+  const boneName = (n) => (rename ? rename(mixamoName(n)) : mixamoName(n))
   const { mergeVertices } = await import('three/examples/jsm/utils/BufferGeometryUtils.js')
   const scene = await loadFbx(model)
   scene.updateMatrixWorld(true)
@@ -78,8 +84,11 @@ export async function fbxDocument({ model, animations, textures, material: matNa
     return p && p.isBone ? index(p) : -1
   }
   const hips = bones.find((b) => boneName(b.name) === 'Hips') ?? bones[0]
-  // Repère du parent des hanches (nœud « Armature » du FBX, souvent à l'échelle 0,01) : porté par la racine
-  const rootWorld = hips.parent ? hips.parent.matrixWorld.clone() : new Matrix4()
+  // Repère du parent du squelette (nœud « Armature » du FBX, souvent à l'échelle 0,01) : porté par la racine.
+  // Les hanches sont l'os du haut chez Mixamo ; le mannequin Unreal a au-dessus un os `root`.
+  let top = hips
+  while (top.parent?.isBone) top = top.parent
+  const rootWorld = top.parent ? top.parent.matrixWorld.clone() : new Matrix4()
   // Pose de liaison : celle d'un squelette qui contient l'os ; sinon (os sans peau) déduite de son parent
   /** @type {(Matrix4 | null)[]} */
   const bindWorld = bones.map(() => null)
@@ -88,7 +97,8 @@ export async function fbxDocument({ model, animations, textures, material: matNa
   bones.forEach((b, i) => {
     const pi = parentOf(b)
     const fromParent = (pi >= 0 ? bindWorld[pi] : rootWorld).clone().multiply(b.matrix)
-    if (bindWorld[i]) drift = Math.max(drift, fromParent.elements.reduce((d, e, k) => Math.max(d, Math.abs(e - bindWorld[i].elements[k])), 0))
+    if (bindFromRest) bindWorld[i] = fromParent
+    else if (bindWorld[i]) drift = Math.max(drift, fromParent.elements.reduce((d, e, k) => Math.max(d, Math.abs(e - bindWorld[i].elements[k])), 0))
     else bindWorld[i] = fromParent
   })
   if (meshes.length > 1) log(`FBX ${model} : ${meshes.length} maillages, ${bones.length} os ; écart repos / liaison ${drift.toExponential(1)}`)

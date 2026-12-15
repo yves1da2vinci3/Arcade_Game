@@ -1294,7 +1294,9 @@ export class BoxingSim {
       att.stats.combo = Math.max(att.stats.combo, att.combo)
       // Dernier coup d'un combo dont les coups précédents ont porté : majoré, gros recul
       const finisher = last && att.finisher !== null && att.comboMoves >= att.finisher.seq.length
-      dmg *= Math.max(0.6, 1 - 0.1 * (att.combo - 1)) * (finisher ? FINISHER_DMG : 1)
+      // Atténuation de 10 % par touche ; le final garde au moins celle d'une suite de trois touches, même si un
+      // coup du milieu touche deux fois (Coupe de vin de Jin-Soo)
+      dmg *= Math.max(finisher ? 0.8 : 0.6, 1 - 0.1 * (att.combo - 1)) * (finisher ? FINISHER_DMG : 1)
       let kb = h.knockback * att.mods.knockback
       if (finisher) kb = Math.max(kb * 1.6, 6)
       // Milieu de suite : la cible reste à portée du coup suivant

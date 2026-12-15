@@ -16,18 +16,36 @@
  *     en arrière tenue (garde), roulade (esquive) ;
  *   - danse de victoire (`dance`). Les K.O. sont communs à tous (build-knockouts.mjs).
  *
+ * Puis, sur le glb construit :
+ *   - backfist capturé sur le mannequin Unreal (Jinsoo/Animations/Backfist (Unreal).fbx, repris de Lotus/) :
+ *     os renommés en Mixamo (models/unreal.mjs), cuit sur le mannequin (glb temporaire), puis transposé sur
+ *     Jin-Soo comme les K.O. (models/transfer.mjs) ;
+ *   - gestes faits main sur l'idle ivre (models/keyed.mjs) : la gorgée (entrée, ouverture de la spéciale),
+ *     la chute de l'ivrogne (coup de pied depuis le sol) et le coup encaissé titubant ;
+ *   - enchaînements (`concatClips`) : Coupe de vin = crochet puis backfist ; Huit Immortels = gorgée, massue,
+ *     Drop Kick. Les débuts de chaque partie sont dans le log, pour CLIP_AT.
+ *
  * Usage : npm run build:jinsoo (`node scripts/build-jinsoo.mjs --trace` : course des chevilles et poignets)
  */
 import { MeshoptDecoder } from 'meshoptimizer'
 import fs from 'node:fs'
+import os from 'node:os'
 import { createIO } from './models/common.mjs'
 import { fbxDocument } from './models/fbx.mjs'
+import { concatClips, keyedClip } from './models/keyed.mjs'
 import { buildRigged } from './models/rigged.mjs'
+import { removeAnimations, transferClips } from './models/transfer.mjs'
+import { unrealToMixamo } from './models/unreal.mjs'
 
 const DIR = 'Jinsoo'
 const OUT = 'public/models/jinsoo.glb'
 const TEX = `${DIR}/textures`
 const log = (...a) => console.log('[jinsoo]', ...a)
+const textures = () => ({
+  color: fs.readFileSync(`${TEX}/color.jpg`),
+  normal: fs.readFileSync(`${TEX}/normal.jpg`),
+  metalRough: fs.readFileSync(`${TEX}/metalRough.jpg`),
+})
 
 // ───────────── Textures d'origine (une fois) ─────────────
 
@@ -60,11 +78,7 @@ const ANIMS = [
 const doc = await fbxDocument({
   model: MODEL,
   animations: [{ file: MODEL, name: 'Drunk Idle' }, ...ANIMS.map((n) => ({ file: anim(n), name: n }))],
-  textures: {
-    color: fs.readFileSync(`${TEX}/color.jpg`),
-    normal: fs.readFileSync(`${TEX}/normal.jpg`),
-    metalRough: fs.readFileSync(`${TEX}/metalRough.jpg`),
-  },
+  textures: textures(),
   material: 'jinsoo',
   log,
 })
@@ -87,7 +101,8 @@ await buildRigged({
     // ── Coups (CLIP_AT : impacts relevés dans le log de ce build) ──
     // Coup de pied ivre (Martelo 2) : fouetté de la jambe gauche, pied à hauteur de tête vers 0,5 s
     { from: 'Martelo 2', as: 'jinsooKick', start: 0.15, end: 1.1, once: true, trace },
-    // Coupe de vin (Hook) : crochet du droit, poing qui passe devant vers 0,67 s
+    // Crochet (Hook) : crochet du droit, poing qui passe devant vers 0,67 s. Seul dans les suites, suivi du
+    // backfist pour la Coupe de vin (jinsooCoupe, plus bas)
     { from: 'Hook', as: 'jinsooHook', start: 0.4, end: 1.2, once: true, trace },
     // Roulade ivre (Leg Sweep) : accroupi, le pied droit fauche au ras du sol vers 1,0 s
     { from: 'Leg Sweep', as: 'jinsooSweep', start: 0.4, end: 1.6, once: true, inPlace: { from: 0.4, to: 1.6 }, trace },
@@ -124,3 +139,148 @@ await buildRigged({
     { from: 'Silly Dancing', as: 'dance' },
   ],
 })
+
+// ───────────── Backfist capturé (mannequin Unreal) ─────────────
+
+const BACKFIST = `${DIR}/Animations/Backfist (Unreal).fbx`
+const TMP = `${os.tmpdir()}/jinsoo-mannequin.glb`
+// La pose de liaison de ce FBX n'est pas dans les axes de ses os animés : liaison reprise du repos (bindFromRest)
+const mannequin = await fbxDocument({
+  model: BACKFIST,
+  animations: [{ file: BACKFIST, name: 'Backfist' }],
+  textures: textures(),
+  material: 'mannequin',
+  rename: unrealToMixamo,
+  bindFromRest: true,
+  log: (...a) => log('[mannequin]', ...a),
+})
+await buildRigged({
+  name: 'mannequin',
+  src: mannequin,
+  out: TMP,
+  headFrac: 0.8,
+  gloveBelow: 1.05,
+  bootTop: 0.15,
+  cutBelow: 1.1,
+  texSize: { color: 64, normal: 64, metalRough: 64 },
+  // Garde du gauche, revers du droit : poing à 0,51 m devant, à hauteur de tête, vers 0,87 s
+  bakeClip: [{ from: 'Backfist', as: 'backfist', start: 0, end: 2.3, once: true, inPlace: { from: 0, to: 2.3 }, trace }],
+})
+
+await MeshoptDecoder.ready
+const io = (await createIO()).registerDependencies({ 'meshopt.decoder': MeshoptDecoder })
+const out = await io.read(OUT)
+{
+  // Repos du mannequin = sa garde de profil (bindFromRest) : tronc aligné aussi (trunk)
+  const r = transferClips(await io.read(TMP), ['backfist'], out, { label: 'mannequin', trunk: true })
+  log(`backfist transposé : hanche ×${r.scale.toFixed(2)}, alignement épaule ${r.shoulder.toFixed(0)}°, coude ${r.elbow.toFixed(0)}°, hanche ${r.hip.toFixed(0)}°, buste ${r.chest.toFixed(0)}°`)
+  fs.rmSync(TMP)
+}
+
+// ───────────── Gestes faits main (keyed.mjs) ─────────────
+// Repère du perso : x à sa gauche, y en haut, z devant ; décalages en degrés (x : vers l'avant, y : tourne à
+// gauche, z : penche à droite). Pieds de l'idle gardés au sol par IK (`to: 'world'`).
+
+const FEET = {
+  footL: { to: 'world', at: [0.17, 0.14, 0.01], pole: [0.2, 0, 1] },
+  footR: { to: 'world', at: [-0.1, 0.14, -0.16], pole: [-0.2, 0, 1] },
+}
+/** Main gauche posée sur la hanche, coude en dehors. */
+const HIP_L = { to: 'torso', at: [0.2, -0.08, 0.06], pole: [1, 0, -0.6] }
+const base = { clip: 'idle', t: 0 }
+
+// Gorgée : la gourde monte à la bouche, tête renversée, il boit en tanguant, puis s'essuie la bouche du revers
+keyedClip(out, {
+  as: 'jinsooSwig',
+  base,
+  log,
+  keys: [
+    { t: 0 },
+    { t: 0.35, pose: { chest: [-5, 10, 0] }, reach: { handR: { to: 'head', at: [-0.06, 0.1, 0.16], pole: [-1, -0.2, 0.2] }, handL: HIP_L } },
+    {
+      t: 0.6,
+      body: [0.02, 0, -0.03],
+      pose: { torso: [-6, 0, 4], chest: [-12, 10, 0], head: [-35, 0, 0] },
+      reach: { handR: { to: 'head', at: [-0.03, 0.2, 0.09], pole: [-1, 0.2, 0.2] }, handL: HIP_L, ...FEET },
+    },
+    {
+      t: 1.0,
+      body: [-0.02, 0, -0.04],
+      pose: { torso: [-8, 0, -4], chest: [-12, 10, 0], head: [-40, 0, 6] },
+      reach: { handR: { to: 'head', at: [-0.02, 0.21, 0.08], pole: [-1, 0.2, 0.2] }, handL: HIP_L, ...FEET },
+    },
+    { t: 1.2, pose: { chest: [0, -5, 0], head: [5, -10, 0] }, reach: { handR: { to: 'head', at: [-0.12, 0.05, 0.15], pole: [-1, -0.5, 0] }, ...FEET } },
+    { t: 1.38, pose: { chest: [0, 5, 0], head: [5, 10, 0] }, reach: { handR: { to: 'head', at: [0.1, 0.05, 0.14], pole: [-0.5, -1, 0] }, ...FEET } },
+    { t: 1.65 },
+  ],
+})
+
+// Coup encaissé : la tête part en arrière, bras qui battent, un pas en arrière, il se rattrape
+keyedClip(out, {
+  as: 'hit',
+  base,
+  log,
+  keys: [
+    { t: 0 },
+    {
+      t: 0.12,
+      body: [0, -0.02, -0.1],
+      pose: { torso: [-14, 8, 6], chest: [-12, 0, 0], head: [-28, 12, 0] },
+      reach: { handL: { to: 'chest', at: [0.45, 0.15, 0.05], pole: [0, -1, -0.5] }, handR: { to: 'chest', at: [-0.42, 0.25, -0.05], pole: [0, -1, -0.5] } },
+    },
+    {
+      t: 0.38,
+      body: [-0.04, -0.06, -0.2],
+      pose: { torso: [-10, -6, -10], chest: [-6, 0, -6], head: [-10, -8, 8] },
+      reach: {
+        handL: { to: 'chest', at: [0.5, -0.05, 0.1], pole: [0, -1, -0.5] },
+        handR: { to: 'chest', at: [-0.35, 0.3, 0.15], pole: [0, -1, -0.5] },
+        footL: { to: 'world', at: [0.22, 0.14, -0.3], pole: [0.2, 0, 1] },
+      },
+    },
+    { t: 0.65, body: [0.03, -0.04, -0.1], pose: { torso: [6, 4, 6], head: [8, 4, -6] } },
+    { t: 1.0 },
+  ],
+})
+
+// Chute de l'ivrogne (fin de « La Gourde qui roule ») : il bascule en arrière, main gauche au sol, le pied droit
+// part du sol vers l'adversaire (impact à 0,5 s), puis il se relève d'un coup de reins
+const KICK = (y, z) => ({
+  handL: { to: 'world', at: [0.4, 0.05, -0.6], pole: [1, 0.3, 0] },
+  handR: { to: 'chest', at: [-0.35, 0.2, 0.15] },
+  footL: { to: 'world', at: [0.22, 0.1, 0.25], pole: [0.3, 0, 1] },
+  footR: { to: 'world', at: [-0.12, y, z], pole: [0, 1, 0] },
+})
+keyedClip(out, {
+  as: 'jinsooFall',
+  base,
+  log,
+  keys: [
+    { t: 0 },
+    { t: 0.22, body: [0, -0.25, -0.12], pose: { torso: [-22, 0, 0], head: [10, 0, 0] }, reach: { handL: { to: 'world', at: [0.4, 0.35, -0.5], pole: [1, 0, 0] }, ...FEET } },
+    { t: 0.5, body: [0, -0.55, -0.3], pose: { torso: [-48, 10, -8], head: [30, 0, 0] }, reach: KICK(1.5, 0.75) },
+    { t: 0.65, body: [0, -0.55, -0.3], pose: { torso: [-45, 10, -8], head: [28, 0, 0] }, reach: KICK(1.3, 0.7) },
+    {
+      t: 0.88,
+      body: [0, -0.45, -0.2],
+      pose: { torso: [-25, 0, 0], head: [15, 0, 0] },
+      reach: {
+        handL: { to: 'world', at: [0.42, 0.1, -0.55], pole: [1, 0.3, 0] },
+        footL: { to: 'world', at: [0.2, 0.12, 0.15], pole: [0.3, 0, 1] },
+        footR: { to: 'world', at: [-0.12, 0.12, 0.1], pole: [-0.3, 0, 1] },
+      },
+    },
+    { t: 1.08, body: [0, -0.15, -0.02], pose: { torso: [18, 0, 0] }, reach: FEET },
+    { t: 1.35 },
+  ],
+})
+
+// ───────────── Enchaînements ─────────────
+
+// Coupe de vin : crochet (impact à 0,27 s) puis backfist (impact à 0,87 s de la capture, 0,37 s de l'extrait)
+concatClips(out, 'jinsooCoupe', [{ clip: 'jinsooHook' }, { clip: 'backfist', start: 0.5, end: 1.25 }], log)
+// Huit Immortels : la gorgée avant la massue et le Drop Kick (impacts de jinsooImmortals décalés d'autant)
+concatClips(out, 'jinsooImmortals', [{ clip: 'jinsooSwig' }, { clip: 'jinsooImmortals' }], log)
+removeAnimations(out, ['backfist'])
+await io.write(OUT, out)
+log(`écrit ${OUT} : ${out.getRoot().listAnimations().map((a) => a.getName()).join(', ')}`)
