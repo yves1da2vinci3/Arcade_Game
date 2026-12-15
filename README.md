@@ -1,7 +1,13 @@
-# Arcade Party — Boxe Royale
+# Arcade Party
 
-Plateforme de party games en local : la TV affiche le jeu, les téléphones servent de manettes.
-Le jeu **Boxe Royale** se joue de bout en bout, du pairing au podium, de 1 à 6 joueurs (voir `docs/cahier_de_charges.md`).
+Party games en local : TV = console, téléphones = manettes (même Wi‑Fi). L'hôte choisit le mode au salon.
+
+| Mode | Cahier |
+| --- | --- |
+| **Boxe Royale** | [`docs/cahier_de_charges.md`](docs/cahier_de_charges.md) |
+| **Quiz Éclair** | [`docs/cahier_de_charges_quiz.md`](docs/cahier_de_charges_quiz.md) |
+| **Dodgeball Royale** | [`docs/cahier_de_charges_dodgeball.md`](docs/cahier_de_charges_dodgeball.md), ajouts [`../docs/cahier_de_charges_dodgeball_ajouts.md`](../docs/cahier_de_charges_dodgeball_ajouts.md) |
+| **Chat & Souris** | [`docs/cahier_de_charges_chase.md`](docs/cahier_de_charges_chase.md) |
 
 <p align="center">
   <img src="docs/images/ring.jpg" alt="Mêlée sur le ring" width="900">
@@ -578,7 +584,7 @@ Les répliques des boxeurs (entrée, spéciale, victoire, K.O.) sont des mp3 dan
 - 4 kiai (`kiai1` à `kiai4`), joués sur ses techniques et ses coups lourds ou finaux de combo : variante au hasard, jamais deux fois la même d'affilée, un cri au plus toutes les 0,6 s (`KIAI` et `speakKiai`, `src/audio/voices.ts`) ;
 - `sweep`, quand son ashi-barai fait tomber.
 
-Zumbi a aussi une réplique `sweep` (rasteira). Ses répliques sont écrites dans `build-voices.mjs`, mais pas encore générées : il reste muet tant que `npm run build:voices` n'a pas été lancé (les mp3 absents sont ignorés).
+Zumbi a aussi une réplique `sweep` (rasteira), dans `public/voices/zumbi/`.
 Le navigateur bloque le son jusqu'au premier geste : sur la TV, cliquer la pastille « Cliquez pour activer le son ».
 Touche **M** ou la même pastille pour couper / remettre le son (choix mémorisé).
 
@@ -591,10 +597,10 @@ En développement, le bouton « Simuler état » de la manette force Normal / É
 
 - `server/` — serveur de salle : logique (`room.ts`), branchement Socket.io dans Vite (`plugin.ts`).
 - `src/net/` — protocole (`protocol.ts`) et client réseau (`bus.ts`).
-- `src/game/` — règles (`config.ts`) et simulation du combat (`sim.ts`, bots compris), indépendantes de React.
-- `src/game/characters.ts` — les 6 boxeurs : apparence, statistiques, bonus.
+- `src/game/` — boxe (`config.ts`, `sim.ts`), quiz, dodge (`dodge/`), chase (`chase/`).
+- `src/game/characters.ts` — les 9 boxeurs : apparence, statistiques, bonus.
 - `src/game/kits.ts` — coups, boutons et combos de chaque boxeur.
-- `src/three/` — scène 3D : ring, boxeurs (`boxer/`), portraits, foule, structure, bonus, effets.
+- `src/three/` — scènes 3D : ring / boxeurs, dodge, chase, portraits, effets.
 - `src/audio/` — moteur WebAudio, effets sonores, musique.
 - `src/screens/tv/` — écrans TV (HUD à l'échelle 1920×1080).
 - `src/screens/mobile/` — écrans manette (paysage, multi-touch, vibrations).
