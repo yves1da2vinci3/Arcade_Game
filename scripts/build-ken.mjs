@@ -7,37 +7,41 @@
  *   - Ken_character/ancien_ken.glb : l'ancien public/models/ken.glb (construit depuis New_Ken/). Le FBX en vient
  *     (exporté en OBJ, puis riggé sur Mixamo) : mêmes sommets, mêmes UV. On reprend ses trois textures PBR et
  *     son salut (`dance`) ;
- *   - Ken_character/Animations/*.fbx : coups capturés. Mixamo (même squelette) : Jab Cross, Mma Kick,
- *     Roundhouse Kick, Inverted Double Kick To Kip Up. Mannequin Unreal : Block, Dodge, Axe kick, Hook ;
- *   - repris d'autres dossiers (Mixamo) : Body Jab Cross (Lotus/), Step Backward et Left Strafe (Nova/).
+ *   - Ken_character/Animations/*.fbx : coups capturés. Mixamo (même squelette) : Mma Kick. Mannequin Unreal :
+ *     Block, Dodge, Axe kick, Hook. Jab Cross, Roundhouse Kick et Inverted Double Kick n'y servent plus ;
+ *   - Kick/ : Flying Bicycle Kick (Mixamo), back kick et push kick (mannequin Unreal) ;
+ *   - repris d'autres dossiers (Mixamo) : Body Jab Cross et Cross Punch (Lotus/), Step Backward, Left Strafe
+ *     et Flying Kick (Nova/).
  *
  * Même chaîne que Zumbi (build-zumbi.mjs) : FBX → Document (models/fbx.mjs), puis pipeline des persos riggés
  * (models/rigged.mjs), couleur en 1024². Reciblés :
  *   - coups (`look.moveClips`, impacts dans CLIP_AT) : extrait joué une fois, déplacement retiré (`inPlace`) ;
  *   - états (`look.mocap`, BoxerModel.tsx) : garde basse au repos, pas arrière et chassés (ceux de Nova).
  * Puis, sur le glb construit, comme le backfist de Jin-Soo (build-jinsoo.mjs) :
- *   - les quatre animations du mannequin Unreal : os renommés en Mixamo (models/unreal.mjs), cuites sur le
+ *   - les six animations du mannequin Unreal (models/mannequin.mjs) : os renommés en Mixamo, cuites sur le
  *     mannequin (glb temporaire), puis transposées sur Ken (models/transfer.mjs) : crochet, coup de pied
- *     marteau, blocage des deux bras (garde) et esquive en plongeon (dash) ;
+ *     marteau, coup de pied arrière, pied poussé, blocage des deux bras (garde) et esquive en plongeon (dash) ;
+ *   - la spéciale (concatClips, models/keyed.mjs) : appel du Flying Kick, deux cycles du coup de pied en vélo
+ *     relevés de BICYCLE_LIFT, puis réception ;
  *   - le salut de l'ancien modèle (main au front, « Osu ») : entrée et victoire.
  * Les K.O., coups encaissés et la saisie sont communs à tous (build-knockouts.mjs, build-fight-anims.mjs).
  *
  * Usage : npm run build:ken (`node scripts/build-ken.mjs --trace` : course des chevilles et poignets)
  */
 import { MeshoptDecoder } from 'meshoptimizer'
-import fs from 'node:fs'
-import os from 'node:os'
 import { createIO } from './models/common.mjs'
 import { fbxDocument } from './models/fbx.mjs'
 import { concatClips } from './models/keyed.mjs'
 import { buildRigged } from './models/rigged.mjs'
-import { transferClips } from './models/transfer.mjs'
-import { unrealToMixamo } from './models/unreal.mjs'
+import { mannequinClips } from './models/mannequin.mjs'
+import { readAnimation, removeAnimations, transferClips } from './models/transfer.mjs'
 
 const DIR = 'Ken_character'
 const OUT = 'public/models/ken.glb'
 const log = (...a) => console.log('[ken]', ...a)
 const trace = process.argv.includes('--trace')
+/** Relevé du pédalage de la spéciale (m). */
+const BICYCLE_LIFT = 0.43
 
 // ───────────── Textures de l'ancien modèle ─────────────
 // Le FBX vient de l'ancien ken.glb du jeu (exporté en OBJ, puis riggé sur Mixamo) : mêmes sommets, mêmes UV.
@@ -67,8 +71,11 @@ const doc = await fbxDocument({
   model: MODEL,
   animations: [
     { file: MODEL, name: 'Fighting Idle' },
-    ...['Jab Cross', 'Mma Kick', 'Roundhouse Kick', 'Inverted Double Kick To Kip Up'].map((n) => ({ file: anim(n), name: n })),
+    { file: anim('Mma Kick'), name: 'Mma Kick' },
+    { file: 'Kick/Flying Bicycle Kick.fbx', name: 'Flying Bicycle Kick' },
+    { file: 'Nova/Animations/Flying Kick.fbx', name: 'Flying Kick' },
     { file: 'Lotus/animations/Body Jab Cross.fbx', name: 'Body Jab Cross' },
+    { file: 'Lotus/animations/Cross Punch.fbx', name: 'Cross Punch' },
     { file: 'Nova/Animations/Step Backward.fbx', name: 'Step Backward' },
     { file: 'Nova/Animations/Left Strafe.fbx', name: 'Left Strafe' },
   ],
@@ -93,15 +100,16 @@ await buildRigged({
     // ── Coups (CLIP_AT : impacts relevés dans le log de ce build ; `warp` place l'impact du poing) ──
     // Seiken : le jab au corps de « Body Jab Cross » (poing G au plus loin à 0,43 s), sans le direct qui suit
     { from: 'Body Jab Cross', as: 'kenJab', start: 0.12, end: 0.56, once: true, warp: [0.313, 0.4], trace },
-    // Gyaku-zuki : le direct de « Jab Cross » (poing D au plus loin à 0,67 s), sans le jab qui précède
-    { from: 'Jab Cross', as: 'kenCross', start: 0.48, end: 1.0, once: true, warp: [0.153, 0.42], trace },
+    // Gyaku-zuki : « Cross Punch » (Lotus/, inutilisé par elle), poing D au plus loin à 1,13 s
+    { from: 'Cross Punch', as: 'kenCross', start: 0.7, end: 1.6, once: true, warp: [0.433, 0.42], trace },
     // Ushiro-mawashi-geri : pied D tourné à hauteur de tête (1,62 m) vers 0,77 s, dos tourné puis retour en garde
     { from: 'Mma Kick', as: 'kenMma', start: 0.2, end: 1.5, once: true, inPlace: { from: 0.2, to: 1.5 }, trace },
-    // Chudan mawashi-geri : pied G circulaire à hauteur du ventre (1,3 m) vers 1,0 s
-    { from: 'Roundhouse Kick', as: 'kenRound', start: 0.5, end: 1.75, once: true, inPlace: { from: 0.5, to: 1.75 }, trace },
-    // Ichigeki (spéciale) : élan, appui renversé, les deux pieds partent devant vers 1,0 s, chute sur le dos,
-    // kip-up et retour en garde. Tout le déplacement retiré (4,4 m) : l'élan vient de la simulation
-    { from: 'Inverted Double Kick To Kip Up', as: 'kenSpecial', start: 0.3, end: 3.2, once: true, inPlace: { from: 0.3, to: 3.2 }, trace },
+    // Ichigeki (spéciale), en trois morceaux enchaînés plus bas : l'appel du Flying Kick (Nova/), deux tours du
+    // pédalage en l'air (Flying Bicycle Kick, Kick/ : un tour = pied G devant à 0 s, pied D à 0,37 s), puis la
+    // réception du Flying Kick
+    { from: 'Flying Bicycle Kick', as: 'kenBicycle', start: 0, end: 0.67, once: true, inPlace: { from: 0, to: 0.67 }, trace },
+    { from: 'Flying Kick', as: 'kenTakeoff', start: 0, end: 0.4, once: true, inPlace: { from: 0, to: 0.4 }, trace },
+    { from: 'Flying Kick', as: 'kenLand', start: 0.55, end: 1.2, once: true, inPlace: { from: 0.55, to: 1.2 }, trace },
     // ── États ──
     { from: 'Fighting Idle', as: 'idle', start: 0, end: 3.3 },
     { from: 'Step Backward', as: 'back', start: 0, end: 0.8, once: true, inPlace: { from: 0, to: 0.8, linear: true } },
@@ -110,35 +118,28 @@ await buildRigged({
   ],
 })
 
-// ───────────── Animations du mannequin Unreal ─────────────
+// ───────────── Animations du mannequin Unreal (models/mannequin.mjs) ─────────────
 
-const UNREAL = { 'Punch_-_hook_right_2': 'kenHook', 'Kick_-_axe_kick': 'kenAxe', 'Block_-_both_arms_high': 'guard', 'Dodge_-_duck_right': 'dash' }
-const TMP = `${os.tmpdir()}/ken-mannequin.glb`
-const small = { color: 64, normal: 64, metalRough: 64 }
-const mannequin = await fbxDocument({
-  model: anim('Block_-_both_arms_high'),
-  animations: Object.keys(UNREAL).map((n) => ({ file: anim(n), name: n })),
+const out = await io.read(OUT)
+await mannequinClips({
+  target: out,
+  name: 'ken',
   textures,
-  material: 'mannequin',
-  rename: unrealToMixamo,
-  bindFromRest: true,
-  log: (...a) => log('[mannequin]', ...a),
-})
-await buildRigged({
-  name: 'mannequin',
-  src: mannequin,
-  out: TMP,
-  headFrac: 0.8,
-  gloveBelow: 1.05,
-  bootTop: 0.15,
-  cutBelow: 1.1,
-  texSize: small,
+  log,
+  animations: [
+    ...['Block_-_both_arms_high', 'Dodge_-_duck_right', 'Punch_-_hook_right_2', 'Kick_-_axe_kick'].map((n) => ({ file: anim(n), name: n })),
+    ...['Kick_-_back_kick', 'Kick_-_push_kick_right'].map((n) => ({ file: `Kick/${n}.fbx`, name: n })),
+  ],
   bakeClip: [
     // Kagi-zuki : crochet du droit plongeant, poing au plus loin à 0,27 s ; la capture finit en fente basse, coupée
     // à 0,3 s puis ramenée en garde (enchaînement plus bas)
     { from: 'Punch_-_hook_right_2', as: 'kenHook', start: 0, end: 0.3, once: true, trace },
     // Kakato-otoshi : la jambe D monte à 1,9 m (1,73 s) puis tombe comme une hache, talon à 1,2 m vers 1,87 s
     { from: 'Kick_-_axe_kick', as: 'kenAxe', start: 1.1, end: 2.5, once: true, inPlace: { from: 1.1, to: 2.5 }, trace },
+    // Ushiro-geri : il pivote, talon D vers l'adversaire à 1,4 m vers 0,87 s, puis retombe en garde
+    { from: 'Kick_-_back_kick', as: 'kenBack', start: 0.3, end: 1.7, once: true, inPlace: { from: 0.3, to: 1.7 }, trace },
+    // Mae-geri : genou D armé, pied poussé à hauteur du ventre (0,9 m) vers 0,93 s
+    { from: 'Kick_-_push_kick_right', as: 'kenPush', start: 0.2, end: 1.6, once: true, inPlace: { from: 0.2, to: 1.6 }, trace },
     // Garde : avant-bras croisés devant le visage, tenus sur la dernière image
     { from: 'Block_-_both_arms_high', as: 'guard', start: 0.3, end: 0.85, once: true, trace },
     // Esquive : plongeon sur place (bassin de 0,97 à 0,77 m), puis relevé
@@ -150,16 +151,17 @@ await buildRigged({
 // Le salut (`human_000052` de New_Ken/, main au front) n'existe plus que cuit dans l'ancien ken.glb : même
 // squelette de jeu, il est transposé tel quel.
 
-const out = await io.read(OUT)
 {
-  // Repos du mannequin = sa garde de profil (bindFromRest) : tronc aligné aussi (trunk)
-  const r = transferClips(await io.read(TMP), Object.values(UNREAL), out, { label: 'mannequin', trunk: true })
-  log(`mannequin transposé : hanche ×${r.scale.toFixed(2)}, alignement épaule ${r.shoulder.toFixed(0)}°, coude ${r.elbow.toFixed(0)}°, hanche ${r.hip.toFixed(0)}°, buste ${r.chest.toFixed(0)}°`)
   const s = transferClips(old, ['dance'], out, { label: 'ancien Ken' })
   log(`salut transposé : hanche ×${s.scale.toFixed(2)}`)
-  fs.rmSync(TMP)
 }
 // Kagi-zuki : le crochet puis la garde au repos (fondu de 0,15 s)
 concatClips(out, 'kenHook', [{ clip: 'kenHook' }, { clip: 'idle', start: 0, end: 0.35 }], log)
+// Ichigeki : le pédalage garde le bassin à hauteur debout (0,97 m) ; il est relevé à celle du sommet de l'appel
+// (1,40 m), pour rester en l'air. Impacts (CLIP_AT) : fin de l'appel, puis pied D, G, D du pédalage
+const bicycle = readAnimation(out, 'kenBicycle').tracks.get('body.translation')
+for (let i = 1; i < bicycle.length; i += 3) bicycle[i] += BICYCLE_LIFT
+concatClips(out, 'kenSpecial', [{ clip: 'kenTakeoff' }, { clip: 'kenBicycle' }, { clip: 'kenBicycle' }, { clip: 'kenLand' }], log)
+removeAnimations(out, ['kenBicycle', 'kenTakeoff', 'kenLand'])
 await io.write(OUT, out)
 log(`écrit ${OUT} : ${out.getRoot().listAnimations().map((a) => a.getName()).join(', ')}`)

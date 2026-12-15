@@ -9,10 +9,12 @@ import { DRUNKEN } from './drunken'
 import { TAEKWONDO } from './taekwondo'
 import { hitAt, retime } from './util'
 
-export const NOVA: Record<'novaJab' | 'novaCross' | 'novaSide' | 'novaRound' | 'novaJump' | 'novaFlying' | 'novaHurricane', Key[]> = {
+export const NOVA: Record<'novaJab' | 'novaCross' | 'novaSide' | 'novaRound' | 'novaJump' | 'novaFlying' | 'novaHurricane' | 'novaDouble', Key[]> = {
   novaJab: retime(BOXE.jab, hitAt('jab'), hitAt('novaJab')),
   novaCross: retime(BOXE.cross, hitAt('cross'), hitAt('novaCross')),
   novaSide: retime(TAEKWONDO.sideKick, hitAt('sideKick'), hitAt('novaSide')),
+  // Tornade (deux impacts), sans recalage : avancer ses touches ferait claquer l'armé du pied
+  novaDouble: TAEKWONDO.tornado,
   novaRound: retime(TAEKWONDO.roundKick, hitAt('roundKick'), hitAt('novaRound')),
   novaJump: retime(TAEKWONDO.highKick, hitAt('highKick'), hitAt('novaJump')),
   novaFlying: retime(DRUNKEN.flyingKick, hitAt('flyingKick'), hitAt('novaFlying')),

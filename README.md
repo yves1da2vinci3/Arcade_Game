@@ -82,10 +82,10 @@ Chaque boxeur a son propre kit de coups (`src/game/kits.ts`), selon son art mart
 | Boxeur | GAUCHE | DROITE | Technique 1 | Technique 2 | Combos (G / D) |
 | --- | --- | --- | --- | --- | --- |
 | Titan | Jab | Direct | Crochet au corps (vide l'endurance) | Uppercut | Le Marteau G G D · Un-Deux-Trois G D G · Démolisseur D G D |
-| Nova | Jab | Direct | Latéral (repousse loin) | Coup de pied volant (élan de 1,6 m, brise la garde, fait tomber) | Éventail G G D (fin : circulaire) · La Toupie G D D (fin : coup de pied sauté) · Expulsion D G D (fin : latéral) |
+| Nova | Jab | Direct | Latéral (repousse loin) | Coup de pied volant (élan de 1,6 m, brise la garde, fait tomber) | Éventail G G D (fin : circulaire) · La Toupie G D D (fin : coup de pied sauté) · Expulsion D G D (fin : double coup de pied, deux touches, repousse loin) |
 | Flash | Jab | Low kick (ralentit) | Crochet | Superman punch | Un-Deux-Low G G D · La Feinte G D G · Coup de Foudre D G D |
 | Kobra | Jab | Teep | Clinch du Cobra (2 genoux, brise-garde, vide l'endurance) | Coude retourné | La Morsure Rapide G G D · Tempête de Coudes G D G · Brise-Côtes D G D |
-| Ken | Seiken-zuki (jab au corps) | Gyaku-zuki | Kakato-otoshi (talon en hache : brise-garde) | Ushiro-mawashi-geri (tournant à la tête, repousse loin) | Sanbon G D D (fin : pied au corps, vide l'endurance) · Kumite D G D (fin : crochet plongeant) · Osu G G D (fin : kakato) |
+| Ken | Seiken-zuki (jab au corps) | Gyaku-zuki | Kakato-otoshi (talon en hache : brise-garde) | Ushiro-mawashi-geri (tournant à la tête, repousse loin) | Sanbon G D D (fin : ushiro-geri, coup de pied arrière, repousse loin) · Kumite D G D (fin : crochet plongeant) · Osu G G D (kagi-zuki, puis mae-geri : pied poussé, vide l'endurance) |
 | Mantis | Griffe | Taille | Crochet de mante (accroche la garde : brise-garde) | Envol de la mante | La Prière G G D · Coupe-Vent G D G · Fauchage D G D |
 | Lotus | Poing en chaîne | Croissant intérieur (coup de pied haut, long) | Posture du Lotus (contre : coup reçu = projection) | Fauchage du Lotus (balayage : fait tomber) | Lien Wan Kuen G G G · Porte ouverte G D G · Fleur de Lotus D G D |
 | Jin-Soo | Coup de pied ivre | Coupe de vin (crochet puis backfist, deux touches) | Roulade ivre (balayage : fait tomber) | Roue de l'ivrogne (roue, deux touches, fait tomber) | La Gourde qui roule G G G (fin : chute de l'ivrogne) · Sourire de l'ivrogne G G D (fin : coup de pied plongé) · Retour de bâton D G D (fin : gourde en massue) |
@@ -111,9 +111,9 @@ Zumbi (capoeira) ne frappe qu'au pied. Tous ses coups sont joués par la mocap M
 
 Esquiva (`mods.lowGuard`, `sim.ts`) : quand la garde est tenue depuis 0,15 s au moins (`LOW_GUARD_DOWN`), Zumbi est accroupi très bas. Les coups hauts (hauteur ≥ 1,3, hors balayage et spéciale) passent au-dessus de lui, comme l'esquive passive de Jin-Soo : aucun dégât, la riposte s'ouvre et la manette affiche « Esquivé ! ». Les coups bas et moyens sont bloqués normalement.
 
-Nova (taekwondo) frappe des poings avec ses coups de base et finit ses combos au pied. Tous ses coups sont joués par la mocap Mixamo de son modèle (`look.moveClips`, voir plus bas) ; les clips de poses de `clips/nova.ts` (repris de la boxe, du taekwondo et de Jin-Soo, recalés sur les impacts de la mocap par `retime`) ne servent que pendant le chargement. Sa spéciale, le Pas de Comète, est le Hurricane Kick : un tourbillon aérien qui avance, quatre touches, la dernière repousse.
+Nova (taekwondo) frappe des poings avec ses coups de base et finit ses combos au pied. Tous ses coups sont joués par la mocap Mixamo de son modèle (`look.moveClips`, voir plus bas) ; les clips de poses de `clips/nova.ts` (repris de la boxe, du taekwondo et de Jin-Soo, recalés sur les impacts de la mocap par `retime`) ne servent que pendant le chargement. Sa spéciale, le Pas de Comète, est le Hurricane Kick : un tourbillon aérien qui avance, quatre touches, la dernière repousse. Sa suite Expulsion finit sur un double coup de pied de taekwondo (deux touches, la seconde repousse loin) : son T1, le latéral, n'y est plus rejoué.
 
-Ken (Kyokushin) : striker lourd, posture basse. Tous ses coups sont joués par des animations de son modèle (`look.moveClips`, voir plus bas) : mocap Mixamo, crochet et coup de pied marteau repris du mannequin Unreal. Les clips de `clips/ken.ts` (ses anciens clips de karaté de `clips/karate.ts`, recalés par `retime`) ne servent que pendant le chargement. Sa spéciale, Ichigeki, porte deux touches (un pied puis l'autre, depuis un appui renversé), la seconde met au tapis ; il finit au sol et se relève d'un kip-up.
+Ken (Kyokushin) : striker lourd, posture basse. Tous ses coups sont joués par des animations de son modèle (`look.moveClips`, voir plus bas) : mocap Mixamo, et crochet, coup de pied marteau, coup de pied arrière et pied poussé repris du mannequin Unreal. Aucun de ses coups ne rejoue une animation de Nova, et ses suites ne rejouent pas ses techniques T1 et T2. Les clips de `clips/ken.ts` (ses anciens clips de karaté de `clips/karate.ts`, recalés par `retime`) ne servent que pendant le chargement. Sa spéciale, Ichigeki, est un coup de pied en vélo : il s'élance, pédale deux fois en l'air et retombe en garde. Quatre touches, la dernière met au tapis.
 
 Jin-Soo (Zui Quan) : tous ses coups sont joués par des animations de son modèle (`look.moveClips`, voir plus bas) : mocap Mixamo, un backfist repris d'un autre squelette, et des gestes faits main. Les clips de poses de `clips/jinsoo.ts` (ses anciens clips de `clips/drunken.ts`, recalés sur les impacts par `retime`) ne servent que pendant le chargement. Poings et pieds alternent : GAUCHE donne un coup de pied, DROITE la Coupe de vin, un crochet suivi du revers du même poing (deux touches).
 
@@ -232,7 +232,7 @@ Pour tester au clavier, sans téléphone : `/dev/train?char=nova&diff=vive` (dé
 
 Les neuf boxeurs et les trois bonus utilisent des modèles 3D (`public/models/*.glb`, dans le dépôt), générés par des scripts.
 
-Les fichiers sources (`Titan/`, `Nova/`, `FLash/`, `Kobra_new/`, `Ken_character/`, `Mantis_Koffi/`, `Lotus/`, `Jinsoo/`, `Zumbi_character/`, `Pantin/`, `Gant_or/`, `Canette/`, `Botte_eclair/`) pèsent plusieurs centaines de Mo et ne sont pas dans le dépôt (`.gitignore`). Pour reconstruire un modèle, déposer le dossier source à la racine du projet, puis lancer :
+Les fichiers sources (`Titan/`, `Nova/`, `FLash/`, `Kobra_new/`, `Ken_character/`, `Kick/`, `Mantis_Koffi/`, `Lotus/`, `Jinsoo/`, `Zumbi_character/`, `Pantin/`, `Gant_or/`, `Canette/`, `Botte_eclair/`) pèsent plusieurs centaines de Mo et ne sont pas dans le dépôt (`.gitignore`). Pour reconstruire un modèle, déposer le dossier source à la racine du projet, puis lancer :
 
 ```bash
 npm run build:models   # tout (boxeurs + bonus)
@@ -284,6 +284,7 @@ Aucun outil de conversion n'est installé (ni Blender, ni assimp, ni FBX2glTF). 
 - Le FBX n'a pas de texture. Les trois textures PBR (couleur, normales, métal/rugosité) ont été extraites de l'ancien `nova.glb` dans `Nova/textures/` ; les UV du FBX leur correspondent sans retournement. Le script les extrait lui-même si ce dossier manque. La couleur est réduite à 1024² (mémoire vidéo des portables).
 - Coups, cuits avec `once` et `inPlace` (l'élan est rendu par `lunge` dans la sim) : Lead Jab (`novaJab`), Jab Cross (`novaCross`, partie cross), Side Kick (`novaSide`), Roundhouse Kick (`novaRound`), Kicking (`novaJump`), Flying Kick (`novaFlying`), Hurricane Kick (`novaHurricane`). Le log du build donne l'instant où un poignet ou une cheville est le plus en avant ; les impacts de `CLIP_AT` en viennent.
 - Animations d'état (`look.mocap`), jouées hors des coups : Fighting Idle (`idle`, boucle), Step Backward (`back`, la marche avant le rejoue à l'envers), Left Strafe (`left`) et son miroir (`right`, option `mirror` de `bakeClip`), Right Block (`guard`), Hit To Body (`hit`). Ses K.O. sont ceux de tous les persos (voir plus bas). Dancing Twerk (`dance`) est sa danse de victoire.
+- Double coup de pied (`novaDouble`, fin de la suite Expulsion) : `Kick/Kick_-_double_kick.fbx`, capturé sur le mannequin Unreal, cuit sur le mannequin puis transposé sur Nova (`mannequinClips`, `scripts/models/mannequin.mjs`). La capture est jouée de profil : le script tourne la racine de −90° pour que Nova fasse face à l'adversaire.
 
 `node scripts/build-nova.mjs --trace` détaille la course des poignets et des chevilles image par image. Fichier final : ~1,3 Mo.
 
@@ -294,9 +295,14 @@ Aucun outil de conversion n'est installé (ni Blender, ni assimp, ni FBX2glTF). 
 **Ken** (`scripts/build-ken.mjs`). Sources dans `Ken_character/` :
 - `Ken_Fighting Idle.fbx` : Ken riggé sur Mixamo, avec sa garde basse. Il a été fait à partir de l'ancien `ken.glb` (exporté en OBJ), donc mêmes sommets et mêmes UV ;
 - `ancien_ken.glb` : cet ancien `public/models/ken.glb` (construit depuis `New_Ken/`). Le script en reprend les trois textures PBR et le salut (`dance`, main au front), joué en entrée et en victoire ;
-- `Animations/` : Jab Cross, Mma Kick, Roundhouse Kick et Inverted Double Kick To Kip Up (Mixamo) ; Hook, Axe kick, Block et Dodge (mannequin Unreal, transposés comme le backfist de Jin-Soo).
+- `Animations/` : Mma Kick (Mixamo) ; Hook, Axe kick, Block et Dodge (mannequin Unreal, transposés comme le backfist de Jin-Soo). Jab Cross, Roundhouse Kick et Inverted Double Kick To Kip Up y restent, inutilisés : Nova joue déjà les deux premiers.
 
-Il emprunte aussi Body Jab Cross à `Lotus/` (le jab seul) et les pas arrière et chassés à `Nova/`. Les impacts des coups sont dans le log du build (`--trace` pour la course des chevilles et poignets). Il a les mains nues : les primitives `gloveL` / `gloveR` portent ses mains (`look.gloves.bare` retire le vernis des gants). ~1,3 Mo.
+Il emprunte aussi :
+- à `Lotus/` : Body Jab Cross (le jab seul) et Cross Punch (gyaku-zuki) ;
+- à `Nova/` : les pas arrière et chassés, et l'appel et la réception du Flying Kick ;
+- à `Kick/` : Flying Bicycle Kick (Mixamo), back kick et push kick (mannequin Unreal).
+
+La spéciale (`kenSpecial`, 2,5 s) est montée par `concatClips` (`scripts/models/keyed.mjs`) : appel du Flying Kick, deux cycles du Flying Bicycle Kick relevés de 43 cm (la capture pédale à hauteur de hanche), puis réception. Les animations du mannequin passent par `mannequinClips` (`scripts/models/mannequin.mjs`), commun avec Nova. Les impacts des coups sont dans le log du build (`--trace` pour la course des chevilles et poignets). Il a les mains nues : les primitives `gloveL` / `gloveR` portent ses mains (`look.gloves.bare` retire le vernis des gants). ~1,3 Mo.
 
 **Mantis** (`scripts/build-mantis.mjs`). Source : `Mantis_Koffi/base_basic_pbr.glb`, déjà riggé comme Flash (squelette de type Mixamo à 55 os), ~1 Mo. Les lames `L_MantisBlade` / `R_MantisBlade` suivent l'avant-bras. Le fichier contient aussi un flare de breakdance (`human_000017`, boucle de 1 s). Le script le recible sur le squelette du jeu et l'écrit dans `mantis.glb` sous le nom `dance` (`bakeClip` dans `rigged.mjs`). Il relève le clip si une main ou un pied passe sous le sol.
 

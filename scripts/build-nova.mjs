@@ -18,6 +18,8 @@
  *     le pas chassé vers la droite est le miroir du gauche), blocage, coup encaissé (les K.O. sont communs à
  *     tous les persos : build-lotus.mjs puis build-knockouts.mjs) ;
  *   - danse de victoire (`dance`).
+ * Puis le double coup de pied (Kick/Kick_-_double_kick.fbx, capturé sur le mannequin Unreal) : cuit sur le
+ * mannequin et transposé sur Nova (models/mannequin.mjs), comme les coups de Ken.
  *
  * Usage : npm run build:nova (`-- --trace` : course des chevilles et poignets de chaque coup, image par image)
  */
@@ -25,6 +27,9 @@ import { MeshoptDecoder } from 'meshoptimizer'
 import fs from 'node:fs'
 import { createIO } from './models/common.mjs'
 import { fbxDocument } from './models/fbx.mjs'
+import { Quaternion, Vector3 } from 'three'
+import { mannequinClips } from './models/mannequin.mjs'
+import { readAnimation } from './models/transfer.mjs'
 import { buildRigged } from './models/rigged.mjs'
 
 const DIR = 'Nova'
@@ -60,6 +65,8 @@ const doc = await fbxDocument({
 })
 
 const trace = process.argv.includes('--trace')
+/** Rotation de la racine du double coup de pied (rad, autour de la verticale) : de profil à face. */
+const DOUBLE_YAW = -Math.PI / 2
 
 await buildRigged({
   name: 'nova',
@@ -93,3 +100,32 @@ await buildRigged({
     { from: 'Dancing Twerk', as: 'dance', start: 0, end: 15.2 },
   ],
 })
+
+// ───────────── Double coup de pied (mannequin Unreal, Kick/, models/mannequin.mjs) ─────────────
+
+await MeshoptDecoder.ready
+const io = (await createIO()).registerDependencies({ 'meshopt.decoder': MeshoptDecoder })
+const out = await io.read(OUT)
+await mannequinClips({
+  target: out,
+  name: 'nova',
+  textures: { color: fs.readFileSync(`${TEX}/color.jpg`), normal: fs.readFileSync(`${TEX}/normal.jpg`), metalRough: fs.readFileSync(`${TEX}/metalRough.jpg`) },
+  log,
+  animations: [{ file: 'Kick/Kick_-_double_kick.fbx', name: 'Double Kick' }],
+  // Dubal dangsong : le pied D part au corps (0,76 m) vers 1,0 s, puis remonte à la tête (1,86 m) vers 1,3 s, sans
+  // reposer ; retour en garde vers 2,1 s
+  bakeClip: [{ from: 'Double Kick', as: 'novaDouble', start: 0.75, end: 2.2, once: true, inPlace: { from: 0.75, to: 2.2 }, trace }],
+})
+// La capture est jouée de profil (le mannequin regarde +x, à sa gauche) : la racine est tournée vers l'avant
+{
+  const c = readAnimation(out, 'novaDouble')
+  const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), DOUBLE_YAW)
+  const rot = c.tracks.get('body.rotation')
+  const q = new Quaternion()
+  for (let i = 0; i < rot.length; i += 4) q.fromArray(rot, i).premultiply(turn).toArray(rot, i)
+  const pos = c.tracks.get('body.translation')
+  const v = new Vector3()
+  for (let i = 0; i < pos.length; i += 3) v.fromArray(pos, i).applyQuaternion(turn).toArray(pos, i)
+}
+await io.write(OUT, out)
+log(`écrit ${OUT} : ${out.getRoot().listAnimations().map((a) => a.getName()).join(', ')}`)

@@ -48,6 +48,8 @@ export const CLIP_AT = {
   novaJump: [0.678],
   novaFlying: [0.361],
   novaHurricane: [0.246, 0.492, 0.747, 0.98],
+  // Double coup de pied (mannequin Unreal, Kick/) : le même pied au corps, puis à la tête sans reposer
+  novaDouble: [0.172, 0.33],
   // Muay-thaï
   teep: [0.55],
   elbow: [0.34],
@@ -71,11 +73,13 @@ export const CLIP_AT = {
   // Crochet (0,27 s) puis retour en garde : 0,68 s
   kenHook: [0.39],
   kenMma: [0.436],
-  kenRound: [0.4],
   // Talon qui retombe, à 1,2 m
   kenAxe: [0.55],
-  // Les deux pieds, l'un après l'autre, depuis l'appui renversé
-  kenSpecial: [0.222, 0.256],
+  // Back kick : talon D à 1,4 m ; push kick : pied D poussé à 0,9 m
+  kenBack: [0.405],
+  kenPush: [0.524],
+  // Fin de l'appel (pied G), puis pied D, G, D du pédalage en l'air (Flying Bicycle Kick)
+  kenSpecial: [0.154, 0.324, 0.462, 0.61],
   // Mante religieuse (Mantis) — lames sur les avant-bras
   mantisHook: [0.4],
   mantisSlash: [0.42],
@@ -275,7 +279,7 @@ const CIRCULAR = new Set<ClipId>([
   ...(['lotusCrescent', 'lotusSweep', 'dragonWhirl', 'zumbiMartelo', 'zumbiRasteira', 'zumbiCompasso', 'zumbiRoda', 'zumbiArmada'] as const),
   ...(['zumbiMartelo3', 'zumbiChao', 'zumbiRasteira2', 'jinsooKick', 'jinsooCoupe', 'jinsooHook', 'jinsooSweep', 'jinsooCartwheel'] as const),
   ...(['jinsooClub', 'jinsooImmortals', 'meiaLua', 'martelo', 'queixada', 'armada', 'rasteira', 'compasso'] as const),
-  ...(['kenHook', 'kenMma', 'kenRound', 'kenAxe'] as const),
+  ...(['kenHook', 'kenMma', 'kenAxe'] as const),
 ])
 
 const DEFAULT_HEIGHT: Record<MoveKind, number> = { punch: 1.4, kick: 1.2, elbow: 1.45, knee: 1.1, sweep: 0.25, slash: 1.35 }
@@ -375,8 +379,8 @@ export const KITS: Record<CharacterId, Kit> = {
       move('direct', 'Cross', 'novaCross', 'R', 'punch', { dur: 0.4, dmg: 9, range: 1.6, kb: 1.6, lunge: 0.18, sta: 4, cd: 0.34, h: 1.4 }),
       move('circulaire', 'Circulaire', 'novaRound', 'L', 'kick', { dur: 0.62, dmg: 13, range: 1.95, kb: 3, lunge: 0.35, sta: 7, cd: 0.45, heavy: true, h: 1.2 }),
       move('bondissant', 'Coup de pied bondissant', 'novaJump', 'R', 'kick', { dur: 0.85, dmg: 15, range: 2.0, kb: 4, lunge: 0.9, sta: 9, cd: 0.5, heavy: true, h: 1.35, label: ['PIED', 'BONDISSANT'] }),
-      // Fin d'« Expulsion » : même coup que la technique, recharge courte (elle devient celle des coups de base après la suite)
-      move('repousse', 'Latéral', 'novaSide', 'R', 'kick', { dur: 0.75, dmg: 13, range: 2.2, kb: 6.5, lunge: 0.3, sta: 8, cd: 0.5, h: 1.25 }),
+      // Fin d'« Expulsion » : dubal dangsong, le même pied au corps puis à la tête, le second repousse loin
+      move('double', 'Double coup de pied', 'novaDouble', 'R', 'kick', { dur: 0.9, dmg: [6, 9], range: 2.0, kb: [0.5, 6.5], lunge: 0.3, sta: 8, cd: 0.5, h: 1.3, label: ['DOUBLE', 'COUP DE PIED'] }),
       move('lateral', 'Latéral', 'novaSide', 'R', 'kick', { dur: 0.75, dmg: 14, range: 2.2, kb: 7.5, lunge: 0.3, sta: 12, cd: 2.5, h: 1.25, word: 'DEHORS !', color: T1, label: ['PIED', 'LATÉRAL'] }),
       // Coup de pied volant : traverse la distance, passe la garde à moitié et fait tomber
       move('envol', 'Coup de pied volant', 'novaFlying', 'L', 'kick', {
@@ -419,7 +423,7 @@ export const KITS: Record<CharacterId, Kit> = {
       combos: [
         { name: 'Éventail', seq: ['L', 'L', 'R'], moves: ['jab', 'jab', 'circulaire'] },
         { name: 'La Toupie', seq: ['L', 'R', 'R'], moves: ['jab', 'direct', 'bondissant'] },
-        { name: 'Expulsion', seq: ['R', 'L', 'R'], moves: ['direct', 'jab', 'repousse'] },
+        { name: 'Expulsion', seq: ['R', 'L', 'R'], moves: ['direct', 'jab', 'double'] },
       ],
     },
   ),
@@ -519,16 +523,19 @@ export const KITS: Record<CharacterId, Kit> = {
   // - GAUCHE : seiken, jab au corps, rapide ; DROITE : gyaku-zuki, direct arrière sec ;
   // - T1 : kakato-otoshi, le talon tombe comme une hache et casse la garde ;
   // - T2 : ushiro-mawashi-geri, coup de pied tournant à la tête, repousse loin ;
-  // - SP : Ichigeki, élan, appui renversé, les deux pieds dans la cible (au tapis), chute sur le dos et kip-up.
-  // Les trois combos finissent chacun autrement : vider l'endurance (pied au corps), repousser (crochet plongeant),
-  // casser la garde (kakato).
+  // - SP : Ichigeki, bond puis pédalage en l'air (Flying Bicycle Kick) : quatre pieds, le dernier met au tapis.
+  // Les suites n'utilisent que des coups à elles (jamais ceux des boutons T) et finissent chacune autrement :
+  // repousser loin (back kick), crochet plongeant, vider l'endurance (push kick).
   ken: kit(
     [
       move('seiken', 'Seiken-zuki', 'kenJab', 'L', 'punch', { dur: 0.3, dmg: 7, range: 1.55, kb: 1, lunge: 0.12, sta: 3, cd: 0.28, h: 1.1, label: ['SEIKEN', 'ZUKI'] }),
       move('gyaku', 'Gyaku-zuki', 'kenCross', 'R', 'punch', { dur: 0.38, dmg: 11, range: 1.6, kb: 2, lunge: 0.2, sta: 5, cd: 0.38, h: 1.25, label: ['GYAKU', 'ZUKI'] }),
       // Crochet plongeant au corps
       move('kagi', 'Kagi-zuki', 'kenHook', 'R', 'punch', { dur: 0.5, dmg: 13, range: 1.5, kb: 3.2, lunge: 0.35, sta: 6, cd: 0.4, h: 1.05, label: ['KAGI', 'ZUKI'] }),
-      move('chudan', 'Chudan mawashi-geri', 'kenRound', 'L', 'kick', { dur: 0.62, dmg: 12, range: 1.85, kb: 2.2, lunge: 0.2, sta: 6, cd: 0.42, h: 1.2, drain: 12, label: ['CHUDAN', 'MAWASHI'] }),
+      // Coup de pied arrière : pivot, talon dans le ventre, repousse loin
+      move('ushiroGeri', 'Ushiro-geri', 'kenBack', 'R', 'kick', { dur: 0.7, dmg: 14, range: 1.95, kb: 5, lunge: 0.25, sta: 7, cd: 0.45, heavy: true, h: 1.3, label: ['USHIRO', 'GERI'] }),
+      // Coup de pied poussé de face (genou armé), au ventre : coupe le souffle
+      move('maegeri', 'Mae-geri', 'kenPush', 'R', 'kick', { dur: 0.6, dmg: 12, range: 1.9, kb: 3, lunge: 0.2, sta: 6, cd: 0.42, h: 0.95, drain: 14, label: ['MAE', 'GERI'] }),
       move('kakato', 'Kakato-otoshi', 'kenAxe', 'R', 'kick', {
         dur: 0.85,
         dmg: 16,
@@ -558,17 +565,17 @@ export const KITS: Record<CharacterId, Kit> = {
         color: T2,
         label: ['USHIRO', 'MAWASHI'],
       }),
-      // Deux touches (un pied puis l'autre), la seconde met au tapis ; il finit au sol et se relève d'un kip-up
+      // Bond, puis quatre pieds en l'air (pédalage) ; le dernier met au tapis
       move('ichigeki', 'Ichigeki', 'kenSpecial', 'R', 'kick', {
         dur: 1.6,
-        dmg: [12, 18],
+        dmg: [7, 6, 6, 12],
         range: 2.1,
-        kb: [0.5, 9],
+        kb: [0.3, 0.3, 0.3, 8],
         lunge: 1.6,
         sta: 25,
         cd: SPECIAL_COOLDOWN,
         heavy: true,
-        h: 1.0,
+        h: 1.3,
         downLast: true,
         word: 'ICHIGEKI !',
         special: true,
@@ -581,9 +588,9 @@ export const KITS: Record<CharacterId, Kit> = {
       tech: ['kakato', 'ushiro'],
       special: 'ichigeki',
       combos: [
-        { name: 'Sanbon', seq: ['L', 'R', 'R'], moves: ['seiken', 'gyaku', 'chudan'] },
+        { name: 'Sanbon', seq: ['L', 'R', 'R'], moves: ['seiken', 'gyaku', 'ushiroGeri'] },
         { name: 'Kumite', seq: ['R', 'L', 'R'], moves: ['gyaku', 'seiken', 'kagi'] },
-        { name: 'Osu', seq: ['L', 'L', 'R'], moves: ['seiken', 'chudan', 'kakato'] },
+        { name: 'Osu', seq: ['L', 'L', 'R'], moves: ['seiken', 'kagi', 'maegeri'] },
       ],
     },
   ),

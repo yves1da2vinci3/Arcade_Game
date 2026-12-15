@@ -149,7 +149,7 @@ Chaque boxeur a ses propres coups, selon son art martial.
 | Nova | Coup de pied avant | Circulaire | Latéral : repousse très loin | Marteau : brise la garde | Pas de Comète : circulaire puis retourné sauté (2 touches) |
 | Flash | Jab | Low kick : ralentit la cible 1,2 s | Crochet | Superman punch : s’élance de loin | Rafale Éclair : 5 touches rapides |
 | Kobra | Teep : repousse | Coude : corps à corps | Genou : retire 8 d’endurance | Middle kick | Morsure du Cobra : genou sauté |
-| Ken | Seiken-zuki : jab au corps | Gyaku-zuki : direct arrière | Kakato-otoshi : le talon tombe comme une hache, brise la garde | Ushiro-mawashi-geri : coup de pied tournant à la tête, repousse loin | Ichigeki : élan, appui renversé, les deux pieds dans la cible (au tapis), puis chute sur le dos et kip-up |
+| Ken | Seiken-zuki : jab au corps | Gyaku-zuki : direct arrière | Kakato-otoshi : le talon tombe comme une hache, brise la garde | Ushiro-mawashi-geri : coup de pied tournant à la tête, repousse loin | Ichigeki : élan, envol, pédalage en l’air (coup de pied en vélo), quatre touches, la dernière met au tapis, puis réception en garde |
 
 Effets particuliers :
 
@@ -165,10 +165,10 @@ Un combo est une suite de 3 appuis GAUCHE (G) / DROITE (D). Chaque appui joue un
 | Boxeur | Combo 1 | Combo 2 | Combo 3 |
 | --- | --- | --- | --- |
 | Titan | Le Marteau (G G D) : jab, jab, direct | Un-Deux-Trois (G D G) : jab, direct, crochet | Démolisseur (D G D) : direct, crochet, uppercut |
-| Nova | Éventail (G G D) : avant, avant, circulaire haut | La Toupie (G D D) : avant, circulaire, retourné | Expulsion (D D G) : circulaire, circulaire haut, latéral |
+| Nova | Éventail (G G D) : avant, avant, circulaire haut | La Toupie (G D D) : avant, circulaire, retourné | Expulsion (D D G) : circulaire, circulaire haut, double coup de pied (deux touches, repousse loin) |
 | Flash | Un-Deux-Low (G G D) : jab, direct, low kick | La Feinte (G D G) : jab, low kick, crochet | Coup de Foudre (D G D) : low kick, direct, high kick |
 | Kobra | Double Tranchant (G D D) : teep, coude, coude retourné | L’Étau (D D G) : coude, genou, teep | Le Venin (G G D) : teep, middle kick, genou |
-| Ken | Sanbon (G D D) : seiken-zuki, gyaku-zuki, chudan mawashi-geri (vide l’endurance) | Kumite (D G D) : gyaku-zuki, seiken-zuki, kagi-zuki (crochet plongeant, repousse) | Osu (G G D) : seiken-zuki, chudan mawashi-geri, kakato-otoshi (brise la garde) |
+| Ken | Sanbon (G D D) : seiken-zuki, gyaku-zuki, ushiro-geri (coup de pied arrière, repousse loin) | Kumite (D G D) : gyaku-zuki, seiken-zuki, kagi-zuki (crochet plongeant, repousse) | Osu (G G D) : seiken-zuki, kagi-zuki, mae-geri (pied poussé, vide l’endurance) |
 
 Règles :
 

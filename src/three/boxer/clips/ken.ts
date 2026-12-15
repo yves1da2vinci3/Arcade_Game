@@ -5,17 +5,20 @@
  */
 import type { Key } from '../moves'
 import { BOXE } from './boxe'
+import { DRUNKEN } from './drunken'
 import { KARATE } from './karate'
+import { MUAY } from './muay'
 import { TAEKWONDO } from './taekwondo'
 import { hitAt, retime } from './util'
 
-export const KEN: Record<'kenJab' | 'kenCross' | 'kenHook' | 'kenMma' | 'kenRound' | 'kenAxe' | 'kenSpecial', Key[]> = {
+export const KEN: Record<'kenJab' | 'kenCross' | 'kenHook' | 'kenMma' | 'kenAxe' | 'kenBack' | 'kenPush' | 'kenSpecial', Key[]> = {
   kenJab: retime(KARATE.tsuki, hitAt('tsuki'), hitAt('kenJab')),
   kenCross: retime(KARATE.gyakuZuki, hitAt('gyakuZuki'), hitAt('kenCross')),
   kenHook: retime(BOXE.bodyHook, hitAt('bodyHook'), hitAt('kenHook')),
   kenMma: retime(KARATE.ushiroMawashi, hitAt('ushiroMawashi'), hitAt('kenMma')),
-  kenRound: retime(TAEKWONDO.roundKick, hitAt('roundKick'), hitAt('kenRound')),
   kenAxe: retime(TAEKWONDO.axeKick, hitAt('axeKick'), hitAt('kenAxe')),
-  // Tornade (deux impacts) : sa seconde touche calée sur celle de la spéciale
-  kenSpecial: retime(TAEKWONDO.tornado, hitAt('tornado', 1), hitAt('kenSpecial', 1)),
+  kenBack: retime(TAEKWONDO.backKick, hitAt('backKick'), hitAt('kenBack')),
+  kenPush: retime(MUAY.teep, hitAt('teep'), hitAt('kenPush')),
+  // Coup de pied volant : son impact calé sur la dernière touche de la spéciale
+  kenSpecial: retime(DRUNKEN.flyingKick, hitAt('flyingKick'), hitAt('kenSpecial', 3)),
 }

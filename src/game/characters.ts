@@ -199,7 +199,7 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       model: `${import.meta.env.BASE_URL}models/nova.glb`,
       danceClip: 'dance',
       // Rig Mixamo : tous ses coups et ses états sont des animations capturées (scripts/build-nova.mjs)
-      moveClips: ['novaJab', 'novaCross', 'novaSide', 'novaRound', 'novaJump', 'novaFlying', 'novaHurricane'],
+      moveClips: ['novaJab', 'novaCross', 'novaSide', 'novaRound', 'novaJump', 'novaFlying', 'novaHurricane', 'novaDouble'],
       mocap: {
         idle: 'idle',
         back: { clip: 'back', dur: 0.8, speed: 0.78 },
@@ -296,7 +296,7 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       danceClip: 'dance',
       // Rig Mixamo : coups capturés (Mixamo et mannequin Unreal), garde basse, blocage des deux bras, plongeon en
       // esquive ; pas repris de Nova ; salut (main au front) en entrée et en victoire (scripts/build-ken.mjs)
-      moveClips: ['kenJab', 'kenCross', 'kenHook', 'kenMma', 'kenRound', 'kenAxe', 'kenSpecial'],
+      moveClips: ['kenJab', 'kenCross', 'kenHook', 'kenMma', 'kenAxe', 'kenBack', 'kenPush', 'kenSpecial'],
       mocap: {
         idle: 'idle',
         back: { clip: 'back', dur: 0.8, speed: 0.78 },
