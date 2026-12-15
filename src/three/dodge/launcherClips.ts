@@ -19,7 +19,7 @@ import type { LauncherRig } from './launcherRig'
 for (const l of Object.values(LAUNCHERS)) if (l.anims) useGLTF.preload(l.anims)
 
 type ThrowClip = 'throw_blaze' | 'throw_vortex' | 'throw_spark' | 'throw_tank' | 'super' | 'kick' | 'scissor'
-export type LauncherClip = 'idle' | 'jog' | 'run' | 'sprint' | 'dodgeL' | 'dodgeR' | 'roll' | 'hopBack' | 'hit' | 'fall' | 'getUp' | 'koA' | 'koB' | 'koC' | 'coverIdle' | 'coverUp' | 'coverTurn' | 'dance' | ThrowClip
+export type LauncherClip = 'idle' | 'jog' | 'run' | 'sprint' | 'dodgeL' | 'dodgeR' | 'roll' | 'hopBack' | 'hit' | 'fall' | 'getUp' | 'koA' | 'koB' | 'koC' | 'coverIdle' | 'coverUp' | 'coverTurn' | 'dance' | 'catch' | ThrowClip
 
 /**
  * Instants clés des lancers dans les clips cuits (s) : élan armé (fin de la charge, début d'un tir rapide), départ de
@@ -79,8 +79,9 @@ export interface ClipInput {
   outT: number
   /** K.O. tiré au hasard à l'élimination. */
   ko: 'koA' | 'koB' | 'koC'
-  /** Réception d'une attrape en cours. */
+  /** Réception d'une attrape en cours ; temps depuis la dernière attrape réussie (s). */
   receiving: boolean
+  catchT: number
   /** Accroupi contre un abri depuis (s), ou -1 ; depuis le dernier demi-tour (s) ; abri qui s'enfonce depuis (s), ou -1. */
   coverT: number
   coverTurnT: number
@@ -95,6 +96,12 @@ export interface ClipInput {
   tAfter: number
   tCharge: number
 }
+
+/**
+ * Attrape de gardien (clip `catch`, 1,27 s) : mains prêtes devant la poitrine à `ready`, balle captée en hauteur vers
+ * 0,35 s, ramenée contre la poitrine à `end` ; la réception dure `receive` secondes (balle entre les deux mains).
+ */
+export const CATCH_CLIP = { ready: 0.2, end: 1.15, receive: 0.6 }
 
 const ss = (a: number, b: number, x: number) => {
   const k = Math.max(0, Math.min(1, (x - a) / (b - a)))
@@ -181,7 +188,7 @@ export function pickClip(sim: DodgeSim, p: SimPlayer, a: ClipInput, celebrate: b
     const w = { ...CLIP, armR: hold }
     return up < 0 ? { clip: 'fall', time: p.stateT * 2, w, fade: 0.06, ease: 30 } : { clip: 'getUp', time: (up / (DODGE.downTime - 0.35)) * 2, w, fade: 0.1 }
   }
-  if (p.state === 'struggle' || a.receiving) return { clip: 'idle', rate: 1, w: CODED, ease: 30 }
+  if (p.state === 'struggle') return { clip: 'idle', rate: 1, w: CODED, ease: 30 }
   if (p.state === 'stun') return { clip: 'hit', time: p.stateT * 1.5, w: { ...CLIP, armR: hold }, fade: 0.07, ease: 24 }
 
   const sp = Math.hypot(p.vx, p.vz)
@@ -191,8 +198,17 @@ export function pickClip(sim: DodgeSim, p: SimPlayer, a: ClipInput, celebrate: b
   const thrown = throwPick(sim, p, a, launcher, t, dt, sp)
   if (thrown) return thrown
 
+  // Attrape (gardien) : mains prêtes devant la poitrine pendant la fenêtre, puis la balle captée est ramenée contre
+  // la poitrine ; en course, les jambes gardent la foulée
+  const catchW: Weights = { legs: ss(0.5, 1.6, sp), trunk: 0, armL: 0, armR: 0 }
+  if (p.state === 'catch') return { clip: 'catch', time: Math.min(CATCH_CLIP.ready, p.stateT * 2.5), w: catchW, fade: 0.08, ease: 30 }
+  if (a.receiving && p.state !== 'dash') {
+    const u = Math.min(1, a.catchT / CATCH_CLIP.receive)
+    return { clip: 'catch', time: CATCH_CLIP.ready + (CATCH_CLIP.end - CATCH_CLIP.ready) * u, w: catchW, fade: 0.06, ease: 30 }
+  }
+
   // Esquive : plongée pendant le dash, réception ensuite, coupée par un geste
-  const busy = p.state === 'throw' || p.state === 'catch'
+  const busy = p.state === 'throw'
   if (p.state === 'dash' || (a.dashEnd < 0.4 && !busy)) {
     const side = Math.abs(a.dashR) > Math.abs(a.dashF)
     const clip = side ? (a.dashR > 0 ? 'dodgeR' : 'dodgeL') : a.dashF > 0 ? 'roll' : 'hopBack'
@@ -203,7 +219,7 @@ export function pickClip(sim: DodgeSim, p: SimPlayer, a: ClipInput, celebrate: b
   }
 
   const run = runPick(sp, fwd, right)
-  // Attrape : posture codée de tout le corps
+  // Lancer après son clip : posture codée de tout le corps
   if (busy) return { ...run, w: CODED, ease: 26 }
 
   if (a.coverT >= 0) {

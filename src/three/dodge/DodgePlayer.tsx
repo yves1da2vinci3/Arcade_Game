@@ -7,7 +7,7 @@ import { FACE_CAMERA } from '../../game/dodge/view'
 import type { DodgeSim, DodgePlayer as SimPlayer } from '../../game/dodge/sim'
 import type { LauncherId } from '../../game/dodge/types'
 import { useDodge } from './context'
-import { coverNear, pickClip, useClipPlayer, type ClipInput } from './launcherClips'
+import { CATCH_CLIP, coverNear, pickClip, useClipPlayer, type ClipInput } from './launcherClips'
 import { palmWorld, setArm, setRot, useLauncherRig } from './launcherRig'
 
 const SKIN = '#c98b5e'
@@ -58,7 +58,8 @@ interface Anim extends ClipInput {
   windup: number
   /** Depuis le départ de la balle. */
   releaseT: number
-  catchT: number
+  /** Horloge de la simulation à la dernière attrape réussie (la réception suit la simulation, même si la TV rame). */
+  catchAt: number
   hitT: number
   /** Accélération vers l'avant et vitesse de rotation, lissées (inclinaisons). */
   fwdPrev: number
@@ -110,6 +111,7 @@ export function DodgePlayer({ idx, launcher }: { idx: number; launcher: Launcher
     windup: 0,
     releaseT: 9,
     catchT: 9,
+    catchAt: -9,
     hitT: 9,
     dashEnd: 9,
     dashF: 1,
@@ -145,7 +147,7 @@ export function DodgePlayer({ idx, launcher }: { idx: number; launcher: Launcher
       sim.on((e) => {
         const a = anim.current
         if (e.type === 'throw' && e.who === idx) a.releaseT = 0
-        if (e.type === 'catch' && e.who === idx) a.catchT = 0
+        if (e.type === 'catch' && e.who === idx) a.catchAt = sim.clock
         if (e.type === 'hit' && e.target === idx) a.hitT = 0
       }),
     [sim, idx],
@@ -159,7 +161,7 @@ export function DodgePlayer({ idx, launcher }: { idx: number; launcher: Launcher
     const a = anim.current
     a.throwT += dt
     a.releaseT += dt
-    a.catchT += dt
+    a.catchT = sim.clock - a.catchAt
     a.hitT += dt
     a.dashEnd += dt
     a.outT += dt
@@ -1025,7 +1027,8 @@ const ABSORB = mk({
 })
 /** Durée de la réception (la balle reste entre les deux mains). */
 const ABSORB_T = 0.12
-const RECEIVE_T = 0.3
+/** Réception d'une attrape : balle entre les deux mains, geste du gardien (clip `catch`). */
+const RECEIVE_T = CATCH_CLIP.receive
 
 // ───────────────────────── Pose voulue ─────────────────────────
 
@@ -1133,16 +1136,16 @@ function targetPose(sim: DodgeSim, p: SimPlayer, a: Anim, t: number, launcher: L
   }
 
   // Attrape
-  if (p.state === 'catch') return { pose: READY(t), rate: 22 }
+  if (p.state === 'catch') return { pose: runLegs(READY(t)), rate: 22 }
   if (p.ball >= 0 && a.catchT < RECEIVE_T) {
     if (a.catchT < ABSORB_T) {
       // Choc : les bras se referment, le buste encaisse (recul bref au milieu)
       const k = easeOut(a.catchT / ABSORB_T)
       const pose = mixPose(READY(t), ABSORB, k)
       pose.lean -= Math.sin(Math.PI * k) * 0.2
-      return { pose, rate: Infinity }
+      return { pose: runLegs(pose), rate: Infinity }
     }
-    return { pose: ABSORB, rate: 30 }
+    return { pose: runLegs({ ...ABSORB }), rate: 30 }
   }
   // Attrape ratée (recover) et fin de réception : les bras retombent en douceur
   // En mouvement, la pose rejoint vite les clés du cycle (le lissage n'écrase pas les extrêmes)

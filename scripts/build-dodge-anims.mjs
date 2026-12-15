@@ -4,7 +4,8 @@
  * Presque tout existe déjà dans les modèles des autres jeux (même squelette de jeu à 16 os) : course et esquives de
  * Chat & Souris, chute et K.O. de Lotus, célébrations de Zumbi, Mantis, Jin-Soo et Lotus. S'y ajoutent les
  * trois animations d'abri de Mixamo, à la racine du projet (hors dépôt) : Cover Idle, Cover To Stand, Crouch Cover Turn,
- * et les lancers et tirs au pied du dossier Throw_animation/ (hors dépôt). Tous sont cuits sur Blaze
+ * l'attrape de gardien (Goalkeeper Catch, même endroit) et les lancers et tirs au pied du dossier Throw_animation/
+ * (hors dépôt). Tous sont cuits sur Blaze
  * (Blaze_chasing/Blaze_Idle.fbx) comme dans build-chase.mjs.
  *
  * Lancers : un style par lanceur (`throw_blaze`, `throw_vortex`, `throw_spark`, `throw_tank`), le Super-Tir (`super`),
@@ -38,6 +39,8 @@ const io = (await createIO()).registerDependencies({ 'meshopt.decoder': MeshoptD
 const textures = {}
 for (const t of (await io.read('public/models/dodge/blaze.glb')).getRoot().listTextures()) textures[t.getName().replace(/^blaze_/, '')] = Buffer.from(t.getImage())
 const COVER = ['Cover Idle', 'Cover To Stand', 'Crouch Cover Turn']
+/** Attrape et interception : mains prêtes devant la poitrine, balle captée en hauteur, ramenée contre la poitrine. */
+const CATCH = 'Goalkeeper Catch'
 /**
  * Lancers (Throw_animation/) : extrait [start, end] de la source (s) et déplacement retiré (le joueur avance par la
  * simulation). Le départ de la balle tombe à `start` + l'instant donné par THROW_CLIPS.release.
@@ -51,7 +54,7 @@ const THROWS = {
   kick: { file: 'Strike Foward Jog', start: 0, end: 1.29, move: true, linear: true },
   scissor: { file: 'Scissor Kick', start: 0, end: 2.75, move: true },
 }
-const SOURCES = [...COVER.map((name) => ({ file: `${name}.fbx`, name })), ...[...new Set(Object.values(THROWS).map((t) => t.file))].map((name) => ({ file: `Throw_animation/${name}.fbx`, name }))]
+const SOURCES = [...[...COVER, CATCH].map((name) => ({ file: `${name}.fbx`, name })), ...[...new Set(Object.values(THROWS).map((t) => t.file))].map((name) => ({ file: `Throw_animation/${name}.fbx`, name }))]
 const doc = await fbxDocument({ model: MODEL, animations: SOURCES, textures, material: 'blaze', log })
 const lengths = Object.fromEntries(doc.getRoot().listAnimations().map((a) => [a.getName(), Math.max(...a.listSamplers().map((s) => s.getInput().getMax([])[0]))]))
 log('durées sources', lengths)
@@ -69,6 +72,8 @@ await buildRigged({
     { from: 'Cover Idle', as: 'coverIdle' },
     once('Cover To Stand', 'coverUp'),
     once('Crouch Cover Turn', 'coverTurn'),
+    // Le gardien fait un pas en biais (0,75 m) : retiré, la simulation place le joueur
+    once(CATCH, 'catch'),
     ...Object.entries(THROWS).map(([as, t]) => ({ from: t.file, as, start: t.start, end: t.end, once: true, ...(t.move && { inPlace: { from: t.start, to: t.end, linear: !!t.linear } }) })),
   ],
 })
@@ -79,7 +84,7 @@ const SHARED = {
   'public/models/lotus.glb': { fall: 'fall', getUp: 'getUp', koA: 'koA', koB: 'koB', koC: 'koC' },
   'public/models/jinsoo.glb': { dash: 'hopBack' },
   'public/models/nova.glb': { hit: 'hit' },
-  [TMP]: { coverIdle: 'coverIdle', coverUp: 'coverUp', coverTurn: 'coverTurn', ...Object.fromEntries(Object.keys(THROWS).map((k) => [k, k])) },
+  [TMP]: { coverIdle: 'coverIdle', coverUp: 'coverUp', coverTurn: 'coverTurn', catch: 'catch', ...Object.fromEntries(Object.keys(THROWS).map((k) => [k, k])) },
 }
 /** Célébration propre à chaque lanceur. */
 const DANCE = { blaze: 'zumbi', vortex: 'mantis', spark: 'jinsoo', tank: 'lotus' }
