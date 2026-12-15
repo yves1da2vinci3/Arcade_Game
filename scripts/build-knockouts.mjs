@@ -24,7 +24,7 @@ import { createIO } from './models/common.mjs'
 
 const SRC = 'public/models/lotus.glb'
 const CLIPS = ['koA', 'koB', 'koC', 'fall', 'getUp']
-const TARGETS = ['titan', 'nova', 'flash', 'kobra', 'ken', 'mantis', 'jinsoo', 'pantin']
+const TARGETS = ['titan', 'nova', 'flash', 'kobra', 'ken', 'mantis', 'jinsoo', 'zumbi', 'pantin']
 /** Segment de chaque os : l'enfant qui donne sa direction de repos (main et pied : celle du parent). */
 const SEGMENT = { shL: 'elL', elL: 'handL', handL: 'elL', legL: 'kneeL', kneeL: 'footL', footL: 'kneeL' }
 for (const [a, b] of Object.entries({ ...SEGMENT })) SEGMENT[a.replace(/L$/, 'R')] = b.replace(/L$/, 'R')

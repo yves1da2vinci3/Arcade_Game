@@ -232,6 +232,8 @@ const THROW_DMG = 8
 export const DRUNK_PERIOD = 2.6
 const SWAY_DODGE = 0.5
 const SWAY_HIGH = 1.3
+/** Esquiva de Zumbi : temps de descente de sa garde basse avant que les coups hauts ne passent au-dessus (s). */
+const LOW_GUARD_DOWN = 0.15
 /** Marche titubante : la vitesse oscille de 0,8× à 1,2× sur cette période (s). */
 const STAGGER_PERIOD = 0.8
 const STAGGER_AMP = 0.2
@@ -1201,6 +1203,13 @@ export class BoxingSim {
     const t = target
     // Ivresse : penché en arrière, au repos et sans garde, le coup haut passe au-dessus (riposte ouverte)
     if (t.mods.sway && t.state === 'idle' && !t.guard && m.height >= SWAY_HIGH && !m.sweep && !m.special && swayLean(t.swayT) > SWAY_DODGE) {
+      t.counterT = 0.5
+      if (this.training && att.dummy) this.trainStats.dodges += 1
+      this.emit({ type: 'dodged', who: t.idx })
+      return
+    }
+    // Esquiva (Zumbi) : en garde, accroupi au ras du sol (une fois descendu), le coup haut passe au-dessus
+    if (t.mods.lowGuard && t.state === 'idle' && t.guard && t.guardHeld >= LOW_GUARD_DOWN && m.height >= SWAY_HIGH && !m.sweep && !m.special) {
       t.counterT = 0.5
       if (this.training && att.dummy) this.trainStats.dodges += 1
       this.emit({ type: 'dodged', who: t.idx })

@@ -699,6 +699,8 @@ function stateClip(f: RigInput, look: CharacterLook, mem: BoxerRig['koMem']['cur
       if (sp > 0.25) {
         // Déplacement : clip de l'axe dominant, cadence suivant la vitesse ; la marche avant rejoue le recul à l'envers
         const c = Math.abs(vx) > Math.abs(vz) ? (vx > 0 ? m.left : m.right) : m.back
+        // Sans clip de déplacement (Zumbi) : la garde au repos (ginga) s'accélère avec la vitesse
+        if (!c) return { key: 'idle', name: m.idle, rate: Math.min(1.8, Math.max(1, 0.8 + sp * 0.25)) }
         const key = c === m.back ? (vz > 0 ? 'fwd' : 'back') : c.clip
         const rate = Math.min(2.2, Math.max(0.6, sp / (c.speed ?? sp)))
         const loop = (t: number) => (t / c.dur) % 1

@@ -21,6 +21,8 @@ function crowdRoar(o: Out, t: number, dur: number, peak = 0.35) {
 }
 
 const SPECIAL: Record<CharacterId, Recipe> = {
+  // Aú : corde du berimbau et claquement du talon (CAPOEIRA_SPECIAL, défini plus bas : appelé au moment de jouer)
+  zumbi: (o, t) => CAPOEIRA_SPECIAL(o, t),
   // Les Huit Immortels : une gorgée (glouglou grave), sept claquements en rafale, puis le coup de pied sauté et la chute
   jinsoo: (o, t) => {
     for (let i = 0; i < 3; i++) tone(o, t + i * 0.06, { type: 'sine', freq: 260 - i * 30, to: 140, glide: 0.05, peak: 0.16, decay: 0.06 })
@@ -157,6 +159,11 @@ export const RECIPES = {
   // Lotus : souffle circulaire, du grave vers l'aigu (tenkan)
   dash_lotus: ((o, t) => noise(o, t, { filter: 'bandpass', freq: 800, to: 2600, q: 1.6, peak: 0.26, attack: 0.03, decay: 0.22 })) as Recipe,
   // Jin-Soo : chute ivre rattrapée, un souffle qui tombe puis un raclement de pied
+  // Zumbi : esquiva au ras du sol, un glissement sourd puis la main qui frappe le sol
+  dash_zumbi: ((o, t) => {
+    noise(o, t, { filter: 'bandpass', freq: 1100, to: 260, q: 1.3, peak: 0.3, attack: 0.02, decay: 0.24 })
+    noise(o, t + 0.1, { filter: 'lowpass', freq: 700, peak: 0.22, decay: 0.06 })
+  }) as Recipe,
   dash_jinsoo: ((o, t) => {
     noise(o, t, { filter: 'bandpass', freq: 1800, to: 500, q: 1.4, peak: 0.24, attack: 0.02, decay: 0.2 })
     noise(o, t + 0.17, { filter: 'highpass', freq: 2500, peak: 0.12, decay: 0.08 })

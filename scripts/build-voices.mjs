@@ -26,6 +26,7 @@ const DEFAULT_IDS = {
   mantis: 'N2lVS1w4EtoT3dr4eOWO', // Callum — sourd, intense (derrière le masque)
   lotus: 'MF3mGyEYCl7XYWbV9V6O', // Elli — claire, précise (Wing Chun)
   jinsoo: 'pNInz6obpgDQGcFmaJgB', // Adam — masculin, un peu grave (ivresse)
+  zumbi: 'VR6AewLTigWG4xSOukaG', // Arnold — masculin, posé, chaleureux (capoeira)
 }
 
 /**
@@ -90,16 +91,10 @@ const LINES = {
     win: 'Santé. À la prochaine.',
     ko: 'Encore… une gorgée.',
   },
-}
-
-/**
- * Répliques en réserve, non générées : celles du capoeiriste (Ken avant son passage au karaté),
- * pour le futur perso qui reprendra la capoeira. Les déplacer dans LINES sous son id, avec sa voix.
- */
-export const RESERVED = {
-  capoeira: {
+  // Capoeira (répliques du capoeiriste, autrefois en réserve)
+  zumbi: {
     entrance: 'Tu frappes dans le vide. Moi, je danse.',
-    special: 'Compasso !',
+    special: 'Aú !',
     sweep: 'Au tapis.',
     win: 'La roda est à moi.',
     ko: "La danse s'arrête.",

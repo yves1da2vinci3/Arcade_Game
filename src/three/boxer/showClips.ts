@@ -517,6 +517,7 @@ const DANCES: Record<CharacterId, { period: number; keys: Key[] }> = {
   mantis: modelDanceBase(),
   lotus: lotusDance(),
   jinsoo: jinsooDance(),
+  zumbi: capoeiraDance(),
 }
 
 /** Pose du rig pendant une danse portée par le modèle glTF. */
@@ -545,6 +546,25 @@ const k = (at: number, p: P): Key => ({ at, pose: pose(p) })
 /** Mantis : bras de mante levés devant, poignets crochetés (lames vers l'avant). */
 const MANTIS_HI: ArmPose = { sx: -2.0, inw: 0.25, ex: -1.7, wx: 1.0 }
 const MANTIS_LO: ArmPose = { sx: -1.6, inw: 0.3, ex: -1.9, wx: 1.0 }
+
+/**
+ * Entrée capoeira : ginga (bras bas pendant le gros plan, pour laisser voir le visage), croissant haut,
+ * puis esquive basse tenue, une main vers le sol. Repli de l'entrée capturée de Zumbi (ancienne entrée de Ken).
+ */
+export const CAPOEIRA_ENTRANCE: Key[] = [
+  k(0, GUARD),
+  k(0.1, GINGA.rightBack()),
+  k(0.2, GINGA.parallel()),
+  k(0.3, calm(GINGA.leftBack())),
+  k(0.4, calm(GINGA.parallel())),
+  k(0.5, calm(GINGA.rightBack())),
+  k(0.56, calm(GINGA.parallel())),
+  k(0.63, { y: 0.02, tx: -0.25, legA: UP(-2.05, 0.04, 0.1, 0), legB: F(0, 0.15, -0.05, 0.3), armA: TRAIL, armB: SHIELD }),
+  // Esquiva : très bas sur la jambe pliée, l'autre tendue sur le côté, main au sol, bras devant le visage
+  k(0.74, { y: -0.42, bx: -0.12, tx: 0.3, tz: -0.25, hx: -0.1, hy: 0.15, legA: F(0, 0.3, 0.75), legB: F(-0.1, 1.5, 0.2, 0.4), armA: SHIELD, armB: { sx: -0.35, inw: -0.45, ex: -0.1 } }),
+  k(0.9, { y: -0.44, bx: -0.12, tx: 0.32, tz: -0.26, hx: -0.1, hy: 0.15, legA: F(0, 0.3, 0.75), legB: F(-0.1, 1.5, 0.2, 0.4), armA: SHIELD, armB: { sx: -0.35, inw: -0.45, ex: -0.1 } }),
+  k(1, GUARD),
+]
 
 const ENTRANCES: Record<CharacterId, Key[]> = {
   // Titan : frappe ses gants trois fois (le dernier plus fort), puis rugit, bras écartés, poitrine en avant.
@@ -679,27 +699,10 @@ const ENTRANCES: Record<CharacterId, Key[]> = {
     k(0.68, { y: 0.02, tx: -0.2, hx: 0.08, legA: UP(-1.3, 2.0, 0.08, 0.4), legB: F(0.02, 0.3), armA: LOOSE, armB: DRINK }),
     k(0.92, { y: 0.02, tx: -0.22, hx: 0.08, legA: UP(-1.35, 2.05, 0.08, 0.4), legB: F(0.02, 0.32), armA: LOOSE, armB: DRINK }),
     k(1, GUARD),
-  ],
+  ],  // Zumbi : repli de son macaco capturé
+  zumbi: CAPOEIRA_ENTRANCE,
 }
 
-/**
- * Entrée capoeira : ginga (bras bas pendant le gros plan, pour laisser voir le visage), croissant haut,
- * puis esquive basse tenue, une main vers le sol. En réserve pour un futur perso (ancienne entrée de Ken).
- */
-export const CAPOEIRA_ENTRANCE: Key[] = [
-  k(0, GUARD),
-  k(0.1, GINGA.rightBack()),
-  k(0.2, GINGA.parallel()),
-  k(0.3, calm(GINGA.leftBack())),
-  k(0.4, calm(GINGA.parallel())),
-  k(0.5, calm(GINGA.rightBack())),
-  k(0.56, calm(GINGA.parallel())),
-  k(0.63, { y: 0.02, tx: -0.25, legA: UP(-2.05, 0.04, 0.1, 0), legB: F(0, 0.15, -0.05, 0.3), armA: TRAIL, armB: SHIELD }),
-  // Esquiva : très bas sur la jambe pliée, l'autre tendue sur le côté, main au sol, bras devant le visage
-  k(0.74, { y: -0.42, bx: -0.12, tx: 0.3, tz: -0.25, hx: -0.1, hy: 0.15, legA: F(0, 0.3, 0.75), legB: F(-0.1, 1.5, 0.2, 0.4), armA: SHIELD, armB: { sx: -0.35, inw: -0.45, ex: -0.1 } }),
-  k(0.9, { y: -0.44, bx: -0.12, tx: 0.32, tz: -0.26, hx: -0.1, hy: 0.15, legA: F(0, 0.3, 0.75), legB: F(-0.1, 1.5, 0.2, 0.4), armA: SHIELD, armB: { sx: -0.35, inw: -0.45, ex: -0.1 } }),
-  k(1, GUARD),
-]
 
 // ───────────────────────── Repos (podium) ─────────────────────────
 
@@ -733,10 +736,9 @@ const FLAT_ENTRANCES = Object.fromEntries(Object.entries(ENTRANCES).map(([c, key
 const FLAT_GINGA = flattenClip(GINGA_LOOP)
 
 /**
- * Persos dont la garde est animée à l'arrêt. La ginga (capoeira) est en réserve pour un futur perso :
- * l'ajouter ici (`id: 'ginga'`) avec `CAPOEIRA_STYLE`, `CAPOEIRA_KIT`, `capoeiraDance` et `CAPOEIRA_ENTRANCE`.
+ * Persos dont la garde est animée à l'arrêt : la ginga de Zumbi (repli de sa ginga capturée, pendant le chargement).
  */
-const ANIMATED_STANCE: Partial<Record<CharacterId, 'ginga'>> = {}
+const ANIMATED_STANCE: Partial<Record<CharacterId, 'ginga'>> = { zumbi: 'ginga' }
 
 /** Garde animée du style, s'il en a une (ginga) : pose au temps `t`, sinon null (garde fixe de `styles.ts`). */
 export function evalStance(char: CharacterId, t: number): MovePose | null {

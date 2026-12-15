@@ -59,10 +59,11 @@ npm run check:motion # fluidité des coups de pied et des combos (animation jou�
 | Mantis (Kofi) | Mante religieuse (Tang Lang Quan) | 75 / 98 | Ciseaux de la Mante | riposte : +35 % au coup qui suit une esquive |
 | Lotus (Mei-Lin) | Kung-fu & Aïkido | 70 / 90 | Rafale du Dragon Blanc | mains collantes : garde levée au bon moment = coup dévié + riposte, coup lourd = projection |
 | Jin-Soo | Zui Quan (boxe de l'homme ivre) | 76 / 88 | Les Huit Immortels | ivresse : penché en arrière, esquive les coups hauts ; contre et riposte +20 % |
+| Zumbi | Capoeira | 72 / 88 | Aú | esquiva : en garde, accroupi très bas, les coups hauts passent au-dessus ; riposte +15 % |
 
 Chaque style a sa garde, ses appuis, son rebond (`src/three/boxer/styles.ts`).
 
-**Capoeira en réserve.** Ken était capoeiriste avant de passer au karaté. Tout est gardé pour un futur perso, sans être branché : kit `CAPOEIRA_KIT` (`kits.ts`), clips `clips/capoeira.ts`, garde `CAPOEIRA_STYLE` avec l'esquiva (`styles.ts`), ginga animée (`ANIMATED_STANCE`), danse `capoeiraDance` et entrée `CAPOEIRA_ENTRANCE` (`showClips.ts`), spéciale sonore `CAPOEIRA_SPECIAL` (`sfx.ts`), répliques `RESERVED.capoeira` (`scripts/build-voices.mjs`).
+**Capoeira.** Ken était capoeiriste avant de passer au karaté. Ce qui restait en réserve sert maintenant à Zumbi : garde `CAPOEIRA_STYLE` avec l'esquiva (`styles.ts`), ginga animée (`ANIMATED_STANCE`), danse `capoeiraDance` et entrée `CAPOEIRA_ENTRANCE` en repli (`showClips.ts`), spéciale sonore `CAPOEIRA_SPECIAL` (`sfx.ts`), clips `clips/capoeira.ts` (base de ses clips de repli). Le kit `CAPOEIRA_KIT` (`kits.ts`) reste en réserve.
 
 ### Coups et combos
 
@@ -82,6 +83,7 @@ Chaque boxeur a son propre kit de coups (`src/game/kits.ts`), selon son art mart
 | Mantis | Griffe | Taille | Crochet de mante (accroche la garde : brise-garde) | Envol de la mante | La Prière G G D · Coupe-Vent G D G · Fauchage D G D |
 | Lotus | Poing en chaîne | Croissant intérieur (coup de pied haut, long) | Posture du Lotus (contre : coup reçu = projection) | Fauchage du Lotus (balayage : fait tomber) | Lien Wan Kuen G G G · Porte ouverte G D G · Fleur de Lotus D G D |
 | Jin-Soo | Coup de pied ivre | Coupe de vin (crochet montant) | Roulade ivre (balayage : fait tomber) | Coup de pied volant (élan de 1,4 m, fait tomber) | La Gourde qui roule G G G · Sourire de l'ivrogne G G D · Retour de bâton D G D |
+| Zumbi | Martelo (fouetté rapide) | Bênção (pied poussé, repousse) | Rasteira (balayage : fait tomber) | Meia-lua de compasso (main au sol, lourd, brise la garde) | La Roda G D D (fin : armada) · Malandro D G D (fin : martelo do chão, brise la garde) · Au Tapis G G D (fin : rasteira, fait tomber) |
 
 Mantis frappe avec les lames fixées sur ses avant-bras : ses coups forment la famille `slash` (son d'impact métallique). Ses clips sont dans `clips/mantis.ts`.
 
@@ -98,6 +100,10 @@ Les mains collantes (`mods.parry`, `parry()` dans `sim.ts`) :
 - un balayage passe toujours ; une garde tenue plus longtemps bloque normalement (85 %).
 
 La spéciale enchaîne huit poings (Combo Punch) ; le dernier, lourd, fait tomber (`MoveHit.down`, option `downLast` de `move()`).
+
+Zumbi (capoeira) ne frappe qu'au pied. Tous ses coups sont joués par la mocap Mixamo de son modèle (`look.moveClips`, voir plus bas) ; les clips de poses de `clips/zumbi.ts` (repris de `clips/capoeira.ts` et du taekwondo, recalés sur les impacts de la mocap par `retime`) ne servent que pendant le chargement. Sa spéciale, l'Aú, est une roue qui traverse l'adversaire : trois touches, la dernière repousse loin.
+
+Esquiva (`mods.lowGuard`, `sim.ts`) : quand la garde est tenue depuis 0,15 s au moins (`LOW_GUARD_DOWN`), Zumbi est accroupi très bas. Les coups hauts (hauteur ≥ 1,3, hors balayage et spéciale) passent au-dessus de lui, comme l'esquive passive de Jin-Soo : aucun dégât, la riposte s'ouvre et la manette affiche « Esquivé ! ». Les coups bas et moyens sont bloqués normalement.
 
 Nova (taekwondo) frappe des poings avec ses coups de base et finit ses combos au pied. Tous ses coups sont joués par la mocap Mixamo de son modèle (`look.moveClips`, voir plus bas) ; les clips de poses de `clips/nova.ts` (repris de la boxe, du taekwondo et de Jin-Soo, recalés sur les impacts de la mocap par `retime`) ne servent que pendant le chargement. Sa spéciale, le Pas de Comète, est le Hurricane Kick : un tourbillon aérien qui avance, quatre touches, la dernière repousse.
 
@@ -157,6 +163,7 @@ Au salon, en mode Boxe, l'hôte a un bouton **Entraînement**. Il ouvre une part
 | Mantis | Plongée basse, crochets levés |
 | Lotus | Tenkan : pivot circulaire, bassin bas, bras avant en arc |
 | Jin-Soo | Chute ivre rattrapée : bascule basse sur le côté, bras qui battent |
+| Zumbi | Esquiva : très bas, buste couché, un bras devant le visage, l'autre vers le sol |
 
 S'y ajoutent :
 - des images rémanentes à la couleur du perso ;
@@ -182,9 +189,9 @@ Pour tester au clavier, sans téléphone : `/dev/train?char=nova&diff=vive` (dé
 
 ### Modèles 3D (boxeurs et bonus)
 
-Les huit boxeurs et les trois bonus utilisent des modèles 3D (`public/models/*.glb`, dans le dépôt), générés par des scripts.
+Les neuf boxeurs et les trois bonus utilisent des modèles 3D (`public/models/*.glb`, dans le dépôt), générés par des scripts.
 
-Les fichiers sources (`Titan/`, `Nova/`, `FLash/`, `Kobra_new/`, `New_Ken/`, `Mantis_Koffi/`, `Lotus/`, `JinSOO/`, `Pantin/`, `Gant_or/`, `Canette/`, `Botte_eclair/`) pèsent plusieurs centaines de Mo et ne sont pas dans le dépôt (`.gitignore`). Pour reconstruire un modèle, déposer le dossier source à la racine du projet, puis lancer :
+Les fichiers sources (`Titan/`, `Nova/`, `FLash/`, `Kobra_new/`, `New_Ken/`, `Mantis_Koffi/`, `Lotus/`, `JinSOO/`, `Zumbi_character/`, `Pantin/`, `Gant_or/`, `Canette/`, `Botte_eclair/`) pèsent plusieurs centaines de Mo et ne sont pas dans le dépôt (`.gitignore`). Pour reconstruire un modèle, déposer le dossier source à la racine du projet, puis lancer :
 
 ```bash
 npm run build:models   # tout (boxeurs + bonus)
@@ -196,6 +203,7 @@ npm run build:ken
 npm run build:mantis
 npm run build:lotus
 npm run build:jinsoo
+npm run build:zumbi
 npm run build:pantin
 npm run build:bonus
 npm run build:knockouts  # K.O. communs, recopiés de lotus.glb dans chaque modèle
@@ -208,7 +216,7 @@ Chaque script de boxeur (`npm run build:titan`…) enchaîne `build:knockouts`, 
 - `fall` : la bascule de Standing Death, pour le balayage ;
 - `getUp` (Getting Up) : le relevé.
 
-`build-knockouts.mjs` les recopie dans chaque modèle (Titan, Nova, Flash, Kobra, Ken, Mantis, Jin-Soo, Patin). Tous ont le même squelette de jeu à 16 os : chaque image est transposée en alignant la direction de repos des segments de bras et de jambes du perso sur celle de Lotus, et la translation du bassin est mise à l'échelle de sa hauteur de hanche. Les animations du même nom sont remplacées, donc le script peut être relancé.
+`build-knockouts.mjs` les recopie dans chaque modèle (Titan, Nova, Flash, Kobra, Ken, Mantis, Jin-Soo, Zumbi, Pantin). Tous ont le même squelette de jeu à 16 os : chaque image est transposée en alignant la direction de repos des segments de bras et de jambes du perso sur celle de Lotus, et la translation du bassin est mise à l'échelle de sa hauteur de hanche. Les animations du même nom sont remplacées, donc le script peut être relancé.
 
 En jeu (`stateClip` dans `BoxerModel.tsx`, mémoire `rig.koMem`), pour tout perso à modèle glTF :
 - K.O. : une des trois chutes est tirée au hasard, jouée une fois puis figée au sol. La racine du boxeur ne bascule plus (elle le fait encore pour le modèle procédural affiché pendant le chargement) ;
@@ -247,6 +255,16 @@ Aucun outil de conversion n'est installé (ni Blender, ni assimp, ni FBX2glTF). 
 
 ~1,2 Mo.
 
+**Zumbi** (`scripts/build-zumbi.mjs`). Source : le dossier `Zumbi_character/`, riggé sur Mixamo, même chaîne que Nova :
+- `Zumbi_fighting_idle.fbx` : un maillage de 500 k triangles, simplifié à 52 k.
+- Le FBX n'a pas de texture. Les trois textures PBR (PNG 2048) sont lues dans `Zumbi_character/base_basic_pbr.glb`, le modèle d'origine ; les UV du FBX leur correspondent sans retournement. La couleur est réduite à 1024².
+- Coups (`Animations/`) : Martelo 2 (`zumbiMartelo`), Bencao (`zumbiBencao`), Rasteira 1 (`zumbiRasteira`), Meia Lua De Compasso (`zumbiCompasso`), Au (`zumbiAu`, spéciale), et pour les combos Armada (`zumbiArmada`), Martelo 3 (`zumbiMartelo3`), Martelo Do Chau (`zumbiChao`), Rasteira 2 (`zumbiRasteira2`).
+- États (`look.mocap`) : Ginga Sideways 1 sur place (`idle`), la descente d'Esquiva 1 tenue basse (`guard`), Hit Reaction (`hit`). Pas d'animation de déplacement : en marche, la ginga est jouée plus vite (cadence selon la vitesse). L'esquive reste l'esquiva procédurale.
+- Entrée : Macaco Side sur place (`entrance`). Victoire : Backflip (`dance`).
+- Non repris : Armada To Esquiva, Esquiva 2 et 5, Meia Lua De Compasso Back, Stumble Backwards.
+
+~1,3 Mo avec les K.O. communs.
+
 **Jin-Soo** (`scripts/build-jinsoo.mjs`). Source : `JinSOO/base_basic_pbr.glb`, déjà riggé (squelette de type Mixamo à 55 os, avec `Hip_L` / `Hip_R` et des orteils `LeftToeBase` / `RightToeBase`). ~1,1 Mo. Deux de ses trois animations sont reciblées et jouées **en combat** :
 - `human_000059` (coup de pied sur place, extrait 0,30 → 1,12 s), devenu `drunkKick`, pour GAUCHE ;
 - `human_000018` (coup de pied sauté, extrait 0 → 1 s), devenu `flyingKick`, pour la technique T2, la fin de « Sourire de l'ivrogne » et le piège. Ses 2,6 m d'avancée sont retirés (`inPlace`) : c'est l'élan du coup dans la sim qui fait avancer le boxeur.
@@ -261,7 +279,7 @@ La troisième animation (marche avant) n'est pas utilisée : la garde et la marc
 
 **Patin** (`scripts/build-pantin.mjs`). Source : `Pantin/base_basic_pbr.glb`, le mannequin du mode Entraînement. Il est déjà riggé (squelette de type Mixamo à 52 os, sans os `Chest` comme Ken) et n'a pas d'animation. ~1 Mo. `PATIN_LOOK` (`characters.ts`) le désigne, et `GltfBoxer` le précharge avec les boxeurs.
 
-Les scripts partagent `scripts/models/common.mjs` ; les huit boxeurs passent en plus par `scripts/models/rigged.mjs`, le pipeline des sources déjà riggées. `common.mjs` couvre simplification et textures des modèles PBR, squelette calqué sur le rig procédural, poids, découpe en primitives corps / gants / bottes, export compressé meshopt. Les repères des articulations sont propres à chaque perso et relevés sur ses tranches horizontales.
+Les scripts partagent `scripts/models/common.mjs` ; les neuf boxeurs passent en plus par `scripts/models/rigged.mjs`, le pipeline des sources déjà riggées. `common.mjs` couvre simplification et textures des modèles PBR, squelette calqué sur le rig procédural, poids, découpe en primitives corps / gants / bottes, export compressé meshopt. Les repères des articulations sont propres à chaque perso et relevés sur ses tranches horizontales.
 
 **Bonus** (`scripts/build-bonus.mjs`). Sources :
 
@@ -362,6 +380,8 @@ Les répliques des boxeurs (entrée, spéciale, victoire, K.O.) sont des mp3 dan
 
 - 4 kiai (`kiai1` à `kiai4`), joués sur ses techniques et ses coups lourds ou finaux de combo : variante au hasard, jamais deux fois la même d'affilée, un cri au plus toutes les 0,6 s (`KIAI` et `speakKiai`, `src/audio/voices.ts`) ;
 - `sweep`, quand son ashi-barai fait tomber.
+
+Zumbi a aussi une réplique `sweep` (rasteira). Ses répliques sont écrites dans `build-voices.mjs`, mais pas encore générées : il reste muet tant que `npm run build:voices` n'a pas été lancé (les mp3 absents sont ignorés).
 Le navigateur bloque le son jusqu'au premier geste : sur la TV, cliquer la pastille « Cliquez pour activer le son ».
 Touche **M** ou la même pastille pour couper / remettre le son (choix mémorisé).
 

@@ -96,6 +96,18 @@ export const CLIP_AT = {
   lotusDouble: [0.583],
   // Huit poings visibles et comptés, le dernier lourd
   lotusCombo: [0.09, 0.196, 0.335, 0.441, 0.62, 0.714, 0.824, 0.918],
+  // Capoeira de Zumbi, riggé sur Mixamo : ses coups sont des animations capturées du modèle (look.moveClips),
+  // impacts relevés par scripts/build-zumbi.mjs (cheville la plus en avant, ou la plus haute)
+  zumbiMartelo: [0.37],
+  zumbiBencao: [0.49],
+  zumbiRasteira: [0.36],
+  zumbiCompasso: [0.69],
+  // Aú : jambe droite puis gauche au-dessus de l'adversaire, la dernière touche repousse
+  zumbiAu: [0.45, 0.565, 0.64],
+  zumbiArmada: [0.77],
+  zumbiMartelo3: [0.37],
+  zumbiChao: [0.53],
+  zumbiRasteira2: [0.556],
   // Zui Quan, boxe de l'homme ivre (Jin-Soo). Ses deux coups de pied sont des animations capturées du modèle
   // (look.moveClips) : impacts relevés par scripts/build-jinsoo.mjs (pied le plus haut et le plus en avant).
   drunkKick: [0.4],
@@ -668,6 +680,64 @@ export const KITS: Record<CharacterId, Kit> = {
         { name: 'La Gourde qui roule', seq: ['L', 'L', 'L'], moves: ['pied', 'coupe', 'chute'] },
         { name: 'Sourire de l’ivrogne', seq: ['L', 'L', 'R'], moves: ['pied', 'coupe', 'volant'] },
         { name: 'Retour de bâton', seq: ['R', 'L', 'R'], moves: ['coupe', 'pied', 'gourde'] },
+      ],
+    },
+  ),
+
+  // Capoeira, tout en animations capturées (Mixamo, look.moveClips ; CAPOEIRA_KIT reste en réserve) :
+  // - GAUCHE : martelo, fouetté haut et rapide ; DROITE : bênção, pied poussé qui repousse ;
+  // - T1 : rasteira, fauchage au ras du sol (fait tomber) ; T2 : meia-lua de compasso, main au sol, brise la garde ;
+  // - spéciale : aú, roue qui traverse l'adversaire (trois touches, la dernière repousse loin).
+  // Les combos finissent chacun autrement : armada (repousse), martelo do chão (brise la garde), rasteira (au sol).
+  // Sa garde basse laisse passer les coups hauts au-dessus de lui (mods.lowGuard).
+  zumbi: kit(
+    [
+      move('martelo', 'Martelo', 'zumbiMartelo', 'L', 'kick', { dur: 0.5, dmg: 7, range: 1.85, kb: 1.3, lunge: 0.12, sta: 3.5, cd: 0.3, h: 1.5 }),
+      move('bencao', 'Bênção', 'zumbiBencao', 'R', 'kick', { dur: 0.58, dmg: 9, range: 1.9, kb: 3, lunge: 0.2, sta: 5, cd: 0.4, h: 1.2 }),
+      move('rodado', 'Martelo rodado', 'zumbiMartelo3', 'L', 'kick', { dur: 0.7, dmg: 9, range: 1.9, kb: 1.6, lunge: 0.35, sta: 5, cd: 0.4, h: 1.4, label: ['MARTELO', 'RODADO'] }),
+      move('armada', 'Armada', 'zumbiArmada', 'R', 'kick', { dur: 0.8, dmg: 14, range: 2, kb: 5.5, lunge: 0.4, sta: 8, cd: 0.5, heavy: true, h: 1.45 }),
+      move('chao', 'Martelo do chão', 'zumbiChao', 'R', 'kick', { dur: 0.9, dmg: 14, range: 1.9, kb: 3.5, lunge: 0.3, sta: 9, cd: 0.5, heavy: true, h: 1.35, guardBreak: true, label: ['MARTELO', 'DO CHÃO'] }),
+      move('tesoura', 'Rasteira de frente', 'zumbiRasteira2', 'R', 'sweep', { dur: 0.65, dmg: 10, range: 1.8, kb: 0.8, lunge: 0.35, sta: 8, cd: 0.5, sweep: true, h: 0.2, label: ['RASTEIRA', 'DE FRENTE'] }),
+      move('rasteira', 'Rasteira', 'zumbiRasteira', 'L', 'sweep', { dur: 0.7, dmg: 8, range: 1.75, kb: 0.6, lunge: 0.3, sta: 12, cd: 4, sweep: true, h: 0.2, word: 'AU TAPIS !', color: T1 }),
+      move('compasso', 'Meia-lua de compasso', 'zumbiCompasso', 'R', 'kick', {
+        dur: 0.85,
+        dmg: 16,
+        range: 2.05,
+        kb: 5,
+        lunge: 0.5,
+        sta: 14,
+        cd: 3.5,
+        heavy: true,
+        guardBreak: true,
+        h: 1.3,
+        word: 'COMPASSO !',
+        color: T2,
+        label: ['MEIA-LUA', 'DE COMPASSO'],
+      }),
+      move('au', 'Aú', 'zumbiAu', 'R', 'kick', {
+        dur: 1.5,
+        dmg: [8, 8, 16],
+        range: 2,
+        kb: [1, 1, 8],
+        lunge: 2,
+        sta: 25,
+        cd: SPECIAL_COOLDOWN,
+        heavy: true,
+        h: 1.4,
+        word: 'AÚ !',
+        special: true,
+        label: ['AÚ'],
+      }),
+    ],
+    {
+      L: 'martelo',
+      R: 'bencao',
+      tech: ['rasteira', 'compasso'],
+      special: 'au',
+      combos: [
+        { name: 'La Roda', seq: ['L', 'R', 'R'], moves: ['martelo', 'bencao', 'armada'] },
+        { name: 'Malandro', seq: ['R', 'L', 'R'], moves: ['bencao', 'rodado', 'chao'] },
+        { name: 'Au Tapis', seq: ['L', 'L', 'R'], moves: ['martelo', 'martelo', 'tesoura'] },
       ],
     },
   ),

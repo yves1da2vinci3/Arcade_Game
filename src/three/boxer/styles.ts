@@ -58,6 +58,29 @@ export interface FightStyle {
  */
 export type DashId = 'titan' | 'nova' | 'flash' | 'kobra' | 'ken' | 'mantis' | 'lotus' | 'jinsoo' | 'esquiva'
 
+/**
+ * Capoeira : jamais immobile. À l'arrêt, la ginga (showClips.ts) remplace cette garde ; elle sert
+ * de point de départ aux coups, à la marche et à la garde haute : bas sur les appuis, pieds écartés,
+ * un bras replié devant le visage, l'autre ouvert en balancier.
+ * Garde de Zumbi (Ken était capoeiriste avant de passer au karaté).
+ */
+export const CAPOEIRA_STYLE: FightStyle = {
+  lead: { x: -0.02, y: 0.1, z: 0.34, pole: [0.6, -0.55, 0] },
+  rear: { x: -0.3, y: -0.34, z: 0.2, pole: [0.6, -0.6, -0.4] },
+  block: { x: 0.07, y: 0.24, z: 0.17, pole: [0.05, -1, 0.3] },
+  legLead: { hx: -0.22, hz: 0.2, knee: 0.5, plant: 1 },
+  legRear: { hx: 0.26, hz: 0.2, knee: 0.5, ank: 0.3, plant: 1 },
+  blade: 0.25,
+  lean: 0.2,
+  chest: 0.04,
+  headX: 0.02,
+  crouch: -0.14,
+  bounce: { freq: 3.7, amp: 0.03, sway: 0.08 },
+  walk: { freq: 10, stride: 0.6 },
+  footwork: { len: 0.5, lift: 0.05, dip: 0.04 },
+  dash: 'esquiva',
+}
+
 export const STYLES: Record<CharacterId, FightStyle> = {
   // Boxe anglaise, poids lourd : accroupi, coudes serrés au corps, menton rentré, épaules roulées.
   titan: {
@@ -213,27 +236,7 @@ export const STYLES: Record<CharacterId, FightStyle> = {
     footwork: { len: 0.44, lift: 0.05, dip: 0.035 },
     dash: 'jinsoo',
   },
+  // Capoeira (Zumbi) : ginga à l'arrêt (showClips.ts), esquiva en dash
+  zumbi: CAPOEIRA_STYLE,
 }
 
-/**
- * Capoeira : jamais immobile. À l'arrêt, la ginga (showClips.ts) remplace cette garde ; elle sert
- * de point de départ aux coups, à la marche et à la garde haute : bas sur les appuis, pieds écartés,
- * un bras replié devant le visage, l'autre ouvert en balancier.
- * En réserve pour un futur perso (Ken était capoeiriste avant de passer au karaté).
- */
-export const CAPOEIRA_STYLE: FightStyle = {
-  lead: { x: -0.02, y: 0.1, z: 0.34, pole: [0.6, -0.55, 0] },
-  rear: { x: -0.3, y: -0.34, z: 0.2, pole: [0.6, -0.6, -0.4] },
-  block: { x: 0.07, y: 0.24, z: 0.17, pole: [0.05, -1, 0.3] },
-  legLead: { hx: -0.22, hz: 0.2, knee: 0.5, plant: 1 },
-  legRear: { hx: 0.26, hz: 0.2, knee: 0.5, ank: 0.3, plant: 1 },
-  blade: 0.25,
-  lean: 0.2,
-  chest: 0.04,
-  headX: 0.02,
-  crouch: -0.14,
-  bounce: { freq: 3.7, amp: 0.03, sway: 0.08 },
-  walk: { freq: 10, stride: 0.6 },
-  footwork: { len: 0.5, lift: 0.05, dip: 0.04 },
-  dash: 'esquiva',
-}

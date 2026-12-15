@@ -1,7 +1,7 @@
 /** Les boxeurs jouables : fiche, statistiques, bonus de gameplay et apparence 3D. */
 import type { ClipId } from './kits'
 
-export type CharacterId = 'titan' | 'nova' | 'flash' | 'kobra' | 'ken' | 'mantis' | 'lotus' | 'jinsoo'
+export type CharacterId = 'titan' | 'nova' | 'flash' | 'kobra' | 'ken' | 'mantis' | 'lotus' | 'jinsoo' | 'zumbi'
 
 export interface CharacterLook {
   skin: string
@@ -54,10 +54,13 @@ export interface MocapClip {
 export interface MocapLook {
   /** Garde au repos (boucle). */
   idle: string
-  /** Pas en arrière et pas chassés, sur place, en boucle ; la marche avant rejoue le recul à l'envers. */
-  back: MocapClip
-  left: MocapClip
-  right: MocapClip
+  /**
+   * Pas en arrière et pas chassés, sur place, en boucle ; la marche avant rejoue le recul à l'envers.
+   * Absents (Zumbi) : en déplacement, la garde au repos (`idle`, la ginga) est jouée plus vite.
+   */
+  back?: MocapClip
+  left?: MocapClip
+  right?: MocapClip
   /** Blocage : le geste monte puis reste tenu sur sa dernière image (ou boucle, `loop`). */
   guard: MocapClip
   /** Coup encaissé, joué une fois. Absent : rig procédural. */
@@ -95,6 +98,11 @@ export interface CharacterMods {
   counterHit: number
   /** Piège de l'ivrogne : GAUCHE qui a touché s'annule vers DROITE entre 60 et 85 % du coup (kit : `piege`). */
   trap: boolean
+  /**
+   * Esquiva (Zumbi) : sa garde est accroupie au ras du sol ; les coups hauts (hors balayage et spéciale)
+   * passent au-dessus de lui au lieu d'être bloqués, et sa riposte s'ouvre.
+   */
+  lowGuard: boolean
 }
 
 export interface Character {
@@ -119,7 +127,7 @@ export interface Character {
 const dmgFromForce = (f: number) => 0.55 + f * 0.0055
 const speedFromVitesse = (v: number) => 0.6 + v * 0.005
 
-const BASE_MODS = { knockback: 1, dashCooldown: 1.5, staminaRegen: 1, guardReduction: 0.8, counterBonus: 0, dashCounter: false, parry: false, sway: false, counterHit: 0, trap: false }
+const BASE_MODS = { knockback: 1, dashCooldown: 1.5, staminaRegen: 1, guardReduction: 0.8, counterBonus: 0, dashCounter: false, parry: false, sway: false, counterHit: 0, trap: false, lowGuard: false }
 
 export const CHARACTERS: Record<CharacterId, Character> = {
   titan: {
@@ -377,6 +385,44 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       belt: '#b3171f',
       model: `${import.meta.env.BASE_URL}models/jinsoo.glb`,
       moveClips: ['drunkKick', 'flyingKick'],
+    },
+  },
+  zumbi: {
+    id: 'zumbi',
+    name: 'Zumbi',
+    className: 'Capoeira',
+    tagline: 'Capoeira • Ginga, esquive basse et coups circulaires',
+    quote: 'Tu frappes dans le vide. Moi, je danse.',
+    special: 'Aú',
+    accent: '#3fbf5a',
+    stats: { force: 72, vitesse: 88 },
+    // Il ne bloque pas les coups hauts : il plonge sous eux en esquiva et repart en ginga
+    perk: 'Esquiva : en garde, accroupi au ras du sol, les coups hauts passent au-dessus de lui',
+    mods: { ...BASE_MODS, dmg: dmgFromForce(72), speed: speedFromVitesse(88), counterBonus: 0.15, lowGuard: true },
+    // Repli procédural pendant le chargement : torse nu, abadá (pantalon de capoeira) blanc cassé, pieds nus
+    look: {
+      skin: '#5a3e2e',
+      scale: 1,
+      shoulders: 1,
+      chest: 0.98,
+      hair: 'bald',
+      hairColor: '#17140f',
+      headwear: { kind: 'none', color: '#17140f' },
+      top: { kind: 'tank', color: '#5a3e2e', trim: '#5a3e2e' },
+      gloves: { L: '#5a3e2e', R: '#5a3e2e', bare: true },
+      bottoms: { kind: 'pants', color: '#d8d6c4', trim: '#3fbf5a' },
+      boots: '#5a3e2e',
+      belt: '#3fbf5a',
+      model: `${import.meta.env.BASE_URL}models/zumbi.glb`,
+      // Rig Mixamo : coups, ginga, garde basse, coup encaissé, entrée et victoire capturés (scripts/build-zumbi.mjs)
+      danceClip: 'dance',
+      moveClips: ['zumbiMartelo', 'zumbiBencao', 'zumbiRasteira', 'zumbiCompasso', 'zumbiAu', 'zumbiArmada', 'zumbiMartelo3', 'zumbiChao', 'zumbiRasteira2'],
+      mocap: {
+        idle: 'idle',
+        guard: { clip: 'guard', dur: 0.7 },
+        hit: { clip: 'hit', dur: 1.6 },
+        entrance: { clip: 'entrance', dur: 3.3 },
+      },
     },
   },
 }
