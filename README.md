@@ -57,7 +57,7 @@ npm run check:motion # fluidité des coups de pied et des combos (animation jou�
 | Kobra | Muay-thaï | 82 / 78 | Fureur du Cobra | garde 88 % + riposte +30 % juste après un blocage ou une esquive |
 | Ken (Ken Nakamura) | Karaté full contact (Kyokushin) | 82 / 80 | Ichigeki | garde de fer : bloque 85 % des dégâts |
 | Mantis (Kofi) | Mante religieuse (Tang Lang Quan) | 75 / 98 | Ciseaux de la Mante | riposte : +35 % au coup qui suit une esquive |
-| Lotus (Mei-Lin) | Wing Chun & Aïkido | 70 / 90 | Tourbillon du Dragon Blanc | mains collantes : garde levée au bon moment = coup dévié + riposte, coup lourd = projection |
+| Lotus (Mei-Lin) | Kung-fu & Aïkido | 70 / 90 | Rafale du Dragon Blanc | mains collantes : garde levée au bon moment = coup dévié + riposte, coup lourd = projection |
 | Jin-Soo | Zui Quan (boxe de l'homme ivre) | 76 / 88 | Les Huit Immortels | ivresse : penché en arrière, esquive les coups hauts ; contre et riposte +20 % |
 
 Chaque style a sa garde, ses appuis, son rebond (`src/three/boxer/styles.ts`).
@@ -80,24 +80,24 @@ Chaque boxeur a son propre kit de coups (`src/game/kits.ts`), selon son art mart
 | Kobra | Jab | Teep | Clinch du Cobra (2 genoux, brise-garde, vide l'endurance) | Coude retourné | La Morsure Rapide G G D · Tempête de Coudes G D G · Brise-Côtes D G D |
 | Ken | Seiken-zuki | Gyaku-zuki | Ashi-barai (balayage : passe la garde, fait tomber) | Ushiro-mawashi-geri | Sanbon G D D · Kumite D G D · Osu G G D |
 | Mantis | Griffe | Taille | Crochet de mante (accroche la garde : brise-garde) | Envol de la mante | La Prière G G D · Coupe-Vent G D G · Fauchage D G D |
-| Lotus | Poing en chaîne | Coup de pied d'arrêt (bas, long, ralentit) | Posture du Lotus (contre : coup reçu = projection) | Kotegaeshi (projection : passe la garde, fait tomber) | Lien Wan Kuen G G G · Porte ouverte G D G · Fleur de Lotus D G D |
+| Lotus | Poing en chaîne | Croissant intérieur (coup de pied haut, long) | Posture du Lotus (contre : coup reçu = projection) | Fauchage du Lotus (balayage : fait tomber) | Lien Wan Kuen G G G · Porte ouverte G D G · Fleur de Lotus D G D |
 | Jin-Soo | Coup de pied ivre | Coupe de vin (crochet montant) | Roulade ivre (balayage : fait tomber) | Coup de pied volant (élan de 1,4 m, fait tomber) | La Gourde qui roule G G G · Sourire de l'ivrogne G G D · Retour de bâton D G D |
 
 Mantis frappe avec les lames fixées sur ses avant-bras : ses coups forment la famille `slash` (son d'impact métallique). Ses clips sont dans `clips/mantis.ts`.
 
-Lotus a ses clips dans `clips/wingchun.ts`. Chacun de ses coups a sa silhouette et son effet. Le poing en chaîne (GAUCHE) est rapide et haut. Le coup de pied d'arrêt (DROITE, jeet tek) part bas, de loin, et ralentit. Ses trois combos finissent chacun autrement :
-- Lien Wan Kuen (G G G) : la paume du dragon repousse très loin ;
-- Porte ouverte (G D G) : la déviation (pak sao) brise la garde, puis la triple paume au plexus vide l'endurance. Elle montre trois poussées mais ne compte qu'une touche (la dernière), pour garder sa majoration ;
-- Fleur de Lotus (D G D) : l'irimi-nage (entrée Aïkido, avant-bras en travers du cou) met au sol.
+Tous les coups de Lotus sont joués par la mocap Mixamo de son modèle (`look.moveClips`, voir plus bas). Les clips de poses de `clips/lotus.ts` (repris d'autres styles, recalés sur les impacts de la mocap par `retime`) ne servent que pendant le chargement ; ses anciens clips de `clips/wingchun.ts` restent en réserve. Le poing en chaîne (GAUCHE) est rapide et haut. Le croissant intérieur (DROITE) balaie à hauteur de tête, de loin. Ses trois combos finissent chacun autrement :
+- Lien Wan Kuen (G G G) : la paume du dragon (poussée à deux mains) repousse très loin ;
+- Porte ouverte (G D G) : le coude plongeant brise la garde, puis le direct au corps vide l'endurance ;
+- Fleur de Lotus (D G D) : le double coup de pied sauté met au sol (seul le second pied compte, pour garder la majoration).
 
-Posture du Lotus (T1, `MoveDef.counter`) : pendant les premiers 60 % de la posture, un coup reçu (hors balayage et spéciale) est dévié puis retourné en projection, même léger. L'attaquant tombe et prend 8 dégâts. Lotus enchaîne alors aussitôt le renvoi des deux paumes de son clip. Sans attaque, la posture finit par cette poussée courte.
+Posture du Lotus (T1, blocage central, `MoveDef.counter`) : pendant les premiers 60 % de la posture, un coup reçu (hors balayage et spéciale) est dévié puis retourné en projection, même léger. L'attaquant tombe et prend 8 dégâts. Lotus enchaîne alors aussitôt la riposte des deux mains de son clip. Sans attaque, la posture finit par cette riposte courte.
 
 Les mains collantes (`mods.parry`, `parry()` dans `sim.ts`) :
 - un coup reçu dans les 0,4 s qui suivent la levée de la garde est dévié : aucun dégât, l'attaquant est sonné 0,35 s et la fenêtre de riposte de Lotus s'ouvre ;
 - si ce coup est lourd (hors spéciale), l'attaquant est projeté au sol et prend 8 dégâts ;
 - un balayage passe toujours ; une garde tenue plus longtemps bloque normalement (85 %).
 
-La spéciale enchaîne six poings en chaîne puis une projection qui fait tomber (`MoveHit.down`, option `downLast` de `move()`).
+La spéciale enchaîne huit poings (Combo Punch) ; le dernier, lourd, fait tomber (`MoveHit.down`, option `downLast` de `move()`).
 
 Nova (taekwondo) frappe des poings avec ses coups de base et finit ses combos au pied. Tous ses coups sont joués par la mocap Mixamo de son modèle (`look.moveClips`, voir plus bas) ; les clips de poses de `clips/nova.ts` (repris de la boxe, du taekwondo et de Jin-Soo, recalés sur les impacts de la mocap par `retime`) ne servent que pendant le chargement. Sa spéciale, le Pas de Comète, est le Hurricane Kick : un tourbillon aérien qui avance, quatre touches, la dernière repousse.
 
@@ -184,7 +184,7 @@ Pour tester au clavier, sans téléphone : `/dev/train?char=nova&diff=vive` (dé
 
 Les huit boxeurs et les trois bonus utilisent des modèles 3D (`public/models/*.glb`, dans le dépôt), générés par des scripts.
 
-Les fichiers sources (`Titan/`, `Nova/`, `FLash/`, `Kobra_new/`, `New_Ken/`, `Mantis_Koffi/`, `LOTUS (Mei-Lin)/`, `JinSOO/`, `Pantin/`, `Gant_or/`, `Canette/`, `Botte_eclair/`) pèsent plusieurs centaines de Mo et ne sont pas dans le dépôt (`.gitignore`). Pour reconstruire un modèle, déposer le dossier source à la racine du projet, puis lancer :
+Les fichiers sources (`Titan/`, `Nova/`, `FLash/`, `Kobra_new/`, `New_Ken/`, `Mantis_Koffi/`, `Lotus/`, `JinSOO/`, `Pantin/`, `Gant_or/`, `Canette/`, `Botte_eclair/`) pèsent plusieurs centaines de Mo et ne sont pas dans le dépôt (`.gitignore`). Pour reconstruire un modèle, déposer le dossier source à la racine du projet, puis lancer :
 
 ```bash
 npm run build:models   # tout (boxeurs + bonus)
@@ -222,7 +222,15 @@ Aucun outil de conversion n'est installé (ni Blender, ni assimp, ni FBX2glTF). 
 
 **Mantis** (`scripts/build-mantis.mjs`). Source : `Mantis_Koffi/base_basic_pbr.glb`, déjà riggé comme Flash (squelette de type Mixamo à 55 os), ~1 Mo. Les lames `L_MantisBlade` / `R_MantisBlade` suivent l'avant-bras. Le fichier contient aussi un flare de breakdance (`human_000017`, boucle de 1 s). Le script le recible sur le squelette du jeu et l'écrit dans `mantis.glb` sous le nom `dance` (`bakeClip` dans `rigged.mjs`). Il relève le clip si une main ou un pied passe sous le sol.
 
-**Lotus** (`scripts/build-lotus.mjs`). Source : `LOTUS (Mei-Lin)/base_basic_pbr.glb`, déjà riggée (squelette de type Mixamo à 55 os, avec `Hip_L` / `Hip_R` et des orteils `Toe_L` / `Toe_R`, qui suivent la cheville). Ses bandes de poignet sont portées par les primitives des gants, ses chaussons par celles des bottes. L'animation du fichier n'est pas utilisée : sa danse de victoire est procédurale (`lotusDance` dans `showClips.ts` : mains en nuage, poings en chaîne, posture de la grue, salut). ~1,2 Mo.
+**Lotus** (`scripts/build-lotus.mjs`). Source : le dossier `Lotus/`, riggé sur Mixamo, même chaîne que Nova (`fbx.mjs` puis `buildRigged`) :
+- `Lotus_fighting_Idle.fbx` : l'ancien `lotus.glb` repassé par Mixamo. Ses 4 maillages (corps, gants, bottes) ont chacun un squelette partiel ; `fbxDocument` les fusionne sur un squelette unique (par nom d'os). Dans ce fichier, les pieds sont à y = −1, alors que les animations Mixamo mettent le sol à 0 : la pose de liaison est remontée au sol. Déjà à ~52 k triangles, il n'est pas simplifié.
+- Textures extraites de l'ancien `lotus.glb` dans `Lotus/textures/` (couleur réduite à 1024²).
+- Coups : Quad Punch (premier poing, `lotusPunch`), Inside Crescent Kick (`lotusCrescent`), Center Block (`lotusBlock`), Leg Sweep (`lotusSweep`), Illegal Elbow Punch (`lotusElbow`), Body Jab Cross (partie au corps, `lotusBody`), Push (`lotusPush`), double_Kicking (`lotusDouble`), Combo Punch (`lotusCombo`, spéciale).
+- États (`look.mocap`) : Fighting Idle (`idle`), Step Backward (`back`), Jog Strafe Left / Right (`left` / `right`), Standing Block Idle (`guard`, en boucle). Pas de coup encaissé ni de K.O. capturés : rig procédural, la racine fait la chute.
+- Entrée : Blow A Kiss (`entrance`, `look.mocap.entrance`), jouée après la marche et étirée sur la durée du geste. Victoire : Victory Idle (`dance`) ; `lotusDance` (`showClips.ts`) reste en repli.
+- `Punch_-_backfist_right.fbx` est sur un autre squelette (mannequin Unreal, 116 os) : non repris.
+
+~1,2 Mo.
 
 **Jin-Soo** (`scripts/build-jinsoo.mjs`). Source : `JinSOO/base_basic_pbr.glb`, déjà riggé (squelette de type Mixamo à 55 os, avec `Hip_L` / `Hip_R` et des orteils `LeftToeBase` / `RightToeBase`). ~1,1 Mo. Deux de ses trois animations sont reciblées et jouées **en combat** :
 - `human_000059` (coup de pied sur place, extrait 0,30 → 1,12 s), devenu `drunkKick`, pour GAUCHE ;

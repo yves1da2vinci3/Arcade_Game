@@ -131,8 +131,11 @@ export function simplifyPbr(prim, { headFrac, headTris, totalTris, extra = {}, l
   const attr = new Float32Array(nv0 * 5)
   for (let v = 0; v < nv0; v++) attr.set([N0[3 * v], N0[3 * v + 1], N0[3 * v + 2], T0[2 * v], T0[2 * v + 1]], 5 * v)
   const weights = [0.3, 0.3, 0.3, 2, 2]
+  // Partie déjà sous la cible (source déjà simplifiée, ex. Lotus repassée par Mixamo) : gardée telle quelle
   const simp = (list, target) =>
-    MeshoptSimplifier.simplifyWithAttributes(Uint32Array.from(list), P0, 3, attr, 5, weights, null, target * 3, 0.01, ['LockBorder', 'Permissive'])[0]
+    target * 3 >= list.length
+      ? Uint32Array.from(list)
+      : MeshoptSimplifier.simplifyWithAttributes(Uint32Array.from(list), P0, 3, attr, 5, weights, null, target * 3, 0.01, ['LockBorder', 'Permissive'])[0]
   const h = simp(head, headTris)
   const bd = simp(body, totalTris - headTris)
   log('simplifié :', h.length / 3, 'triangles (tête) +', bd.length / 3, '(corps)')

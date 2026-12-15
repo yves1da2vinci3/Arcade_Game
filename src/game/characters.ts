@@ -47,6 +47,8 @@ export interface MocapClip {
   clip: string
   dur: number
   speed?: number
+  /** Joué en boucle (sur son temps) plutôt qu'une fois puis tenu. */
+  loop?: boolean
 }
 
 export interface MocapLook {
@@ -56,12 +58,14 @@ export interface MocapLook {
   back: MocapClip
   left: MocapClip
   right: MocapClip
-  /** Blocage : le geste monte puis reste tenu sur sa dernière image. */
+  /** Blocage : le geste monte puis reste tenu sur sa dernière image (ou boucle, `loop`). */
   guard: MocapClip
-  /** Coup encaissé, joué une fois. */
-  hit: MocapClip
-  /** K.O. : chute jouée une fois, puis figée au sol. */
-  ko: MocapClip
+  /** Coup encaissé, joué une fois. Absent : rig procédural. */
+  hit?: MocapClip
+  /** K.O. : chute jouée une fois, puis figée au sol. Absent : rig procédural (la racine fait la chute). */
+  ko?: MocapClip
+  /** Geste d'entrée sur le ring, après la marche, étiré sur la durée du geste. Absent : pose procédurale. */
+  entrance?: MocapClip
 }
 
 export interface CharacterMods {
@@ -307,10 +311,10 @@ export const CHARACTERS: Record<CharacterId, Character> = {
     id: 'lotus',
     name: 'Lotus',
     fullName: 'Mei-Lin',
-    className: 'Wing Chun & Aïkido',
-    tagline: 'Wing Chun & Aïkido • Dévie et projette',
+    className: 'Kung-fu & Aïkido',
+    tagline: 'Kung-fu & Aïkido • Dévie et projette',
     quote: 'Ta force sera ta chute.',
-    special: 'Tourbillon du Dragon Blanc',
+    special: 'Rafale du Dragon Blanc',
     accent: '#ff3b5c',
     stats: { force: 70, vitesse: 90 },
     // Elle ne bloque pas en force : elle dévie d'un geste circulaire et retourne l'élan de l'adversaire
@@ -332,6 +336,17 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       boots: '#111114',
       belt: '#d4a537',
       model: `${import.meta.env.BASE_URL}models/lotus.glb`,
+      // Rig Mixamo : coups, états, entrée (bisou soufflé) et victoire capturés (scripts/build-lotus.mjs)
+      danceClip: 'dance',
+      moveClips: ['lotusPunch', 'lotusCrescent', 'lotusBlock', 'lotusSweep', 'lotusElbow', 'lotusBody', 'lotusPush', 'lotusDouble', 'lotusCombo'],
+      mocap: {
+        idle: 'idle',
+        back: { clip: 'back', dur: 0.9, speed: 0.42 },
+        left: { clip: 'left', dur: 0.7, speed: 3.3 },
+        right: { clip: 'right', dur: 0.73, speed: 2.6 },
+        guard: { clip: 'guard', dur: 2.77, loop: true },
+        entrance: { clip: 'entrance', dur: 4.57 },
+      },
     },
   },
   jinsoo: {

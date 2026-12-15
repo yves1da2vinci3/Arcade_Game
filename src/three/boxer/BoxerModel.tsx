@@ -413,6 +413,8 @@ export interface RigInput {
   move?: { clip: ClipId; p: number } | null
   /** État `hit` : durée de l'étourdissement. */
   stunFor?: number
+  /** Entrée sur le ring : avancement du geste après la marche (0..1), pour le geste capturé (`look.mocap.entrance`). */
+  entrance?: number
   /** Pose « spectacle » imposée (entrée sur le ring, danse de victoire : showClips.ts), sans miroir. */
   show?: MovePose | null
   /**
@@ -643,20 +645,28 @@ interface MocapWant {
  * entrée et chute au tapis (balayage), qui restent au rig. Null : pas d'animation d'état.
  */
 function mocapState(f: RigInput, m: MocapLook | undefined, sp: number, vx: number, vz: number): MocapWant | null {
-  if (!m || f.show || f.dash) return null
+  if (!m) return null
+  // Geste d'entrée (Lotus : bisou soufflé), calé sur l'avancement de l'entrée ; prime sur la pose procédurale
+  const entrance = m.entrance
+  if (entrance && f.entrance !== undefined) return { key: 'entrance', name: entrance.clip, rate: 1, p: () => clamp01(f.entrance ?? 1) }
+  if (f.show || f.dash) return null
   switch (f.state) {
-    case 'ko':
+    case 'ko': {
       // Chute jouée une fois, puis figée au sol
-      return { key: 'ko', name: m.ko.clip, rate: 1, p: () => clamp01(f.stateT / m.ko.dur) }
+      const ko = m.ko
+      return ko ? { key: 'ko', name: ko.clip, rate: 1, p: () => clamp01(f.stateT / ko.dur) } : null
+    }
     case 'hit':
     case 'stun': {
       // Coup encaissé calé sur l'étourdissement (reparti du début à chaque coup reçu)
+      if (!m.hit) return null
       const len = Math.max(0.35, f.stunFor ?? 0.5)
       return { key: 'hit', name: m.hit.clip, rate: 1, p: () => clamp01(f.stateT / len) }
     }
     case 'idle': {
-      // Blocage : le geste monte puis reste tenu
-      if (f.guard) return { key: 'guard', name: m.guard.clip, rate: 1, p: (t) => clamp01(t / m.guard.dur) }
+      // Blocage : le geste monte puis reste tenu (ou boucle : garde haute qui respire)
+      const g = m.guard
+      if (f.guard) return { key: 'guard', name: g.clip, rate: 1, p: g.loop ? undefined : (t) => clamp01(t / g.dur) }
       if (sp > 0.25) {
         // Déplacement : clip de l'axe dominant, cadence suivant la vitesse ; la marche avant rejoue le recul à l'envers
         const c = Math.abs(vx) > Math.abs(vz) ? (vx > 0 ? m.left : m.right) : m.back

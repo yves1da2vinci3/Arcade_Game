@@ -7,7 +7,8 @@
  * fournie à part, cf. `textures`).
  *
  * Document produit (repère du monde, en mètres, sans le préfixe `mixamorig` dans les noms d'os) :
- *   - un maillage soudé (le FBX n'est pas indexé : le simplificateur a besoin de sommets partagés) avec
+ *   - un maillage soudé (le FBX n'est pas indexé : le simplificateur a besoin de sommets partagés ; un modèle
+ *     en plusieurs maillages, comme Lotus, est fusionné sur un squelette unique) avec
  *     POSITION, NORMAL, TEXCOORD_0 (v tel quel : les UV des exports Mixamo suivent déjà la convention glTF),
  *     JOINTS_0 / WEIGHTS_0 ;
  *   - le squelette dans sa pose de liaison (matrices inverses du FBX), sous un nœud racine qui porte le
@@ -17,7 +18,7 @@
  */
 import { Document } from '@gltf-transform/core'
 import fs from 'node:fs'
-import { Matrix4, Quaternion, Vector3 } from 'three'
+import { BufferAttribute, BufferGeometry, Matrix4, Quaternion, Vector3 } from 'three'
 
 /** Cales DOM minimales pour FBXLoader (aucune image n'est décodée : les FBX de Mixamo n'en ont pas). */
 function shimDom() {
@@ -43,33 +44,89 @@ const boneName = (n) => n.replace(/^mixamorig:?/, '')
  * @param {{ file: string, name: string }[]} o.animations  FBX d'animation (même squelette) ; `file` peut être
  *   `o.model` pour reprendre l'animation du fichier principal
  * @param {{ color: Buffer, normal?: Buffer, metalRough?: Buffer, mime?: string }} o.textures
+ * @param {string} [o.material]  nom du matériau (défaut 'nova')
+ * @param {boolean} [o.flipV]    retourne les UV (v → 1 − v)
  * @param {(...a: unknown[]) => void} o.log
  */
-export async function fbxDocument({ model, animations, textures, log }) {
+export async function fbxDocument({ model, animations, textures, material: matName = 'nova', flipV = false, log }) {
   const { mergeVertices } = await import('three/examples/jsm/utils/BufferGeometryUtils.js')
   const scene = await loadFbx(model)
   scene.updateMatrixWorld(true)
-  let mesh = null
+  /** @type {import('three').SkinnedMesh[]} */
+  const meshes = []
   scene.traverse((o) => {
-    if (o.isSkinnedMesh && !mesh) mesh = o
+    if (o.isSkinnedMesh) meshes.push(o)
   })
-  if (!mesh) throw new Error(`${model} : aucun maillage riggé`)
+  if (!meshes.length) throw new Error(`${model} : aucun maillage riggé`)
 
-  // ───── Géométrie : repère du monde, soudée ─────
-  const geo = mesh.geometry.clone()
-  geo.applyMatrix4(mesh.bindMatrix)
-  for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv', 'skinIndex', 'skinWeight'].includes(k)) geo.deleteAttribute(k)
-  const welded = mergeVertices(geo, 1e-5)
-  const nv = welded.attributes.position.count
-  log(`FBX ${model} : ${mesh.geometry.attributes.position.count} sommets → ${nv} soudés, ${welded.index.count / 3} triangles`)
-
-  // ───── Squelette : pose de liaison (inverse des matrices inverses du FBX) ─────
-  const bones = mesh.skeleton.bones
-  const bindWorld = mesh.skeleton.boneInverses.map((m) => m.clone().invert())
-  const index = new Map(bones.map((b, i) => [b, i]))
+  // ───── Squelette unique, par nom d'os ─────
+  // Un modèle en plusieurs maillages (Lotus : corps, gants, bottes) a un squelette partiel par maillage, et
+  // FBXLoader recrée alors un sous-os du même nom, enfant de l'os principal : on ne garde que les principaux.
+  /** @type {import('three').Bone[]} */
+  const bones = []
+  const byBone = new Map()
+  scene.traverse((o) => {
+    if (o.isBone && !byBone.has(boneName(o.name))) {
+      byBone.set(boneName(o.name), bones.length)
+      bones.push(o)
+    }
+  })
+  const index = (b) => byBone.get(boneName(b.name))
+  const parentOf = (b) => {
+    let p = b.parent
+    while (p && p.isBone && boneName(p.name) === boneName(b.name)) p = p.parent
+    return p && p.isBone ? index(p) : -1
+  }
   const hips = bones.find((b) => boneName(b.name) === 'Hips') ?? bones[0]
   // Repère du parent des hanches (nœud « Armature » du FBX, souvent à l'échelle 0,01) : porté par la racine
   const rootWorld = hips.parent ? hips.parent.matrixWorld.clone() : new Matrix4()
+  // Pose de liaison : celle d'un squelette qui contient l'os ; sinon (os sans peau) déduite de son parent
+  /** @type {(Matrix4 | null)[]} */
+  const bindWorld = bones.map(() => null)
+  for (const m of meshes) m.skeleton.bones.forEach((b, i) => (bindWorld[index(b)] ??= m.skeleton.boneInverses[i].clone().invert()))
+  let drift = 0
+  bones.forEach((b, i) => {
+    const pi = parentOf(b)
+    const fromParent = (pi >= 0 ? bindWorld[pi] : rootWorld).clone().multiply(b.matrix)
+    if (bindWorld[i]) drift = Math.max(drift, fromParent.elements.reduce((d, e, k) => Math.max(d, Math.abs(e - bindWorld[i].elements[k])), 0))
+    else bindWorld[i] = fromParent
+  })
+  if (meshes.length > 1) log(`FBX ${model} : ${meshes.length} maillages, ${bones.length} os ; écart repos / liaison ${drift.toExponential(1)}`)
+
+  // ───── Géométrie : repère du monde, maillages fusionnés, soudée ─────
+  const parts = meshes.map((m) => {
+    const g = m.geometry.clone().toNonIndexed()
+    g.applyMatrix4(m.bindMatrix)
+    const si = g.attributes.skinIndex
+    for (let i = 0; i < si.array.length; i++) si.array[i] = index(m.skeleton.bones[si.array[i]])
+    return g
+  })
+  const cat = (key, n) => {
+    const out = new Float32Array(parts.reduce((k, g) => k + g.attributes.position.count * n, 0))
+    let o = 0
+    for (const g of parts) {
+      const arr = g.attributes[key].array
+      for (let i = 0; i < arr.length; i++) out[o + i] = arr[i]
+      o += arr.length
+    }
+    return new BufferAttribute(out, n)
+  }
+  const geo = new BufferGeometry()
+  for (const [key, n] of [['position', 3], ['normal', 3], ['uv', 2], ['skinIndex', 4], ['skinWeight', 4]]) geo.setAttribute(key, cat(key, n))
+  if (flipV) for (let i = 1; i < geo.attributes.uv.array.length; i += 2) geo.attributes.uv.array[i] = 1 - geo.attributes.uv.array[i]
+  // Pieds au sol : les animations Mixamo placent le sol à y = 0, alors qu'un modèle déposé centré (Lotus :
+  // pieds à y = −1) garde ce décalage dans sa pose de liaison. Maillage et os sont remontés d'autant.
+  geo.computeBoundingBox()
+  const ground = -geo.boundingBox.min.y
+  if (Math.abs(ground) > 0.01) {
+    const lift = new Matrix4().makeTranslation(0, ground, 0)
+    geo.applyMatrix4(lift)
+    bindWorld.forEach((m) => m.premultiply(lift))
+    log(`FBX ${model} : pose de liaison posée au sol (${ground >= 0 ? '+' : ''}${ground.toFixed(3)})`)
+  }
+  const welded = mergeVertices(geo, 1e-5)
+  const nv = welded.attributes.position.count
+  log(`FBX ${model} : ${geo.attributes.position.count} sommets → ${nv} soudés, ${welded.index.count / 3} triangles`)
 
   const doc = new Document()
   const buffer = doc.createBuffer()
@@ -82,7 +139,7 @@ export async function fbxDocument({ model, animations, textures, log }) {
   }
   const nodes = bones.map((b) => doc.createNode(boneName(b.name)))
   bones.forEach((b, i) => {
-    const pi = b.parent && index.has(b.parent) ? index.get(b.parent) : -1
+    const pi = parentOf(b)
     const parentWorld = pi >= 0 ? bindWorld[pi] : rootWorld
     const local = parentWorld.clone().invert().multiply(bindWorld[i])
     const p = new Vector3(), q = new Quaternion(), s = new Vector3()
@@ -91,7 +148,7 @@ export async function fbxDocument({ model, animations, textures, log }) {
     ;(pi >= 0 ? nodes[pi] : root).addChild(nodes[i])
   })
   const ibm = new Float32Array(16 * bones.length)
-  mesh.skeleton.boneInverses.forEach((m, i) => ibm.set(m.elements, 16 * i))
+  bindWorld.forEach((m, i) => ibm.set(m.clone().invert().elements, 16 * i))
   const skin = doc.createSkin('skin').setSkeleton(root).setInverseBindMatrices(acc('MAT4', ibm))
   nodes.forEach((n) => skin.addJoint(n))
 
@@ -101,7 +158,7 @@ export async function fbxDocument({ model, animations, textures, log }) {
   for (let i = 0; i < nv * 4; i++) joints[i] = A.skinIndex.array[i]
   const mime = textures.mime ?? 'image/jpeg'
   const tex = (k) => textures[k] && doc.createTexture(k).setImage(textures[k]).setMimeType(mime)
-  const material = doc.createMaterial('nova').setBaseColorTexture(tex('color'))
+  const material = doc.createMaterial(matName).setBaseColorTexture(tex('color'))
   if (textures.normal) material.setNormalTexture(tex('normal'))
   if (textures.metalRough) material.setMetallicRoughnessTexture(tex('metalRough')).setRoughnessFactor(1).setMetallicFactor(1)
   const prim = doc
