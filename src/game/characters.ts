@@ -276,7 +276,7 @@ export const CHARACTERS: Record<CharacterId, Character> = {
     accent: '#ff3b5c',
     stats: { force: 70, vitesse: 90 },
     // Elle ne bloque pas en force : elle dévie d'un geste circulaire et retourne l'élan de l'adversaire
-    perk: 'Mains collantes : garde au bon moment = coup dévié et riposte ; coup lourd = projection',
+    perk: 'Mains collantes : garde au bon moment = coup dévié ; posture du Lotus = coup retourné en projection',
     mods: { ...BASE_MODS, dmg: dmgFromForce(70), speed: speedFromVitesse(90), guardReduction: 0.85, counterBonus: 0.3, parry: true },
     // Repli procédural pendant le chargement : haut sans manches blanc et cramoisi, pantalon de kung-fu noir,
     // bandes aux poignets, chaussons noirs, tresse haute

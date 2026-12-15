@@ -1206,6 +1206,17 @@ export class BoxingSim {
       this.emit({ type: 'dodged', who: t.idx })
       return
     }
+    // Posture de contre (Lotus, T1) : coup reçu dans la fenêtre de la posture = dévié puis retourné en projection
+    const stance = t.state === 'move' ? t.move?.counter : undefined
+    if (stance && t.move && !m.sweep && !m.special) {
+      const p = t.stateT / t.move.duration
+      if (p >= stance[0] && p <= stance[1]) {
+        this.parry(att, t, m, bestD, true)
+        // Elle passe au renvoi des deux paumes : sa projection se voit (la touche qui suit frappe dans le vide)
+        t.stateT = Math.max(t.stateT, stance[1] * t.move.duration)
+        return
+      }
+    }
     // Mains collantes : garde levée au bon moment, le coup est dévié (un balayage passe dessous)
     if (t.mods.parry && t.guard && t.guardHeld <= PARRY_WINDOW && !m.sweep) {
       this.parry(att, t, m, bestD)
@@ -1336,9 +1347,10 @@ export class BoxingSim {
   /**
    * Mains collantes (Lotus, `mods.parry`) : le coup de `att` est dévié d'un geste circulaire. Aucun dégât,
    * l'attaquant est sonné et sa suite coupée, la riposte de `t` s'ouvre. Un coup lourd (hors spéciale)
-   * est retourné en projection d'élan : l'attaquant part au tapis.
+   * est retourné en projection d'élan : l'attaquant part au tapis. `throwAll` (posture du Lotus) : tout coup
+   * (hors spéciale) est retourné en projection.
    */
-  private parry(att: Fighter, t: Fighter, m: MoveDef, d: number) {
+  private parry(att: Fighter, t: Fighter, m: MoveDef, d: number, throwAll = false) {
     const nx = (att.x - t.x) / (d || 1)
     const nz = (att.z - t.z) / (d || 1)
     const accent = CHARACTERS[t.char].accent
@@ -1368,7 +1380,7 @@ export class BoxingSim {
       combo: 0,
       word: 'DÉVIÉ !',
     })
-    if (!m.heavy || m.special) {
+    if ((!m.heavy && !throwAll) || m.special) {
       this.setState(att, 'hit')
       att.stunBy = t.idx
       att.stunFor = PARRY_STUN

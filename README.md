@@ -80,12 +80,19 @@ Chaque boxeur a son propre kit de coups (`src/game/kits.ts`), selon son art mart
 | Kobra | Jab | Teep | Clinch du Cobra (2 genoux, brise-garde, vide l'endurance) | Coude retourné | La Morsure Rapide G G D · Tempête de Coudes G D G · Brise-Côtes D G D |
 | Ken | Seiken-zuki | Gyaku-zuki | Ashi-barai (balayage : passe la garde, fait tomber) | Ushiro-mawashi-geri | Sanbon G D D · Kumite D G D · Osu G G D |
 | Mantis | Griffe | Taille | Crochet de mante (accroche la garde : brise-garde) | Envol de la mante | La Prière G G D · Coupe-Vent G D G · Fauchage D G D |
-| Lotus | Poing en chaîne | Déviation (Pak Sao) | Balayage bas (fait tomber) | Kotegaeshi (projection : passe la garde, fait tomber) | Lien Wan Kuen G G G · Fleur de Lotus D G D · Mains Collantes G D G |
+| Lotus | Poing en chaîne | Coup de pied d'arrêt (bas, long, ralentit) | Posture du Lotus (contre : coup reçu = projection) | Kotegaeshi (projection : passe la garde, fait tomber) | Lien Wan Kuen G G G · Porte ouverte G D G · Fleur de Lotus D G D |
 | Jin-Soo | Coup de pied ivre | Coupe de vin (crochet montant) | Roulade ivre (balayage : fait tomber) | Coup de pied volant (élan de 1,4 m, fait tomber) | La Gourde qui roule G G G · Sourire de l'ivrogne G G D · Retour de bâton D G D |
 
 Mantis frappe avec les lames fixées sur ses avant-bras : ses coups forment la famille `slash` (son d'impact métallique). Ses clips sont dans `clips/mantis.ts`.
 
-Lotus a ses clips dans `clips/wingchun.ts`. Sa triple paume montre trois poussées mais ne compte qu'une touche (la dernière), pour que le coup final d'un combo garde sa majoration. Les mains collantes (`mods.parry`, `parry()` dans `sim.ts`) :
+Lotus a ses clips dans `clips/wingchun.ts`. Chacun de ses coups a sa silhouette et son effet. Le poing en chaîne (GAUCHE) est rapide et haut. Le coup de pied d'arrêt (DROITE, jeet tek) part bas, de loin, et ralentit. Ses trois combos finissent chacun autrement :
+- Lien Wan Kuen (G G G) : la paume du dragon repousse très loin ;
+- Porte ouverte (G D G) : la déviation (pak sao) brise la garde, puis la triple paume au plexus vide l'endurance. Elle montre trois poussées mais ne compte qu'une touche (la dernière), pour garder sa majoration ;
+- Fleur de Lotus (D G D) : l'irimi-nage (entrée Aïkido, avant-bras en travers du cou) met au sol.
+
+Posture du Lotus (T1, `MoveDef.counter`) : pendant les premiers 60 % de la posture, un coup reçu (hors balayage et spéciale) est dévié puis retourné en projection, même léger. L'attaquant tombe et prend 8 dégâts. Lotus enchaîne alors aussitôt le renvoi des deux paumes de son clip. Sans attaque, la posture finit par cette poussée courte.
+
+Les mains collantes (`mods.parry`, `parry()` dans `sim.ts`) :
 - un coup reçu dans les 0,4 s qui suivent la levée de la garde est dévié : aucun dégât, l'attaquant est sonné 0,35 s et la fenêtre de riposte de Lotus s'ouvre ;
 - si ce coup est lourd (hors spéciale), l'attaquant est projeté au sol et prend 8 dégâts ;
 - un balayage passe toujours ; une garde tenue plus longtemps bloque normalement (85 %).

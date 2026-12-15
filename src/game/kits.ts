@@ -69,6 +69,10 @@ export const CLIP_AT = {
   // Trois paumes visibles, une seule touche comptée (la dernière) : le coup final d'un combo garde sa majoration
   palmTriple: [0.6],
   kotegaeshi: [0.52],
+  stopKick: [0.45],
+  irimiNage: [0.55],
+  // Posture tenue jusqu'à 60 %, puis renvoi des deux paumes
+  lotusStance: [0.78],
   dragonWhirl: [0.22, 0.3, 0.38, 0.46, 0.54, 0.62, 0.84],
   // Zui Quan, boxe de l'homme ivre (Jin-Soo). Ses deux coups de pied sont des animations capturées du modèle
   // (look.moveClips) : impacts relevés par scripts/build-jinsoo.mjs (pied le plus haut et le plus en avant).
@@ -131,6 +135,11 @@ export interface MoveDef {
   drain?: number
   /** Ralentit la cible (secondes) : coup dans la jambe. */
   slow?: number
+  /**
+   * Posture de contre (Lotus) : un coup reçu pendant cette fenêtre (fraction du coup) est dévié puis retourné
+   * en projection, même léger (hors balayage et spéciale). Cf. `resolveHit`, sim.ts.
+   */
+  counter?: [number, number]
 }
 
 export interface ComboDef {
@@ -179,6 +188,7 @@ interface Opts {
   slow?: number
   /** La dernière touche fait tomber (projection). */
   downLast?: boolean
+  counter?: [number, number]
 }
 
 const DEFAULT_HEIGHT: Record<MoveKind, number> = { punch: 1.4, kick: 1.2, elbow: 1.45, knee: 1.1, sweep: 0.25, slash: 1.35 }
@@ -210,6 +220,7 @@ function move(id: string, name: string, clip: ClipId, side: Side, kind: MoveKind
     guardBreak: o.guardBreak,
     drain: o.drain,
     slow: o.slow,
+    counter: o.counter,
   }
 }
 
@@ -496,17 +507,36 @@ export const KITS: Record<CharacterId, Kit> = {
     },
   ),
 
-  // Wing Chun & Aïkido : poings en chaîne sur la ligne centrale, paumes au plexus, et l'élan adverse retourné
-  // en projection. Sa garde dévie au lieu de bloquer (mods.parry, sim.ts).
+  // Wing Chun & Aïkido. Chaque coup a sa silhouette et son effet :
+  // - GAUCHE : poing en chaîne, rapide et haut ; DROITE : coup de pied d'arrêt (jeet tek), bas, long, qui ralentit ;
+  // - T1 : posture du Lotus, un coup reçu pendant la posture est dévié puis retourné en projection (`counter`) ;
+  // - T2 : kotegaeshi, saisie du poignet qui passe la garde.
+  // Les trois combos finissent chacun autrement : repousser loin (paume du dragon), vider l'endurance (triple paume,
+  // après la déviation qui brise la garde), mettre au sol (irimi-nage). Sa garde dévie aussi au bon moment (mods.parry).
   lotus: kit(
     [
       move('chaine', 'Poing en chaîne', 'chainPunch', 'L', 'punch', { dur: 0.22, dmg: 6, range: 1.5, kb: 0.8, lunge: 0.12, sta: 2.5, cd: 0.22, h: 1.3, label: ['POING', 'EN CHAÎNE'] }),
-      // Pak sao : la main avant écarte la garde d'un geste circulaire, l'autre frappe dans l'ouverture
-      move('deviation', 'Déviation', 'pakSao', 'R', 'punch', { dur: 0.34, dmg: 9, range: 1.55, kb: 1.8, lunge: 0.2, sta: 4, cd: 0.34, h: 1.35 }),
-      move('paumes', 'Triple paume', 'palmTriple', 'R', 'punch', { dur: 0.6, dmg: 11, range: 1.5, kb: 2.5, lunge: 0.25, sta: 7, cd: 0.42, h: 1.15, drain: 6 }),
-      move('fauche', 'Fauche', 'ashiBarai', 'L', 'sweep', { dur: 0.46, dmg: 8, range: 1.6, kb: 0.6, lunge: 0.3, sta: 7, cd: 0.45, sweep: true }),
-      move('dragon', 'Paume du dragon', 'palmStrike', 'R', 'punch', { dur: 0.42, dmg: 14, range: 1.6, kb: 4.5, lunge: 0.3, sta: 8, cd: 0.45, heavy: true, h: 1.2 }),
-      move('balayage', 'Balayage bas', 'ashiBarai', 'L', 'sweep', { dur: 0.46, dmg: 8, range: 1.65, kb: 0.6, lunge: 0.3, sta: 12, cd: 4, sweep: true, word: 'AU SOL !', color: T1, label: ['BALAYAGE', 'BAS'] }),
+      // Jeet tek : talon dans le genou, la jambe avant arrête l'adversaire de loin
+      move('jeet', 'Coup de pied d’arrêt', 'stopKick', 'L', 'kick', { dur: 0.4, dmg: 8, range: 1.85, kb: 1.4, lunge: 0.15, sta: 4, cd: 0.36, h: 0.55, slow: 0.8, label: ['PIED', 'D’ARRÊT'] }),
+      // Pak sao : la main avant chasse la garde d'un geste circulaire, l'autre frappe dans l'ouverture
+      move('deviation', 'Déviation', 'pakSao', 'R', 'punch', { dur: 0.34, dmg: 9, range: 1.55, kb: 1.4, lunge: 0.2, sta: 4, cd: 0.34, h: 1.35, guardBreak: true }),
+      move('paumes', 'Triple paume', 'palmTriple', 'R', 'punch', { dur: 0.6, dmg: 11, range: 1.5, kb: 2, lunge: 0.25, sta: 7, cd: 0.42, h: 1.1, drain: 14 }),
+      move('dragon', 'Paume du dragon', 'palmStrike', 'R', 'punch', { dur: 0.42, dmg: 14, range: 1.6, kb: 5.5, lunge: 0.35, sta: 8, cd: 0.45, heavy: true, h: 1.2 }),
+      // Irimi-nage : elle entre sur le côté, l'avant-bras en travers du cou, et renverse l'adversaire
+      move('irimi', 'Irimi-nage', 'irimiNage', 'R', 'punch', { dur: 0.6, dmg: 12, range: 1.5, kb: 1.5, lunge: 0.35, sta: 8, cd: 0.45, heavy: true, h: 1.45, downLast: true }),
+      move('posture', 'Posture du Lotus', 'lotusStance', 'R', 'punch', {
+        dur: 0.9,
+        dmg: 5,
+        range: 1.45,
+        kb: 2,
+        lunge: 0.05,
+        sta: 6,
+        cd: 3,
+        h: 1.1,
+        counter: [0.08, 0.6],
+        color: T1,
+        label: ['POSTURE', 'DU LOTUS'],
+      }),
       move('kotegaeshi', 'Kotegaeshi', 'kotegaeshi', 'R', 'sweep', {
         dur: 0.62,
         dmg: 14,
@@ -540,13 +570,13 @@ export const KITS: Record<CharacterId, Kit> = {
     ],
     {
       L: 'chaine',
-      R: 'deviation',
-      tech: ['balayage', 'kotegaeshi'],
+      R: 'jeet',
+      tech: ['posture', 'kotegaeshi'],
       special: 'tourbillon',
       combos: [
-        { name: 'Lien Wan Kuen', seq: ['L', 'L', 'L'], moves: ['chaine', 'chaine', 'paumes'] },
-        { name: 'Fleur de Lotus', seq: ['R', 'L', 'R'], moves: ['deviation', 'paumes', 'fauche'] },
-        { name: 'Mains Collantes', seq: ['L', 'R', 'L'], moves: ['chaine', 'deviation', 'dragon'] },
+        { name: 'Lien Wan Kuen', seq: ['L', 'L', 'L'], moves: ['chaine', 'chaine', 'dragon'] },
+        { name: 'Porte ouverte', seq: ['L', 'R', 'L'], moves: ['chaine', 'deviation', 'paumes'] },
+        { name: 'Fleur de Lotus', seq: ['R', 'L', 'R'], moves: ['jeet', 'chaine', 'irimi'] },
       ],
     },
   ),
