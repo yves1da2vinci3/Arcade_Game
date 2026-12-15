@@ -7,6 +7,7 @@ dist
 # Les modèles du jeu générés à partir d'elles sont dans public/models/.
 /Titan/
 new_Nova/
+/Nova/
 /FLash/
 /Kobra_new/
 New_Ken/

@@ -9,6 +9,12 @@ export const hitAt = (id: ClipId, i = 0): number => CLIP_AT[id][i]
 export const k = (at: number, p: P): Key => ({ at, pose: pose(p) })
 export const START: Key = { at: 0, pose: BASE_POSE }
 export const END: Key = { at: 1, pose: BASE_POSE }
+/**
+ * Clip recalé sur un autre instant d'impact : la clé de temps `from` passe à `to`, le reste est étiré
+ * proportionnellement de part et d'autre (repli en poses d'un coup capturé dont l'impact tombe ailleurs).
+ */
+export const retime = (keys: Key[], from: number, to: number): Key[] =>
+  keys.map((key) => ({ ...key, at: key.at <= from ? (key.at / from) * to : to + ((key.at - from) / (1 - from)) * (1 - to) }))
 /** Fin d'un coup tournant : retour en garde après un tour complet (`turns` = ±1). */
 export const END_TURN = (turns: number): Key => ({ at: 1, pose: { ...BASE_POSE, yaw: turns * Math.PI * 2 } })
 

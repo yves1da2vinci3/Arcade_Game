@@ -303,14 +303,17 @@ export function mirrorHead(prim, { fromY, keep = 1, weld = 0.006, log }) {
   )
 }
 
-/** Textures PBR réduites en JPEG : couleur 2048², normales 1024², métal / rugosité 512². */
-export async function pbrTextures(material, log) {
-  const tex = (texture, size, quality) =>
-    sharp(texture.getImage()).resize(size, size).removeAlpha().jpeg({ quality, mozjpeg: true }).toBuffer()
+/**
+ * Textures PBR réduites en JPEG : couleur 2048², normales 1024², métal / rugosité 512² par défaut
+ * (`size` : autres côtés, ex. couleur 1024² pour limiter la mémoire vidéo).
+ */
+export async function pbrTextures(material, log, size = {}) {
+  const tex = (texture, side, quality) =>
+    sharp(texture.getImage()).resize(side, side).removeAlpha().jpeg({ quality, mozjpeg: true }).toBuffer()
   const images = {
-    color: await tex(material.getBaseColorTexture(), 2048, 82),
-    normal: await tex(material.getNormalTexture(), 1024, 90),
-    metalRough: await tex(material.getMetallicRoughnessTexture(), 512, 90),
+    color: await tex(material.getBaseColorTexture(), size.color ?? 2048, 82),
+    normal: await tex(material.getNormalTexture(), size.normal ?? 1024, 90),
+    metalRough: await tex(material.getMetallicRoughnessTexture(), size.metalRough ?? 512, 90),
   }
   log('textures :', Object.entries(images).map(([k, b]) => `${k} ${(b.length / 1024).toFixed(0)} Ko`).join(', '))
   return images

@@ -39,6 +39,15 @@ export const CLIP_AT = {
   axeKick: [0.56],
   backKick: [0.55],
   tornado: [0.35, 0.55],
+  // Nova : animations capturées de son modèle (Mixamo, look.moveClips), impacts relevés par scripts/build-nova.mjs
+  // (poing ou pied le plus en avant). Le tourbillon touche à chaque passage du pied devant elle.
+  novaJab: [0.385],
+  novaCross: [0.31],
+  novaSide: [0.4],
+  novaRound: [0.476],
+  novaJump: [0.678],
+  novaFlying: [0.361],
+  novaHurricane: [0.246, 0.492, 0.747, 0.98],
   // Muay-thaï
   teep: [0.55],
   elbow: [0.34],
@@ -277,39 +286,60 @@ export const KITS: Record<CharacterId, Kit> = {
     },
   ),
 
-  // Taekwondo : que des coups de pied, longue portée, elle tient l'adversaire à distance.
+  // Taekwondo (Nova) : jab et cross rapides pour entrer, puis les pieds à longue portée pour finir. Chaque coup joue
+  // une animation capturée de son modèle (look.moveClips, scripts/build-nova.mjs).
   nova: kit(
     [
-      move('avant', 'Coup de pied avant', 'snapKick', 'L', 'kick', { dur: 0.58, dmg: 8, range: 1.85, kb: 1.6, lunge: 0.1, sta: 4, cd: 0.32, h: 1.15, label: ['PIED', 'AVANT'] }),
-      move('circulaire', 'Circulaire', 'roundKick', 'R', 'kick', { dur: 0.58, dmg: 11, range: 1.95, kb: 2, lunge: 0.15, sta: 6, cd: 0.42, h: 1.2 }),
-      move('haut', 'Circulaire haut', 'highKick', 'R', 'kick', { dur: 0.72, dmg: 14, range: 2.05, kb: 3, lunge: 0.2, sta: 8, cd: 0.45, h: 1.7 }),
-      move('retourne', 'Retourné', 'backKick', 'R', 'kick', { dur: 0.72, dmg: 15, range: 2.05, kb: 4, lunge: 0.2, sta: 8, cd: 0.45, h: 1.7 }),
-      move('lateral', 'Latéral', 'sideKick', 'L', 'kick', { dur: 0.72, dmg: 14, range: 2.2, kb: 7.5, lunge: 0.3, sta: 12, cd: 2.5, h: 1.2, word: 'DEHORS !', color: T1 }),
-      move('marteau', 'Marteau', 'axeKick', 'R', 'kick', { dur: 0.72, dmg: 20, range: 1.85, kb: 2.5, lunge: 0.25, sta: 16, cd: 3.5, heavy: true, h: 1.65, guardBreak: true, word: 'MARTEAU !', color: T2 }),
-      move('comete', 'Pas de Comète', 'tornado', 'R', 'kick', {
-        dur: 1.15,
-        dmg: [10, 20],
-        range: 2.25,
-        kb: [1.2, 8.5],
-        lunge: 1.2,
+      // Poings rapides en entrée, pieds de taekwondo pour finir (animations capturées de son modèle)
+      move('jab', 'Jab', 'novaJab', 'L', 'punch', { dur: 0.34, dmg: 6, range: 1.55, kb: 1, lunge: 0.12, sta: 2.5, cd: 0.24, h: 1.35 }),
+      move('direct', 'Cross', 'novaCross', 'R', 'punch', { dur: 0.4, dmg: 9, range: 1.6, kb: 1.6, lunge: 0.18, sta: 4, cd: 0.34, h: 1.4 }),
+      move('circulaire', 'Circulaire', 'novaRound', 'L', 'kick', { dur: 0.62, dmg: 13, range: 1.95, kb: 3, lunge: 0.35, sta: 7, cd: 0.45, heavy: true, h: 1.2 }),
+      move('bondissant', 'Coup de pied bondissant', 'novaJump', 'R', 'kick', { dur: 0.85, dmg: 15, range: 2.0, kb: 4, lunge: 0.9, sta: 9, cd: 0.5, heavy: true, h: 1.35, label: ['PIED', 'BONDISSANT'] }),
+      // Fin d'« Expulsion » : même coup que la technique, recharge courte (elle devient celle des coups de base après la suite)
+      move('repousse', 'Latéral', 'novaSide', 'R', 'kick', { dur: 0.75, dmg: 13, range: 2.2, kb: 6.5, lunge: 0.3, sta: 8, cd: 0.5, h: 1.25 }),
+      move('lateral', 'Latéral', 'novaSide', 'R', 'kick', { dur: 0.75, dmg: 14, range: 2.2, kb: 7.5, lunge: 0.3, sta: 12, cd: 2.5, h: 1.25, word: 'DEHORS !', color: T1, label: ['PIED', 'LATÉRAL'] }),
+      // Coup de pied volant : traverse la distance, passe la garde à moitié et fait tomber
+      move('envol', 'Coup de pied volant', 'novaFlying', 'L', 'kick', {
+        dur: 0.9,
+        dmg: 16,
+        range: 2.1,
+        kb: 3,
+        lunge: 1.6,
+        sta: 14,
+        cd: 3.5,
+        heavy: true,
+        h: 1.5,
+        guardBreak: true,
+        downLast: true,
+        word: 'ENVOL !',
+        color: T2,
+        label: ['PIED', 'VOLANT'],
+      }),
+      // Tourbillon qui avance : une touche à chaque passage du pied, la dernière repousse loin
+      move('comete', 'Pas de Comète', 'novaHurricane', 'L', 'kick', {
+        dur: 1.5,
+        dmg: [6, 6, 6, 16],
+        range: 2.1,
+        kb: [0.5, 0.5, 0.5, 8.5],
+        lunge: 2,
         sta: 25,
         cd: SPECIAL_COOLDOWN,
         heavy: true,
-        h: 1.6,
+        h: 1.1,
         word: 'COMÈTE !',
         special: true,
         label: ['PAS DE', 'COMÈTE'],
       }),
     ],
     {
-      L: 'avant',
-      R: 'circulaire',
-      tech: ['lateral', 'marteau'],
+      L: 'jab',
+      R: 'direct',
+      tech: ['lateral', 'envol'],
       special: 'comete',
       combos: [
-        { name: 'Éventail', seq: ['L', 'L', 'R'], moves: ['avant', 'avant', 'haut'] },
-        { name: 'La Toupie', seq: ['L', 'R', 'R'], moves: ['avant', 'circulaire', 'retourne'] },
-        { name: 'Expulsion', seq: ['R', 'R', 'L'], moves: ['circulaire', 'haut', 'lateral'] },
+        { name: 'Éventail', seq: ['L', 'L', 'R'], moves: ['jab', 'jab', 'circulaire'] },
+        { name: 'La Toupie', seq: ['L', 'R', 'R'], moves: ['jab', 'direct', 'bondissant'] },
+        { name: 'Expulsion', seq: ['R', 'L', 'R'], moves: ['direct', 'jab', 'repousse'] },
       ],
     },
   ),

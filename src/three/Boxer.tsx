@@ -150,7 +150,9 @@ export function Boxer({ idx }: { idx: number }) {
     }
     a.yaw += angleDiff(yawTarget, a.yaw) * (1 - Math.exp(-(shown ? 6 : 30) * dt))
     r.rotation.y = a.yaw
-    r.rotation.x = damp(r.rotation.x, ko || down ? -Math.PI / 2 + 0.06 : 0, ko ? 4.5 : 9, dt)
+    // K.O. d'un modèle à animations d'état (Nova) : la mocap fait la chute, la racine reste debout
+    const rootKo = ko && !look.mocap
+    r.rotation.x = damp(r.rotation.x, rootKo || down ? -Math.PI / 2 + 0.06 : 0, rootKo ? 4.5 : 9, dt)
     const koProg = -r.rotation.x / (Math.PI / 2)
     r.position.y = 0.24 * BOXER_SCALE * koProg
     if (follow.current) follow.current.position.set(wx, 0, wz)

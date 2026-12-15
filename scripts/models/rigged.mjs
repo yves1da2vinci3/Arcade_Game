@@ -20,6 +20,7 @@ import { addSpineAndFeet, bbox, createIO, fmtBox, normalize, pbrMaterial, pbrTex
 
 /** Articulation d'origine → os du jeu (la main et les doigts forment le gant, qui suit le poignet). */
 export function gameBone(name) {
+  name = name.replace(/^mixamorig:?/, '')
   const side = /^(Left|L_)/.test(name) ? 'L' : /^(Right|R_)/.test(name) ? 'R' : ''
   // Lames de Mantis : fixées sur l'avant-bras (leur parent dans le fichier source)
   if (/MantisBlade$/.test(name)) return 'el' + side
@@ -43,7 +44,8 @@ export function gameBone(name) {
 /**
  * @param {object} o
  * @param {string} o.name        nom du matériau et préfixe des logs
- * @param {string} o.src         glTF texturé (PBR)
+ * @param {string | import('@gltf-transform/core').Document} o.src  glTF texturé (PBR), ou Document déjà chargé
+ *   (FBX de Mixamo converti par fbx.mjs)
  * @param {string} [o.skinSrc]   glTF portant squelette et poids (par défaut : src)
  * @param {string} o.out
  * @param {number} o.headFrac    au-dessus de cette fraction de la hauteur : zone tête (plus dense)
@@ -53,17 +55,18 @@ export function gameBone(name) {
  * @param {number} [o.height]    hauteur finale (1,9)
  * @param {number} [o.totalTris] triangles visés (52 000)
  * @param {number} [o.headTris]  dont tête (16 000)
+ * @param {{ color?: number, normal?: number, metalRough?: number }} [o.texSize]  côtés des textures (pbrTextures)
  * @param {BakeClip | BakeClip[]} [o.bakeClip]
  *   animation(s) du fichier source à recibler sur le squelette du jeu (cf. bakeAnimation)
  */
 export async function buildRigged(o) {
-  const { name, src, skinSrc = src, out, headFrac, gloveBelow, bootTop, cutBelow, height = 1.9, totalTris = 52000, headTris = 16000, bakeClip } = o
+  const { name, src, skinSrc = src, out, headFrac, gloveBelow, bootTop, cutBelow, height = 1.9, totalTris = 52000, headTris = 16000, bakeClip, texSize } = o
   const log = (...a) => console.log(`[${name}]`, ...a)
 
   // ───────────── 1. Lecture + simplification ─────────────
 
   const io = await createIO()
-  const texDoc = await io.read(src)
+  const texDoc = typeof src === 'string' ? await io.read(src) : src
   const srcPrim = texDoc.getRoot().listMeshes()[0].listPrimitives()[0]
   const skinDoc = skinSrc === src ? texDoc : await io.read(skinSrc)
   const skinPrim = skinDoc.getRoot().listMeshes()[0].listPrimitives()[0]
@@ -115,7 +118,7 @@ export async function buildRigged(o) {
 
   // ───────────── 3. Textures ─────────────
 
-  const IMG = await pbrTextures(srcPrim.getMaterial(), log)
+  const IMG = await pbrTextures(srcPrim.getMaterial(), log, texSize)
 
   // ───────────── 4. Squelette + poids ─────────────
 
@@ -257,11 +260,14 @@ function sampleAt(sampler, t, size) {
  * dernières secondes, chaque articulation glisse vers la pose qui précède `start` dans la source :
  * la dernière clé rejoint la première sans à-coup.
  * Coup joué une fois (`once`) : l'extrait est gardé tel quel, sans fondu de bouclage.
- * Le log donne l'instant où une cheville est le plus en avant du bassin (impact d'un coup de pied,
- * à reporter dans CLIP_AT) ; `trace` ajoute la course des deux chevilles, image par image.
+ * `inPlace.linear` : le déplacement est retiré à vitesse constante (pas chassé, recul : boucle sur place).
+ * Miroir (`mirror`) : clip retourné gauche / droite (os G et D échangés, rotations et racine symétrisées par
+ * rapport au plan x = 0), ex. un pas chassé vers la gauche rejoué vers la droite.
+ * Le log donne l'instant où une cheville, puis un poignet, est le plus en avant du bassin (impact d'un coup
+ * de pied ou de poing, à reporter dans CLIP_AT) ; `trace` ajoute la course des chevilles et des poignets, image par image.
  *
  * @typedef {{ from: string, as: string, start?: number, end?: number, blend?: number, once?: boolean, trace?: boolean,
- *   inPlace?: { from: number, to: number } }} BakeClip
+ *   inPlace?: { from: number, to: number, linear?: boolean }, mirror?: boolean }} BakeClip
  */
 /** Hauteur minimale des poignets et chevilles au-dessus du sol pendant un clip cuit (épaisseur de la main). */
 const FLOOR_GAP = 0.03
@@ -281,7 +287,7 @@ function mixValue(a, b, w) {
   return r.map((v) => v / n)
 }
 
-function bakeAnimation(doc, { from, as, start, end, blend = 0.3, once = false, trace = false, inPlace }, bones, norm, log) {
+function bakeAnimation(doc, { from, as, start, end, blend = 0.3, once = false, trace = false, inPlace, mirror = false }, bones, norm, log) {
   const root = doc.getRoot()
   const anim = root.listAnimations().find((a) => a.getName() === from)
   if (!anim) throw new Error(`animation absente : ${from} (présentes : ${root.listAnimations().map((a) => a.getName()).join(', ')})`)
@@ -341,7 +347,7 @@ function bakeAnimation(doc, { from, as, start, end, blend = 0.3, once = false, t
       if (j) floor = Math.min(floor, norm.apply(new Vector3().setFromMatrixPosition(world(j)).toArray())[1])
     }
     const at = (jn) => norm.apply(new Vector3().setFromMatrixPosition(world(byName.get(jn))).toArray())
-    ankles.push({ t, hips: at('Hips'), L: at('LeftFoot'), R: at('RightFoot') })
+    ankles.push({ t, hips: at('Hips'), L: at('LeftFoot'), R: at('RightFoot'), hL: at('LeftHand'), hR: at('RightHand') })
     const qWorld = bones.map((b) => {
       const j = byName.get(BAKE_REF[b.name])
       if (!j) throw new Error(`articulation de référence absente pour ${b.name} : ${BAKE_REF[b.name]}`)
@@ -373,23 +379,42 @@ function bakeAnimation(doc, { from, as, start, end, blend = 0.3, once = false, t
     const dz = bodyT[3 * last + 2] - bodyT[2]
     moved = Math.hypot(dx, dz)
     times.forEach((t, f) => {
-      const w = smooth01((t - inPlace.from) / (inPlace.to - inPlace.from))
+      const u = (t - inPlace.from) / (inPlace.to - inPlace.from)
+      const w = inPlace.linear ? Math.min(1, Math.max(0, u)) : smooth01(u)
       bodyT[3 * f] -= dx * w
       bodyT[3 * f + 2] -= dz * w
     })
   }
+  if (mirror) {
+    // Gauche ↔ droite : pistes des os G et D échangées, symétrie par rapport au plan x = 0
+    const swap = new Map(bones.map((b, i) => [i, bones.findIndex((o) => o.name === b.name.replace(/L$/, '#').replace(/R$/, 'L').replace(/#$/, 'R'))]))
+    const src = rot.map((r) => r.slice())
+    bones.forEach((_, i) => {
+      const from = src[swap.get(i) >= 0 ? swap.get(i) : i]
+      for (let f = 0; f < times.length; f++) rot[i].set([from[4 * f], -from[4 * f + 1], -from[4 * f + 2], from[4 * f + 3]], 4 * f)
+    })
+    for (let f = 0; f < times.length; f++) bodyT[3 * f] = -bodyT[3 * f]
+  }
   const t0 = times[0]
-  let reach = { d: -Infinity, t: 0, side: 'L', y: 0 }
-  for (const a of ankles)
-    for (const side of ['L', 'R']) {
-      const d = a[side][2] - a.hips[2]
-      if (d > reach.d) reach = { d, t: a.t - t0, side, y: a[side][1] }
-    }
+  /** Membre le plus en avant du bassin : chevilles (`L` / `R`) ou poignets (`hL` / `hR`). */
+  const reachOf = (keys) => {
+    let r = { d: -Infinity, t: 0, side: 'L', y: 0 }
+    for (const a of ankles)
+      for (const k of keys) {
+        const d = a[k][2] - a.hips[2]
+        if (d > r.d) r = { d, t: a.t - t0, side: k.slice(-1), y: a[k][1] }
+      }
+    return r
+  }
+  const reach = reachOf(['L', 'R'])
+  const punch = reachOf(['hL', 'hR'])
   if (trace)
     for (const a of ankles)
-      log(`  ${(a.t - t0).toFixed(3)} s : avancée G ${(a.L[2] - a.hips[2]).toFixed(2)} / D ${(a.R[2] - a.hips[2]).toFixed(2)} m, hauteur G ${a.L[1].toFixed(2)} / D ${a.R[1].toFixed(2)} m, bassin ${a.hips[1].toFixed(2)} m`)
+      log(
+        `  ${(a.t - t0).toFixed(3)} s : chevilles G ${(a.L[2] - a.hips[2]).toFixed(2)} / D ${(a.R[2] - a.hips[2]).toFixed(2)} m devant, hauteur G ${a.L[1].toFixed(2)} / D ${a.R[1].toFixed(2)} m ; poignets G ${(a.hL[2] - a.hips[2]).toFixed(2)} / D ${(a.hR[2] - a.hips[2]).toFixed(2)} m devant ; bassin ${a.hips[1].toFixed(2)} m`,
+      )
   const ys = Array.from({ length: times.length }, (_, f) => bodyT[3 * f + 1])
-  log(`animation « ${from} »${extract ? ` (${start} → ${end} s${once ? '' : ', bouclé'})` : ''} → « ${as} » : ${times.length} clés sur ${(times[times.length - 1] - t0).toFixed(2)} s, racine de ${Math.min(...ys).toFixed(2)} à ${Math.max(...ys).toFixed(2)} m, relevé de ${lift.toFixed(3)} m${inPlace ? `, déplacement de ${moved.toFixed(2)} m retiré (${inPlace.from} → ${inPlace.to} s)` : ''} ; cheville ${reach.side === 'L' ? 'G' : 'D'} la plus en avant à ${reach.t.toFixed(3)} s (${(reach.t / Math.max(1e-6, times[times.length - 1] - t0)).toFixed(3)} du clip), ${reach.d.toFixed(2)} m devant le bassin, à ${reach.y.toFixed(2)} m`)
+  log(`animation « ${from} »${extract ? ` (${start} → ${end} s${once ? '' : ', bouclé'})` : ''} → « ${as} » : ${times.length} clés sur ${(times[times.length - 1] - t0).toFixed(2)} s, racine de ${Math.min(...ys).toFixed(2)} à ${Math.max(...ys).toFixed(2)} m, relevé de ${lift.toFixed(3)} m${inPlace ? `, déplacement de ${moved.toFixed(2)} m retiré (${inPlace.from} → ${inPlace.to} s)` : ''} ; cheville ${reach.side === 'L' ? 'G' : 'D'} la plus en avant à ${reach.t.toFixed(3)} s (${(reach.t / Math.max(1e-6, times[times.length - 1] - t0)).toFixed(3)} du clip), ${reach.d.toFixed(2)} m devant le bassin, à ${reach.y.toFixed(2)} m ; poignet ${punch.side === 'L' ? 'G' : 'D'} le plus en avant à ${punch.t.toFixed(3)} s (${(punch.t / Math.max(1e-6, times[times.length - 1] - t0)).toFixed(3)}), ${punch.d.toFixed(2)} m devant, à ${punch.y.toFixed(2)} m${mirror ? ' (avant miroir)' : ''}`)
   return {
     name: as,
     times: Float32Array.from(times, (t) => t - t0),

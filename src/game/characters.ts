@@ -35,6 +35,33 @@ export interface CharacterLook {
    * par-dessus la pose du rig (clips de poses en repli). Cuites par scripts/models/rigged.mjs (`bakeClip`).
    */
   moveClips?: ClipId[]
+  /**
+   * Animations capturées du modèle glTF jouées hors des coups (Nova) : garde, déplacements, blocage, coup
+   * encaissé, K.O. Cf. `animateRig` (BoxerModel.tsx). Absent : pose du rig procédural.
+   */
+  mocap?: MocapLook
+}
+
+/** Clip du modèle : nom de l'animation glTF et durée (secondes). `speed` : vitesse de marche naturelle (m/s). */
+export interface MocapClip {
+  clip: string
+  dur: number
+  speed?: number
+}
+
+export interface MocapLook {
+  /** Garde au repos (boucle). */
+  idle: string
+  /** Pas en arrière et pas chassés, sur place, en boucle ; la marche avant rejoue le recul à l'envers. */
+  back: MocapClip
+  left: MocapClip
+  right: MocapClip
+  /** Blocage : le geste monte puis reste tenu sur sa dernière image. */
+  guard: MocapClip
+  /** Coup encaissé, joué une fois. */
+  hit: MocapClip
+  /** K.O. : chute jouée une fois, puis figée au sol. */
+  ko: MocapClip
 }
 
 export interface CharacterMods {
@@ -147,6 +174,17 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       boots: '#e8f6ff',
       model: `${import.meta.env.BASE_URL}models/nova.glb`,
       danceClip: 'dance',
+      // Rig Mixamo : tous ses coups et ses états sont des animations capturées (scripts/build-nova.mjs)
+      moveClips: ['novaJab', 'novaCross', 'novaSide', 'novaRound', 'novaJump', 'novaFlying', 'novaHurricane'],
+      mocap: {
+        idle: 'idle',
+        back: { clip: 'back', dur: 0.8, speed: 0.78 },
+        left: { clip: 'left', dur: 0.667, speed: 3.6 },
+        right: { clip: 'right', dur: 0.667, speed: 3.6 },
+        guard: { clip: 'guard', dur: 0.55 },
+        hit: { clip: 'hit', dur: 1.1 },
+        ko: { clip: 'ko', dur: 3 },
+      },
     },
   },
   flash: {

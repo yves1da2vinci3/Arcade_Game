@@ -5,7 +5,7 @@
 import { Suspense, useMemo, useRef, type RefObject } from 'react'
 import { RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
-import { CHARACTERS, type CharacterId, type CharacterLook } from '../../game/characters'
+import { CHARACTERS, type CharacterId, type CharacterLook, type MocapLook } from '../../game/characters'
 import type { ClipId } from '../../game/kits'
 import { DRUNK_PERIOD, type FighterState, type Side } from '../../game/sim'
 import { GltfBoxer } from './GltfBoxer'
@@ -177,7 +177,11 @@ export interface ModelClip {
   t: number
   w: number
   p?: number
-  prev?: { name: string; t: number; w: number; p?: number }
+  prev?: { name: string; t: number; w: number; p?: number; full?: boolean }
+  /** Identité de l'état joué (animations d'état `look.mocap` : « fwd » et « back » partagent un clip). */
+  key?: string
+  /** Animation d'état (`look.mocap`) : elle porte tout le corps, comme un coup capturé. */
+  full?: boolean
 }
 
 /** Durées des fondus d'entrée et de sortie d'une animation glTF (secondes). */
@@ -186,6 +190,8 @@ const CLIP_FADE_OUT = 0.3
 /** Coup capturé : transition sèche à l'attaque (elle casse l'inertie du titubement), retour plus souple en garde. */
 const MOVE_CLIP_FADE_IN = 0.08
 const MOVE_CLIP_FADE_OUT = 0.2
+/** Animations d'état (`look.mocap`) : fondu court d'un état à l'autre. */
+const STATE_CLIP_FADE = 0.12
 
 export function useBoxerRig(): BoxerRig {
   return {
@@ -624,6 +630,48 @@ function dashSig(id: DashId, s: number, p: number, st: (typeof STYLES)[Character
  * raccordés à cette garde (les membres que le clip ne cite pas y restent).
  * Les pieds ancrés (`plant`) sont tenus au sol par IK pendant que le bassin bouge.
  */
+/** Animation d'état à jouer : clip, identité, cadence, et avancement (joué une fois) en fonction de son temps. */
+interface MocapWant {
+  key: string
+  name: string
+  rate: number
+  p?: (t: number) => number
+}
+
+/**
+ * Animation d'état capturée du modèle (`look.mocap`, Nova) pour l'état du boxeur, hors coups, esquive,
+ * entrée et chute au tapis (balayage), qui restent au rig. Null : pas d'animation d'état.
+ */
+function mocapState(f: RigInput, m: MocapLook | undefined, sp: number, vx: number, vz: number): MocapWant | null {
+  if (!m || f.show || f.dash) return null
+  switch (f.state) {
+    case 'ko':
+      // Chute jouée une fois, puis figée au sol
+      return { key: 'ko', name: m.ko.clip, rate: 1, p: () => clamp01(f.stateT / m.ko.dur) }
+    case 'hit':
+    case 'stun': {
+      // Coup encaissé calé sur l'étourdissement (reparti du début à chaque coup reçu)
+      const len = Math.max(0.35, f.stunFor ?? 0.5)
+      return { key: 'hit', name: m.hit.clip, rate: 1, p: () => clamp01(f.stateT / len) }
+    }
+    case 'idle': {
+      // Blocage : le geste monte puis reste tenu
+      if (f.guard) return { key: 'guard', name: m.guard.clip, rate: 1, p: (t) => clamp01(t / m.guard.dur) }
+      if (sp > 0.25) {
+        // Déplacement : clip de l'axe dominant, cadence suivant la vitesse ; la marche avant rejoue le recul à l'envers
+        const c = Math.abs(vx) > Math.abs(vz) ? (vx > 0 ? m.left : m.right) : m.back
+        const key = c === m.back ? (vz > 0 ? 'fwd' : 'back') : c.clip
+        const rate = Math.min(2.2, Math.max(0.6, sp / (c.speed ?? sp)))
+        const loop = (t: number) => (t / c.dur) % 1
+        return { key, name: c.clip, rate, p: key === 'fwd' ? (t) => 1 - loop(t) : loop }
+      }
+      return { key: 'idle', name: m.idle, rate: 1 }
+    }
+    default:
+      return null
+  }
+}
+
 export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
   const body = rig.body.current
   const torso = rig.torso.current
@@ -686,10 +734,12 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
   let show = !ko && f.show ? f.show : null
   if (!show && !ko && f.winner) show = evalDance(char, t)
   // Danse de victoire portée par le modèle glTF (flare de Mantis) : fondu d'entrée, puis de sortie
-  const danceClip = CHARACTERS[char].look.danceClip
-  // Coup joué par la mocap du modèle (Jin-Soo) : calé sur l'avancement du coup, joué une fois
-  const capt = !ko && f.state === 'move' && f.move && CHARACTERS[char].look.moveClips?.includes(f.move.clip) ? f.move : null
+  const look = CHARACTERS[char].look
+  const danceClip = look.danceClip
+  // Coup joué par la mocap du modèle (Jin-Soo, Nova) : calé sur l'avancement du coup, joué une fois
+  const capt = !ko && f.state === 'move' && f.move && look.moveClips?.includes(f.move.clip) ? f.move : null
   const clip = rig.clip.current
+  let want: MocapWant | null = null
   if (danceClip && !ko && f.winner) {
     if (clip && clip.name === danceClip) {
       clip.t += dt
@@ -703,12 +753,25 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
       if (clip.w >= 1) clip.prev = undefined
     } else {
       // Nouveau coup : l'animation affichée reste figée dessous le temps du fondu
-      const prev = clip && clip.w > 0 ? { name: clip.name, t: clip.t, w: clip.w, p: clip.p } : undefined
+      const prev = clip && clip.w > 0 ? { name: clip.name, t: clip.t, w: clip.w, p: clip.p, full: clip.full } : undefined
       rig.clip.current = { name: capt.clip, t: 0, w: 0, p, prev }
+    }
+  } else if ((want = mocapState(f, look.mocap, sp, vx, vz))) {
+    // Animation d'état capturée (Nova) : même état, on avance ; sinon fondu court depuis l'image affichée
+    const w = want
+    if (clip && clip.key === w.key) {
+      clip.t += dt * w.rate
+      clip.p = w.p?.(clip.t)
+      clip.w = Math.min(1, clip.w + dt / STATE_CLIP_FADE)
+      if (clip.w >= 1) clip.prev = undefined
+      else if (clip.prev) clip.prev.w -= dt / STATE_CLIP_FADE
+    } else {
+      const prev = clip && clip.w > 0 ? { name: clip.name, t: clip.t, w: clip.w, p: clip.p, full: clip.full } : undefined
+      rig.clip.current = { name: w.name, key: w.key, t: 0, w: 0, p: w.p?.(0), prev, full: true }
     }
   } else if (clip) {
     clip.t += dt
-    clip.w -= dt / (clip.p !== undefined ? MOVE_CLIP_FADE_OUT : CLIP_FADE_OUT)
+    clip.w -= dt / (clip.full ? STATE_CLIP_FADE : clip.p !== undefined ? MOVE_CLIP_FADE_OUT : CLIP_FADE_OUT)
     if (clip.prev) clip.prev.w -= dt / MOVE_CLIP_FADE_OUT
     if (clip.w <= 0) rig.clip.current = null
   }
@@ -963,8 +1026,8 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
   // Coup capturé : la mocap porte tout le corps (racine comprise, face à l'adversaire). Le bassin du rig est
   // ramené au neutre à proportion du fondu, pour que pivot et décalage de la garde ne s'y ajoutent pas.
   const mc = rig.clip.current
-  if (mc && mc.p !== undefined) {
-    const pw = mc.prev && mc.prev.p !== undefined ? clamp01(mc.prev.w) : 0
+  if (mc && (mc.p !== undefined || mc.full)) {
+    const pw = mc.prev && (mc.prev.p !== undefined || mc.prev.full) ? clamp01(mc.prev.w) : 0
     const wN = clamp01(mc.w + pw * (1 - clamp01(mc.w)))
     body.rotation.y -= short(body.rotation.y) * wN
     body.rotation.z *= 1 - wN

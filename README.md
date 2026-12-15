@@ -75,7 +75,7 @@ Chaque boxeur a son propre kit de coups (`src/game/kits.ts`), selon son art mart
 | Boxeur | GAUCHE | DROITE | Technique 1 | Technique 2 | Combos (G / D) |
 | --- | --- | --- | --- | --- | --- |
 | Titan | Jab | Direct | Crochet au corps (vide l'endurance) | Uppercut | Le Marteau G G D · Un-Deux-Trois G D G · Démolisseur D G D |
-| Nova | Coup de pied avant | Circulaire | Latéral (repousse loin) | Marteau (brise la garde) | Éventail G G D · La Toupie G D D · Expulsion D D G |
+| Nova | Jab | Direct | Latéral (repousse loin) | Coup de pied volant (élan de 1,6 m, brise la garde, fait tomber) | Éventail G G D (fin : circulaire) · La Toupie G D D (fin : coup de pied sauté) · Expulsion D G D (fin : latéral) |
 | Flash | Jab | Low kick (ralentit) | Crochet | Superman punch | Un-Deux-Low G G D · La Feinte G D G · Coup de Foudre D G D |
 | Kobra | Jab | Teep | Clinch du Cobra (2 genoux, brise-garde, vide l'endurance) | Coude retourné | La Morsure Rapide G G D · Tempête de Coudes G D G · Brise-Côtes D G D |
 | Ken | Seiken-zuki | Gyaku-zuki | Ashi-barai (balayage : passe la garde, fait tomber) | Ushiro-mawashi-geri | Sanbon G D D · Kumite D G D · Osu G G D |
@@ -99,6 +99,8 @@ Les mains collantes (`mods.parry`, `parry()` dans `sim.ts`) :
 
 La spéciale enchaîne six poings en chaîne puis une projection qui fait tomber (`MoveHit.down`, option `downLast` de `move()`).
 
+Nova (taekwondo) frappe des poings avec ses coups de base et finit ses combos au pied. Tous ses coups sont joués par la mocap Mixamo de son modèle (`look.moveClips`, voir plus bas) ; les clips de poses de `clips/nova.ts` (repris de la boxe, du taekwondo et de Jin-Soo, recalés sur les impacts de la mocap par `retime`) ne servent que pendant le chargement. Sa spéciale, le Pas de Comète, est le Hurricane Kick : un tourbillon aérien qui avance, quatre touches, la dernière repousse.
+
 Jin-Soo (Zui Quan) a ses clips dans `clips/drunken.ts`. Poings et pieds alternent : GAUCHE donne un coup de pied, DROITE un poing, et chaque combo mêle les deux. Ses deux coups de pied (coup de pied ivre, coup de pied volant) sont joués par la mocap de son modèle (`look.moveClips`, voir plus bas) ; leurs clips de poses ne servent que de repli. Le coup de pied volant n'est pas un coup de base : c'est la technique T2, la fin de « Sourire de l'ivrogne » et le coup du piège. Mécaniques de l'ivresse (`sim.ts`) :
 - **tangage** (`mods.sway`) : le buste tangue sur une période de 2,6 s (`Fighter.swayT`, `swayLean`). Le rendu lit la même horloge, donc ce qu'on voit est ce que la sim compte ;
 - **esquive passive** : au repos, sans garde, penché en arrière (un tiers du temps environ), les coups hauts (hauteur ≥ 1,3, hors balayage et spéciale) passent dans le vide. La riposte s'ouvre, et la manette affiche « Esquivé ! » ;
@@ -119,7 +121,7 @@ Les bots ont des réflexes, réglés par niveau dans `BOT_LEVELS` (`config.ts`) 
 - `react` : leur délai de réaction ;
 - `escape` : leur chance de se dégager.
 
-Ils se mettent en garde quand un coup part à portée. Touchés, ils tiennent la garde ou prévoient une esquive. Après un blocage, ils ripostent avec leur coup de base le plus rapide, puis poursuivent un combo. Un perso aux coups de base lents (Nova) esquive plutôt que de riposter.
+Ils se mettent en garde quand un coup part à portée. Touchés, ils tiennent la garde ou prévoient une esquive. Après un blocage, ils ripostent avec leur coup de base le plus rapide, puis poursuivent un combo. Un perso aux coups de base lents esquive plutôt que de riposter.
 
 `CLIP_AT` (`kits.ts`) donne l'instant d'impact de chaque clip : la simulation compte la touche à cet instant.
 
@@ -182,7 +184,7 @@ Pour tester au clavier, sans téléphone : `/dev/train?char=nova&diff=vive` (dé
 
 Les huit boxeurs et les trois bonus utilisent des modèles 3D (`public/models/*.glb`, dans le dépôt), générés par des scripts.
 
-Les fichiers sources (`Titan/`, `new_Nova/`, `FLash/`, `Kobra_new/`, `New_Ken/`, `Mantis_Koffi/`, `LOTUS (Mei-Lin)/`, `JinSOO/`, `Pantin/`, `Gant_or/`, `Canette/`, `Botte_eclair/`) pèsent plusieurs centaines de Mo et ne sont pas dans le dépôt (`.gitignore`). Pour reconstruire un modèle, déposer le dossier source à la racine du projet, puis lancer :
+Les fichiers sources (`Titan/`, `Nova/`, `FLash/`, `Kobra_new/`, `New_Ken/`, `Mantis_Koffi/`, `LOTUS (Mei-Lin)/`, `JinSOO/`, `Pantin/`, `Gant_or/`, `Canette/`, `Botte_eclair/`) pèsent plusieurs centaines de Mo et ne sont pas dans le dépôt (`.gitignore`). Pour reconstruire un modèle, déposer le dossier source à la racine du projet, puis lancer :
 
 ```bash
 npm run build:models   # tout (boxeurs + bonus)
@@ -200,12 +202,17 @@ npm run build:bonus
 
 **Titan** (`scripts/build-titan.mjs`). Source : `Titan/base_basic_pbr.glb`, texturé en PBR et déjà riggé (squelette de type Mixamo à 52 os). Même traitement que Flash (~1,2 Mo). Sa danse de victoire est un saut (`human_000038`, 3,7 s) : accroupi, détente, réception mains au sol, puis il se relève. Dans la source, il atterrit 1,6 m plus loin. Le script retire ce déplacement pendant le vol (option `inPlace` de `bakeClip`), donc Titan retombe à sa place et la boucle se referme. Ses mains montent à plus de 3 m au sommet du saut.
 
-**Nova** (`scripts/build-nova.mjs`). Source : `new_Nova/base_basic_pbr.glb`, texturée en PBR mais **sans squelette ni animation**. Elle passe donc par le rig procédural (`buildBones` / `componentArms` / `skinVertices`, comme les lanceurs). Les repères (aisselle 1,19, poignet 0,95, hanches 0,84, genou 0,5) ont été relevés sur les tranches du modèle.
+**Nova** (`scripts/build-nova.mjs`). Source : le dossier `Nova/`, riggé sur Mixamo (65 os `mixamorig*`, en FBX) :
+- `Nova_Fighting_Idle.fbx` : le personnage (500 k triangles, UV, poids) et sa garde ;
+- `Animations/*.fbx` : 13 animations sans peau sur le même squelette.
 
-- Sa coiffure ne partait que d'un côté, l'autre étant rasé. Au-dessus de 1,41, `mirrorHead` (`common.mjs`) garde la moitié gauche (x > 0, mèches violettes et turquoise) et la recopie en miroir sur la droite. Les triangles sont découpés le long des plans y = 1,41 et x = 0, sans fente ni recouvrement. Pour garder l'autre moitié, passer `keep: -1`.
-- Son twerk (`dance`) vient de l'ancien modèle riggé. Le script le relit dans le `public/models/nova.glb` précédent et met la hauteur du bassin à l'échelle des nouvelles jambes. L'original reste dans l'historique git.
+Aucun outil de conversion n'est installé (ni Blender, ni assimp, ni FBX2glTF). `scripts/models/fbx.mjs` lit donc les FBX avec le `FBXLoader` de three, sous Node, avec de petites cales DOM. Il les convertit en document glTF : géométrie soudée dans le repère monde, os sans le préfixe `mixamorig`, matrices de liaison, une animation par fichier. Ce document passe ensuite par le pipeline des modèles riggés (`buildRigged`, 52 k triangles, poids regroupés sur les 16 os du jeu).
 
-Fichier final : ~1,2 Mo.
+- Le FBX n'a pas de texture. Les trois textures PBR (couleur, normales, métal/rugosité) ont été extraites de l'ancien `nova.glb` dans `Nova/textures/` ; les UV du FBX leur correspondent sans retournement. Le script les extrait lui-même si ce dossier manque. La couleur est réduite à 1024² (mémoire vidéo des portables).
+- Coups, cuits avec `once` et `inPlace` (l'élan est rendu par `lunge` dans la sim) : Lead Jab (`novaJab`), Jab Cross (`novaCross`, partie cross), Side Kick (`novaSide`), Roundhouse Kick (`novaRound`), Kicking (`novaJump`), Flying Kick (`novaFlying`), Hurricane Kick (`novaHurricane`). Le log du build donne l'instant où un poignet ou une cheville est le plus en avant ; les impacts de `CLIP_AT` en viennent.
+- Animations d'état (`look.mocap`), jouées hors des coups : Fighting Idle (`idle`, boucle), Step Backward (`back`, la marche avant le rejoue à l'envers), Left Strafe (`left`) et son miroir (`right`, option `mirror` de `bakeClip`), Right Block (`guard`), Hit To Body (`hit`), Knocked Out (`ko`). Dancing Twerk (`dance`) est sa danse de victoire.
+
+`npm run build:nova -- --trace` détaille la course des poignets et des chevilles image par image. Fichier final : ~1,3 Mo.
 
 **Flash** (`scripts/build-flash.mjs`). Source : `FLash/base_basic_pbr.glb`, texturé en PBR et déjà riggé (squelette de type Mixamo à 52 os). Le script le simplifie (52 k triangles) et réduit ses textures (~1,2 Mo). Il reprend les poids d'origine, regroupés sur les articulations du jeu : ses gants touchent la veste, donc un découpage géométrique des bras ne marcherait pas. Sa danse de victoire, un shuffle en garde (`human_000063`, boucle de 2,8 s), est reciblée et écrite sous le nom `dance`.
 
@@ -224,6 +231,8 @@ Fichier final : ~1,2 Mo.
 Ces deux extraits sont cuits avec `once` (joués une fois, sans fondu de bouclage). Le log du build donne l'instant où une cheville est le plus en avant du bassin ; `npm run build:jinsoo -- --trace` détaille la course des chevilles image par image. Les impacts de `CLIP_AT` (0,40 et 0,37) en viennent. La durée des coups suit à peu près les vitesses de la fiche (×1,25 et ×1,1). Pendant le coup :
 - `animateRig` met `rig.clip` sur l'avancement du coup (`p`), avec un fondu d'entrée sec (0,08 s) et un retour en garde en 0,2 s. Il ramène aussi le bassin du rig au neutre, puisque la mocap porte la racine ;
 - `GltfBoxer` joue l'animation à `p × durée`. D'un coup capturé à l'autre (piège), l'animation précédente reste figée sous le fondu.
+
+Nova suit le même mécanisme pour ses coups, et en plus pour ses états (`look.mocap`, `mocapState` dans `BoxerModel.tsx`) : garde au repos, déplacement (clip de l'axe dominant de la vitesse, cadence calée sur la vitesse naturelle du clip), blocage tenu, coup encaissé calé sur l'étourdissement, K.O. joué une fois puis figé (la racine ne bascule plus, la mocap fait la chute). Fondu de 0,12 s d'un état à l'autre. L'esquive, l'entrée et la chute au tapis du balayage restent au rig.
 
 La troisième animation (marche avant) n'est pas utilisée : la garde et la marche ivres sont procédurales, et sa danse de victoire aussi (`jinsooDance` : gourde levée, gorgée, titubation, hoquet, salut).
 
