@@ -67,6 +67,63 @@ function Arch() {
  */
 export function CoverPanel({ c }: { c: Cover }) {
   const color = c.x < 0 ? CYAN : PINK
+  const neon = useMemo(() => new THREE.Color(color).multiplyScalar(2.2), [color])
+  if (c.kind === 'column') {
+    // Colonne lumineuse : fût sombre cerclé de trois anneaux néon, chapeau allumé
+    const r = c.hw - 0.03
+    return (
+      <group position={[c.x, 0, c.z]}>
+        <mesh position-y={COVER_HEIGHT / 2} castShadow receiveShadow>
+          <cylinderGeometry args={[r, r + 0.04, COVER_HEIGHT, 24]} />
+          <meshStandardMaterial color="#1b1030" roughness={0.4} metalness={0.4} />
+        </mesh>
+        {[0.25, 0.7, 1.15].map((y) => (
+          <mesh key={y} position-y={y} rotation-x={Math.PI / 2}>
+            <torusGeometry args={[r + 0.02, 0.025, 8, 28]} />
+            <meshBasicMaterial color={neon} toneMapped={false} />
+          </mesh>
+        ))}
+        <mesh position-y={COVER_HEIGHT + 0.03}>
+          <cylinderGeometry args={[r + 0.03, r + 0.03, 0.06, 24]} />
+          <meshBasicMaterial color={neon} toneMapped={false} />
+        </mesh>
+        <mesh position-y={0.012} rotation-x={-Math.PI / 2} material={glowMat(color)}>
+          <circleGeometry args={[r + 0.5, 28]} />
+        </mesh>
+      </group>
+    )
+  }
+  if (c.kind === 'cube') {
+    // Cube lumineux : bloc sombre, arêtes néon
+    const w = c.hw * 2
+    const h = COVER_HEIGHT - 0.1
+    const e = 0.05
+    const edges: [number, number, number, number, number, number][] = []
+    for (const a of [-1, 1])
+      for (const b of [-1, 1]) {
+        edges.push([(a * w) / 2, h / 2, (b * w) / 2, e, h, e])
+        edges.push([0, b > 0 ? h : 0.02, (a * w) / 2, w, e, e])
+        edges.push([(a * w) / 2, b > 0 ? h : 0.02, 0, e, e, w])
+      }
+    return (
+      <group position={[c.x, 0, c.z]}>
+        <mesh position-y={h / 2} castShadow receiveShadow>
+          <boxGeometry args={[w - 0.02, h, w - 0.02]} />
+          <meshStandardMaterial color="#1b1030" roughness={0.45} metalness={0.35} />
+        </mesh>
+        {edges.map(([x, y, z, sx, sy, sz], i) => (
+          <mesh key={i} position={[x, y, z]}>
+            <boxGeometry args={[sx, sy, sz]} />
+            <meshBasicMaterial color={neon} toneMapped={false} />
+          </mesh>
+        ))}
+        <mesh position-y={0.012} rotation-x={-Math.PI / 2}>
+          <planeGeometry args={[w + 0.5, w + 0.5]} />
+          <meshBasicMaterial color={color} transparent opacity={0.22} toneMapped={false} depthWrite={false} />
+        </mesh>
+      </group>
+    )
+  }
   return (
     <group position={[c.x, 0, c.z]}>
       <mesh position-y={COVER_HEIGHT / 2} castShadow receiveShadow>
@@ -75,7 +132,7 @@ export function CoverPanel({ c }: { c: Cover }) {
       </mesh>
       <mesh position-y={COVER_HEIGHT + 0.04}>
         <boxGeometry args={[c.hw * 2 + 0.04, 0.08, c.hd * 2 + 0.04]} />
-        <meshBasicMaterial color={new THREE.Color(color).multiplyScalar(2.2)} toneMapped={false} />
+        <meshBasicMaterial color={neon} toneMapped={false} />
       </mesh>
       {/* Liseré au pied et ombre de contact */}
       <mesh position-y={0.012} rotation-x={-Math.PI / 2}>

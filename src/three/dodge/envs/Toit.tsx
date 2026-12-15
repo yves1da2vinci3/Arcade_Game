@@ -12,7 +12,7 @@ import { BASE_MATS, FENCE_MAT, barrel, crateBox } from '../../chase/props'
 import { Fans, Floor, Horizon, KeyLight, type Fan, type FloorPen } from '../../chase/scenery'
 import { Static, type MatDef } from '../../chase/Static'
 import { useDodge } from '../context'
-import { COVER_MATS, acUnit, ventBox } from '../coverKit'
+import { COVER_MATS, acUnit, cableReel, ventBox } from '../coverKit'
 import { D, W, arc, basketHalf, campBand } from './court'
 
 const RED = '#a5303a'
@@ -206,19 +206,6 @@ function building(k: Kit, R: () => number, x: number, z: number, w: number, d: n
     for (let i = 0; i < 3; i++) k.cyl('iron', x - w * 0.32 + i * 0.7, top + 0.6, z + d * 0.3, 0.11, 1.2, { seg: 8, color: '#5d5658' })
   }
   if (o.tower) waterTower(k, x + w * 0.12, top, z - d * 0.2, 1.05)
-}
-
-/** Touret de câble, couché sur la tranche. */
-function cableReel(k: Kit, x: number, z: number, ry: number) {
-  k.at([x, 1.05, z], ry, () => {
-    for (const s of [-1, 1]) {
-      k.cyl('wood', 0, 0, s * 0.5, 1.02, 0.09, { rx: Math.PI / 2, seg: 26, color: '#a77c4e', uv: 1 })
-      k.torus('wood', 0, 0, s * 0.5, 1, 0.05, { seg: 26, color: '#8a633c' })
-      k.cyl('dark', 0, 0, s * 0.56, 0.2, 0.03, { rx: Math.PI / 2, seg: 14, color: '#2a2224' })
-    }
-    for (let i = 0; i < 9; i++) k.torus('cable', 0, 0, -0.4 + i * 0.1, 0.7, 0.062, { seg: 24, color: i % 2 ? '#2d2b30' : '#232227' })
-    for (const s of [-1, 1]) k.slab('wood', s * 0.62, -1.05, 0, 0.3, 0.16, 1.2, { color: '#7d5936' })
-  })
 }
 
 /** Armoire électrique vert-de-gris. */

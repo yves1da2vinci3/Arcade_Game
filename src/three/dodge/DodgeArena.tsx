@@ -98,6 +98,9 @@ function BallFallback() {
  * Balle de la partie (modèle 3D choisi au salon), ou balle d'or, un peu plus grosse. Brûlante en Super-Tir, traînée en vol ;
  * la chasse finale enfonce les balles normales dans le sol.
  */
+/** Abris du stade néon, dessinés par `CoverPanel`. */
+const NEON_KINDS = new Set(['panel', 'column', 'cube'])
+
 function Ball({ idx }: { idx: number }) {
   const { sim, hands, ball } = useDodge()
   const gold = sim.balls[idx]?.gold ?? false
@@ -105,7 +108,9 @@ function Ball({ idx }: { idx: number }) {
   const R = gold ? DODGE.ballShow.gold : DODGE.ballShow.normal
   const ref = useRef<THREE.Group>(null)
   const heat = useRef(0)
-  useFrame(() => {
+  // Départ d'un tir : écart entre la main (ou le pied) montrée et la balle du moteur, résorbé en 0,1 s
+  const rel = useRef({ off: new THREE.Vector3(), t: 1, held: false })
+  useFrame((_, dt) => {
     const b = sim.balls[idx]
     const g = ref.current
     if (!g) return
@@ -113,9 +118,21 @@ function Ball({ idx }: { idx: number }) {
     if (!b || !g.visible) return
     // Balle tenue : dans la main du modèle s'il la donne, sinon à la position du moteur
     const hand = b.state === 'held' ? hands[b.owner] : null
+    const r = rel.current
     if (hand) g.position.copy(hand)
     // Rayon affiché plus petit que la collision : la balle reste posée sur le sol
     else g.position.set(b.x, b.y - DODGE.ballRadius + R, b.z)
+    if (r.held && !hand && b.state === 'flying') {
+      r.off.copy(g.userData.last ?? g.position).sub(g.position)
+      r.t = 0
+    }
+    r.held = !!hand
+    if (r.t < 0.1 && b.state === 'flying') {
+      r.t += dt
+      const k = Math.max(0, 1 - r.t / 0.1)
+      g.position.addScaledVector(r.off, k * k)
+    } else r.t = 1
+    ;(g.userData.last ??= new THREE.Vector3()).copy(g.position)
     if (b.state === 'gone') g.position.y -= (b.goneT / DODGE.huntSink) * (b.y + R * 1.3)
     g.scale.setScalar(b.super ? 1.35 : 1)
     heat.current = b.super && b.state === 'flying' ? 1 : 0
@@ -170,8 +187,8 @@ function Covers() {
   })
   return (
     <group ref={ref} key={round}>
-      {sim.covers.map((c, i) => c.kind === 'panel' && <CoverPanel key={i} c={c} />)}
-      {sim.covers.some((c) => c.kind !== 'panel') && <Static mats={COVER_MATS} build={(k) => drawCovers(k, sim.covers)} />}
+      {sim.covers.map((c, i) => NEON_KINDS.has(c.kind) && <CoverPanel key={i} c={c} />)}
+      {sim.covers.some((c) => !NEON_KINDS.has(c.kind)) && <Static mats={COVER_MATS} build={(k) => drawCovers(k, sim.covers)} />}
     </group>
   )
 }

@@ -7,7 +7,7 @@ import * as THREE from 'three'
 import type { Cover, CoverKind } from '../../game/dodge/config'
 import type { Kit } from '../chase/kit'
 import { metal } from '../chase/paint'
-import { BASE_MATS, crateBox, frustum } from '../chase/props'
+import { BASE_MATS, crateBox, frustum, palletStack, tire } from '../chase/props'
 import type { MatDef } from '../chase/Static'
 
 /** Toile plastifiée : presque unie, plis légers. */
@@ -43,10 +43,19 @@ export const COVER_MATS: Record<string, MatDef> = {
   crate: BASE_MATS.crate,
   dark: BASE_MATS.dark,
   steel: BASE_MATS.steel,
+  rubber: BASE_MATS.rubber,
   /** Plastique moulé (glacières, transats, planches). */
   plastic: { rough: 0.45 },
   board: { rough: 0.28 },
   varnish: { paint: varnish, rough: 0.5 },
+  sand: { rough: 1 },
+  cable: { rough: 0.6 },
+  /** Coque de barque : l'intérieur se voit. */
+  hull: { rough: 0.55, double: true },
+  /** Vitrage de verrière : sombre et brillant (opaque, pas de tri de transparence). */
+  glass: { rough: 0.08, metal: 0.55 },
+  foam: { rough: 0.85 },
+  cloth: { rough: 0.95, double: true },
   vinyl: { paint: fabric, size: 256, rough: 0.46 },
   paintedMetal: { paint: metal(0.35), size: 256, rough: 0.55, metal: 0.1 },
   fan: {
@@ -226,12 +235,232 @@ export function flightCase(k: Kit, x: number, y: number, z: number, w: number, h
   }
 }
 
+/** Touret de câble debout (axe le long de z) ; `r` : rayon des joues (1,02 m pour le décor du toit). */
+export function cableReel(k: Kit, x: number, z: number, ry: number, r = 1.02) {
+  const s = r / 1.02
+  k.at(
+    [x, 1.05 * s, z],
+    ry,
+    () => {
+      for (const e of [-1, 1]) {
+        k.cyl('wood', 0, 0, e * 0.5, 1.02, 0.09, { rx: Math.PI / 2, seg: 26, color: '#a77c4e', uv: 1 })
+        k.torus('wood', 0, 0, e * 0.5, 1, 0.05, { seg: 26, color: '#8a633c' })
+        k.cyl('dark', 0, 0, e * 0.56, 0.2, 0.03, { rx: Math.PI / 2, seg: 14, color: '#2a2224' })
+      }
+      for (let i = 0; i < 9; i++) k.torus('cable', 0, 0, -0.4 + i * 0.1, 0.7, 0.062, { seg: 24, color: i % 2 ? '#2d2b30' : '#232227' })
+      for (const e of [-1, 1]) k.slab('wood', e * 0.62, -1.05, 0, 0.3, 0.16, 1.2, { color: '#7d5936' })
+    },
+    [s, s, s],
+  )
+}
+
+/** Barque à l'endroit sur deux cales : coque en demi-ellipsoïde, plat-bord, bancs et avirons. */
+function boat(k: Kit, w: number, d: number) {
+  const L = w - 0.05
+  const B = d - 0.08
+  const top = 1.26
+  const half = (r: number) => new THREE.SphereGeometry(r, 28, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2)
+  k.at([0, top, 0], 0, () => k.add('hull', half(1), [0, 0, 0], { color: '#f4f1ea' }), [L, 0.98, B])
+  k.at([0, top - 0.02, 0], 0, () => k.add('hull', half(1), [0, 0, 0], { color: '#2f6fa8' }), [L * 1.004, 0.42, B * 1.004])
+  k.at([0, top, 0], 0, () => k.torus('wood', 0, 0, 0, 1, 0.035, { rx: Math.PI / 2, seg: 40, color: '#8a5a32' }), [L, 1, B])
+  k.at([0, top - 0.62, 0], 0, () => k.cyl('wood', 0, 0, 0, 1, 0.03, { seg: 28, color: '#9b6b40' }), [L * 0.72, 1, B * 0.62])
+  for (const x of [-0.45, 0.4]) k.box('wood', x * L, top - 0.18, 0, 0.22, 0.05, B * 1.6 * Math.sqrt(1 - x * x), { color: '#a87448', bevel: 0.01 })
+  for (const e of [-1, 1]) {
+    k.slab('wood', e * L * 0.5, 0, 0, 0.26, 0.32, B * 1.5, { color: '#7d5936', ao: 0.3 })
+    k.bar('wood', [-L * 0.55, top + 0.05, e * B * 0.55], [L * 0.75, top - 0.05, e * B * 0.2], 0.03, { color: '#c49a68' })
+    k.box('wood', L * 0.72, top - 0.06, e * B * 0.22, 0.32, 0.02, 0.12, { color: '#c49a68' })
+  }
+  k.torus('plastic', -L * 0.25, top - 0.25, 0, 0.2, 0.06, { rx: Math.PI / 2 - 0.2, seg: 18, color: '#f07a2c' })
+}
+
+/** Poste de secours : coffre rouge à croix blanche, bouée, planche de sauvetage, mât et drapeau. */
+function lifeguard(k: Kit, w: number, d: number) {
+  k.slab('wood', 0, 0, 0, w * 2, 0.12, d * 2, { color: '#9a7048', ao: 0.3 })
+  k.slab('paintedMetal', 0, 0.12, 0, w * 2 - 0.16, 1.05, d * 2 - 0.2, { color: '#c8302c', bevel: 0.03, ao: 0.3 })
+  k.slab('paintedMetal', 0, 1.15, 0, w * 2 - 0.08, 0.07, d * 2 - 0.12, { color: '#e9e4da', bevel: 0.02 })
+  for (const s of [-1, 1]) {
+    k.box('plastic', 0, 0.68, s * (d - 0.09), 0.44, 0.13, 0.02, { color: '#f6f4ef' })
+    k.box('plastic', 0, 0.68, s * (d - 0.09), 0.13, 0.44, 0.02, { color: '#f6f4ef' })
+  }
+  k.torus('plastic', w - 0.07, 0.68, 0, 0.22, 0.065, { ry: Math.PI / 2, seg: 20, color: '#f4f2ea' })
+  for (let i = 0; i < 4; i++) k.torus('plastic', w - 0.07, 0.68, 0, 0.22, 0.068, { ry: Math.PI / 2, rx: (i * Math.PI) / 2, seg: 4, color: '#d9342d' })
+  k.at([-0.1, 1.22, 0], 0, () => k.sphere('plastic', 0, 0, 0, 1, { seg: 16, color: '#ef6a22' }), [0.5, 0.08, 0.13])
+  k.cyl('steel', -w + 0.12, 1.4, -d + 0.14, 0.025, 2.5, { seg: 8, color: '#d9dde2' })
+  k.box('cloth', -w + 0.42, 2.38, -d + 0.14, 0.56, 0.36, 0.015, { color: '#d9342d' })
+  k.box('cloth', -w + 0.42, 2.26, -d + 0.15, 0.56, 0.12, 0.016, { color: '#f2c230' })
+}
+
+/** Château de sable géant : deux étages tronqués, quatre tours crénelées, donjon, seau et pelle. */
+function sandcastle(k: Kit, w: number) {
+  const c = '#d8b886'
+  frustum(k, 'sand', 0, 0, 0, w * 2, w * 2, w * 1.65, w * 1.65, 0.55, { color: c, ao: 0.25 })
+  frustum(k, 'sand', 0, 0.55, 0, w * 1.4, w * 1.4, w * 1.2, w * 1.2, 0.4, { color: '#dcbd8c' })
+  for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    const x = sx * w * 0.72
+    const z = sz * w * 0.72
+    k.cyl('sand', x, 0.5, z, 0.2, 1, { r2: 0.16, seg: 14, color: '#d4b27e' })
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2
+      k.box('sand', x + Math.cos(a) * 0.13, 1.04, z + Math.sin(a) * 0.13, 0.08, 0.1, 0.08, { ry: -a, color: '#d4b27e' })
+    }
+  }
+  k.cyl('sand', 0, 1.06, 0, 0.3, 0.32, { r2: 0.24, seg: 16, color: '#dabb8a' })
+  k.cyl('sand', 0, 1.3, 0, 0.17, 0.18, { r2: 0.12, seg: 14, color: '#d4b27e' })
+  k.cyl('wood', 0, 1.5, 0, 0.012, 0.3, { seg: 6, color: '#7a5a3a' })
+  k.box('cloth', 0.09, 1.6, 0, 0.16, 0.1, 0.01, { color: '#e2483e' })
+  for (let i = 0; i < 7; i++) k.box('sand', -w * 0.55 + i * w * 0.18, 0.3, w + 0.004 - 0.17, 0.07, 0.1, 0.02, { color: '#bf9d6c' })
+  k.cyl('plastic', w * 0.82, 0.13, -w * 0.15, 0.12, 0.26, { r2: 0.15, seg: 14, color: '#e9473a' })
+  k.bar('plastic', [w * 0.6, 0.02, w * 0.4], [w * 0.9, 0.3, w * 0.55], 0.018, { color: '#2a8ad1' })
+}
+
+/** Pile de caisses : une grosse, une plus petite tournée dessus, une caissette au pied. */
+function crates(k: Kit, w: number, _d: number, i: number) {
+  const s = i % 2 ? -1 : 1
+  crateBox(k, 0, 0, 0, w * 2 - 0.12, 0.72, w * 2 - 0.12, 0.04 * s, '#b07c45')
+  crateBox(k, 0.08 * s, 0.72, -0.05, w * 2 - 0.42, 0.6, w * 2 - 0.4, -0.3 * s, '#c2915a')
+  crateBox(k, -w * 0.62 * s, 0, w * 0.75, 0.38, 0.32, 0.34, 0.5, '#9c6d3c')
+}
+
+/** Tuyaux empilés sur trois lits de madriers, bouchons de couleur, sangle. */
+function pipes(k: Kit, w: number, d: number) {
+  const r = 0.2
+  let y = 0
+  for (let row = 0; row < 3; row++) {
+    for (const x of [-w * 0.7, w * 0.7]) k.slab('wood', x, y, 0, 0.14, 0.09, d * 2, { color: '#8b6a44', ao: row ? 0 : 0.3 })
+    y += 0.09
+    for (const z of [-(d - r - 0.02), d - r - 0.02]) {
+      const jx = Math.sin(row * 3.1 + z * 5) * 0.08
+      k.cyl('steel', jx, y + r, z, r, w * 2 - 0.1, { rz: Math.PI / 2, seg: 18, color: row === 1 ? '#7d858c' : '#8e969c' })
+      for (const e of [-1, 1]) {
+        k.cyl('dark', jx + e * (w - 0.04), y + r, z, r * 0.78, 0.02, { rz: Math.PI / 2, seg: 16, color: '#1c1d20' })
+        k.torus('plastic', jx + e * (w - 0.055), y + r, z, r * 0.88, 0.03, { ry: Math.PI / 2, seg: 16, color: row === 2 ? '#e0662a' : '#2b6fb3' })
+      }
+    }
+    y += 2 * r
+  }
+  for (const x of [-w * 0.35, w * 0.35])
+    for (const e of [-1, 1]) k.box('plastic', x, y / 2, e * (d + 0.005), 0.05, y, 0.012, { color: '#e8b21c' })
+}
+
+/** Verrière de toit : muret de béton, prisme vitré à arêtes de métal. */
+function skylight(k: Kit, w: number, d: number) {
+  k.slab('paintedMetal', 0, 0, 0, w * 2, 0.52, d * 2, { color: '#a7a39b', bevel: 0.03, ao: 0.35 })
+  k.slab('paintedMetal', 0, 0.5, 0, w * 2 + 0.04, 0.06, d * 2 + 0.04, { color: '#8f8b84', bevel: 0.015 })
+  const h = 0.86
+  const e = d - 0.06
+  k.profile('glass', [[-e, 0], [e, 0], [0, h]], w * 2 - 0.12, [0, 0.56, 0], 0, { color: '#4b6c84', uv: undefined })
+  const ang = Math.atan2(h, e)
+  const len = Math.hypot(h, e)
+  for (let i = 0; i <= 5; i++) {
+    const x = -w + 0.06 + (i * (w * 2 - 0.12)) / 5
+    for (const s of [-1, 1]) k.box('steel', x, 0.56 + h / 2, (s * e) / 2, 0.04, len, 0.04, { rx: s * (Math.PI / 2 - ang), color: '#cfd3d6' })
+  }
+  k.box('steel', 0, 0.56 + h, 0, w * 2 - 0.08, 0.05, 0.06, { color: '#cfd3d6' })
+  for (const s of [-1, 1]) k.box('steel', 0, 0.58, s * e, w * 2 - 0.1, 0.04, 0.04, { color: '#cfd3d6' })
+}
+
+/** Barils sur palette (deux debout, un pneu posé sur l'un). */
+function barrels(k: Kit, w: number, d: number, i: number) {
+  const s = i % 2 ? -1 : 1
+  palletStack(k, 0, 0, 0, w * 2, 0.14, d * 2, 0, '#a98552')
+  const c = ['#2f6aa6', '#c4432f', '#3f8a52']
+  for (const [j, x] of [-1, 1].entries()) {
+    k.cyl('steel', x * (w - 0.36), 0.14 + 0.55, 0, 0.34, 1.1, { seg: 22, color: c[(i + j) % 3], ao: 0.3 })
+    for (const t of [0.02, 0.34, 0.66, 0.98]) k.torus('steel', x * (w - 0.36), 0.14 + 1.1 * t, 0, 0.34, 0.02, { rx: Math.PI / 2, seg: 22, color: c[(i + j) % 3] })
+    k.cyl('steel', x * (w - 0.36), 1.25, 0, 0.32, 0.02, { seg: 22, color: '#5b6168' })
+  }
+  tire(k, s * (w - 0.36), 1.24, 0, 0.32)
+}
+
+/** Cheval d'arçons : corps de cuir, deux arçons, pieds réglables écartés. */
+function pommel(k: Kit, w: number, d: number) {
+  const y = 1.02
+  const L = w * 2 - 0.36
+  k.cyl('vinyl', 0, y, 0, 0.17, L, { rz: Math.PI / 2, seg: 20, color: '#7b4a2b' })
+  for (const e of [-1, 1]) k.sphere('vinyl', e * (L / 2), y, 0, 0.17, { seg: 18, color: '#7b4a2b' })
+  k.box('vinyl', 0, y + 0.02, 0, L * 0.98, 0.012, 0.35, { color: '#6a3e22' })
+  for (const x of [-0.22, 0.22]) {
+    for (const z of [-0.09, 0.09]) k.bar('plastic', [x + (x > 0 ? 0.05 : -0.05), y + 0.15, z], [x, y + 0.28, z], 0.022, { color: '#efe3c8' })
+    k.bar('plastic', [x - 0.0, y + 0.28, -0.09], [x, y + 0.28, 0.09], 0.024, { color: '#efe3c8' })
+  }
+  for (const e of [-1, 1]) {
+    const x = e * L * 0.32
+    k.cyl('steel', x, y / 2, 0, 0.05, y - 0.1, { seg: 12, color: '#c9ced3' })
+    k.cyl('steel', x, 0.26, 0, 0.065, 0.36, { seg: 12, color: '#3a3d42' })
+    for (const s of [-1, 1]) k.bar('steel', [x, 0.08, 0], [x + e * 0.12, 0.03, s * (d - 0.04)], 0.035, { color: '#3a3d42' })
+    for (const s of [-1, 1]) k.cyl('rubber', x + e * 0.12, 0.02, s * (d - 0.04), 0.05, 0.04, { seg: 10, color: '#1b1b1e' })
+  }
+}
+
+/** Chariot à ballons : cage de métal sur roulettes, pleine de ballons de couleur. */
+function ballCart(k: Kit, w: number, d: number, i: number) {
+  const W = w * 2 - 0.08
+  const D = d * 2 - 0.08
+  const H = 1.0
+  const c = '#c9ced3'
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1]) {
+      k.bar('steel', [(sx * W) / 2, 0.12, (sz * D) / 2], [(sx * W) / 2, H, (sz * D) / 2], 0.018, { color: c })
+      k.cyl('rubber', (sx * W) / 2, 0.06, (sz * D) / 2, 0.06, 0.04, { rx: Math.PI / 2, seg: 12, color: '#1b1b1e' })
+    }
+  for (const y of [0.14, 0.57, H])
+    for (const s of [-1, 1]) {
+      k.bar('steel', [-W / 2, y, (s * D) / 2], [W / 2, y, (s * D) / 2], 0.014, { color: c })
+      k.bar('steel', [(s * W) / 2, y, -D / 2], [(s * W) / 2, y, D / 2], 0.014, { color: c })
+    }
+  for (let j = 1; j < 6; j++)
+    for (const s of [-1, 1]) k.bar('steel', [-W / 2 + (j * W) / 6, 0.14, (s * D) / 2], [-W / 2 + (j * W) / 6, H, (s * D) / 2], 0.008, { color: c })
+  k.bar('steel', [-W / 2 - 0.02, H, -D / 2], [-W / 2 - 0.18, H + 0.12, -D / 2], 0.016, { color: c })
+  k.bar('steel', [-W / 2 - 0.02, H, D / 2], [-W / 2 - 0.18, H + 0.12, D / 2], 0.016, { color: c })
+  k.bar('steel', [-W / 2 - 0.18, H + 0.12, -D / 2], [-W / 2 - 0.18, H + 0.12, D / 2], 0.02, { color: '#2a2c30' })
+  const col = ['#e44b3a', '#f0a32a', '#3b8fd6', '#47b36a', '#f4efe6', '#9a5bd6']
+  const r = 0.11
+  let n = i * 3
+  for (let y = 0.14 + r; y < H + 0.26; y += r * 1.7)
+    for (let x = -W / 2 + r + 0.02; x < W / 2 - r; x += r * 2.05)
+      for (let z = -D / 2 + r + 0.02; z < D / 2 - r; z += r * 2.05) {
+        const top = y > H - 0.05
+        if (top && Math.abs(x) + Math.abs(z) > (H + 0.32 - y) * 1.6) continue
+        if (!top && y < H - 0.3 && Math.abs(x) < W / 2 - r * 1.2 && Math.abs(z) < D / 2 - r * 1.2) continue
+        n++
+        k.sphere('plastic', x + Math.sin(n * 2.7) * 0.02, y, z + Math.cos(n * 1.9) * 0.02, r, { seg: 10, color: col[n % col.length] })
+      }
+}
+
+/** Blocs de mousse colorés : deux pavés, un cube, un rouleau, un prisme. */
+function foam(k: Kit, w: number, _d: number, i: number) {
+  const s = i % 2 ? -1 : 1
+  const o = (color: string) => ({ color, bevel: 0.05, ao: 0.2 })
+  k.slab('foam', 0, 0, -w / 2 + 0.02, w * 2 - 0.04, 0.48, w - 0.06, o('#2f7fd0'))
+  k.slab('foam', 0, 0, w / 2 - 0.02, w * 2 - 0.04, 0.48, w - 0.06, o('#3fb36a'))
+  k.slab('foam', s * -w * 0.42, 0.48, 0.05, 0.6, 0.6, 0.62, o('#e5443a'))
+  k.cyl('foam', s * w * 0.45, 0.48 + 0.25, -0.12, 0.25, 0.58, { rx: Math.PI / 2, seg: 20, color: '#f2c12e' })
+  k.profile('foam', [[-0.3, 0], [0.3, 0], [0, 0.32]], 0.56, [s * -w * 0.42, 1.08, 0.05], Math.PI / 2, { color: '#f07b2c', uv: undefined })
+  k.slab('foam', s * w * 0.45, 0.98, 0.2, 0.42, 0.3, 0.42, o('#9a5bd6'))
+}
+
+/** Tapis roulés debout, serrés par deux sangles. */
+function rolledMats(k: Kit, w: number, d: number, i: number) {
+  const n = 5
+  const r = 0.23
+  const col = ['#2c5698', '#3b8f5a', '#3263ab', '#c4433a', '#2c5698']
+  for (let j = 0; j < n; j++) {
+    const x = -w + r + 0.02 + (j * (w * 2 - 2 * r - 0.04)) / (n - 1)
+    const z = (j % 2 ? 1 : -1) * (d - r - 0.03) * 0.55
+    const h = 1.28 + ((j + i) % 3) * 0.07
+    const c = col[(j + i) % n]
+    k.cyl('vinyl', x, h / 2, z, r, h, { seg: 22, color: c, ao: 0.25 })
+    for (let q = 0; q < 4; q++) k.torus('vinyl', x, h + 0.002, z, r * (0.25 + q * 0.2), 0.012, { rx: Math.PI / 2, seg: 18, color: '#16305e' })
+    for (const y of [0.3, h - 0.3]) k.torus('plastic', x, y, z, r + 0.008, 0.018, { rx: Math.PI / 2, seg: 22, color: '#1d1f24' })
+  }
+}
+
 const BOARDS: [string, string][][] = [
   [['#f09a35', '#c9402f'], ['#f2f1ea', '#3b8fb0'], ['#48b7ad', '#f4f2ea']],
   [['#58bfc0', '#f4f2ea'], ['#e9cf52', '#f4f2ea'], ['#e8715a', '#f6e3cf']],
 ]
 
-const DRAW: Record<Exclude<CoverKind, 'panel'>, (k: Kit, hw: number, hd: number, i: number) => void> = {
+const DRAW: Record<Exclude<CoverKind, 'panel' | 'column' | 'cube'>, (k: Kit, hw: number, hd: number, i: number) => void> = {
   coolers: (k, w, _d, i) => {
     const s = i % 2 ? -1 : 1
     crateBox(k, s * (w - 0.44), 0, 0, 0.86, 0.9, 0.86, 0.05, '#a3713f')
@@ -267,12 +496,28 @@ const DRAW: Record<Exclude<CoverKind, 'panel'>, (k: Kit, hw: number, hd: number,
     flightCase(k, s * (w - 0.47), 0, 0, 0.92, 1.36, d * 2)
   },
   plinth: (k, w, d) => plinth(k, 0, 0, 0, w * 2, d * 2, 1.42, 0.22),
+  boat: (k, w, d) => boat(k, w, d),
+  lifeguard: (k, w, d) => lifeguard(k, w, d),
+  sandcastle: (k, w) => sandcastle(k, w),
+  crates,
+  pipes: (k, w, d) => pipes(k, w, d),
+  reel: (k) => cableReel(k, 0, 0, 0, 0.68),
+  skylight: (k, w, d) => skylight(k, w, d),
+  pallets: (k, w, _d, i) => {
+    palletStack(k, 0, 0, 0, w * 2 - 0.06, 0.9, w * 2 - 0.06, 0.05 * (i % 2 ? -1 : 1))
+    palletStack(k, 0.05, 0.9, -0.03, w * 2 - 0.16, 0.45, w * 2 - 0.2, -0.12 * (i % 2 ? -1 : 1), '#a37e4e')
+  },
+  barrels,
+  pommel: (k, w, d) => pommel(k, w, d),
+  ballCart,
+  foam,
+  rolledMats,
 }
 
 /** Dessine les abris d'un layout (hors panneaux néon). */
 export function drawCovers(k: Kit, list: Cover[]) {
   list.forEach((c, i) => {
-    if (c.kind === 'panel') return
+    if (c.kind === 'panel' || c.kind === 'column' || c.kind === 'cube') return
     const draw = DRAW[c.kind]
     const turn = c.hd > c.hw && c.kind !== 'plinth'
     k.at([c.x, 0, c.z], turn ? Math.PI / 2 : 0, () => draw(k, turn ? c.hd : c.hw, turn ? c.hw : c.hd, i))

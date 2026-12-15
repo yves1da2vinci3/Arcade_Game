@@ -187,6 +187,8 @@ assert(tv.last('chase:cheer')?.p === 2 && tv.last('chase:cheer')?.for === 0, 'en
 // Dodgeball : actions d'un éliminé relayées à la console, avec la place réelle de l'expéditeur
 b.say({ t: 'dodge:ghost', p: 4, act: 'jam', target: 2 })
 assert(tv.last('dodge:ghost')?.p === 0 && tv.last('dodge:ghost')?.target === 2, 'action d’éliminé relayée, expéditeur vérifié')
+b.say({ t: 'dodge:kick', p: 3, act: 'press' })
+assert(tv.last('dodge:kick')?.p === 0 && tv.last('dodge:kick')?.act === 'press', 'tir au pied relayé, expéditeur vérifié')
 
 // Veille de 10 s : même navigateur, même place
 hub.disconnect(a)

@@ -50,6 +50,12 @@ export interface DodgePlayer extends DodgeSpec {
   pickupT: number
   /** Lancer en cours (état `throw`) : direction et charge figées au relâcher, instant de départ de la balle (stateT), -1 une fois partie. */
   throwAng: number
+  /** Direction demandée au relâcher, avant l'aide à la visée (recalculée au départ de la balle). */
+  aimRaw: number
+  /** Geste du lancer en cours : 0 à la main, 1 frappe du pied en course, 2 retourné acrobatique. */
+  foot: 0 | 1 | 2
+  /** Instant (horloge sim) de l'appui sur Pied, ou -1. */
+  footAt: number
   throwCharge: number
   throwAt: number
   /** Fin de l'accompagnement (stateT). */
@@ -117,8 +123,9 @@ export interface Ball {
   state: BallState
   x: number
   z: number
-  /** Hauteur visuelle (m). */
+  /** Hauteur visuelle (m), et hauteur de départ du dernier tir (main ou pied). */
   y: number
+  fromY: number
   vx: number
   vz: number
   owner: number
@@ -137,7 +144,7 @@ export interface DodgeBonus {
 
 export type DodgeEvent =
   | { type: 'phase'; phase: DodgePhase; round: number; winner?: number; reason?: 'last' | 'time' | 'draw' }
-  | { type: 'throw'; who: number; super: boolean }
+  | { type: 'throw'; who: number; super: boolean; foot: 0 | 1 | 2 }
   | { type: 'hit'; attacker: number; target: number; x: number; z: number; super: boolean; gold: boolean }
   /** `vx` / `vz` : vitesse de la balle à l'arrivée (recul de l'attrapeur). */
   | { type: 'catch'; who: number; thrower: number; x: number; z: number; vx: number; vz: number; gold: boolean }
@@ -166,6 +173,9 @@ export type DodgeEvent =
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 /** Hachage FNV-1a d'une chaîne (tirage du layout d'une manche). */
+/** Outil de développement (/dev/dodge?layout=N) : index du layout imposé à chaque manche, −1 sinon. */
+export const DODGE_DEV = { layout: -1 }
+
 function hash(s: string) {
   let h = 2166136261
   for (let i = 0; i < s.length; i++) {
@@ -203,7 +213,6 @@ export class DodgeSim {
   hunt = false
   /** Temps sans balle libre au sol (réapparition au centre). */
   private dryT = 0
-  private lastLayout = -1
   /** Pas de temps de l'image en cours, pour le lissage des entrées des bots. */
   private aiDt = 1 / 60
   private zoneOn = false
@@ -237,6 +246,9 @@ export class DodgeSim {
         lives: mods.lives,
         ball: -1,
         chargeAt: -1,
+        footAt: -1,
+        foot: 0,
+        aimRaw: 0,
         dashCd: 0,
         dashT: 0,
         invuln: 0,
@@ -328,20 +340,25 @@ export class DodgeSim {
   }
 
   /**
-   * Layout de la manche : tiré de (salle, partie, manche), jamais le même que la manche précédente ; ou dans
-   * l'ordre de la fiche, pour que la première manche reprenne la disposition de l'image de l'arène.
+   * Layout de la manche : la manche 1 reprend la disposition de l'image de l'arène (sauf au néon), les suivantes
+   * suivent un ordre tiré de (salle, partie), sans répétition dans la partie. `DODGE_DEV.layout` impose un layout.
    */
   private pickLayout() {
     const { layouts, shuffle } = DODGE_ARENAS[this.arenaId]
-    let i = shuffle ? hash(`${this.roomCode}|${this.matchId}|${this.round}`) % layouts.length : (this.round - 1) % layouts.length
-    if (i === this.lastLayout && layouts.length > 1) i = (i + 1) % layouts.length
-    this.lastLayout = i
+    const order = layouts.map((_, i) => i)
+    // Mélange (Fisher-Yates) déterministe, le premier layout gardé en tête hors néon
+    for (let i = order.length - 1; i > (shuffle ? 0 : 1); i--) {
+      const j = (shuffle ? 0 : 1) + (hash(`${this.roomCode}|${this.matchId}|${i}`) % (i + 1 - (shuffle ? 0 : 1)))
+      ;[order[i], order[j]] = [order[j], order[i]]
+    }
+    const dev = DODGE_DEV.layout
+    const i = dev >= 0 && dev < layouts.length ? dev : order[(this.round - 1) % order.length]
     this.layout = layouts[i]
     this.covers = this.layout.covers
   }
 
   private newBall(x: number, z: number, gold = false): Ball {
-    const b: Ball = { idx: this.balls.length, gold, goneT: 0, state: 'ground', x, z, y: DODGE.ballRadius, vx: 0, vz: 0, owner: -1, thrower: -1, super: false, bounces: 0, travelled: 0, curve: 0 }
+    const b: Ball = { idx: this.balls.length, gold, goneT: 0, state: 'ground', x, z, y: DODGE.ballRadius, fromY: DODGE.releaseY, vx: 0, vz: 0, owner: -1, thrower: -1, super: false, bounces: 0, travelled: 0, curve: 0 }
     pushOut(this.covers, b, DODGE.ballRadius)
     return b
   }
@@ -372,6 +389,8 @@ export class DodgeSim {
       p.stateT = 0
       p.ball = -1
       p.chargeAt = -1
+      p.footAt = -1
+      p.foot = 0
       p.dashCd = p.dashT = p.invuln = p.boots = p.pickupT = 0
       p.throwAt = -1
       p.tackleCd = p.stealCd = p.zoneT = 0
@@ -449,7 +468,7 @@ export class DodgeSim {
 
   dash(i: number, mx: number, mz: number) {
     const p = this.players[i]
-    if (!p || !this.canAct(p) || p.dashCd > 0 || p.state === 'dash' || (p.state === 'throw' && p.throwAt >= 0)) return
+    if (!p || !this.canAct(p) || p.dashCd > 0 || p.state === 'dash' || (p.state === 'throw' && (p.throwAt >= 0 || p.foot === 2))) return
     // Brouillé : le joystick est inversé, ici comme en course et au lancer
     const inv = p.jam > 0 ? -1 : 1
     let dx = mx * inv
@@ -462,6 +481,7 @@ export class DodgeSim {
     p.vx = (dx / len) * DODGE.dash.speed
     p.vz = (dz / len) * DODGE.dash.speed
     p.chargeAt = -1
+    p.footAt = -1
     this.setState(p, 'dash')
     p.dashT = DODGE.dash.duration
     p.invuln = DODGE.dash.invuln
@@ -491,21 +511,52 @@ export class DodgeSim {
 
   throwPress(i: number) {
     const p = this.players[i]
-    if (!p || !this.canAct(p) || p.ball < 0 || p.state === 'dash' || p.state === 'throw' || p.chargeAt >= 0) return
+    if (!p || !this.canAct(p) || p.ball < 0 || p.state === 'dash' || p.state === 'throw' || p.chargeAt >= 0 || p.footAt >= 0) return
     p.chargeAt = this.clock
   }
 
   /** Relâcher : la charge est mesurée ici, depuis l'appui (un relâcher sans appui reçu = tir rapide). */
   throwRelease(i: number) {
     const p = this.players[i]
-    if (!p || !this.canAct(p) || p.ball < 0 || p.state === 'dash' || p.state === 'throw') {
+    if (!p || !this.canAct(p) || p.ball < 0 || p.state === 'dash' || p.state === 'throw' || p.footAt >= 0) {
       if (p) p.chargeAt = -1
       return
     }
     const held = p.chargeAt >= 0 ? this.clock - p.chargeAt : 0
     const charge = clamp(held / DODGE.chargeTime, 0, 1)
     p.chargeAt = -1
-    // Direction figée au relâcher : le joystick, sinon la face ; légère aide vers un adversaire à découvert
+    this.startThrow(p, 0, charge)
+    // Geste de lancer : élan (sauf si la charge l'a déjà fait), fouetté, départ de la balle, accompagnement
+    p.throwAt = Math.max(DODGE.throwWhip, DODGE.throwWindup - held)
+  }
+
+  /** Appui sur Pied (balle en main) : maintenu `DODGE.kick.bigHold` s, il prépare un retourné. */
+  kickPress(i: number) {
+    const p = this.players[i]
+    if (!p || !this.canAct(p) || p.ball < 0 || p.state === 'dash' || p.state === 'throw' || p.chargeAt >= 0 || p.footAt >= 0) return
+    p.footAt = this.clock
+  }
+
+  /** Relâcher Pied : frappe en course (appui court) ou retourné (maintenu). */
+  kickRelease(i: number) {
+    const p = this.players[i]
+    if (!p || !this.canAct(p) || p.ball < 0 || p.state === 'dash' || p.state === 'throw' || p.chargeAt >= 0) {
+      if (p) p.footAt = -1
+      return
+    }
+    const big = p.footAt >= 0 && this.clock - p.footAt >= DODGE.kick.bigHold
+    p.footAt = -1
+    this.startThrow(p, big ? 2 : 1, big ? 1 : 0)
+    p.throwAt = big ? DODGE.kick.bigAt : DODGE.kick.at
+  }
+
+  /** Charge du retourné (0–1), ou -1 si Pied n'est pas maintenu. */
+  footChargeOf(p: DodgePlayer) {
+    return p.footAt >= 0 ? clamp((this.clock - p.footAt) / DODGE.kick.bigHold, 0, 1) : -1
+  }
+
+  /** Début d'un lancer (main ou pied) : direction figée au relâcher, le joystick, sinon la face ; légère aide à la visée. */
+  private startThrow(p: DodgePlayer, foot: 0 | 1 | 2, charge: number) {
     const inv = p.jam > 0 ? -1 : 1
     let dx = p.mx * inv
     let dz = p.mz * inv
@@ -513,14 +564,13 @@ export class DodgeSim {
       dx = Math.sin(p.face)
       dz = -Math.cos(p.face)
     }
-    let ang = Math.atan2(dx, -dz)
-    if (!p.bot) ang = this.assist(p, ang)
+    p.aimRaw = Math.atan2(dx, -dz)
+    const ang = p.bot ? p.aimRaw : this.assist(p, p.aimRaw)
     p.face = ang
     p.throwAng = ang
     p.throwCharge = charge
-    // Geste de lancer : armé (sauf si la charge l'a déjà fait), fouetté, départ de la balle, accompagnement
+    p.foot = foot
     this.setState(p, 'throw')
-    p.throwAt = Math.max(DODGE.throwWhip, DODGE.throwWindup - held)
   }
 
   chargeOf(p: DodgePlayer) {
@@ -599,6 +649,8 @@ export class DodgeSim {
       p.vz *= f
       p.x = clamp(p.x + p.vx * dt, -DODGE.halfW + DODGE.bodyRadius, DODGE.halfW - DODGE.bodyRadius)
       p.z = clamp(p.z + p.vz * dt, -DODGE.halfD + DODGE.bodyRadius, DODGE.halfD - DODGE.bodyRadius)
+      // Le corps ne glisse pas dans un abri
+      pushOut(this.cover, p, DODGE.bodyRadius)
       return
     }
     const playing = this.phase === 'play'
@@ -641,12 +693,21 @@ export class DodgeSim {
       else if (p.throwAt < 0 && p.stateT >= p.throwEnd) this.setState(p, 'idle')
     }
 
-    if (p.state !== 'dash' && p.state !== 'stun' && p.state !== 'down' && p.state !== 'struggle') {
+    if (p.state === 'throw' && p.foot === 2) {
+      // Retourné : saut sur place, puis au sol jusqu'à la fin du geste
+      p.vx *= Math.exp(-dt * 12)
+      p.vz *= Math.exp(-dt * 12)
+    } else if (p.state === 'throw' && p.foot === 1 && p.throwAt >= 0) {
+      // Frappe en course : élan vers la cible jusqu'au contact
+      const k = 1 - Math.exp(-dt * 10)
+      p.vx += (Math.sin(p.throwAng) * DODGE.kick.lunge - p.vx) * k
+      p.vz += (-Math.cos(p.throwAng) * DODGE.kick.lunge - p.vz) * k
+    } else if (p.state !== 'dash' && p.state !== 'stun' && p.state !== 'down' && p.state !== 'struggle') {
       const active = playing && !p.offline
       let speed = DODGE.moveSpeed * p.mods.move * (p.boots > 0 ? DODGE.bootsMul : 1)
-      if (p.chargeAt >= 0) speed *= DODGE.chargeMove
+      if (p.chargeAt >= 0 || p.footAt >= 0) speed *= DODGE.chargeMove
       if (p.state === 'catch' || p.state === 'recover') speed *= 0.45
-      if (p.state === 'throw') speed *= DODGE.throwMove
+      if (p.state === 'throw') speed *= p.foot ? 0.3 : DODGE.throwMove
       const inv = p.jam > 0 ? -1 : 1
       const mx = active ? p.mx * inv : 0
       const mz = active ? p.mz * inv : 0
@@ -730,19 +791,23 @@ export class DodgeSim {
     b.vz = rand(-2, 2)
     p.ball = -1
     p.chargeAt = -1
+    p.footAt = -1
   }
 
-  /** Départ de la balle, à la fin de l'armé : depuis la main droite, en haut du geste. */
+  /** Départ de la balle, à la fin de l'élan : depuis la main droite en haut du geste, ou depuis le pied. */
   private launch(p: DodgePlayer) {
     p.throwAt = -1
-    p.throwEnd = p.stateT + DODGE.throwFollow
+    const K = DODGE.kick
+    p.throwEnd = p.stateT + (p.foot === 2 ? K.bigFollow : p.foot === 1 ? K.follow : DODGE.throwFollow)
     const b = this.balls[p.ball]
     if (!b) return
-    const ang = p.throwAng
+    // La cible a bougé pendant l'élan : l'aide à la visée est recalculée au départ
+    const ang = p.bot ? p.throwAng : this.assist(p, p.aimRaw)
     const charge = p.throwCharge
-    const isSuper = charge >= 0.999
+    const isSuper = p.foot === 2 || (p.foot === 0 && charge >= 0.999)
     const k = charge < DODGE.chargeMin ? 0 : (charge - DODGE.chargeMin) / (1 - DODGE.chargeMin)
-    const speed = DODGE.throwSpeed * p.mods.ballSpeed * (1 + (DODGE.superMul - 1) * k)
+    const mul = p.foot === 2 ? K.bigMul : p.foot === 1 ? K.mul : 1 + (DODGE.superMul - 1) * k
+    const speed = DODGE.throwSpeed * p.mods.ballSpeed * mul
     b.state = 'flying'
     b.owner = -1
     b.thrower = p.idx
@@ -753,7 +818,7 @@ export class DodgeSim {
     // Main droite : devant le corps, décalée sur la droite (vecteur droit de la face = (cos, sin))
     b.x = p.x + Math.sin(ang) * (DODGE.bodyRadius + 0.3) + Math.cos(ang) * 0.22
     b.z = p.z - Math.cos(ang) * (DODGE.bodyRadius + 0.3) + Math.sin(ang) * 0.22
-    b.y = DODGE.releaseY
+    b.y = b.fromY = p.foot === 2 ? K.bigY : p.foot === 1 ? K.y : DODGE.releaseY
     // Tir à bout portant contre un abri : la balle part déjà de l'autre côté du panneau
     if (segCover(this.cover, p.x, p.z, b.x, b.z, DODGE.ballRadius)) {
       b.x = p.x
@@ -764,7 +829,7 @@ export class DodgeSim {
     p.face = ang
     p.ball = -1
     p.throws += 1
-    this.emit({ type: 'throw', who: p.idx, super: isSuper })
+    this.emit({ type: 'throw', who: p.idx, super: isSuper, foot: p.foot })
   }
 
   private assist(p: DodgePlayer, ang: number) {
@@ -883,7 +948,7 @@ export class DodgeSim {
       b.z += b.vz * dt
       b.travelled += step
       // Sortie de la main en haut du geste, puis vol à hauteur de poitrine, et chute en bout de course
-      const fly = DODGE.flightY + (DODGE.releaseY - DODGE.flightY) * Math.exp(-b.travelled / 1.5)
+      const fly = DODGE.flightY + (b.fromY - DODGE.flightY) * Math.exp(-b.travelled / 1.5)
       b.y = Math.max(DODGE.ballRadius, fly - Math.max(0, b.travelled - DODGE.throwRange * 0.6) * 0.15)
       let wall = false
       if (Math.abs(b.x) > W) {
@@ -1077,6 +1142,7 @@ export class DodgeSim {
       if (p) {
         p.ball = -1
         p.chargeAt = -1
+        p.footAt = -1
         // Lancer pas encore parti : le geste s'arrête là
         if (p.state === 'throw' && p.throwAt >= 0) this.setState(p, 'idle')
         p.throwAt = -1
@@ -1106,6 +1172,7 @@ export class DodgeSim {
       this.setState(o, 'down')
       // Un lancer pas encore parti est annulé : la balle reste en main
       o.chargeAt = -1
+      o.footAt = -1
       o.throwAt = -1
       o.catchHeld = -1
       o.vx = (p.vx / sp) * 3
@@ -1131,6 +1198,7 @@ export class DodgeSim {
       this.setState(q, 'struggle')
       q.vx = q.vz = 0
       q.chargeAt = -1
+      q.footAt = -1
       q.throwAt = -1
       q.mashT = 0
     }
@@ -1213,6 +1281,7 @@ export class DodgeSim {
     this.roundWinner = winner?.idx ?? -1
     this.players.forEach((p) => {
       p.chargeAt = -1
+      p.footAt = -1
       p.catchHeld = -1
       p.mx = p.mz = 0
       // Lutte en cours : arrêtée sans vainqueur
@@ -1351,22 +1420,37 @@ export class DodgeSim {
         const side = block ? Math.sign(p.z - block.c.z) || (p.idx % 2 ? 1 : -1) : 1
         go(p.x - uz * side * 2 + ux * (d > 7 ? 1 : 0), p.z + ux * side * 2 + uz * (d > 7 ? 1 : 0), 0.9)
         p.chargeAt = -1
+        p.footAt = -1
         return
       }
       const want = 5.5
       if (d > want + 1) go(target.x, target.z)
       else if (d < want - 1.5) go(p.x - ux * 2, p.z - uz * 2)
       else this.botInput(p, -uz * 0.6 * (p.idx % 2 ? 1 : -1), ux * 0.6 * (p.idx % 2 ? 1 : -1))
-      if (p.chargeAt < 0 && p.think <= 0) {
-        p.holdFor = Math.random() < lv.superChance ? DODGE.chargeTime + 0.05 : rand(0, 0.15)
-        p.chargeAt = this.clock
+      if (p.chargeAt < 0 && p.footAt < 0 && p.think <= 0) {
+        // Environ un tir sur sept au pied ; le retourné seulement de loin, sans adversaire armé à proximité
+        if (Math.random() < 0.15) {
+          const calm = d > 6 && !enemies.some((o) => o.ball >= 0 && dist(o) < 6)
+          p.holdFor = calm && Math.random() < 0.35 ? DODGE.kick.bigHold + 0.05 : rand(0, 0.1)
+          p.footAt = this.clock
+        } else {
+          p.holdFor = Math.random() < lv.superChance ? DODGE.chargeTime + 0.05 : rand(0, 0.15)
+          p.chargeAt = this.clock
+        }
       }
-      if (p.chargeAt >= 0 && this.clock - p.chargeAt >= p.holdFor) {
+      const held = p.chargeAt >= 0 ? this.clock - p.chargeAt : p.footAt >= 0 ? this.clock - p.footAt : -1
+      if (held >= 0 && held >= p.holdFor) {
         const err = (Math.random() - 0.5) * 2 * lv.aimErr
-        p.face = Math.atan2(target.x - p.x, -(target.z - p.z)) + err
+        // Vise là où sera la cible au départ de la balle et à son arrivée (élan, puis vol)
+        const foot = p.footAt >= 0 ? (held >= DODGE.kick.bigHold ? 2 : 1) : 0
+        const delay = foot === 2 ? DODGE.kick.bigAt : foot === 1 ? DODGE.kick.at : Math.max(DODGE.throwWhip, DODGE.throwWindup - held)
+        const speed = DODGE.throwSpeed * p.mods.ballSpeed * (foot === 2 ? DODGE.kick.bigMul : foot === 1 ? DODGE.kick.mul : 1.2)
+        const lead = (delay + d / speed) * lv.lead
+        p.face = Math.atan2(target.x + target.vx * lead - p.x, -(target.z + target.vz * lead - p.z)) + err
         p.mx = 0
         p.mz = 0
-        this.throwRelease(p.idx)
+        if (p.footAt >= 0) this.kickRelease(p.idx)
+        else this.throwRelease(p.idx)
         p.think = rand(lv.think[0], lv.think[1]) + 0.3
       }
       return

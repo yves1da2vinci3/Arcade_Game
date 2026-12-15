@@ -127,6 +127,11 @@ export function DodgePlayer({ idx, launcher }: { idx: number; launcher: Launcher
     coverT: -1,
     coverTurnT: 9,
     coverUpT: -1,
+    tClip: null,
+    tFrom: 0,
+    tWind: 0.3,
+    tAfter: -1,
+    tCharge: -1,
     stillT: 0,
     coverN: null,
     prev: 'idle',
@@ -1095,20 +1100,27 @@ function targetPose(sim: DodgeSim, p: SimPlayer, a: Anim, t: number, launcher: L
   if (p.state === 'dash') return { pose: dodgePose(a.dashF, a.dashR), rate: 28 }
   if (a.dashEnd < 0.15 && (p.state === 'idle' || p.state === 'move' || p.state === 'recover')) return { pose: LAND, rate: 20 }
 
-  // Lancer
+  // Lancer et charge : le geste vient des clips (launcherClips) ; en course, ces poses codées ne servent qu'aux jambes,
+  // qui gardent la foulée
+  const moving = Math.hypot(p.vx, p.vz) > 0.5
+  const runLegs = (pose: Pose): Pose => {
+    if (!moving) return pose
+    for (const k of ['y', 'hipL', 'hipR', 'hzL', 'hzR', 'kneeL', 'kneeR', 'ankL', 'ankR', 'pelvis', 'tilt'] as const) pose[k] = base[k]
+    return pose
+  }
   if (p.state === 'throw') {
     const c = Math.max(0, p.throwCharge)
     if (a.releaseT < a.throwT) {
       // Balle partie : accompagnement, puis tenue de la fin du geste
-      if (a.releaseT < 0.15) return { pose: mixPose(RELEASE, FOLLOW, easeOut(a.releaseT / 0.15)), rate: Infinity }
-      return { pose: FOLLOW, rate: 12 }
+      if (a.releaseT < 0.15) return { pose: runLegs(mixPose(RELEASE, FOLLOW, easeOut(a.releaseT / 0.15))), rate: Infinity }
+      return { pose: runLegs({ ...FOLLOW }), rate: 12 }
     }
     const whipStart = Math.max(0, a.windup - DODGE.throwWhip)
     // Armé rapide (tir sans charge), puis fouetté jusqu'au départ de la balle
-    if (a.throwT < whipStart) return { pose: COCK(c), rate: 45 }
-    return { pose: whip(c, clamp01((a.throwT - whipStart) / Math.max(0.001, a.windup - whipStart))), rate: Infinity }
+    if (a.throwT < whipStart) return { pose: runLegs(COCK(c)), rate: 45 }
+    return { pose: runLegs(whip(c, clamp01((a.throwT - whipStart) / Math.max(0.001, a.windup - whipStart)))), rate: Infinity }
   }
-  const charge = sim.chargeOf(p)
+  const charge = Math.max(sim.chargeOf(p), sim.footChargeOf(p))
   if (charge >= 0) {
     // Charge : le bras s'arme derrière la tête, le poids recule ; les jambes continuent de marcher
     const pose = COCK(charge)
@@ -1117,7 +1129,7 @@ function targetPose(sim: DodgeSim, p: SimPlayer, a: Anim, t: number, launcher: L
     pose.hipR = lerp(pose.hipR, base.hipR, 0.6)
     pose.kneeL = lerp(pose.kneeL, base.kneeL, 0.6)
     pose.kneeR = lerp(pose.kneeR, base.kneeR, 0.6)
-    return { pose, rate: 16 }
+    return { pose: runLegs(pose), rate: 16 }
   }
 
   // Attrape
@@ -1192,7 +1204,7 @@ function ModelBody({ idx, launcher, anim }: { idx: number; launcher: LauncherId;
     setArm(rig.armR, P.R[0], P.R[1], P.R[2], P.R[3])
 
     // Clip capturé dessous, pose codée fondue par groupe d'os
-    const k = clips.update(pickClip(sim, p, a, celebrating(sim, p)), dt)
+    const k = clips.update(pickClip(sim, p, a, celebrating(sim, p), launcher, t, dt), dt)
 
     // Corps entier, pour la part codée : hauteur, bascule (pivot aux pieds), tour sur soi-même
     const fall = fallOf(p, a, P)
@@ -1203,7 +1215,8 @@ function ModelBody({ idx, launcher, anim }: { idx: number; launcher: LauncherId;
     rig.mat.color.copy(WHITE).lerp(GREY, out ? 0.75 * clamp01((a.outT - 0.3) / 0.9) : 0)
     rig.mat.emissive.copy(WHITE).multiplyScalar(a.hitT < 0.18 ? (0.18 - a.hitT) * 4 : 0)
 
-    // Balle tenue : entre les deux mains pendant la réception d'une attrape, puis dans la paume droite
+    // Balle tenue : entre les deux mains pendant la réception d'une attrape, puis dans la paume droite ; tir au pied :
+    // elle descend de la main devant le pied qui frappe
     if (p.ball >= 0 && p.state !== 'struggle') {
       w.updateWorldMatrix(true, true)
       const r = sim.balls[p.ball]?.gold ? DODGE.ballShow.gold : DODGE.ballShow.normal
@@ -1211,6 +1224,14 @@ function ModelBody({ idx, launcher, anim }: { idx: number; launcher: LauncherId;
         palmWorld(rig.armL, r, palmL)
         hands[idx] = palmWorld(rig.armR, r, palm).add(palmL).multiplyScalar(0.5)
       } else hands[idx] = palmWorld(rig.armR, r, palm)
+      if (p.state === 'throw' && p.foot && p.throwAt >= 0) {
+        rig.footR.getWorldPosition(palmL)
+        palmL.x += Math.sin(p.face) * 0.2
+        palmL.z -= Math.cos(p.face) * 0.2
+        palmL.y = Math.max(r, palmL.y + 0.05)
+        const u = clamp01(p.stateT / (p.throwAt * 0.7 + 0.001))
+        palm.lerp(palmL, u * u * (3 - 2 * u))
+      }
     } else hands[idx] = null
   })
 

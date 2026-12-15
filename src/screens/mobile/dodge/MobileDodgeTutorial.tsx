@@ -8,7 +8,7 @@ const ROWS = [
   { Icon: Trophy, color: '#f7c548', title: 'Balle d’or', text: 'La seule qui enlève une vie' },
   { Icon: Volleyball, color: '#ff9a2e', title: 'Autres balles', text: 'Elles sonnent et font lâcher la balle' },
   { Icon: Move, color: '#6ccff0', title: 'Bouger + Dash', text: 'Pouce gauche · dash dans un adversaire : fauché' },
-  { Icon: Flame, color: '#f4a6a6', title: 'Lancer / Charger', text: 'Appui court = rapide · maintenir = Super-Tir' },
+  { Icon: Flame, color: '#f4a6a6', title: 'Lancer ou frapper du pied', text: 'Lancer : court = rapide · maintenir = Super-Tir · Pied : plus fort · maintenir = retourné' },
   { Icon: Hand, color: '#6fd8a0', title: 'Attraper au vol', text: 'Mains vides : le lanceur est sonné' },
   { Icon: HandMetal, color: '#ff8fb1', title: 'Arracher', text: 'Maintenir Attraper près d’un porteur, puis taper' },
   { Icon: Timer, color: '#ffc53d', title: 'Chasse à l’or', text: 'À 40 s de la fin : plus que la balle d’or' },

@@ -145,7 +145,7 @@ export function TvDodge({ room, roster, onOver }: Props) {
     () =>
       listen((m) => {
         if (m.t === 'skip') return sim.skipRoundEnd()
-        if (m.t !== 'input' && m.t !== 'dash' && m.t !== 'dodge:catch' && m.t !== 'dodge:throw' && m.t !== 'dodge:ghost' && m.t !== 'gone') return
+        if (m.t !== 'input' && m.t !== 'dash' && m.t !== 'dodge:catch' && m.t !== 'dodge:throw' && m.t !== 'dodge:kick' && m.t !== 'dodge:ghost' && m.t !== 'gone') return
         const i = sim.indexOf(m.p)
         if (i < 0) return
         if (m.t === 'input') sim.setInput(i, ...stickToField(m.jx, m.jy))
@@ -158,6 +158,9 @@ export function TvDodge({ room, roster, onOver }: Props) {
         else if (m.t === 'dodge:throw') {
           if (m.act === 'press') sim.throwPress(i)
           else sim.throwRelease(i)
+        } else if (m.t === 'dodge:kick') {
+          if (m.act === 'press') sim.kickPress(i)
+          else sim.kickRelease(i)
         } else if (m.t === 'dodge:ghost') sim.ghost(i, m.act, m.target === undefined ? -1 : sim.indexOf(m.target))
         else if (m.t === 'gone') sim.drop(i)
       }),

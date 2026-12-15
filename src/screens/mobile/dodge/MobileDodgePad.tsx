@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
-import { FastForward, Flame, Hand, HandMetal, Move, RadioTower, Skull, Trophy, Tv, Vibrate, Volleyball, Zap } from 'lucide-react'
+import { FastForward, Flame, Footprints, Hand, HandMetal, Move, RadioTower, Skull, Trophy, Tv, Vibrate, Volleyball, Zap } from 'lucide-react'
 import { listen, send } from '../../../net/bus'
 import { DODGE } from '../../../game/dodge/config'
 import { launcherOf } from '../../../game/dodge/launchers'
@@ -133,6 +133,9 @@ export function MobileDodgePad({ player }: { player: PadPlayer }) {
   const stick = useRef({ x: 0, y: 0 })
   /** Charge locale (affichage immédiat, la console fait foi pour le tir). */
   const [pressAt, setPressAt] = useState<number | null>(null)
+  /** Appui sur Pied en cours (maintenu ≥ `DODGE.kick.bigHold` : retourné). */
+  const [kickAt, setKickAt] = useState<number | null>(null)
+  const kickBuzz = useRef(false)
   const [, setFrame] = useState(0)
   const fullBuzz = useRef(false)
 
@@ -180,35 +183,46 @@ export function MobileDodgePad({ player }: { player: PadPlayer }) {
     return () => window.clearInterval(id)
   }, [idx])
 
-  // Charge : animation locale et vibreur à 100 %
+  // Charge (Lancer ou Pied) : animation locale et vibreur à 100 %
   useEffect(() => {
-    if (pressAt === null) return
+    if (pressAt === null && kickAt === null) return
     let raf = 0
     const loop = () => {
-      const c = (performance.now() - pressAt) / 1000 / DODGE.chargeTime
-      if (c >= 1 && !fullBuzz.current) {
+      const now = performance.now()
+      if (pressAt !== null && (now - pressAt) / 1000 >= DODGE.chargeTime && !fullBuzz.current) {
         fullBuzz.current = true
         vibrate([40, 30, 40])
+      }
+      if (kickAt !== null && (now - kickAt) / 1000 >= DODGE.kick.bigHold && !kickBuzz.current) {
+        kickBuzz.current = true
+        vibrate([60, 30, 60])
       }
       setFrame((f) => f + 1)
       raf = requestAnimationFrame(loop)
     }
     raf = requestAnimationFrame(loop)
     return () => cancelAnimationFrame(raf)
-  }, [pressAt])
+  }, [pressAt, kickAt])
 
   // Balle perdue (touché, manche finie) : la charge s'arrête
   useEffect(() => {
-    if (!me?.holding || locked) setPressAt(null)
+    if (!me?.holding || locked) {
+      setPressAt(null)
+      setKickAt(null)
+    }
   }, [me?.holding, locked])
 
   const charge = pressAt === null ? -1 : Math.min(1, (performance.now() - pressAt) / 1000 / DODGE.chargeTime)
   const full = charge >= 1
 
+  const kick = kickAt === null ? -1 : Math.min(1, (performance.now() - kickAt) / 1000 / DODGE.kick.bigHold)
+  const scissor = kick >= 1
+
   const onAction = (e: PointerEvent<HTMLButtonElement>) => {
     e.preventDefault()
     if (locked || !me) return
     if (me.holding) {
+      if (kickAt !== null) return
       e.currentTarget.setPointerCapture(e.pointerId)
       fullBuzz.current = false
       setPressAt(performance.now())
@@ -234,6 +248,22 @@ export function MobileDodgePad({ player }: { player: PadPlayer }) {
     setPressAt(null)
     vibrate(full ? [20, 20, 60] : 15)
     send({ t: 'dodge:throw', p: idx, act: 'release' })
+  }
+  /** Pied : appui court, frappe en course ; maintenu jusqu'au bout de la jauge, retourné acrobatique. */
+  const onKick = (e: PointerEvent<HTMLButtonElement>) => {
+    e.preventDefault()
+    if (locked || !me?.holding || pressAt !== null) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    kickBuzz.current = false
+    setKickAt(performance.now())
+    vibrate(12)
+    send({ t: 'dodge:kick', p: idx, act: 'press' })
+  }
+  const onKickUp = () => {
+    if (kickAt === null) return
+    setKickAt(null)
+    vibrate(scissor ? [30, 20, 90] : 18)
+    send({ t: 'dodge:kick', p: idx, act: 'release' })
   }
   const onDash = (e: PointerEvent<HTMLButtonElement>) => {
     e.preventDefault()
@@ -316,24 +346,42 @@ export function MobileDodgePad({ player }: { player: PadPlayer }) {
             <span className={styles.actionHint}>Tapez le plus vite possible !</span>
           </button>
         ) : holding ? (
-          <button
-            type="button"
-            className={`${styles.action} ${styles.throw} ${full ? styles.throwFull : ''}`}
-            onPointerDown={onAction}
-            onPointerUp={onRelease}
-            onPointerCancel={onRelease}
-            onContextMenu={(e) => e.preventDefault()}
-          >
-            <span className={styles.actionTitle}>
-              <Flame size={44} fill="currentColor" /> Lancer
-            </span>
-            <span className={styles.chargeTrack}>
-              <i style={{ width: `${pct}%` }} />
-            </span>
-            <span className={styles.actionHint}>
-              {charge < 0 ? 'Appui court : tir rapide • Maintenir : Super-Tir' : full ? 'Super-Tir chargé ! Relâchez !' : `Appui maintenu • Super-Tir ${pct} %`}
-            </span>
-          </button>
+          <div className={styles.ballBtns}>
+            <button
+              type="button"
+              className={`${styles.action} ${styles.throw} ${full ? styles.throwFull : ''}`}
+              onPointerDown={onAction}
+              onPointerUp={onRelease}
+              onPointerCancel={onRelease}
+              onContextMenu={(e) => e.preventDefault()}
+            >
+              <span className={styles.actionTitle}>
+                <Flame size={44} fill="currentColor" /> Lancer
+              </span>
+              <span className={styles.chargeTrack}>
+                <i style={{ width: `${pct}%` }} />
+              </span>
+              <span className={styles.actionHint}>
+                {charge < 0 ? 'Appui court : tir rapide • Maintenir : Super-Tir' : full ? 'Super-Tir chargé ! Relâchez !' : `Appui maintenu • Super-Tir ${pct} %`}
+              </span>
+            </button>
+            <button
+              type="button"
+              className={`${styles.action} ${styles.kick} ${scissor ? styles.kickFull : ''}`}
+              onPointerDown={onKick}
+              onPointerUp={onKickUp}
+              onPointerCancel={onKickUp}
+              onContextMenu={(e) => e.preventDefault()}
+            >
+              <span className={styles.kickTitle}>
+                <Footprints size={34} /> {scissor ? 'Retourné !' : 'Pied'}
+              </span>
+              <span className={styles.chargeTrack}>
+                <i style={{ width: `${Math.round(Math.max(0, kick) * 100)}%` }} />
+              </span>
+              <span className={styles.actionHint}>{scissor ? 'Relâchez !' : kick < 0 ? 'Plus lent, plus fort' : 'Maintenir : retourné'}</span>
+            </button>
+          </div>
         ) : (
           <button
             type="button"

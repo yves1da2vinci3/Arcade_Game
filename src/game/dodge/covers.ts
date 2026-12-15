@@ -3,11 +3,12 @@
  * cf. `DODGE_LAYOUTS`) : collisions des joueurs et des balles, ligne de tir, places à couvert pour les bots.
  * Chaque fonction reçoit la liste des abris actifs (un abri rétracté n'arrête plus rien).
  */
-import type { Cover } from './config'
+import { DODGE, type Cover } from './config'
 
 /**
- * Sort le point (x, z) d'un abri élargi de `r` par le côté le plus proche.
- * Renvoie la normale de sortie (nx, nz), ou null si le point n'était dans aucun abri.
+ * Sort le point (x, z) d'un abri élargi de `r` par le côté le plus proche qui reste sur le terrain (un abri collé
+ * au bord ne renvoie personne entre lui et le mur, ni dans l'abri collé à lui). Renvoie la normale de sortie (nx, nz), ou null si le point
+ * n'était dans aucun abri.
  */
 export function pushOut(covers: Cover[], pos: { x: number; z: number }, r: number): { nx: number; nz: number } | null {
   for (const c of covers) {
@@ -16,12 +17,28 @@ export function pushOut(covers: Cover[], pos: { x: number; z: number }, r: numbe
     const px = c.hw + r - Math.abs(dx)
     const pz = c.hd + r - Math.abs(dz)
     if (px <= 0 || pz <= 0) continue
-    if (px < pz) {
-      const s = Math.sign(dx) || 1
+    const sx = Math.sign(dx) || 1
+    const sz = Math.sign(dz) || 1
+    // Sorties possibles : (axe, sens, distance à parcourir), la plus courte d'abord
+    const exits: [0 | 1, number, number][] = [
+      [0, sx, px],
+      [1, sz, pz],
+      [0, -sx, 2 * (c.hw + r) - px],
+      [1, -sz, 2 * (c.hd + r) - pz],
+    ]
+    exits.sort((a, b) => a[2] - b[2])
+    // Sortie valable : sur le terrain, et pas dans un abri voisin (muret d'angle : deux rectangles collés)
+    const free = ([axis, s]: [0 | 1, number, number]) => {
+      const x = axis === 0 ? c.x + s * (c.hw + r) : pos.x
+      const z = axis === 1 ? c.z + s * (c.hd + r) : pos.z
+      if (Math.abs(x) > DODGE.halfW - r + 1e-6 || Math.abs(z) > DODGE.halfD - r + 1e-6) return false
+      return !covers.some((o) => o !== c && Math.abs(x - o.x) < o.hw + r - 1e-6 && Math.abs(z - o.z) < o.hd + r - 1e-6)
+    }
+    const [axis, s] = exits.find(free) ?? exits[0]
+    if (axis === 0) {
       pos.x = c.x + s * (c.hw + r)
       return { nx: s, nz: 0 }
     }
-    const s = Math.sign(dz) || 1
     pos.z = c.z + s * (c.hd + r)
     return { nx: 0, nz: s }
   }
@@ -92,33 +109,95 @@ export function hideSpot(c: Cover, tx: number, tz: number, r: number) {
 }
 
 /**
- * Direction pour aller de (px, pz) vers (tx, tz) en contournant les abris : droit si le chemin est libre,
- * sinon vers le coin (élargi) de l'abri gênant qui raccourcit le détour.
+ * Graphe des coins des abris d'un layout, calculé une fois par liste d'abris : points de passage (coins élargis
+ * de `r` + 0,35 m, hors des autres abris et du terrain) et visibilité entre eux.
+ */
+interface CornerGraph {
+  r: number
+  pts: { x: number; z: number }[]
+  /** Distance entre deux coins qui se voient, Infinity sinon. */
+  link: Float64Array
+}
+const graphs = new WeakMap<Cover[], CornerGraph>()
+
+function cornerGraph(covers: Cover[], r: number): CornerGraph {
+  const old = graphs.get(covers)
+  if (old && old.r === r) return old
+  const m = r + 0.35
+  const pts: { x: number; z: number }[] = []
+  for (const c of covers)
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const x = c.x + sx * (c.hw + m)
+      const z = c.z + sz * (c.hd + m)
+      if (Math.abs(x) > DODGE.halfW - r || Math.abs(z) > DODGE.halfD - r) continue
+      if (covers.some((o) => Math.abs(x - o.x) < o.hw + r && Math.abs(z - o.z) < o.hd + r)) continue
+      pts.push({ x, z })
+    }
+  const n = pts.length
+  const link = new Float64Array(n * n).fill(Infinity)
+  for (let a = 0; a < n; a++)
+    for (let b = a + 1; b < n; b++)
+      if (!segCover(covers, pts[a].x, pts[a].z, pts[b].x, pts[b].z, r * 0.9)) link[a * n + b] = link[b * n + a] = Math.hypot(pts[a].x - pts[b].x, pts[a].z - pts[b].z)
+  const g = { r, pts, link }
+  graphs.set(covers, g)
+  return g
+}
+
+/**
+ * Direction pour aller de (px, pz) vers (tx, tz) en contournant les abris : droit si le chemin est libre, sinon
+ * vers le premier coin du plus court chemin passant par les coins des abris (plusieurs abris à la suite, couloirs).
  */
 export function steer(covers: Cover[], px: number, pz: number, tx: number, tz: number, r: number): { x: number; z: number } {
+  const dir = (gx: number, gz: number) => {
+    const len = Math.hypot(gx - px, gz - pz)
+    return len < 1e-6 ? { x: 0, z: 0 } : { x: (gx - px) / len, z: (gz - pz) / len }
+  }
+  // Cible collée à un abri (balle arrêtée contre lui) : on vise le point le plus proche où l'on tient
+  const t = { x: tx, z: tz }
+  pushOut(covers, t, r)
+  tx = t.x
+  tz = t.z
   // Marge à peine réduite : un joueur collé à l'abri est sur le bord du rectangle élargi, il doit encore le voir
-  const block = segCover(covers, px, pz, tx, tz, r * 0.97)
-  let gx = tx
-  let gz = tz
-  if (block) {
-    const c = block.c
-    const m = r + 0.35
-    let bestD = Infinity
-    for (const [cx, cz] of [
-      [c.x - c.hw - m, c.z - c.hd - m],
-      [c.x + c.hw + m, c.z - c.hd - m],
-      [c.x - c.hw - m, c.z + c.hd + m],
-      [c.x + c.hw + m, c.z + c.hd + m],
-    ]) {
-      if (segCover(covers, px, pz, cx, cz, r * 0.9)) continue
-      const d = Math.hypot(cx - px, cz - pz) + Math.hypot(tx - cx, tz - cz)
-      if (d < bestD) {
-        bestD = d
-        gx = cx
-        gz = cz
+  if (!segCover(covers, px, pz, tx, tz, r * 0.97)) return dir(tx, tz)
+  const { pts, link } = cornerGraph(covers, r)
+  const n = pts.length
+  // Dijkstra : départ → coins visibles → … → coins qui voient l'arrivée
+  const cost = new Float64Array(n).fill(Infinity)
+  const prev = new Int32Array(n).fill(-1)
+  const done = new Uint8Array(n)
+  for (let a = 0; a < n; a++)
+    if (!segCover(covers, px, pz, pts[a].x, pts[a].z, r * 0.9)) {
+      cost[a] = Math.hypot(pts[a].x - px, pts[a].z - pz)
+    }
+  let best = Infinity
+  let last = -1
+  for (;;) {
+    let a = -1
+    for (let i = 0; i < n; i++) if (!done[i] && cost[i] < Infinity && (a < 0 || cost[i] < cost[a])) a = i
+    if (a < 0 || cost[a] >= best) break
+    done[a] = 1
+    if (!segCover(covers, pts[a].x, pts[a].z, tx, tz, r * 0.9)) {
+      const c = cost[a] + Math.hypot(tx - pts[a].x, tz - pts[a].z)
+      if (c < best) {
+        best = c
+        last = a
       }
     }
+    for (let b = 0; b < n; b++) {
+      const l = link[a * n + b]
+      if (done[b] || l === Infinity || cost[a] + l >= cost[b]) continue
+      cost[b] = cost[a] + l
+      prev[b] = a
+    }
   }
-  const len = Math.hypot(gx - px, gz - pz)
-  return len < 1e-6 ? { x: 0, z: 0 } : { x: (gx - px) / len, z: (gz - pz) / len }
+  // Arrivée injoignable (dans un abri, hors du terrain) : droit vers elle, les collisions font le reste
+  if (last < 0) return dir(tx, tz)
+  // Viser le coin le plus avancé du chemin déjà visible (jamais celui où l'on se trouve)
+  const path: number[] = []
+  for (let a = last; a >= 0; a = prev[a]) path.unshift(a)
+  for (let i = path.length - 1; i >= 0; i--) {
+    const q = pts[path[i]]
+    if (Math.hypot(q.x - px, q.z - pz) > 0.3 && (i === 0 || !segCover(covers, px, pz, q.x, q.z, r * 0.9))) return dir(q.x, q.z)
+  }
+  return path.length > 1 ? dir(pts[path[1]].x, pts[path[1]].z) : dir(tx, tz)
 }
