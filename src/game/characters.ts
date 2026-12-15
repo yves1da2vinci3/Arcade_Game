@@ -187,7 +187,6 @@ export const CHARACTERS: Record<CharacterId, Character> = {
         right: { clip: 'right', dur: 0.667, speed: 3.6 },
         guard: { clip: 'guard', dur: 0.55 },
         hit: { clip: 'hit', dur: 1.1 },
-        ko: { clip: 'ko', dur: 3 },
       },
     },
   },

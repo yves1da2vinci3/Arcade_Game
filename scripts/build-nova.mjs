@@ -15,7 +15,8 @@
  *   - coups (`look.moveClips`, calés sur l'avancement du coup, impacts dans CLIP_AT) : extrait joué une fois,
  *     déplacement retiré (`inPlace`), la simulation fait avancer le boxeur (`lunge`) ;
  *   - états (`look.mocap`, BoxerModel.tsx) : garde au repos, pas en arrière / chassés (sur place, en boucle ;
- *     le pas chassé vers la droite est le miroir du gauche), blocage, coup encaissé, K.O. ;
+ *     le pas chassé vers la droite est le miroir du gauche), blocage, coup encaissé (les K.O. sont communs à
+ *     tous les persos : build-lotus.mjs puis build-knockouts.mjs) ;
  *   - danse de victoire (`dance`).
  *
  * Usage : npm run build:nova (`-- --trace` : course des chevilles et poignets de chaque coup, image par image)
@@ -46,7 +47,7 @@ if (!fs.existsSync(`${TEX}/color.jpg`)) {
 
 const anim = (file) => `${DIR}/Animations/${file}.fbx`
 const MODEL = `${DIR}/Nova_Fighting_Idle.fbx`
-const ANIMS = ['Lead Jab', 'Jab Cross', 'Side Kick', 'Roundhouse Kick', 'Kicking', 'Flying Kick', 'Hurricane Kick', 'Right Block', 'Hit To Body', 'Knocked Out', 'Left Strafe', 'Step Backward', 'Dancing Twerk']
+const ANIMS = ['Lead Jab', 'Jab Cross', 'Side Kick', 'Roundhouse Kick', 'Kicking', 'Flying Kick', 'Hurricane Kick', 'Right Block', 'Hit To Body', 'Left Strafe', 'Step Backward', 'Dancing Twerk']
 const doc = await fbxDocument({
   model: MODEL,
   animations: [{ file: MODEL, name: 'Fighting Idle' }, ...ANIMS.map((n) => ({ file: anim(n), name: n }))],
@@ -89,7 +90,6 @@ await buildRigged({
     { from: 'Left Strafe', as: 'right', start: 0, end: 0.667, once: true, inPlace: { from: 0, to: 0.667, linear: true }, mirror: true },
     { from: 'Right Block', as: 'guard', start: 0, end: 0.55, once: true },
     { from: 'Hit To Body', as: 'hit', start: 0, end: 1.1, once: true },
-    { from: 'Knocked Out', as: 'ko', start: 1.0, end: 4.0, once: true },
     { from: 'Dancing Twerk', as: 'dance', start: 0, end: 15.2 },
   ],
 })

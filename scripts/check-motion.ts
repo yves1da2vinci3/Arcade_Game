@@ -95,6 +95,7 @@ function makeRig() {
     }),
     guards: ref(null),
     clip: ref(null),
+    koMem: ref({ state: null, pick: 0, up: null, upLen: 1 }),
   } as BoxerRig
   return { root, rig, head, points: { 'pied G': lL.toe, 'pied D': lR.toe, 'poing G': aL.fist, 'poing D': aR.fist } }
 }

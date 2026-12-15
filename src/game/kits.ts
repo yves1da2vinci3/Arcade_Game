@@ -87,7 +87,8 @@ export const CLIP_AT = {
   // relevés par scripts/build-lotus.mjs (poignet ou cheville le plus en avant)
   lotusPunch: [0.5],
   lotusCrescent: [0.426],
-  lotusBlock: [0.782],
+  // Garde tenue (contre), puis riposte jab + direct : le direct compte
+  lotusBlock: [0.72],
   lotusSweep: [0.486],
   lotusElbow: [0.45],
   lotusBody: [0.314],
@@ -551,7 +552,7 @@ export const KITS: Record<CharacterId, Kit> = {
 
   // Kung-fu & Aïkido, tout en animations capturées (Mixamo, look.moveClips ; les clips de wingchun.ts restent en réserve) :
   // - GAUCHE : poing en chaîne, rapide et haut ; DROITE : croissant intérieur, coup de pied haut et long ;
-  // - T1 : posture du Lotus (blocage central), un coup reçu pendant la posture est dévié puis retourné en projection (`counter`) ;
+  // - T1 : posture du Lotus (garde fermée puis riposte jab + direct), un coup reçu pendant la posture est dévié puis retourné en projection (`counter`) ;
   // - T2 : fauchage, balayage au ras du sol qui fait tomber.
   // Les trois combos finissent chacun autrement : repousser loin (paume du dragon), vider l'endurance (au corps,
   // après le coude qui brise la garde), mettre au sol (double coup de pied sauté). Sa garde dévie aussi au bon moment (mods.parry).
@@ -576,7 +577,7 @@ export const KITS: Record<CharacterId, Kit> = {
         sta: 6,
         cd: 3,
         h: 1.2,
-        counter: [0.08, 0.6],
+        counter: [0.08, 0.55],
         color: T1,
         label: ['POSTURE', 'DU LOTUS'],
       }),

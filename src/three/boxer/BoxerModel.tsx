@@ -5,7 +5,7 @@
 import { Suspense, useMemo, useRef, type RefObject } from 'react'
 import { RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
-import { CHARACTERS, type CharacterId, type CharacterLook, type MocapLook } from '../../game/characters'
+import { CHARACTERS, type CharacterId, type CharacterLook } from '../../game/characters'
 import type { ClipId } from '../../game/kits'
 import { DRUNK_PERIOD, type FighterState, type Side } from '../../game/sim'
 import { GltfBoxer } from './GltfBoxer'
@@ -165,6 +165,11 @@ export interface BoxerRig {
    * du fondu (0 à 1). Null : rig seul.
    */
   clip: { current: ModelClip | null }
+  /**
+   * K.O. et relevé capturés (communs à tous les modèles, cf. `stateClip`) : dernier état vu, chute tirée au
+   * K.O., temps écoulé depuis le début du relevé (null : pas de relevé) et sa durée.
+   */
+  koMem: { current: { state: FighterState | null; pick: number; up: number | null; upLen: number } }
 }
 
 /**
@@ -192,6 +197,21 @@ const MOVE_CLIP_FADE_IN = 0.08
 const MOVE_CLIP_FADE_OUT = 0.2
 /** Animations d'état (`look.mocap`) : fondu court d'un état à l'autre. */
 const STATE_CLIP_FADE = 0.12
+/**
+ * K.O. capturés, présents dans tous les modèles de boxeurs (cuits sur Lotus, partagés par
+ * scripts/build-knockouts.mjs) : une chute tirée au hasard à chaque K.O., jouée une fois puis figée au sol.
+ */
+const KO_CLIPS = [
+  { clip: 'koA', dur: 2.25 },
+  { clip: 'koB', dur: 2.4 },
+  { clip: 'koC', dur: 1.75 },
+]
+/** Chute du balayage (état `down`, 0,9 s) : bascule jouée en 0,45 s, puis au sol. */
+const FALL_CLIP = { clip: 'fall', dur: 0.45 }
+/** Relevé, au retour en garde après un K.O. (nouvelle manche, reset de l'entraînement) ou un balayage. */
+const GETUP_CLIP = 'getUp'
+const GETUP_AFTER_KO = 2
+const GETUP_AFTER_DOWN = 1.1
 
 export function useBoxerRig(): BoxerRig {
   return {
@@ -212,6 +232,7 @@ export function useBoxerRig(): BoxerRig {
     dims: useRef<RigDims | null>(null),
     guards: useRef(null),
     clip: useRef(null),
+    koMem: useRef({ state: null, pick: 0, up: null, upLen: 1 }),
   }
 }
 
@@ -641,21 +662,29 @@ interface MocapWant {
 }
 
 /**
- * Animation d'état capturée du modèle (`look.mocap`, Nova) pour l'état du boxeur, hors coups, esquive,
- * entrée et chute au tapis (balayage), qui restent au rig. Null : pas d'animation d'état.
+ * Animation d'état capturée du modèle pour l'état du boxeur, hors coups, esquive et entrée procédurale :
+ *   - tout perso à modèle glTF : chute K.O. tirée au hasard, chute du balayage, relevé (`rig.koMem`) ;
+ *   - persos à animations d'état (`look.mocap` : Nova, Lotus) : geste d'entrée, garde, déplacements,
+ *     blocage, coup encaissé.
+ * Null : pas d'animation d'état (rig procédural).
  */
-function mocapState(f: RigInput, m: MocapLook | undefined, sp: number, vx: number, vz: number): MocapWant | null {
-  if (!m) return null
+function stateClip(f: RigInput, look: CharacterLook, mem: BoxerRig['koMem']['current'], sp: number, vx: number, vz: number): MocapWant | null {
+  const m = look.mocap
   // Geste d'entrée (Lotus : bisou soufflé), calé sur l'avancement de l'entrée ; prime sur la pose procédurale
-  const entrance = m.entrance
+  const entrance = m?.entrance
   if (entrance && f.entrance !== undefined) return { key: 'entrance', name: entrance.clip, rate: 1, p: () => clamp01(f.entrance ?? 1) }
   if (f.show || f.dash) return null
-  switch (f.state) {
-    case 'ko': {
+  if (look.model) {
+    if (f.state === 'ko') {
       // Chute jouée une fois, puis figée au sol
-      const ko = m.ko
-      return ko ? { key: 'ko', name: ko.clip, rate: 1, p: () => clamp01(f.stateT / ko.dur) } : null
+      const c = KO_CLIPS[mem.pick] ?? KO_CLIPS[0]
+      return { key: `ko${mem.pick}`, name: c.clip, rate: 1, p: () => clamp01(f.stateT / c.dur) }
     }
+    if (f.state === 'down') return { key: 'fall', name: FALL_CLIP.clip, rate: 1, p: () => clamp01(f.stateT / FALL_CLIP.dur) }
+    if (f.state === 'idle' && mem.up !== null) return { key: 'getUp', name: GETUP_CLIP, rate: 1, p: () => clamp01((mem.up ?? mem.upLen) / mem.upLen) }
+  }
+  if (!m) return null
+  switch (f.state) {
     case 'hit':
     case 'stun': {
       // Coup encaissé calé sur l'étourdissement (reparti du début à chaque coup reçu)
@@ -750,6 +779,17 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
   const capt = !ko && f.state === 'move' && f.move && look.moveClips?.includes(f.move.clip) ? f.move : null
   const clip = rig.clip.current
   let want: MocapWant | null = null
+  // K.O. et relevé : chute tirée à l'entrée en K.O. ; relevé au retour en garde, interrompu par la garde ou un déplacement
+  const mem = rig.koMem.current
+  if (f.state !== mem.state) {
+    if (f.state === 'ko') mem.pick = Math.floor(Math.random() * KO_CLIPS.length)
+    mem.up = f.state === 'idle' && (mem.state === 'ko' || mem.state === 'down') ? 0 : null
+    mem.upLen = mem.state === 'down' ? GETUP_AFTER_DOWN : GETUP_AFTER_KO
+    mem.state = f.state
+  } else if (mem.up !== null) {
+    mem.up += dt
+    if (mem.up >= mem.upLen || f.guard || sp > 0.6) mem.up = null
+  }
   if (danceClip && !ko && f.winner) {
     if (clip && clip.name === danceClip) {
       clip.t += dt
@@ -766,7 +806,7 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
       const prev = clip && clip.w > 0 ? { name: clip.name, t: clip.t, w: clip.w, p: clip.p, full: clip.full } : undefined
       rig.clip.current = { name: capt.clip, t: 0, w: 0, p, prev }
     }
-  } else if ((want = mocapState(f, look.mocap, sp, vx, vz))) {
+  } else if ((want = stateClip(f, look, mem, sp, vx, vz))) {
     // Animation d'état capturée (Nova) : même état, on avance ; sinon fondu court depuis l'image affichée
     const w = want
     if (clip && clip.key === w.key) {

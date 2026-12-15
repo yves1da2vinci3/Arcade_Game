@@ -90,7 +90,7 @@ Tous les coups de Lotus sont joués par la mocap Mixamo de son modèle (`look.mo
 - Porte ouverte (G D G) : le coude plongeant brise la garde, puis le direct au corps vide l'endurance ;
 - Fleur de Lotus (D G D) : le double coup de pied sauté met au sol (seul le second pied compte, pour garder la majoration).
 
-Posture du Lotus (T1, blocage central, `MoveDef.counter`) : pendant les premiers 60 % de la posture, un coup reçu (hors balayage et spéciale) est dévié puis retourné en projection, même léger. L'attaquant tombe et prend 8 dégâts. Lotus enchaîne alors aussitôt la riposte des deux mains de son clip. Sans attaque, la posture finit par cette riposte courte.
+Posture du Lotus (T1, mocap Jab Cross : garde fermée tenue, puis riposte jab + direct, `MoveDef.counter`) : pendant les premiers 55 % de la posture, un coup reçu (hors balayage et spéciale) est dévié puis retourné en projection, même léger. L'attaquant tombe et prend 8 dégâts. Lotus enchaîne alors aussitôt la riposte de son clip. Sans attaque, la posture finit par cette riposte (le direct compte).
 
 Les mains collantes (`mods.parry`, `parry()` dans `sim.ts`) :
 - un coup reçu dans les 0,4 s qui suivent la levée de la garde est dévié : aucun dégât, l'attaquant est sonné 0,35 s et la fenêtre de riposte de Lotus s'ouvre ;
@@ -198,7 +198,22 @@ npm run build:lotus
 npm run build:jinsoo
 npm run build:pantin
 npm run build:bonus
+npm run build:knockouts  # K.O. communs, recopiés de lotus.glb dans chaque modèle
 ```
+
+Chaque script de boxeur (`npm run build:titan`…) enchaîne `build:knockouts`, puisqu'il réécrit son glb. Pour la trace d'un build, lancer le script directement (`node scripts/build-nova.mjs --trace`).
+
+**K.O. communs** (`scripts/build-knockouts.mjs`). Quatre animations Mixamo téléchargées sur le rig de Lotus (`Lotus/animations/`) sont cuites dans `lotus.glb` par `build-lotus.mjs` :
+- `koA` (Knocked Out), `koB` (Knocked Out (1)), `koC` (Standing Death Left 02) : chutes K.O., titubation puis chute, avec 40 % du recul gardé (`inPlace.keep`) pour ne pas traverser les cordes ;
+- `fall` : la bascule de Standing Death, pour le balayage ;
+- `getUp` (Getting Up) : le relevé.
+
+`build-knockouts.mjs` les recopie dans chaque modèle (Titan, Nova, Flash, Kobra, Ken, Mantis, Jin-Soo, Patin). Tous ont le même squelette de jeu à 16 os : chaque image est transposée en alignant la direction de repos des segments de bras et de jambes du perso sur celle de Lotus, et la translation du bassin est mise à l'échelle de sa hauteur de hanche. Les animations du même nom sont remplacées, donc le script peut être relancé.
+
+En jeu (`stateClip` dans `BoxerModel.tsx`, mémoire `rig.koMem`), pour tout perso à modèle glTF :
+- K.O. : une des trois chutes est tirée au hasard, jouée une fois puis figée au sol. La racine du boxeur ne bascule plus (elle le fait encore pour le modèle procédural affiché pendant le chargement) ;
+- balayage (`down`, 0,9 s) : `fall` en 0,45 s, puis au sol ;
+- retour en garde après un K.O. (nouvelle manche, reset de l'entraînement) ou un balayage : `getUp`, en 2 s ou 1,1 s. La garde ou un déplacement l'interrompent.
 
 **Titan** (`scripts/build-titan.mjs`). Source : `Titan/base_basic_pbr.glb`, texturé en PBR et déjà riggé (squelette de type Mixamo à 52 os). Même traitement que Flash (~1,2 Mo). Sa danse de victoire est un saut (`human_000038`, 3,7 s) : accroupi, détente, réception mains au sol, puis il se relève. Dans la source, il atterrit 1,6 m plus loin. Le script retire ce déplacement pendant le vol (option `inPlace` de `bakeClip`), donc Titan retombe à sa place et la boucle se referme. Ses mains montent à plus de 3 m au sommet du saut.
 
@@ -210,9 +225,9 @@ Aucun outil de conversion n'est installé (ni Blender, ni assimp, ni FBX2glTF). 
 
 - Le FBX n'a pas de texture. Les trois textures PBR (couleur, normales, métal/rugosité) ont été extraites de l'ancien `nova.glb` dans `Nova/textures/` ; les UV du FBX leur correspondent sans retournement. Le script les extrait lui-même si ce dossier manque. La couleur est réduite à 1024² (mémoire vidéo des portables).
 - Coups, cuits avec `once` et `inPlace` (l'élan est rendu par `lunge` dans la sim) : Lead Jab (`novaJab`), Jab Cross (`novaCross`, partie cross), Side Kick (`novaSide`), Roundhouse Kick (`novaRound`), Kicking (`novaJump`), Flying Kick (`novaFlying`), Hurricane Kick (`novaHurricane`). Le log du build donne l'instant où un poignet ou une cheville est le plus en avant ; les impacts de `CLIP_AT` en viennent.
-- Animations d'état (`look.mocap`), jouées hors des coups : Fighting Idle (`idle`, boucle), Step Backward (`back`, la marche avant le rejoue à l'envers), Left Strafe (`left`) et son miroir (`right`, option `mirror` de `bakeClip`), Right Block (`guard`), Hit To Body (`hit`), Knocked Out (`ko`). Dancing Twerk (`dance`) est sa danse de victoire.
+- Animations d'état (`look.mocap`), jouées hors des coups : Fighting Idle (`idle`, boucle), Step Backward (`back`, la marche avant le rejoue à l'envers), Left Strafe (`left`) et son miroir (`right`, option `mirror` de `bakeClip`), Right Block (`guard`), Hit To Body (`hit`). Ses K.O. sont ceux de tous les persos (voir plus bas). Dancing Twerk (`dance`) est sa danse de victoire.
 
-`npm run build:nova -- --trace` détaille la course des poignets et des chevilles image par image. Fichier final : ~1,3 Mo.
+`node scripts/build-nova.mjs --trace` détaille la course des poignets et des chevilles image par image. Fichier final : ~1,3 Mo.
 
 **Flash** (`scripts/build-flash.mjs`). Source : `FLash/base_basic_pbr.glb`, texturé en PBR et déjà riggé (squelette de type Mixamo à 52 os). Le script le simplifie (52 k triangles) et réduit ses textures (~1,2 Mo). Il reprend les poids d'origine, regroupés sur les articulations du jeu : ses gants touchent la veste, donc un découpage géométrique des bras ne marcherait pas. Sa danse de victoire, un shuffle en garde (`human_000063`, boucle de 2,8 s), est reciblée et écrite sous le nom `dance`.
 
@@ -225,8 +240,8 @@ Aucun outil de conversion n'est installé (ni Blender, ni assimp, ni FBX2glTF). 
 **Lotus** (`scripts/build-lotus.mjs`). Source : le dossier `Lotus/`, riggé sur Mixamo, même chaîne que Nova (`fbx.mjs` puis `buildRigged`) :
 - `Lotus_fighting_Idle.fbx` : l'ancien `lotus.glb` repassé par Mixamo. Ses 4 maillages (corps, gants, bottes) ont chacun un squelette partiel ; `fbxDocument` les fusionne sur un squelette unique (par nom d'os). Dans ce fichier, les pieds sont à y = −1, alors que les animations Mixamo mettent le sol à 0 : la pose de liaison est remontée au sol. Déjà à ~52 k triangles, il n'est pas simplifié.
 - Textures extraites de l'ancien `lotus.glb` dans `Lotus/textures/` (couleur réduite à 1024²).
-- Coups : Quad Punch (premier poing, `lotusPunch`), Inside Crescent Kick (`lotusCrescent`), Center Block (`lotusBlock`), Leg Sweep (`lotusSweep`), Illegal Elbow Punch (`lotusElbow`), Body Jab Cross (partie au corps, `lotusBody`), Push (`lotusPush`), double_Kicking (`lotusDouble`), Combo Punch (`lotusCombo`, spéciale).
-- États (`look.mocap`) : Fighting Idle (`idle`), Step Backward (`back`), Jog Strafe Left / Right (`left` / `right`), Standing Block Idle (`guard`, en boucle). Pas de coup encaissé ni de K.O. capturés : rig procédural, la racine fait la chute.
+- Coups : Quad Punch (premier poing, `lotusPunch`), Inside Crescent Kick (`lotusCrescent`), Jab Cross (`lotusBlock`, posture : la garde du début est étirée jusqu'à 55 % du clip, option `warp` de `bakeClip`), Leg Sweep (`lotusSweep`), Illegal Elbow Punch (`lotusElbow`), Body Jab Cross (partie au corps, `lotusBody`), Push (`lotusPush`), double_Kicking (`lotusDouble`), Combo Punch (`lotusCombo`, spéciale).
+- États (`look.mocap`) : Fighting Idle (`idle`), Step Backward (`back`), Jog Strafe Left / Right (`left` / `right`), Standing Block Idle (`guard`, en boucle). Pas de coup encaissé capturé : rig procédural.
 - Entrée : Blow A Kiss (`entrance`, `look.mocap.entrance`), jouée après la marche et étirée sur la durée du geste. Victoire : Victory Idle (`dance`) ; `lotusDance` (`showClips.ts`) reste en repli.
 - `Punch_-_backfist_right.fbx` est sur un autre squelette (mannequin Unreal, 116 os) : non repris.
 
@@ -236,7 +251,7 @@ Aucun outil de conversion n'est installé (ni Blender, ni assimp, ni FBX2glTF). 
 - `human_000059` (coup de pied sur place, extrait 0,30 → 1,12 s), devenu `drunkKick`, pour GAUCHE ;
 - `human_000018` (coup de pied sauté, extrait 0 → 1 s), devenu `flyingKick`, pour la technique T2, la fin de « Sourire de l'ivrogne » et le piège. Ses 2,6 m d'avancée sont retirés (`inPlace`) : c'est l'élan du coup dans la sim qui fait avancer le boxeur.
 
-Ces deux extraits sont cuits avec `once` (joués une fois, sans fondu de bouclage). Le log du build donne l'instant où une cheville est le plus en avant du bassin ; `npm run build:jinsoo -- --trace` détaille la course des chevilles image par image. Les impacts de `CLIP_AT` (0,40 et 0,37) en viennent. La durée des coups suit à peu près les vitesses de la fiche (×1,25 et ×1,1). Pendant le coup :
+Ces deux extraits sont cuits avec `once` (joués une fois, sans fondu de bouclage). Le log du build donne l'instant où une cheville est le plus en avant du bassin ; `node scripts/build-jinsoo.mjs --trace` détaille la course des chevilles image par image. Les impacts de `CLIP_AT` (0,40 et 0,37) en viennent. La durée des coups suit à peu près les vitesses de la fiche (×1,25 et ×1,1). Pendant le coup :
 - `animateRig` met `rig.clip` sur l'avancement du coup (`p`), avec un fondu d'entrée sec (0,08 s) et un retour en garde en 0,2 s. Il ramène aussi le bassin du rig au neutre, puisque la mocap porte la racine ;
 - `GltfBoxer` joue l'animation à `p × durée`. D'un coup capturé à l'autre (piège), l'animation précédente reste figée sous le fondu.
 

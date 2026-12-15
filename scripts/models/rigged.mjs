@@ -261,13 +261,16 @@ function sampleAt(sampler, t, size) {
  * la dernière clé rejoint la première sans à-coup.
  * Coup joué une fois (`once`) : l'extrait est gardé tel quel, sans fondu de bouclage.
  * `inPlace.linear` : le déplacement est retiré à vitesse constante (pas chassé, recul : boucle sur place).
+ * Temps déformé (`warp: [s, frac]`) : l'instant s de l'extrait est amené à la fraction frac du clip (posture
+ * tenue plus longtemps avant la riposte, par exemple) ; les impacts du log sont donnés avant déformation.
+ * `inPlace.keep` : fraction du déplacement gardée (chute K.O. : elle recule encore un peu, sans sortir du ring).
  * Miroir (`mirror`) : clip retourné gauche / droite (os G et D échangés, rotations et racine symétrisées par
  * rapport au plan x = 0), ex. un pas chassé vers la gauche rejoué vers la droite.
  * Le log donne l'instant où une cheville, puis un poignet, est le plus en avant du bassin (impact d'un coup
  * de pied ou de poing, à reporter dans CLIP_AT) ; `trace` ajoute la course des chevilles et des poignets, image par image.
  *
  * @typedef {{ from: string, as: string, start?: number, end?: number, blend?: number, once?: boolean, trace?: boolean,
- *   inPlace?: { from: number, to: number, linear?: boolean }, mirror?: boolean }} BakeClip
+ *   inPlace?: { from: number, to: number, linear?: boolean, keep?: number }, mirror?: boolean, warp?: [number, number] }} BakeClip
  */
 /** Hauteur minimale des poignets et chevilles au-dessus du sol pendant un clip cuit (épaisseur de la main). */
 const FLOOR_GAP = 0.03
@@ -287,7 +290,7 @@ function mixValue(a, b, w) {
   return r.map((v) => v / n)
 }
 
-function bakeAnimation(doc, { from, as, start, end, blend = 0.3, once = false, trace = false, inPlace, mirror = false }, bones, norm, log) {
+function bakeAnimation(doc, { from, as, start, end, blend = 0.3, once = false, trace = false, inPlace, mirror = false, warp }, bones, norm, log) {
   const root = doc.getRoot()
   const anim = root.listAnimations().find((a) => a.getName() === from)
   if (!anim) throw new Error(`animation absente : ${from} (présentes : ${root.listAnimations().map((a) => a.getName()).join(', ')})`)
@@ -380,7 +383,7 @@ function bakeAnimation(doc, { from, as, start, end, blend = 0.3, once = false, t
     moved = Math.hypot(dx, dz)
     times.forEach((t, f) => {
       const u = (t - inPlace.from) / (inPlace.to - inPlace.from)
-      const w = inPlace.linear ? Math.min(1, Math.max(0, u)) : smooth01(u)
+      const w = (inPlace.linear ? Math.min(1, Math.max(0, u)) : smooth01(u)) * (1 - (inPlace.keep ?? 0))
       bodyT[3 * f] -= dx * w
       bodyT[3 * f + 2] -= dz * w
     })
@@ -415,9 +418,17 @@ function bakeAnimation(doc, { from, as, start, end, blend = 0.3, once = false, t
       )
   const ys = Array.from({ length: times.length }, (_, f) => bodyT[3 * f + 1])
   log(`animation « ${from} »${extract ? ` (${start} → ${end} s${once ? '' : ', bouclé'})` : ''} → « ${as} » : ${times.length} clés sur ${(times[times.length - 1] - t0).toFixed(2)} s, racine de ${Math.min(...ys).toFixed(2)} à ${Math.max(...ys).toFixed(2)} m, relevé de ${lift.toFixed(3)} m${inPlace ? `, déplacement de ${moved.toFixed(2)} m retiré (${inPlace.from} → ${inPlace.to} s)` : ''} ; cheville ${reach.side === 'L' ? 'G' : 'D'} la plus en avant à ${reach.t.toFixed(3)} s (${(reach.t / Math.max(1e-6, times[times.length - 1] - t0)).toFixed(3)} du clip), ${reach.d.toFixed(2)} m devant le bassin, à ${reach.y.toFixed(2)} m ; poignet ${punch.side === 'L' ? 'G' : 'D'} le plus en avant à ${punch.t.toFixed(3)} s (${(punch.t / Math.max(1e-6, times[times.length - 1] - t0)).toFixed(3)}), ${punch.d.toFixed(2)} m devant, à ${punch.y.toFixed(2)} m${mirror ? ' (avant miroir)' : ''}`)
+  // Temps déformé (`warp: [s, frac]`) : l'instant s de l'extrait (secondes depuis son début) tombe à la fraction
+  // frac du clip, avant et après étirés linéairement ; la durée ne change pas
+  const total = times[times.length - 1] - t0
+  const warped = (t) => {
+    if (!warp) return t
+    const [ws, wf] = warp
+    return t <= ws ? (t / ws) * wf * total : wf * total + ((t - ws) / (total - ws)) * (1 - wf) * total
+  }
   return {
     name: as,
-    times: Float32Array.from(times, (t) => t - t0),
+    times: Float32Array.from(times, (t) => warped(t - t0)),
     tracks: [
       ...bones.map((_, i) => ({ bone: i, path: 'rotation', values: rot[i] })),
       { bone: bones.findIndex((b) => b.name === 'body'), path: 'translation', values: bodyT },
