@@ -169,7 +169,12 @@ export interface BoxerRig {
    * K.O. et relevé capturés (communs à tous les modèles, cf. `stateClip`) : dernier état vu, chute tirée au
    * K.O., temps écoulé depuis le début du relevé (null : pas de relevé) et sa durée.
    */
-  koMem: { current: { state: FighterState | null; pick: number; up: number | null; upLen: number } }
+  koMem: { current: { state: FighterState | null; pick: number; up: number | null; upLen: number; roll: number | null } }
+  /**
+   * Tangage de l'ivresse (Jin-Soo) à ajouter au buste par-dessus une animation capturée (GltfBoxer) : penché
+   * arrière (`lean`, rad, négatif en arrière) et roulis (`roll`). Nuls hors de l'ivresse.
+   */
+  sway: { current: { lean: number; roll: number } }
 }
 
 /**
@@ -232,7 +237,8 @@ export function useBoxerRig(): BoxerRig {
     dims: useRef<RigDims | null>(null),
     guards: useRef(null),
     clip: useRef(null),
-    koMem: useRef({ state: null, pick: 0, up: null, upLen: 1 }),
+    koMem: useRef({ state: null, pick: 0, up: null, upLen: 1, roll: null }),
+    sway: useRef({ lean: 0, roll: 0 }),
   }
 }
 
@@ -673,6 +679,11 @@ function stateClip(f: RigInput, look: CharacterLook, mem: BoxerRig['koMem']['cur
   // Geste d'entrée (Lotus : bisou soufflé), calé sur l'avancement de l'entrée ; prime sur la pose procédurale
   const entrance = m?.entrance
   if (entrance && f.entrance !== undefined) return { key: 'entrance', name: entrance.clip, rate: 1, p: () => clamp01(f.entrance ?? 1) }
+  // Esquive capturée (roulade de Jin-Soo) : jouée une fois depuis le début du dash, réception comprise
+  if (m?.dash && mem.roll !== null && !f.show) {
+    const d = m.dash
+    return { key: 'dash', name: d.clip, rate: 1, p: () => clamp01((mem.roll ?? d.dur) / d.dur) }
+  }
   if (f.show || f.dash) return null
   if (look.model) {
     if (f.state === 'ko') {
@@ -698,13 +709,17 @@ function stateClip(f: RigInput, look: CharacterLook, mem: BoxerRig['koMem']['cur
       if (f.guard) return { key: 'guard', name: g.clip, rate: 1, p: g.loop ? undefined : (t) => clamp01(t / g.dur) }
       if (sp > 0.25) {
         // Déplacement : clip de l'axe dominant, cadence suivant la vitesse ; la marche avant rejoue le recul à l'envers
-        const c = Math.abs(vx) > Math.abs(vz) ? (vx > 0 ? m.left : m.right) : m.back
+        const side = Math.abs(vx) > Math.abs(vz) ? (vx > 0 ? m.left : m.right) : m.back
+        // Marche toutes directions (Jin-Soo) : jouée à l'envers à reculons
+        const c = side ?? m.walk
         // Sans clip de déplacement (Zumbi) : la garde au repos (ginga) s'accélère avec la vitesse
         if (!c) return { key: 'idle', name: m.idle, rate: Math.min(1.8, Math.max(1, 0.8 + sp * 0.25)) }
-        const key = c === m.back ? (vz > 0 ? 'fwd' : 'back') : c.clip
+        // Marche : à reculons franchement (pas en pas chassé), jouée à l'envers
+        const walk = c === m.walk && !side
+        const key = c === m.back ? (vz > 0 ? 'fwd' : 'back') : walk ? (vz < -0.5 * sp ? 'walkBack' : 'walk') : c.clip
         const rate = Math.min(2.2, Math.max(0.6, sp / (c.speed ?? sp)))
         const loop = (t: number) => (t / c.dur) % 1
-        return { key, name: c.clip, rate, p: key === 'fwd' ? (t) => 1 - loop(t) : loop }
+        return { key, name: c.clip, rate, p: key === 'fwd' || key === 'walkBack' ? (t) => 1 - loop(t) : loop }
       }
       return { key: 'idle', name: m.idle, rate: 1 }
     }
@@ -791,6 +806,14 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
   } else if (mem.up !== null) {
     mem.up += dt
     if (mem.up >= mem.upLen || f.guard || sp > 0.6) mem.up = null
+  }
+  // Roulade capturée (`look.mocap.dash`) : lancée avec le dash, poursuivie pendant la réception, interrompue
+  // par un coup, un coup reçu ou la garde
+  const rollClip = look.mocap?.dash
+  if (rollClip && f.state === 'dash' && (mem.roll === null || mem.roll >= rollClip.dur)) mem.roll = 0
+  else if (mem.roll !== null) {
+    mem.roll += dt
+    if (!rollClip || mem.roll >= rollClip.dur || (f.state !== 'dash' && f.state !== 'idle') || f.guard) mem.roll = null
   }
   if (danceClip && !ko && f.winner) {
     if (clip && clip.name === danceClip) {
@@ -1027,14 +1050,21 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
   // Ivresse (Jin-Soo) : le buste tangue au rythme de la simulation. Penché en arrière (moitié haute de la
   // sinusoïde), il esquive les coups hauts : le penché s'accentue alors nettement. Roulis lent, tête qui
   // compense, bassin qui roule ; en marche, le roulis grandit (il titube). Atténué en garde haute.
+  rig.sway.current.lean = 0
+  rig.sway.current.roll = 0
   if (f.sway !== undefined && !show && !dashOn && !ko && f.state === 'idle') {
     const ph = (2 * Math.PI * f.sway) / DRUNK_PERIOD
     const back = Math.sin(ph)
     const side = Math.sin(ph * 0.5 + 0.7)
     const k = f.guard ? 0.35 : 1
     const walk = 1 + clamp01(sp / 1.5)
-    lean -= (0.14 * back + 0.14 * smooth((back - 0.5) / 0.5)) * k
-    roll += 0.09 * side * k * walk
+    const dLean = -(0.14 * back + 0.14 * smooth((back - 0.5) / 0.5)) * k
+    const dRoll = 0.09 * side * k * walk
+    lean += dLean
+    roll += dRoll
+    // Repris par GltfBoxer par-dessus l'animation capturée (idle ivre de Jin-Soo) : l'esquive reste visible
+    rig.sway.current.lean = dLean
+    rig.sway.current.roll = dRoll
     bodyRoll += 0.04 * side * k * walk
     bx += 0.04 * side * k
     headX = (headX ?? st.headX) + 0.12 * back * k

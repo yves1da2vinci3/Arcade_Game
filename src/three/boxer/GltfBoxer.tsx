@@ -26,6 +26,7 @@ for (const look of [...Object.values(CHARACTERS).map((c) => c.look), PATIN_LOOK]
 const DOWN = new THREE.Vector3(0, -1, 0)
 const q = new THREE.Quaternion()
 const v = new THREE.Vector3()
+const e = new THREE.Euler()
 
 /** Piste d'une animation du modèle : os visé, rotation ou position, interpolant (échantillonnage à la demande). */
 interface ClipTrack {
@@ -222,6 +223,11 @@ export function GltfBoxer({ look, rig, mats }: { look: CharacterLook; rig: Boxer
     if (c) {
       if (c.prev) applyClip(model.clips, c.prev)
       applyClip(model.clips, c)
+      // Tangage de l'ivresse (Jin-Soo) : ajouté au buste par-dessus l'animation, à proportion de son poids (le
+      // rig procédural, dessous, le porte déjà) ; le penché en arrière qui esquive reste synchrone avec la sim
+      const sw = rig.sway.current
+      const w = Math.min(1, Math.max(0, c.w))
+      if (w > 0 && (sw.lean !== 0 || sw.roll !== 0)) model.torso.quaternion.premultiply(q.setFromEuler(e.set(sw.lean * w, 0, sw.roll * w)))
     }
   })
 

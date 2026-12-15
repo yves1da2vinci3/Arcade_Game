@@ -82,7 +82,7 @@ Chaque boxeur a son propre kit de coups (`src/game/kits.ts`), selon son art mart
 | Ken | Seiken-zuki | Gyaku-zuki | Ashi-barai (balayage : passe la garde, fait tomber) | Ushiro-mawashi-geri | Sanbon G D D · Kumite D G D · Osu G G D |
 | Mantis | Griffe | Taille | Crochet de mante (accroche la garde : brise-garde) | Envol de la mante | La Prière G G D · Coupe-Vent G D G · Fauchage D G D |
 | Lotus | Poing en chaîne | Croissant intérieur (coup de pied haut, long) | Posture du Lotus (contre : coup reçu = projection) | Fauchage du Lotus (balayage : fait tomber) | Lien Wan Kuen G G G · Porte ouverte G D G · Fleur de Lotus D G D |
-| Jin-Soo | Coup de pied ivre | Coupe de vin (crochet montant) | Roulade ivre (balayage : fait tomber) | Coup de pied volant (élan de 1,4 m, fait tomber) | La Gourde qui roule G G G · Sourire de l'ivrogne G G D · Retour de bâton D G D |
+| Jin-Soo | Coup de pied ivre | Coupe de vin (crochet) | Roulade ivre (balayage : fait tomber) | Roue de l'ivrogne (roue, deux touches, fait tomber) | La Gourde qui roule G G G (fin : genou volant) · Sourire de l'ivrogne G G D (fin : coup de pied plongé) · Retour de bâton D G D (fin : gourde en massue) |
 | Zumbi | Martelo (fouetté rapide) | Bênção (pied poussé, repousse) | Rasteira (balayage : fait tomber) | Meia-lua de compasso (main au sol, lourd, brise la garde) | La Roda G D D (fin : armada) · Malandro D G D (fin : martelo do chão, brise la garde) · Au Tapis G G D (fin : rasteira, fait tomber) |
 
 Mantis frappe avec les lames fixées sur ses avant-bras : ses coups forment la famille `slash` (son d'impact métallique). Ses clips sont dans `clips/mantis.ts`.
@@ -107,12 +107,12 @@ Esquiva (`mods.lowGuard`, `sim.ts`) : quand la garde est tenue depuis 0,15 s au 
 
 Nova (taekwondo) frappe des poings avec ses coups de base et finit ses combos au pied. Tous ses coups sont joués par la mocap Mixamo de son modèle (`look.moveClips`, voir plus bas) ; les clips de poses de `clips/nova.ts` (repris de la boxe, du taekwondo et de Jin-Soo, recalés sur les impacts de la mocap par `retime`) ne servent que pendant le chargement. Sa spéciale, le Pas de Comète, est le Hurricane Kick : un tourbillon aérien qui avance, quatre touches, la dernière repousse.
 
-Jin-Soo (Zui Quan) a ses clips dans `clips/drunken.ts`. Poings et pieds alternent : GAUCHE donne un coup de pied, DROITE un poing, et chaque combo mêle les deux. Ses deux coups de pied (coup de pied ivre, coup de pied volant) sont joués par la mocap de son modèle (`look.moveClips`, voir plus bas) ; leurs clips de poses ne servent que de repli. Le coup de pied volant n'est pas un coup de base : c'est la technique T2, la fin de « Sourire de l'ivrogne » et le coup du piège. Mécaniques de l'ivresse (`sim.ts`) :
-- **tangage** (`mods.sway`) : le buste tangue sur une période de 2,6 s (`Fighter.swayT`, `swayLean`). Le rendu lit la même horloge, donc ce qu'on voit est ce que la sim compte ;
+Jin-Soo (Zui Quan) : tous ses coups sont joués par la mocap Mixamo de son modèle (`look.moveClips`, voir plus bas) ; les clips de poses de `clips/jinsoo.ts` (ses anciens clips de `clips/drunken.ts`, recalés sur les impacts de la mocap par `retime`) ne servent que pendant le chargement. Poings et pieds alternent : GAUCHE donne un coup de pied, DROITE un crochet, et chaque combo mêle les deux. Le coup de pied plongé (Drop Kick) finit « Sourire de l'ivrogne » et sert au piège. Sa spéciale, les Huit Immortels, enchaîne quatre coups de gourde tenue comme une massue, puis le coup de pied plongé qui fait tomber ; elle est suivie (`MoveDef.track`, comme la Roda de Fogo de Zumbi). Mécaniques de l'ivresse (`sim.ts`) :
+- **tangage** (`mods.sway`) : le buste tangue sur une période de 2,6 s (`Fighter.swayT`, `swayLean`). Le rendu lit la même horloge, donc ce qu'on voit est ce que la sim compte. Par-dessus l'idle ivre capturé, ce penché est ajouté au buste après l'animation (`BoxerRig.sway`, `GltfBoxer`) ;
 - **esquive passive** : au repos, sans garde, penché en arrière (un tiers du temps environ), les coups hauts (hauteur ≥ 1,3, hors balayage et spéciale) passent dans le vide. La riposte s'ouvre, et la manette affiche « Esquivé ! » ;
 - **marche titubante** : la vitesse oscille entre 0,8× et 1,2× ;
 - **contre** (`mods.counterHit`) : +20 % sur un adversaire en plein démarrage de coup (mot « CONTRE ! ») ;
-- **piège de l'ivrogne** (`mods.trap`) : si GAUCHE touche, DROITE pressé entre 60 et 85 % du coup l'annule vers le coup de pied volant, qui fait alors tomber (coup `piege` du kit). Pressé plus tôt, l'appui attend dans le tampon que la fenêtre s'ouvre. Aucun combo ne commence par G D, et un combo qui continue par DROITE passe avant le piège (le pied ivre au milieu de « Retour de bâton »). En fin de combo, le coup de pied volant ne fait pas tomber.
+- **piège de l'ivrogne** (`mods.trap`) : si GAUCHE touche, DROITE pressé entre 60 et 85 % du coup l'annule vers le coup de pied plongé, qui fait alors tomber (coup `piege` du kit). Pressé plus tôt, l'appui attend dans le tampon que la fenêtre s'ouvre. Aucun combo ne commence par G D, et un combo qui continue par DROITE passe avant le piège (le pied ivre au milieu de « Retour de bâton »). En fin de combo, le coup de pied plongé ne fait pas tomber.
 
 Un combo est une suite de 3 appuis GAUCHE / DROITE. Chaque appui joue un coup différent (la suite « D G D » de Titan : direct, crochet, uppercut). Règles (`src/game/sim.ts`) :
 
@@ -191,7 +191,7 @@ Pour tester au clavier, sans téléphone : `/dev/train?char=nova&diff=vive` (dé
 
 Les neuf boxeurs et les trois bonus utilisent des modèles 3D (`public/models/*.glb`, dans le dépôt), générés par des scripts.
 
-Les fichiers sources (`Titan/`, `Nova/`, `FLash/`, `Kobra_new/`, `New_Ken/`, `Mantis_Koffi/`, `Lotus/`, `JinSOO/`, `Zumbi_character/`, `Pantin/`, `Gant_or/`, `Canette/`, `Botte_eclair/`) pèsent plusieurs centaines de Mo et ne sont pas dans le dépôt (`.gitignore`). Pour reconstruire un modèle, déposer le dossier source à la racine du projet, puis lancer :
+Les fichiers sources (`Titan/`, `Nova/`, `FLash/`, `Kobra_new/`, `New_Ken/`, `Mantis_Koffi/`, `Lotus/`, `Jinsoo/`, `Zumbi_character/`, `Pantin/`, `Gant_or/`, `Canette/`, `Botte_eclair/`) pèsent plusieurs centaines de Mo et ne sont pas dans le dépôt (`.gitignore`). Pour reconstruire un modèle, déposer le dossier source à la racine du projet, puis lancer :
 
 ```bash
 npm run build:models   # tout (boxeurs + bonus)
@@ -266,17 +266,20 @@ Aucun outil de conversion n'est installé (ni Blender, ni assimp, ni FBX2glTF). 
 
 ~1,3 Mo avec les K.O. communs.
 
-**Jin-Soo** (`scripts/build-jinsoo.mjs`). Source : `JinSOO/base_basic_pbr.glb`, déjà riggé (squelette de type Mixamo à 55 os, avec `Hip_L` / `Hip_R` et des orteils `LeftToeBase` / `RightToeBase`). ~1,1 Mo. Deux de ses trois animations sont reciblées et jouées **en combat** :
-- `human_000059` (coup de pied sur place, extrait 0,30 → 1,12 s), devenu `drunkKick`, pour GAUCHE ;
-- `human_000018` (coup de pied sauté, extrait 0 → 1 s), devenu `flyingKick`, pour la technique T2, la fin de « Sourire de l'ivrogne » et le piège. Ses 2,6 m d'avancée sont retirés (`inPlace`) : c'est l'élan du coup dans la sim qui fait avancer le boxeur.
+**Jin-Soo** (`scripts/build-jinsoo.mjs`). Source : le dossier `Jinsoo/`, riggé sur Mixamo, même chaîne que Lotus :
+- `Jinsoo_dle.fbx` : l'ancien `jinsoo.glb` repassé par Mixamo (4 maillages fusionnés sur un squelette unique, pieds remis au sol, ~52 k triangles) et son idle ivre.
+- Textures extraites de l'ancien `jinsoo.glb` dans `Jinsoo/textures/` (couleur réduite à 1024²).
+- Coups (`Animations/`) : Martelo 2 (`jinsooKick`), Hook (`jinsooHook`), Leg Sweep (`jinsooSweep`), Cartwheel (`jinsooCartwheel`, T2), Drop Kick (`jinsooDrop`), Flying Knee Punch Combo (`jinsooKnee`), le grand revers de One Hand Club Combo (`jinsooClub`). Spéciale (`jinsooImmortals`) : One Hand Club Combo coupé à 2,8 s (le bassin y a le cap du début du Drop Kick), puis Drop Kick, en un seul clip (option `then`).
+- États (`look.mocap`) : idle ivre (`idle`), Drunk Walk sur place jouée dans toutes les directions et à l'envers à reculons (`walk`), le départ en arrière de Dodging Back tenu (`guard`), la roulade de Stand To Roll (`dash`). La roulade dure 0,75 s depuis le début de l'esquive (réception comprise), Jin-Soo tourné dans le sens de l'esquive (`Boxer.tsx`). Victoire : Silly Dancing (`dance`).
+- Non reprise : Drunk Run Forward.
 
-Ces deux extraits sont cuits avec `once` (joués une fois, sans fondu de bouclage). Le log du build donne l'instant où une cheville est le plus en avant du bassin ; `node scripts/build-jinsoo.mjs --trace` détaille la course des chevilles image par image. Les impacts de `CLIP_AT` (0,40 et 0,37) en viennent. La durée des coups suit à peu près les vitesses de la fiche (×1,25 et ×1,1). Pendant le coup :
+~1,3 Mo avec les K.O. communs.
+
+**Coups et états capturés** (tous les persos à mocap). Pendant un coup :
 - `animateRig` met `rig.clip` sur l'avancement du coup (`p`), avec un fondu d'entrée sec (0,08 s) et un retour en garde en 0,2 s. Il ramène aussi le bassin du rig au neutre, puisque la mocap porte la racine ;
-- `GltfBoxer` joue l'animation à `p × durée`. D'un coup capturé à l'autre (piège), l'animation précédente reste figée sous le fondu.
+- `GltfBoxer` joue l'animation à `p × durée`. D'un coup capturé à l'autre (piège, combo), l'animation précédente reste figée sous le fondu.
 
-Nova suit le même mécanisme pour ses coups, et en plus pour ses états (`look.mocap`, `mocapState` dans `BoxerModel.tsx`) : garde au repos, déplacement (clip de l'axe dominant de la vitesse, cadence calée sur la vitesse naturelle du clip), blocage tenu, coup encaissé calé sur l'étourdissement, K.O. joué une fois puis figé (la racine ne bascule plus, la mocap fait la chute). Fondu de 0,12 s d'un état à l'autre. L'esquive, l'entrée et la chute au tapis du balayage restent au rig.
-
-La troisième animation (marche avant) n'est pas utilisée : la garde et la marche ivres sont procédurales, et sa danse de victoire aussi (`jinsooDance` : gourde levée, gorgée, titubation, hoquet, salut).
+Hors des coups, `stateClip` (`BoxerModel.tsx`) choisit l'animation d'état (`look.mocap`) : garde au repos, déplacement (clip de l'axe dominant de la vitesse, ou marche toutes directions `walk`, cadence calée sur la vitesse naturelle du clip), blocage tenu, coup encaissé calé sur l'étourdissement, roulade d'esquive (`dash`), geste d'entrée, plus les K.O. et le relevé communs. Fondu de 0,12 s d'un état à l'autre. Sans `dash`, l'esquive reste au rig.
 
 **Patin** (`scripts/build-pantin.mjs`). Source : `Pantin/base_basic_pbr.glb`, le mannequin du mode Entraînement. Il est déjà riggé (squelette de type Mixamo à 52 os, sans os `Chest` comme Ken) et n'a pas d'animation. ~1 Mo. `PATIN_LOOK` (`characters.ts`) le désigne, et `GltfBoxer` le précharge avec les boxeurs.
 

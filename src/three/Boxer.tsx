@@ -144,6 +144,8 @@ export function Boxer({ idx }: { idx: number }) {
     r.position.z = wz
     let yawTarget = f.facing
     if (walking) yawTarget = Math.atan2(-f.x, -f.z)
+    // Roulade capturée (Jin-Soo) : il roule dans le sens de son esquive, puis se retourne vers l'adversaire
+    else if (look.mocap?.dash && rig.koMem.current.roll !== null && (f.dashX || f.dashZ)) yawTarget = Math.atan2(f.dashX, f.dashZ)
     else if (shown && r.parent) {
       r.parent.worldToLocal(camLocal.copy(state.camera.position))
       yawTarget = Math.atan2(camLocal.x - f.x, camLocal.z - f.z)

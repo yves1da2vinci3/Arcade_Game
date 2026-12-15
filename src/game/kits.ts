@@ -109,8 +109,21 @@ export const CLIP_AT = {
   zumbiMartelo3: [0.37],
   zumbiChao: [0.53],
   zumbiRasteira2: [0.556],
-  // Zui Quan, boxe de l'homme ivre (Jin-Soo). Ses deux coups de pied sont des animations capturées du modèle
-  // (look.moveClips) : impacts relevés par scripts/build-jinsoo.mjs (pied le plus haut et le plus en avant).
+  // Zui Quan, boxe de l'homme ivre (Jin-Soo) : animations Mixamo de son modèle (look.moveClips), impacts
+  // relevés dans le log de scripts/build-jinsoo.mjs
+  jinsooKick: [0.35],
+  jinsooHook: [0.34],
+  jinsooSweep: [0.578],
+  // Roue : pied droit puis pied gauche qui passent devant
+  jinsooCartwheel: [0.606, 0.7],
+  jinsooDrop: [0.417],
+  // Genou au sommet de l'envol
+  jinsooKnee: [0.23],
+  jinsooClub: [0.36],
+  // Quatre coups de massue, puis le Drop Kick (deuxième extrait du clip, option `then`)
+  jinsooImmortals: [0.066, 0.199, 0.297, 0.383, 0.713],
+  // Anciens clips de poses de Jin-Soo (clips/drunken.ts) : repli de ses coups pendant le chargement, et base
+  // du coup de pied volant de Nova
   drunkKick: [0.4],
   flyingKick: [0.37],
   cupStrike: [0.45],
@@ -653,27 +666,31 @@ export const KITS: Record<CharacterId, Kit> = {
   // Aucun combo ne commence par G D : cette suite est réservée au piège.
   jinsoo: kit(
     [
-      move('pied', 'Coup de pied ivre', 'drunkKick', 'R', 'kick', { dur: 0.52, dmg: 7, range: 1.75, kb: 1.2, lunge: 0.15, sta: 3.5, cd: 0.3, h: 1.45, label: ['COUP DE PIED', 'IVRE'] }),
-      move('coupe', 'Coupe de vin', 'cupStrike', 'R', 'punch', { dur: 0.4, dmg: 9, range: 1.55, kb: 1.6, lunge: 0.2, sta: 4, cd: 0.36, h: 1.45, label: ['COUPE', 'DE VIN'] }),
-      // Fin de combo : recharge courte (elle devient celle des coups de base après la suite), sans chute
-      move('volant', 'Coup de pied volant', 'flyingKick', 'L', 'kick', { dur: 0.85, dmg: 14, range: 1.9, kb: 5, lunge: 1.4, sta: 7, cd: 0.5, heavy: true, h: 1.5, label: ['COUP DE PIED', 'VOLANT'] }),
-      move('piege', 'Piège de l’ivrogne', 'flyingKick', 'L', 'kick', { dur: 0.85, dmg: 14, range: 1.9, kb: 3, lunge: 1.4, sta: 7, cd: 0.8, heavy: true, h: 1.5, downLast: true, word: 'PIÈGE IVRE !', label: ['PIÈGE', 'IVRE'] }),
-      move('chute', 'Chute de l’ivrogne', 'drunkFall', 'R', 'kick', { dur: 0.62, dmg: 12, range: 1.7, kb: 4.5, lunge: 0.25, sta: 8, cd: 0.5, heavy: true, h: 0.6 }),
-      move('gourde', 'Gourde fracassée', 'gourdSmash', 'R', 'punch', { dur: 0.5, dmg: 14, range: 1.6, kb: 4.5, lunge: 0.3, sta: 8, cd: 0.5, heavy: true, h: 1.6 }),
-      move('roulade', 'Roulade ivre', 'drunkSweep', 'R', 'sweep', { dur: 0.62, dmg: 8, range: 1.7, kb: 0.6, lunge: 0.35, sta: 12, cd: 4, sweep: true, word: 'AU SOL !', color: T1, label: ['ROULADE', 'IVRE'] }),
-      // Technique : le coup de pied volant traverse la distance et fait tomber
-      move('envol', 'Coup de pied volant', 'flyingKick', 'L', 'kick', { dur: 0.85, dmg: 14, range: 1.9, kb: 3, lunge: 1.4, sta: 12, cd: 3.5, heavy: true, h: 1.5, downLast: true, word: 'ENVOL IVRE !', color: T2, label: ['COUP DE PIED', 'VOLANT'] }),
-      move('immortels', 'Les Huit Immortels', 'eightImmortals', 'R', 'kick', {
-        dur: 1.5,
-        dmg: [3, 3, 3, 3, 3, 3, 3, 12],
+      move('pied', 'Coup de pied ivre', 'jinsooKick', 'L', 'kick', { dur: 0.55, dmg: 7, range: 1.75, kb: 1.2, lunge: 0.15, sta: 3.5, cd: 0.3, h: 1.5, label: ['COUP DE PIED', 'IVRE'] }),
+      move('coupe', 'Coupe de vin', 'jinsooHook', 'R', 'punch', { dur: 0.45, dmg: 9, range: 1.55, kb: 1.6, lunge: 0.2, sta: 4, cd: 0.36, h: 1.45, label: ['COUPE', 'DE VIN'] }),
+      // Fins de combo : recharge courte (elle devient celle des coups de base après la suite), sans chute
+      move('chute', 'Genou de l’ivrogne', 'jinsooKnee', 'R', 'knee', { dur: 1.1, dmg: 12, range: 1.7, kb: 4.5, lunge: 0.6, sta: 8, cd: 0.5, heavy: true, h: 1.4, label: ['GENOU', 'DE L’IVROGNE'] }),
+      move('volant', 'Coup de pied plongé', 'jinsooDrop', 'R', 'kick', { dur: 1.2, dmg: 14, range: 1.9, kb: 5, lunge: 1.2, sta: 7, cd: 0.5, heavy: true, h: 1.2, label: ['COUP DE PIED', 'PLONGÉ'] }),
+      move('gourde', 'Gourde fracassée', 'jinsooClub', 'R', 'punch', { dur: 0.5, dmg: 14, range: 1.6, kb: 4.5, lunge: 0.3, sta: 8, cd: 0.5, heavy: true, h: 1.5 }),
+      // Piège : GAUCHE qui a touché, annulé par DROITE vers le coup de pied plongé, qui fait tomber
+      move('piege', 'Piège de l’ivrogne', 'jinsooDrop', 'R', 'kick', { dur: 1.2, dmg: 14, range: 1.9, kb: 3, lunge: 1.2, sta: 7, cd: 0.8, heavy: true, h: 1.2, downLast: true, word: 'PIÈGE IVRE !', label: ['PIÈGE', 'IVRE'] }),
+      move('roulade', 'Roulade ivre', 'jinsooSweep', 'R', 'sweep', { dur: 0.75, dmg: 8, range: 1.7, kb: 0.6, lunge: 0.35, sta: 12, cd: 4, sweep: true, word: 'AU SOL !', color: T1, label: ['ROULADE', 'IVRE'] }),
+      // Technique : la roue passe les jambes par-dessus, deux touches, la seconde fait tomber
+      move('roue', 'Roue de l’ivrogne', 'jinsooCartwheel', 'R', 'kick', { dur: 1.3, dmg: [7, 11], range: 1.9, kb: [0.5, 3], lunge: 1.2, sta: 12, cd: 3.5, heavy: true, h: 1.3, downLast: true, word: 'ROUE IVRE !', color: T2, label: ['ROUE DE', 'L’IVROGNE'] }),
+      // Spéciale : quatre coups de gourde en massue, puis le coup de pied plongé qui fait tomber. Suivie : un
+      // pas de côté ne la fait pas passer à côté (cf. Roda de Fogo de Zumbi)
+      move('immortels', 'Les Huit Immortels', 'jinsooImmortals', 'R', 'punch', {
+        dur: 3,
+        dmg: [5, 5, 5, 6, 14],
         range: 1.8,
-        kb: [0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 7],
+        kb: [0.3, 0.3, 0.3, 0.3, 7],
         lunge: 0.9,
         sta: 25,
         cd: SPECIAL_COOLDOWN,
         heavy: true,
         h: 1.4,
         downLast: true,
+        track: true,
         word: 'HUIT IMMORTELS !',
         special: true,
         label: ['LES HUIT', 'IMMORTELS'],
@@ -682,7 +699,7 @@ export const KITS: Record<CharacterId, Kit> = {
     {
       L: 'pied',
       R: 'coupe',
-      tech: ['roulade', 'envol'],
+      tech: ['roulade', 'roue'],
       special: 'immortels',
       combos: [
         { name: 'La Gourde qui roule', seq: ['L', 'L', 'L'], moves: ['pied', 'coupe', 'chute'] },

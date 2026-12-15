@@ -61,6 +61,11 @@ export interface MocapLook {
   back?: MocapClip
   left?: MocapClip
   right?: MocapClip
+  /**
+   * Marche sur place jouée dans toutes les directions (Jin-Soo : marche titubante), cadence selon la vitesse ;
+   * à reculons, jouée à l'envers. `back` / `left` / `right` passent avant s'ils existent.
+   */
+  walk?: MocapClip
   /** Blocage : le geste monte puis reste tenu sur sa dernière image (ou boucle, `loop`). */
   guard: MocapClip
   /** Coup encaissé, joué une fois. Absent : rig procédural. */
@@ -69,6 +74,11 @@ export interface MocapLook {
   ko?: MocapClip
   /** Geste d'entrée sur le ring, après la marche, étiré sur la durée du geste. Absent : pose procédurale. */
   entrance?: MocapClip
+  /**
+   * Esquive capturée (Jin-Soo : roulade), jouée une fois sur `dur` secondes depuis le début du dash (plus long
+   * que le dash lui-même : la réception), le boxeur tourné vers sa direction d'esquive. Absent : esquive procédurale.
+   */
+  dash?: MocapClip
 }
 
 export interface CharacterMods {
@@ -384,7 +394,17 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       boots: '#111114',
       belt: '#b3171f',
       model: `${import.meta.env.BASE_URL}models/jinsoo.glb`,
-      moveClips: ['drunkKick', 'flyingKick'],
+      danceClip: 'dance',
+      // Tous ses coups sont des animations Mixamo de son modèle (scripts/build-jinsoo.mjs)
+      moveClips: ['jinsooKick', 'jinsooHook', 'jinsooSweep', 'jinsooCartwheel', 'jinsooDrop', 'jinsooKnee', 'jinsooClub', 'jinsooImmortals'],
+      // Idle ivre, marche titubante, esquive du buste en arrière (garde), roulade (esquive). Le tangage de la
+      // simulation (esquive passive) s'ajoute au buste par-dessus (BoxerRig.sway, GltfBoxer)
+      mocap: {
+        idle: 'idle',
+        walk: { clip: 'walk', dur: 3.0, speed: 0.9 },
+        guard: { clip: 'guard', dur: 0.3 },
+        dash: { clip: 'dash', dur: 0.75 },
+      },
     },
   },
   zumbi: {

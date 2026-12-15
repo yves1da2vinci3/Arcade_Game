@@ -4,6 +4,7 @@ import { evalClip, flattenClip, type FlatKey, type Key, type MovePose } from '..
 import { BOXE } from './boxe'
 import { CAPOEIRA } from './capoeira'
 import { DRUNKEN } from './drunken'
+import { JINSOO } from './jinsoo'
 import { KARATE } from './karate'
 import { KICKBOXING } from './kickboxing'
 import { MANTIS } from './mantis'
@@ -14,7 +15,7 @@ import { ZUMBI } from './zumbi'
 import { TAEKWONDO } from './taekwondo'
 import { WINGCHUN } from './wingchun'
 
-const CLIPS: Record<ClipId, Key[]> = { ...BOXE, ...KICKBOXING, ...TAEKWONDO, ...MUAY, ...KARATE, ...CAPOEIRA, ...MANTIS, ...WINGCHUN, ...DRUNKEN, ...NOVA, ...LOTUS, ...ZUMBI }
+const CLIPS: Record<ClipId, Key[]> = { ...BOXE, ...KICKBOXING, ...TAEKWONDO, ...MUAY, ...KARATE, ...CAPOEIRA, ...MANTIS, ...WINGCHUN, ...DRUNKEN, ...NOVA, ...LOTUS, ...ZUMBI, ...JINSOO }
 
 const FLAT = Object.fromEntries(Object.entries(CLIPS).map(([id, keys]) => [id, flattenClip(keys)])) as Record<ClipId, FlatKey[]>
 
