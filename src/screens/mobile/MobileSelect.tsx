@@ -9,6 +9,9 @@ import { RotateHint } from './RotateHint'
 import { vibrate, type PadPlayer } from './useController'
 import styles from './MobileSelect.module.css'
 
+/** Vignettes : grille presque carrée (9 boxeurs : 3 × 3), toutes visibles sans défilement. */
+const THUMB_COLS = Math.ceil(Math.sqrt(CHARACTER_IDS.length))
+
 /** Choix du boxeur sur le téléphone (paysage). La TV tient le chrono et passe à l'étape suivante. */
 export function MobileSelect({ player }: { player: PadPlayer }) {
   const idx = player.slot
@@ -150,7 +153,7 @@ export function MobileSelect({ player }: { player: PadPlayer }) {
         </section>
 
         <section className={styles.side}>
-          <div className={styles.thumbs}>
+          <div className={styles.thumbs} style={{ ['--cols' as string]: THUMB_COLS, ['--rows' as string]: Math.ceil(CHARACTER_IDS.length / THUMB_COLS) }}>
             {CHARACTER_IDS.map((id, i) => (
               <button
                 key={id}

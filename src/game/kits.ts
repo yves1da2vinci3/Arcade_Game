@@ -175,6 +175,11 @@ export interface MoveDef {
    * en projection, même léger (hors balayage et spéciale). Cf. `resolveHit`, sim.ts.
    */
   counter?: [number, number]
+  /**
+   * Coup suivi (spéciale longue de Zumbi) : jusqu'à sa dernière touche, l'attaquant reste tourné vers
+   * l'adversaire le plus proche et le rejoint s'il s'éloigne. Cf. `TRACK_*`, sim.ts.
+   */
+  track?: boolean
 }
 
 export interface ComboDef {
@@ -224,6 +229,7 @@ interface Opts {
   /** La dernière touche fait tomber (projection). */
   downLast?: boolean
   counter?: [number, number]
+  track?: boolean
 }
 
 const DEFAULT_HEIGHT: Record<MoveKind, number> = { punch: 1.4, kick: 1.2, elbow: 1.45, knee: 1.1, sweep: 0.25, slash: 1.35 }
@@ -256,6 +262,7 @@ function move(id: string, name: string, clip: ClipId, side: Side, kind: MoveKind
     drain: o.drain,
     slow: o.slow,
     counter: o.counter,
+    track: o.track,
   }
 }
 
@@ -728,6 +735,8 @@ export const KITS: Record<CharacterId, Kit> = {
         heavy: true,
         h: 1.4,
         downLast: true,
+        // 4 s de geste : sans suivi, un pas de côté pendant l'aú fait tout passer à côté
+        track: true,
         word: 'RODA DE FOGO !',
         special: true,
         label: ['RODA', 'DE FOGO'],

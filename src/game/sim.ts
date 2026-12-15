@@ -234,6 +234,12 @@ const SWAY_DODGE = 0.5
 const SWAY_HIGH = 1.3
 /** Esquiva de Zumbi : temps de descente de sa garde basse avant que les coups hauts ne passent au-dessus (s). */
 const LOW_GUARD_DOWN = 0.15
+/** Coup suivi (`MoveDef.track`) : rotation maximale vers la cible (rad/s), portée de recherche au-delà de la portée du coup (m). */
+const TRACK_TURN = 5
+const TRACK_SEEK = 2
+/** Coup suivi : vitesse à laquelle l'attaquant rejoint une cible qui s'éloigne (m/s), et marge sous la portée visée (m). */
+const TRACK_SPEED = 3.5
+const TRACK_MARGIN = 0.4
 /** Marche titubante : la vitesse oscille de 0,8× à 1,2× sur cette période (s). */
 const STAGGER_PERIOD = 0.8
 const STAGGER_AMP = 0.2
@@ -990,9 +996,10 @@ export class BoxingSim {
     this.clampToRing(f)
     if (f.state === 'ko') {
       f.moving = 0
+      // Le temps passé au tapis avance toujours : la chute K.O. capturée est calée dessus (BoxerModel.tsx)
+      f.stateT += dt
       // Entraînement : pas de K.O. définitif, il se relève
       if (this.training && !f.gone) {
-        f.stateT += dt
         if (f.stateT >= TRAIN_REVIVE) {
           f.hp = RULES.hp
           f.stamina = RULES.stamina
@@ -1037,6 +1044,22 @@ export class BoxingSim {
           break
         }
         const first = m.hits[0].at
+        // Coup suivi : tourné vers la cible jusqu'à la dernière touche, et la rejoint si elle s'éloigne après avoir été touchée
+        if (m.track && f.hitIdx < m.hits.length) {
+          const near = this.nearestEnemy(f)
+          if (near && near.d < m.range + m.lunge + TRACK_SEEK) {
+            const want = Math.atan2(near.f.x - f.x, near.f.z - f.z)
+            let turn = want - f.facing
+            turn = Math.atan2(Math.sin(turn), Math.cos(turn))
+            f.facing += Math.max(-TRACK_TURN * dt, Math.min(TRACK_TURN * dt, turn))
+            // Poursuite seulement une fois la première touche portée : lancé de trop loin, le coup reste dans le vide
+            if (f.landed && near.d > m.range - TRACK_MARGIN) {
+              const step = Math.min(TRACK_SPEED * dt, near.d - (m.range - TRACK_MARGIN))
+              f.x += ((near.f.x - f.x) / near.d) * step
+              f.z += ((near.f.z - f.z) / near.d) * step
+            }
+          }
+        }
         if (f.lunge > 0 && f.stateT < first) {
           const step = (f.lunge / first) * dt
           f.x += Math.sin(f.facing) * step
