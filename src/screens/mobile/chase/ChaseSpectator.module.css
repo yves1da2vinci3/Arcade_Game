@@ -1,0 +1,179 @@
+/* Écran spectateur de Chat & Souris (paysage) : deux grands boutons aux couleurs des duellistes. */
+
+.root {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 2.4dvh;
+  padding: 3dvh max(18px, env(safe-area-inset-right)) 2.4dvh max(18px, env(safe-area-inset-left));
+  background: linear-gradient(180deg, #17141f, #0b0a10);
+  color: #fff;
+  font-family: var(--font-display);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.title {
+  text-align: center;
+}
+
+.title h1 {
+  margin: 0;
+  font-size: clamp(20px, 8dvh, 36px);
+  line-height: 1.05;
+  text-transform: uppercase;
+}
+
+.title p {
+  margin: 0.6dvh 0 0;
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: clamp(11px, 3.4dvh, 15px);
+  color: var(--text-dim);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: clamp(11px, 3.2dvh, 14px);
+  white-space: nowrap;
+}
+
+.duo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2.4dvw;
+  min-height: 0;
+}
+
+.card {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8dvh;
+  border-radius: 28px;
+  border: 4px solid color-mix(in srgb, var(--c) 55%, #2a2733);
+  background: color-mix(in srgb, var(--c) 16%, #17151d);
+  color: var(--c);
+  font-family: var(--font-display);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.07s, border-color 0.2s, box-shadow 0.2s;
+}
+
+.card:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.card:disabled {
+  opacity: 0.6;
+}
+
+.card > * {
+  position: relative;
+}
+
+.card b {
+  max-width: 94%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: clamp(22px, 9dvh, 42px);
+  line-height: 1.1;
+  color: #fff;
+}
+
+.card small {
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: clamp(11px, 3.4dvh, 15px);
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.card em {
+  min-height: 1.3em;
+  font-style: normal;
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: clamp(12px, 4dvh, 18px);
+}
+
+.mine {
+  border-color: var(--c);
+  box-shadow: 0 0 26px color-mix(in srgb, var(--c) 45%, transparent);
+}
+
+.boost {
+  border-color: #ffd21f;
+  color: #ffd21f;
+  box-shadow: 0 0 34px rgba(255, 210, 31, 0.6);
+}
+
+/* Jauge de soutien, du bas vers le haut */
+.card .fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: bottom;
+  transform: scaleY(var(--s));
+  background: color-mix(in srgb, var(--c) 38%, transparent);
+  transition: transform 0.12s linear;
+  pointer-events: none;
+}
+
+.pop {
+  display: inline-flex;
+  animation: pop 0.16s ease-out;
+}
+
+@keyframes pop {
+  from {
+    transform: scale(1.35);
+  }
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  min-height: 34px;
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: clamp(12px, 3.6dvh, 16px);
+  color: var(--text-dim);
+}
+
+.foot b {
+  color: #ffd21f;
+}
+
+.skip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+  background: none;
+  color: #fff;
+  font: inherit;
+}

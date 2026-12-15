@@ -177,6 +177,9 @@ export type BusMsg =
   | { t: 'chase:pick'; p: number; char: ChaseCharId; locked: boolean }
   /** Boutons de Chat & Souris : sauter, glisser, action du rôle (fente du Chat, esquive de la Souris). */
   | { t: 'chase:act'; p: number; a: ChaseAct }
+  /** Spectateur du tournoi : pronostic (pendant l'annonce) et encouragement (pendant la manche), pour la place `for`. */
+  | { t: 'chase:vote'; p: number; for: number }
+  | { t: 'chase:cheer'; p: number; for: number }
   // Console → serveur
   /** `resume` : même page, reconnectée après une coupure réseau (la partie en cours continue). */
   | { t: 'hello-console'; token?: string; resume?: boolean }
@@ -206,6 +209,6 @@ export type BusMsg =
   | { t: 'quiz:pack'; questions: QuizQuestion[] }
 
 /** Ordres d'une manette relayés vers la console. */
-export const PAD_TO_CONSOLE = new Set<BusMsg['t']>(['input', 'action', 'dash', 'emote', 'force', 'pick', 'quiz:pick', 'quiz:answer', 'dodge:pick', 'dodge:catch', 'dodge:throw', 'chase:pick', 'chase:act'])
+export const PAD_TO_CONSOLE = new Set<BusMsg['t']>(['input', 'action', 'dash', 'emote', 'force', 'pick', 'quiz:pick', 'quiz:answer', 'dodge:pick', 'dodge:catch', 'dodge:throw', 'chase:pick', 'chase:act', 'chase:vote', 'chase:cheer'])
 /** Diffusions de la console vers toutes les manettes de la salle. */
 export const CONSOLE_BROADCAST = new Set<BusMsg['t']>(['state', 'select', 'quiz:avatars', 'quiz:state', 'dodge:select', 'dodge:state', 'chase:select', 'chase:state'])

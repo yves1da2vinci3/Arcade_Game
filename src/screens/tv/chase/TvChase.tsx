@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Bot, Crown, QrCode, WifiOff } from 'lucide-react'
+import { Bot, Crown, Megaphone, QrCode, WifiOff, Zap } from 'lucide-react'
 import { listen, send, type RoomView } from '../../../net/bus'
 import type { BusMsg } from '../../../net/protocol'
 import { ChaseSim, type ChaseSpec } from '../../../game/chase/sim'
@@ -49,7 +49,7 @@ function Clock({ sim }: { sim: ChaseSim }) {
 }
 
 /** Encadré d'un duelliste dans le bandeau haut : nom, rôle de la manche, points. */
-function Side({ p, align, graceLeft }: { p: ChasePlayerSnap; align: 'left' | 'right'; graceLeft?: number }) {
+function Side({ p, align, graceLeft, crowd }: { p: ChasePlayerSnap; align: 'left' | 'right'; graceLeft?: number; crowd: boolean }) {
   const role = p.role
   return (
     <div className={`${styles.side} ${align === 'right' ? styles.sideRight : ''} ${role ? styles[role] : ''}`} style={{ ['--c' as string]: p.color }}>
@@ -68,6 +68,37 @@ function Side({ p, align, graceLeft }: { p: ChasePlayerSnap; align: 'left' | 'ri
             <i key={k} className={k < p.points ? styles.dotOn : undefined} />
           ))}
         </span>
+      </div>
+      {/* Soutien des spectateurs du tournoi : plein, il donne un coup de pouce */}
+      {crowd && (
+        <div className={`${styles.support} ${p.boost ? styles.supportOn : ''}`}>
+          {p.boost ? <Zap size={20} fill="currentColor" /> : <Megaphone size={20} />}
+          <span>
+            <i style={{ width: `${(p.boost ? 1 : p.support) * 100}%` }} />
+          </span>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Répartition des pronostics pendant l'annonce du duel. */
+function Votes({ snap, a, b }: { snap: ChaseSnapshot; a: ChasePlayerSnap; b: ChasePlayerSnap }) {
+  const all = Object.entries(snap.votes)
+  const left = all.filter(([, w]) => w === a.slot)
+  const right = all.filter(([, w]) => w === b.slot)
+  const n = left.length + right.length
+  const who = (l: [string, number][]) => l.map(([s]) => snap.players.find((p) => p.slot === +s)?.name).filter(Boolean).join(', ')
+  return (
+    <div className={styles.votes}>
+      <small>{n ? 'Pronostics du public' : 'Spectateurs : pronostiquez sur votre téléphone'}</small>
+      <div className={styles.voteBar}>
+        <i style={{ flexGrow: n ? left.length : 1, background: a.color, opacity: n ? 1 : 0.3 }}>{left.length || ''}</i>
+        <i style={{ flexGrow: n ? right.length : 1, background: b.color, opacity: n ? 1 : 0.3 }}>{right.length || ''}</i>
+      </div>
+      <div className={styles.voteNames}>
+        <span>{who(left)}</span>
+        <span>{who(right)}</span>
       </div>
     </div>
   )
@@ -108,7 +139,11 @@ export function TvChase({ room, roster, onOver }: Props) {
     if (import.meta.env.DEV) (window as unknown as { __chase?: ChaseSim }).__chase = s
     return s
   }, [room.game])
-  const fx = useMemo<ChaseFx>(() => ({ shake: 0 }), [])
+  const fx = useMemo<ChaseFx>(() => {
+    const f: ChaseFx = { shake: 0 }
+    if (import.meta.env.DEV) (window as unknown as { __chaseFx?: ChaseFx }).__chaseFx = f
+    return f
+  }, [])
   const onOverRef = useRef(onOver)
   onOverRef.current = onOver
   const [snap, setSnap] = useState<ChaseSnapshot>(() => sim.snapshot())
@@ -125,18 +160,20 @@ export function TvChase({ room, roster, onOver }: Props) {
     return () => window.clearInterval(id)
   }, [sim])
 
-  // Manettes → simulation (le joystick parle en écran : haut = -z)
+  // Manettes → simulation. Le joystick parle en écran, la caméra regarde en diagonale : haut = (−x, −z), droite = (+x, −z)
   useEffect(
     () =>
       listen((m) => {
         if (m.t === 'skip') return sim.skip()
-        if (m.t !== 'input' && m.t !== 'chase:act' && m.t !== 'gone') return
+        if (m.t !== 'input' && m.t !== 'chase:act' && m.t !== 'chase:vote' && m.t !== 'chase:cheer' && m.t !== 'gone') return
         const i = sim.indexOf(m.p)
         if (i < 0) return
-        if (m.t === 'input') sim.setInput(i, m.jx, -m.jy)
+        if (m.t === 'input') sim.setInput(i, (m.jx - m.jy) * Math.SQRT1_2, (-m.jx - m.jy) * Math.SQRT1_2)
         else if (m.t === 'chase:act') {
           if (ACTS.includes(m.a)) sim.act(i, m.a)
-        } else sim.drop(i)
+        } else if (m.t === 'chase:vote') sim.vote(i, sim.indexOf(m.for))
+        else if (m.t === 'chase:cheer') sim.cheer(i, sim.indexOf(m.for))
+        else sim.drop(i)
       }),
     [sim],
   )
@@ -189,9 +226,12 @@ export function TvChase({ room, roster, onOver }: Props) {
           sfx.beep(1)
           showBanner({ title: String(e.n), tone: 'count' }, 900)
           break
-        case 'capture':
+        case 'contact':
+          // Les mains se referment : l'impact tombe avec l'image figée
           sfx.slam()
           sfx.ko()
+          break
+        case 'capture':
           ev(e.cat, 'tag')
           ev(e.mouse, 'tagged')
           showBanner({ title: `ATTRAPÉ EN ${e.time.toFixed(2)}s !`, sub: '+1 Chat', tone: 'cat', color: '#FF2A4B' }, 3200)
@@ -212,7 +252,15 @@ export function TvChase({ room, roster, onOver }: Props) {
           sfx.stun()
           ev(e.who, 'stumble')
           break
+        case 'nearMiss':
+          sfx.swell()
+          break
+        case 'boost':
+          sfx.cheer()
+          ev(e.who, 'bonus')
+          break
         case 'move':
+          if (e.kind === 'land') break
           if (e.kind === 'dodge' || e.kind === 'slide') sfx.whoosh()
           else sfx.swing(e.kind === 'vault' || e.kind === 'wallRun')
           break
@@ -234,6 +282,8 @@ export function TvChase({ room, roster, onOver }: Props) {
   const A = snap.pair ? bySlot(snap.pair[0]) : undefined
   const B = snap.pair ? bySlot(snap.pair[1]) : undefined
   const tournament = snap.duels > 1
+  /** Au moins un humain attend son duel : pronostics et jauges de soutien affichés. */
+  const crowdOn = snap.players.some((p) => !p.bot && !snap.pair?.includes(p.slot))
   const standings = [...snap.players].sort((x, y) => y.matchWins - x.matchWins)
 
   return (
@@ -245,14 +295,14 @@ export function TvChase({ room, roster, onOver }: Props) {
       <ScaledStage className={styles.hud}>
         {A && B && (
           <div className={styles.topBar}>
-            <Side p={A} align="left" graceLeft={room.slots[A.slot]?.graceLeft} />
+            <Side p={A} align="left" crowd={crowdOn} graceLeft={room.slots[A.slot]?.graceLeft} />
             <div className={styles.center}>
               <span className={styles.roundTag}>
                 {tournament ? `Duel ${snap.duel + 1} / ${snap.duels} · ` : ''}Manche {Math.max(1, snap.round)}
               </span>
               <Clock sim={sim} />
             </div>
-            <Side p={B} align="right" graceLeft={room.slots[B.slot]?.graceLeft} />
+            <Side p={B} align="right" crowd={crowdOn} graceLeft={room.slots[B.slot]?.graceLeft} />
           </div>
         )}
 
@@ -277,6 +327,7 @@ export function TvChase({ room, roster, onOver }: Props) {
                 <small>{chaseCharOf(B.char).name} · commence en Souris</small>
               </span>
             </div>
+            {crowdOn && <Votes snap={snap} a={A} b={B} />}
             <div className={styles.vsArena} style={{ ['--c' as string]: chaseArenaOf(snap.arena).accent }}>
               <img src={chaseArenaOf(snap.arena).image} alt="" />
               <span>

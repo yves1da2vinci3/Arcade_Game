@@ -1,6 +1,7 @@
 <!--
 Cahier des charges de Chat & Souris, tel que fourni. Les animations sont dans le dossier Blaze_chasing/.
-Mise en œuvre et écarts (clips cuits au build au lieu de FBXLoader, persos du mode, tournoi à plus de 2 joueurs) : README, section « Chat & Souris ».
+Mise en œuvre et écarts (clips cuits au build au lieu de FBXLoader, persos du mode, tournoi à plus de 2 joueurs,
+terrain de 16 × 16 m à plateformes, caméra en diagonale, saisie et esquives faites main, spectateurs actifs) : README, section « Chat & Souris ».
 -->
 
 # Cahier des Charges Fonctionnel — Mode *World Chase Tag (20s)*

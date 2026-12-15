@@ -16,7 +16,7 @@ export interface ChaseSettings {
 export const DEFAULT_CHASE_SETTINGS: ChaseSettings = { arena: 'random' }
 
 /** Objet à portée d'un coureur : action du bouton contextuel. */
-export type ChaseCtx = 'vault' | 'wallRun' | 'swing' | 'underBar'
+export type ChaseCtx = 'vault' | 'wallRun' | 'swing' | 'underBar' | 'climb'
 
 export interface ChasePick {
   slot: number
@@ -47,6 +47,9 @@ export type ChaseState =
   | 'run'
   | 'turn180'
   | 'jump'
+  | 'fall'
+  | 'climbUp'
+  | 'climbHigh'
   | 'vault'
   | 'slide'
   | 'wallRun'
@@ -56,6 +59,8 @@ export type ChaseState =
   | 'lunge'
   | 'stumble'
   | 'roll'
+  | 'dodgeL'
+  | 'dodgeR'
   | 'caught'
   | 'grab'
   | 'cheer'
@@ -80,6 +85,11 @@ export interface ChasePlayerSnap {
   slideCd: number
   /** Objet à portée (bouton contextuel), ou null. */
   ctx: ChaseCtx | null
+  /** Jauge de soutien du public (0 → 1) et coup de pouce en cours. */
+  support: number
+  boost: boolean
+  /** Pronostics justes depuis le début du tournoi. */
+  goodVotes: number
   bot?: string
   offline?: boolean
 }
@@ -101,6 +111,8 @@ export interface ChaseSnapshot {
   capture: number | null
   /** Arène du duel en cours. */
   arena: ChaseArenaId
+  /** Pronostics du duel : spectateur (place) → duelliste soutenu (place). Vote ouvert pendant l'annonce. */
+  votes: Record<number, number>
   players: ChasePlayerSnap[]
 }
 

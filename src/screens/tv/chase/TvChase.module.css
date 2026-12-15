@@ -125,6 +125,48 @@
   box-shadow: 0 0 12px var(--gold);
 }
 
+/* Jauge de soutien du public */
+.support {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  color: var(--c);
+}
+
+.sideRight .support {
+  flex-direction: row-reverse;
+}
+
+.support span {
+  flex: 1;
+  height: 12px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.support i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--c);
+  transition: width 0.12s linear;
+}
+
+.sideRight .support i {
+  margin-left: auto;
+}
+
+.supportOn {
+  color: var(--gold);
+}
+
+.supportOn i {
+  background: var(--gold);
+  box-shadow: 0 0 16px var(--gold);
+}
+
 .center {
   display: flex;
   flex-direction: column;
@@ -287,6 +329,55 @@
   font-size: 90px;
   color: #fff;
   text-shadow: 0 0 30px var(--cat);
+}
+
+/* Pronostics des spectateurs */
+.votes {
+  width: 720px;
+  max-width: 100%;
+  text-align: center;
+}
+
+.votes small {
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 20px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.voteBar {
+  display: flex;
+  gap: 6px;
+  height: 44px;
+  margin-top: 10px;
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.voteBar i {
+  flex: 0 0 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  font-style: normal;
+  font-size: 28px;
+  font-weight: 800;
+  color: #0d0c11;
+  transition: flex-grow 0.35s cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+
+.voteNames {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 26px;
+  margin-top: 6px;
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 20px;
+  color: #fff;
 }
 
 .vsArena {

@@ -6,9 +6,10 @@
  *   - boucles (jog, course, sprint, regard arrière) : cadence selon la vitesse, phase gardée d'un clip à l'autre ;
  *   - gestes (saut, franchissement, glissade, fente…) : calés sur la durée de l'état dans la simulation ;
  *   - fins de manche (capture, chute, célébrations) : jouées une fois.
+ * Une traînée à la couleur du joueur marque l'esquive de justesse et le coup de pouce du public.
  * Pendant l'image figée de la capture, tout s'arrête. Aucun texte au-dessus des persos (règle du projet).
  */
-import { Suspense, useMemo, useRef } from 'react'
+import { Suspense, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { CHASE } from '../../game/chase/config'
@@ -45,15 +46,25 @@ function pickClip(sim: ChaseSim, p: ChaseRunner): ClipPick {
       const clip: ChaseClip = p.lookBack ? 'lookBack' : p.sprinting ? 'sprint' : p.speed < 3.4 ? 'jog' : 'run'
       return { clip, mode: 'loop', rate: Math.max(0.55, Math.min(1.6, p.speed / LOOP_SPEED[clip]!)) }
     }
-    case 'turn180':
     case 'jump':
+      // En l'air, la pose d'envol est tenue jusqu'à la réception
+      return { clip: 'jump', mode: 'timed', u: Math.min(0.72, u) }
+    case 'fall':
+      return { clip: 'fall', mode: 'once', t: p.stateT }
+    case 'roll':
+      // Roulade seule (le plongeon et la relance du clip sont coupés) : lisible à vitesse normale
+      return { clip: 'roll', mode: 'timed', u, from: 0.12, to: 0.72 }
+    case 'dodgeL':
+    case 'dodgeR':
+    case 'climbUp':
+    case 'climbHigh':
+    case 'turn180':
     case 'vault':
     case 'slide':
     case 'wallRun':
     case 'hang':
     case 'lunge':
     case 'stumble':
-    case 'roll':
       return { clip: p.state, mode: 'timed', u }
     case 'swing':
       // Grand balancement vers l'avant
@@ -61,10 +72,9 @@ function pickClip(sim: ChaseSim, p: ChaseRunner): ClipPick {
     case 'release':
       return { clip: 'flip', mode: 'timed', u, from: 0.1, to: 0.85 }
     case 'caught':
-      return { clip: 'caught', mode: 'once', t: p.stateT * CHASE.grabRate }
+      return { clip: 'caught', mode: 'once', t: p.stateT }
     case 'grab':
-      // Le clip démarre au geste d'attrape : joué un peu plus vite pour que la prise claque
-      return { clip: 'grab', mode: 'once', t: p.stateT * CHASE.grabRate }
+      return { clip: 'grab', mode: 'once', t: p.stateT }
     case 'cheer':
       return p.stateT < 1.1 ? { clip: 'flip', mode: 'once', t: p.stateT } : { clip: 'idle', mode: 'loop', rate: 1 }
     case 'taunt':
@@ -120,9 +130,9 @@ function Runner({ sim, idx, rig }: { sim: ChaseSim; idx: number; rig: ChaseRig }
     const active = sim.roleOf(idx) !== null || ((sim.phase === 'versus' || sim.phase === 'matchEnd') && (idx === sim.a || idx === sim.b))
     g.visible = active
     if (!active) return
-    g.position.set(p.x, 0, p.z)
+    g.position.set(p.x, p.y, p.z)
     g.rotation.y = p.face
-    // Image figée de la capture : bascule immédiate sur la pose de contact, sans fondu
+    // Capture : bascule immédiate sur la saisie, sans fondu (le bond ne dure que 0,12 s)
     const frozen = sim.phase === 'freeze'
 
     const pick = pickClip(sim, p)
@@ -154,6 +164,9 @@ function Runner({ sim, idx, rig }: { sim: ChaseSim; idx: number; rig: ChaseRig }
       next.time = Math.min(dur - 1e-3, (from + (to - from) * (pick.u ?? 0)) * dur)
     } else next.time = Math.min(dur - 1e-3, pick.t ?? 0)
     rig.mixer.update(frozen ? 0 : dt)
+    // Suspendu : le clip se tient à côté de l'axe, on ramène les mains sur la corde ou la barre
+    const side = p.state === 'hang' || p.state === 'swing' ? -0.2 : 0
+    rig.root.position.x += (side - rig.root.position.x) * Math.min(1, dt * 14)
   })
   return (
     <group ref={group} visible={false}>
@@ -161,6 +174,65 @@ function Runner({ sim, idx, rig }: { sim: ChaseSim; idx: number; rig: ChaseRig }
       <Marker sim={sim} idx={idx} />
     </group>
   )
+}
+
+const TRAIL = 28
+
+/** Ruban lumineux derrière le coureur : esquive de justesse (0,7 s) et coup de pouce du public. */
+function Trail({ sim, idx }: { sim: ChaseSim; idx: number }) {
+  const st = useRef({ t: 0, a: 0 })
+  const ref = useRef<THREE.Mesh>(null)
+  const { geo, mat, pts } = useMemo(() => {
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL * 6), 3))
+    const alpha = new Float32Array(TRAIL * 8)
+    const ix: number[] = []
+    for (let i = 0; i < TRAIL; i++) {
+      const k = (1 - i / (TRAIL - 1)) * 0.9
+      alpha.set([1, 1, 1, k * 0.45, 1, 1, 1, k], i * 8)
+      if (i) ix.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2)
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(alpha, 4))
+    g.setIndex(ix)
+    const m = new THREE.MeshBasicMaterial({ color: sim.players[idx].color, vertexColors: true, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, toneMapped: false })
+    return { geo: g, mat: m, pts: [] as THREE.Vector3[] }
+  }, [sim, idx])
+  useEffect(() => {
+    const off = sim.on((e) => {
+      if (e.type === 'nearMiss' && e.mouse === idx) st.current.t = 0.7
+    })
+    return () => {
+      off()
+      geo.dispose()
+      mat.dispose()
+    }
+  }, [sim, idx, geo, mat])
+  useFrame((_, dt) => {
+    const m = ref.current
+    const p = sim.players[idx]
+    if (!m || !p) return
+    const s = st.current
+    s.t = Math.max(0, s.t - dt)
+    const on = sim.roleOf(idx) !== null && sim.phase === 'play' && (s.t > 0 || p.boostT > 0)
+    s.a += ((on ? 1 : 0) - s.a) * Math.min(1, dt * (on ? 16 : 5))
+    m.visible = s.a > 0.02
+    if (!m.visible) {
+      pts.length = 0
+      return
+    }
+    pts.unshift(new THREE.Vector3(p.x, p.y, p.z))
+    if (pts.length > TRAIL) pts.pop()
+    const a = geo.getAttribute('position') as THREE.BufferAttribute
+    for (let i = 0; i < TRAIL; i++) {
+      const q = pts[Math.min(i, pts.length - 1)]
+      const w = 0.42 * (1 - (i / TRAIL) * 0.6)
+      a.setXYZ(i * 2, q.x, q.y + 0.85 - w, q.z)
+      a.setXYZ(i * 2 + 1, q.x, q.y + 0.85 + w, q.z)
+    }
+    a.needsUpdate = true
+    mat.opacity = s.a
+  })
+  return <mesh ref={ref} geometry={geo} material={mat} frustumCulled={false} renderOrder={3} />
 }
 
 function RunnerModel({ sim, idx, char }: { sim: ChaseSim; idx: number; char: ChaseCharId }) {
@@ -172,6 +244,7 @@ export function ChasePlayer({ sim, idx, char }: { sim: ChaseSim; idx: number; ch
   return (
     <Suspense fallback={null}>
       <RunnerModel sim={sim} idx={idx} char={char} />
+      <Trail sim={sim} idx={idx} />
     </Suspense>
   )
 }

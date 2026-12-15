@@ -9,11 +9,11 @@ import styles from '../dodge/TvDodgeScreens.module.css'
 
 export const CHASE_TUTO = [
   { Icon: Footprints, color: '#FF2A4B', title: '1. Chat ou Souris', text: 'Manches de 20 s. Le Chat (rouge) doit toucher la Souris (cyan). Capture : +1 Chat. Temps écoulé : +1 Souris.' },
-  { Icon: Move, color: '#6ccff0', title: '2. Courir', text: 'Pouce gauche pour courir, sprint automatique après 0,8 s. Blocs, murs et barres basses se passent tout seuls au contact.' },
-  { Icon: ArrowUpFromLine, color: '#ffd21f', title: '3. Sauter', text: 'Au centre, sous le portique : attrapez la barre, balancez-vous et envolez-vous dans la direction de course.' },
+  { Icon: Move, color: '#6ccff0', title: '2. Courir', text: 'Pouce gauche pour courir, sprint après 0,8 s. Blocs, murs, barres basses et plateformes : courez dessus, le perso franchit et grimpe tout seul.' },
+  { Icon: ArrowUpFromLine, color: '#ffd21f', title: '3. Sauter', text: 'Sautez d’une plateforme à l’autre. Sous la corde ou une barre de fer : accroche, balancement, envol.' },
   { Icon: ArrowDownToLine, color: '#6fd8a0', title: '4. Glisser', text: 'Glissade boost : vous ressortez en plein sprint. Petite recharge entre deux glissades.' },
-  { Icon: Zap, color: '#ff8fb1', title: '5. Bouton d’action', text: 'Près d’un objet : son action (franchir, course murale…). Sinon, Chat : fente de 1,5 m (ratée : trébuche) ; Souris : roulade.' },
-  { Icon: RefreshCcw, color: '#b79bff', title: '6. Inversion', text: 'Les rôles s’inversent à chaque manche. Premier à 3 points gagne le duel. À plus de 2 : tournoi, tout le monde se rencontre.' },
+  { Icon: Zap, color: '#ff8fb1', title: '5. Bouton d’action', text: 'Près d’un objet : son action (franchir, course murale…). Sinon, Chat : fente de 1,5 m (ratée : trébuche) ; Souris : esquive, du côté visé au joystick.' },
+  { Icon: RefreshCcw, color: '#b79bff', title: '6. Inversion', text: 'Les rôles s’inversent à chaque manche. Premier à 3 points gagne le duel. À plus de 2 : tournoi. En attendant votre duel, pronostiquez et encouragez !' },
 ]
 
 /** Tutoriel express : 6 cartes et départ dans 6 s, pendant que les manettes passent en paysage. */

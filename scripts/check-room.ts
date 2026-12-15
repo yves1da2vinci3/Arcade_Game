@@ -171,6 +171,12 @@ assert(tv.view().stage === 'choix' && tv.view().roster.length === 2, 'deux humai
 tv.say({ t: 'advance', from: 'choix' })
 tv.say({ t: 'advance', from: 'tutoriel' })
 
+// Chat & Souris : pronostics et encouragements relayés à la console, avec la place réelle de l'expéditeur
+b.say({ t: 'chase:vote', p: 5, for: 2 })
+assert(tv.last('chase:vote')?.p === 0 && tv.last('chase:vote')?.for === 2, 'pronostic relayé, expéditeur vérifié')
+a.say({ t: 'chase:cheer', p: 2, for: 0 })
+assert(tv.last('chase:cheer')?.p === 2 && tv.last('chase:cheer')?.for === 0, 'encouragement relayé')
+
 // Veille de 10 s : même navigateur, même place
 hub.disconnect(a)
 clock += 10

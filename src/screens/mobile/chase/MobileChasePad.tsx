@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
-import { ArrowDownToLine, ArrowUpFromLine, Eye, FastForward, Shuffle, Tv, Zap } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpFromLine, FastForward, Shuffle, Tv, Zap } from 'lucide-react'
 import { listen, send } from '../../../net/bus'
 import { CHASE } from '../../../game/chase/config'
 import { chaseCharOf } from '../../../game/chase/chars'
@@ -8,14 +8,16 @@ import { vibrate, type PadPlayer } from '../useController'
 import { RotateHint } from '../RotateHint'
 import { FloatingStick } from '../dodge/MobileDodgePad'
 import d from '../dodge/MobileDodge.module.css'
+import { ChaseSpectator } from './ChaseSpectator'
 import styles from './MobileChase.module.css'
 
 /** Gros bouton près d'un objet : l'action liée à cet objet. */
 const CTX: Record<ChaseCtx, { title: string; hint: string }> = {
   vault: { title: 'Franchir', hint: 'Passer par-dessus le bloc' },
   wallRun: { title: 'Course murale', hint: 'Courir le long du mur' },
-  swing: { title: 'Barre', hint: 'S’accrocher et s’envoler du portique' },
+  swing: { title: 'Barre', hint: 'S’accrocher, se balancer, s’envoler' },
   underBar: { title: 'Passer dessous', hint: 'Glissade sous la barre' },
+  climb: { title: 'Grimper', hint: 'Se hisser sur la plateforme' },
 }
 
 const ROLE = {
@@ -25,9 +27,9 @@ const ROLE = {
 
 /**
  * Manette Chat & Souris (paysage, d'après la maquette) : rôle, perso et chrono en haut ; joystick flottant
- * « Course & esquive » à gauche ; à droite, Sauter (barre du portique) et Glisser (vitesse), puis le gros bouton
+ * « Course & esquive » à gauche ; à droite, Sauter (corde, barres, vide) et Glisser (vitesse), puis le gros bouton
  * contextuel : près d'un objet, l'action de l'objet ; sinon fente de capture pour le Chat, esquive / feinte pour
- * la Souris (avec sa recharge). Hors du duel en cours : écran spectateur.
+ * la Souris (avec sa recharge). Hors du duel en cours : écran spectateur (ChaseSpectator).
  */
 export function MobileChasePad({ player }: { player: PadPlayer }) {
   const idx = player.slot
@@ -53,6 +55,7 @@ export function MobileChasePad({ player }: { player: PadPlayer }) {
             setFlash((f) => f + 1)
           } else if (m.kind === 'escaped') vibrate([30, 30, 30, 30, 80])
           else if (m.kind === 'stumble') vibrate(90)
+          else if (m.kind === 'bonus') vibrate([15, 25, 15, 25, 60])
         }
       }),
     [idx],
@@ -79,19 +82,19 @@ export function MobileChasePad({ player }: { player: PadPlayer }) {
   const time = snap ? (snap.phase === 'play' ? snap.time : snap.phase === 'intro' || snap.phase === 'versus' ? CHASE.roundTime : snap.time) : CHASE.roundTime
   const hot = snap?.phase === 'play' && time <= 5
 
+  // Duel des autres : pronostic et encouragements
+  if (snap && me && !inDuel && snap.phase !== 'over')
+    return (
+      <div className={`${d.root} ${styles.root}`} style={{ ['--c' as string]: player.color }}>
+        <RotateHint />
+        <ChaseSpectator snap={snap} player={player} />
+      </div>
+    )
+
   let overlay: { icon: ReactNode; title: string; text: string; skip?: boolean } | null = null
   if (!snap || !me) overlay = { icon: <Tv size={40} />, title: 'Regardez la TV', text: 'La partie se prépare…' }
   else if (snap.phase === 'over') overlay = { icon: <Tv size={40} />, title: 'Fin de la partie', text: 'Résultats sur la TV' }
-  else if (!inDuel) {
-    const names = snap.pair?.map((s) => snap.players.find((p) => p.slot === s)?.name).filter(Boolean)
-    const next = snap.next?.includes(idx)
-    overlay = {
-      icon: <Eye size={40} />,
-      title: 'Spectateur',
-      text: `${names?.join(' contre ') ?? 'Duel'} en cours${next ? ' · vous jouez le prochain duel !' : ''}`,
-      skip: snap.phase === 'versus' || snap.phase === 'roundEnd' || snap.phase === 'matchEnd',
-    }
-  } else if (snap.phase === 'versus') overlay = { icon: <Tv size={40} />, title: snap.duels > 1 ? `Duel ${snap.duel + 1} / ${snap.duels}` : 'Duel', text: 'Regardez la TV : vous entrez en piste !', skip: true }
+  else if (snap.phase === 'versus') overlay = { icon: <Tv size={40} />, title: snap.duels > 1 ? `Duel ${snap.duel + 1} / ${snap.duels}` : 'Duel', text: 'Regardez la TV : vous entrez en piste !', skip: true }
   else if (snap.phase === 'intro' && r) overlay = { icon: <Tv size={40} />, title: `Vous êtes ${r.label}`, text: role === 'cat' ? 'Touchez la Souris avant 20 s !' : 'Tenez 20 s sans vous faire toucher !' }
   else if (snap.phase === 'roundEnd') overlay = { icon: <Shuffle size={40} />, title: 'Fin de la manche', text: 'Inversion des rôles…', skip: true }
   else if (snap.phase === 'matchEnd') overlay = { icon: <Tv size={40} />, title: 'Fin du duel', text: 'Regardez la TV !', skip: true }
@@ -121,7 +124,7 @@ export function MobileChasePad({ player }: { player: PadPlayer }) {
           <button type="button" className={`${styles.small} ${ctx === 'swing' ? styles.smallHot : ''}`} onPointerDown={act('jump')} onContextMenu={(e) => e.preventDefault()}>
             <ArrowUpFromLine size={30} />
             <b>Sauter</b>
-            <small>Barre du portique</small>
+            <small>Corde, barres, vide</small>
           </button>
           <button
             type="button"
@@ -148,7 +151,7 @@ export function MobileChasePad({ player }: { player: PadPlayer }) {
             <Zap size={44} fill="currentColor" /> {ctx ? CTX[ctx].title : role === 'cat' ? 'Tag Lunge' : 'Esquive / Feinte'}
           </span>
           <span className={styles.bigHint}>
-            {ctx ? CTX[ctx].hint : cdReady ? (role === 'cat' ? 'Fente de 1,5 m · ratée : vous trébuchez' : 'Roulade : insaisissable un instant') : `Recharge ${Math.round((1 - (me?.cd ?? 0)) * 100)} %`}
+            {ctx ? CTX[ctx].hint : cdReady ? (role === 'cat' ? 'Fente de 1,5 m · ratée : vous trébuchez' : 'Pas chassé ou roulade, selon le joystick') : `Recharge ${Math.round((1 - (me?.cd ?? 0)) * 100)} %`}
           </span>
         </button>
       </section>

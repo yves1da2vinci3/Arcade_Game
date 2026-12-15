@@ -6,11 +6,11 @@ import styles from '../dodge/MobileDodge.module.css'
 
 const ROWS = [
   { Icon: Footprints, color: '#FF2A4B', title: 'Chat ou Souris', text: 'Chat : touchez la Souris · Souris : tenez 20 s' },
-  { Icon: Move, color: '#6ccff0', title: 'Courir', text: 'Pouce gauche · tout droit 0,8 s : sprint · inversé : demi-tour' },
-  { Icon: ArrowUpFromLine, color: '#ffd21f', title: 'Sauter', text: 'Au portique central : attraper la barre et s’envoler' },
+  { Icon: Move, color: '#6ccff0', title: 'Courir', text: 'Pouce gauche · sprint en ligne droite · obstacles et grimpe : tout seuls' },
+  { Icon: ArrowUpFromLine, color: '#ffd21f', title: 'Sauter', text: 'D’une plateforme à l’autre · corde et barres : balancement' },
   { Icon: ArrowDownToLine, color: '#6fd8a0', title: 'Glisser', text: 'Glissade boost : on ressort en sprint' },
-  { Icon: Zap, color: '#ff8fb1', title: 'Gros bouton', text: 'Près d’un objet : son action · sinon fente (Chat) ou roulade (Souris)' },
-  { Icon: RefreshCcw, color: '#b79bff', title: 'Inversion', text: 'Rôles inversés à chaque manche · 3 points gagnent' },
+  { Icon: Zap, color: '#ff8fb1', title: 'Gros bouton', text: 'Près d’un objet : son action · sinon fente (Chat) ou esquive (Souris)' },
+  { Icon: RefreshCcw, color: '#b79bff', title: 'Inversion', text: '3 points gagnent · hors duel : pronostic et encouragements' },
 ]
 
 /** Prise en main pendant le tutoriel de la TV (paysage obligatoire). */
