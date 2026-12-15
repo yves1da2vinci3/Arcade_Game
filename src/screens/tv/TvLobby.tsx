@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
-import { Bot, Check, Crown, Heart, Smartphone, Sparkles, Timer, Users, WifiOff } from 'lucide-react'
+import { Bot, Check, Crown, Heart, MapPin, Smartphone, Sparkles, Timer, Users, WifiOff } from 'lucide-react'
 import { GameIcon } from '../../components/GameIcon'
 import { BallSwatch } from '../../components/BallSwatch'
 import { ballOf } from '../../game/dodge/balls'
+import { chaseArenaOf } from '../../game/chase/arenas'
 import { BOT_LEVELS, MAX_PLAYERS, PLAYER_PRESETS } from '../../game/config'
 import type { NetStatus, RoomView } from '../../net/bus'
 import { GAMES, gameOf } from '../../game/games'
@@ -149,6 +150,12 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
                         </span>
                         <span>
                           <BallSwatch id={view.dodge.ball} size={18} /> {ballOf(view.dodge.ball).name}
+                        </span>
+                      </div>
+                    ) : g.id === 'chase' && on ? (
+                      <div className={styles.gameSettings}>
+                        <span>
+                          <MapPin size={16} /> {view.chase?.arena && view.chase.arena !== 'random' ? chaseArenaOf(view.chase.arena).name : 'Arène aléatoire'}
                         </span>
                       </div>
                     ) : on ? (

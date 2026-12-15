@@ -289,6 +289,42 @@
   text-shadow: 0 0 30px var(--cat);
 }
 
+.vsArena {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 26px 10px 10px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 2px solid var(--c);
+}
+
+.vsArena img {
+  width: 150px;
+  height: 84px;
+  object-fit: cover;
+  border-radius: 14px;
+}
+
+.vsArena span {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-body);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.vsArena b {
+  font-family: var(--font-display, inherit);
+  font-size: 40px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--c);
+}
+
 .standings {
   display: flex;
   flex-wrap: wrap;

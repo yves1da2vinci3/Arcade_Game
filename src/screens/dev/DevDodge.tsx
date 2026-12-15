@@ -25,6 +25,7 @@ export function DevDodge() {
     mode: 'dodge',
     quiz: DEFAULT_QUIZ_SETTINGS,
     dodge: { ball },
+    chase: { arena: 'random' },
     slots: Array(6).fill(null),
     bots: { count: n, level: 'normal' },
     roster,

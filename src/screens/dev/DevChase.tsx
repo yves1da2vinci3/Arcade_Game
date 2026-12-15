@@ -2,17 +2,20 @@ import { useMemo } from 'react'
 import type { RoomView } from '../../net/bus'
 import { DEFAULT_QUIZ_SETTINGS } from '../../game/quiz/types'
 import { PLAYER_PRESETS } from '../../game/config'
-import { CHASE_CHAR_IDS } from '../../game/chase/types'
+import { CHASE_ARENA_PICKS, CHASE_CHAR_IDS, type ChaseArenaPick } from '../../game/chase/types'
 import { TvChase } from '../tv/chase/TvChase'
 import { TvChaseSelect } from '../tv/chase/TvChaseSelect'
 
 /**
  * Outil de développement : une partie de Chat & Souris entre bots, sans salle ni téléphone (/dev/chase).
- * ?n=2..4 : nombre de bots (au-delà de 2 : tournoi) ; ?screen=select : écran de choix des coureurs.
+ * ?n=2..4 : nombre de bots (au-delà de 2 : tournoi) ; ?arena=abidjan|dojo|cargo|stade|random ;
+ * ?screen=select : écran de choix des coureurs.
  */
 export function DevChase() {
   const q = new URLSearchParams(location.search)
   const n = Math.max(2, Math.min(4, Number(q.get('n')) || 2))
+  const a = q.get('arena') as ChaseArenaPick | null
+  const arena: ChaseArenaPick = a && CHASE_ARENA_PICKS.includes(a) ? a : 'random'
   const roster = useMemo(
     () => PLAYER_PRESETS.slice(0, n).map((p, i) => ({ slot: i, name: p.name, color: p.color, char: CHASE_CHAR_IDS[i % CHASE_CHAR_IDS.length], bot: 'normal' as const })),
     [n],
@@ -24,6 +27,7 @@ export function DevChase() {
     mode: 'chase',
     quiz: DEFAULT_QUIZ_SETTINGS,
     dodge: { ball: 'classic' },
+    chase: { arena },
     slots: Array(6).fill(null),
     bots: { count: n, level: 'normal' },
     roster,

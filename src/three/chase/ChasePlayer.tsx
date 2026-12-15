@@ -61,9 +61,10 @@ function pickClip(sim: ChaseSim, p: ChaseRunner): ClipPick {
     case 'release':
       return { clip: 'flip', mode: 'timed', u, from: 0.1, to: 0.85 }
     case 'caught':
-      return { clip: 'caught', mode: 'once', t: p.stateT }
+      return { clip: 'caught', mode: 'once', t: p.stateT * CHASE.grabRate }
     case 'grab':
-      return { clip: 'grab', mode: 'once', t: p.stateT }
+      // Le clip démarre au geste d'attrape : joué un peu plus vite pour que la prise claque
+      return { clip: 'grab', mode: 'once', t: p.stateT * CHASE.grabRate }
     case 'cheer':
       return p.stateT < 1.1 ? { clip: 'flip', mode: 'once', t: p.stateT } : { clip: 'idle', mode: 'loop', rate: 1 }
     case 'taunt':
@@ -121,7 +122,8 @@ function Runner({ sim, idx, rig }: { sim: ChaseSim; idx: number; rig: ChaseRig }
     if (!active) return
     g.position.set(p.x, 0, p.z)
     g.rotation.y = p.face
-    if (sim.phase === 'freeze') return
+    // Image figée de la capture : bascule immédiate sur la pose de contact, sans fondu
+    const frozen = sim.phase === 'freeze'
 
     const pick = pickClip(sim, p)
     const s = st.current
@@ -132,7 +134,12 @@ function Runner({ sim, idx, rig }: { sim: ChaseSim; idx: number; rig: ChaseRig }
       next.reset()
       next.timeScale = 0
       next.play()
-      if (prev && prev !== next) prev.crossFadeTo(next, 0.15, false)
+      if (prev && prev !== next) {
+        if (frozen) {
+          for (const a of Object.values(rig.actions)) if (a && a !== next) a.stop()
+          next.setEffectiveWeight(1)
+        } else prev.crossFadeTo(next, 0.15, false)
+      }
       // Boucle → boucle : même phase de foulée ; sinon le clip repart de zéro
       if (pick.mode !== 'loop') s.cyc = 0
       s.cur = pick.clip
@@ -146,7 +153,7 @@ function Runner({ sim, idx, rig }: { sim: ChaseSim; idx: number; rig: ChaseRig }
       const to = pick.to ?? 1
       next.time = Math.min(dur - 1e-3, (from + (to - from) * (pick.u ?? 0)) * dur)
     } else next.time = Math.min(dur - 1e-3, pick.t ?? 0)
-    rig.mixer.update(dt)
+    rig.mixer.update(frozen ? 0 : dt)
   })
   return (
     <group ref={group} visible={false}>

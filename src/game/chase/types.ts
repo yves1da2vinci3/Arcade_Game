@@ -3,6 +3,21 @@
 export type ChaseCharId = 'blaze' | 'spark' | 'vortex' | 'mantis' | 'zumbi'
 export const CHASE_CHAR_IDS: ChaseCharId[] = ['blaze', 'spark', 'vortex', 'mantis', 'zumbi']
 
+/** Arènes (décor et disposition d'obstacles, cf. arenas.ts). L'hôte en choisit une au salon, ou « Aléatoire ». */
+export type ChaseArenaId = 'abidjan' | 'dojo' | 'cargo' | 'stade'
+export const CHASE_ARENA_IDS: ChaseArenaId[] = ['abidjan', 'dojo', 'cargo', 'stade']
+export type ChaseArenaPick = ChaseArenaId | 'random'
+export const CHASE_ARENA_PICKS: ChaseArenaPick[] = ['random', ...CHASE_ARENA_IDS]
+
+/** Réglages de l'hôte, au salon. */
+export interface ChaseSettings {
+  arena: ChaseArenaPick
+}
+export const DEFAULT_CHASE_SETTINGS: ChaseSettings = { arena: 'random' }
+
+/** Objet à portée d'un coureur : action du bouton contextuel. */
+export type ChaseCtx = 'vault' | 'wallRun' | 'swing' | 'underBar'
+
 export interface ChasePick {
   slot: number
   char: ChaseCharId
@@ -18,7 +33,11 @@ export type ChaseRole = 'cat' | 'mouse'
  */
 export type ChasePhase = 'versus' | 'intro' | 'play' | 'freeze' | 'roundEnd' | 'matchEnd' | 'over'
 
-/** Boutons de la manette (le joystick passe par `input`). `action` : fente du Chat ou esquive de la Souris. */
+/**
+ * Boutons de la manette (le joystick passe par `input`). `jump` : sauter, attraper la barre du portique ;
+ * `slide` : glissade qui donne de la vitesse ; `action` : action de l'objet à portée, sinon fente du Chat ou
+ * esquive de la Souris.
+ */
 export type ChaseAct = 'jump' | 'slide' | 'action'
 
 /** États d'un coureur (machine à états de la sim, un clip d'animation chacun). */
@@ -57,6 +76,10 @@ export interface ChasePlayerSnap {
   state: ChaseState
   /** Reste de recharge du bouton d'action (1 = vient de servir, 0 = prêt). */
   cd: number
+  /** Reste de recharge de la glissade (1 → 0). */
+  slideCd: number
+  /** Objet à portée (bouton contextuel), ou null. */
+  ctx: ChaseCtx | null
   bot?: string
   offline?: boolean
 }
@@ -76,6 +99,8 @@ export interface ChaseSnapshot {
   next: [number, number] | null
   /** Temps de la dernière capture (s depuis le départ de la manche), ou null. */
   capture: number | null
+  /** Arène du duel en cours. */
+  arena: ChaseArenaId
   players: ChasePlayerSnap[]
 }
 

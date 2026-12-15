@@ -5,6 +5,7 @@ import type { BusMsg } from '../../../net/protocol'
 import { ChaseSim, type ChaseSpec } from '../../../game/chase/sim'
 import { CHASE } from '../../../game/chase/config'
 import { chaseCharOf } from '../../../game/chase/chars'
+import { chaseArenaOf } from '../../../game/chase/arenas'
 import type { ChaseAct, ChasePhase, ChasePlayerSnap, ChaseResult, ChaseSnapshot } from '../../../game/chase/types'
 import { ChaseArena, type ChaseFx } from '../../../three/chase/ChaseArena'
 import { ScaledStage } from '../../../components/ScaledStage'
@@ -100,7 +101,10 @@ interface Props {
 export function TvChase({ room, roster, onOver }: Props) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const sim = useMemo(() => {
-    const s = new ChaseSim(roster)
+    // Graine : code de salle + numéro de partie (ordre des arènes en mode « Aléatoire »)
+    let seed = room.game * 7919
+    for (const ch of room.code) seed = (seed * 31 + ch.charCodeAt(0)) | 0
+    const s = new ChaseSim(roster, { arena: room.chase?.arena ?? 'random', seed })
     if (import.meta.env.DEV) (window as unknown as { __chase?: ChaseSim }).__chase = s
     return s
   }, [room.game])
@@ -167,6 +171,10 @@ export function TvChase({ room, roster, onOver }: Props) {
           } else if (e.phase === 'intro') {
             music.play('fight')
             if (e.round > 1) showBanner({ title: 'INVERSION DES RÔLES', sub: `Manche ${e.round}`, tone: 'go' }, 1100)
+            else {
+              const arena = chaseArenaOf(sim.arenaId)
+              showBanner({ title: arena.name.toUpperCase(), sub: arena.tagline, tone: 'go', color: arena.accent }, 1300)
+            }
           } else if (e.phase === 'play') {
             sfx.bell(1)
             sfx.fight()
@@ -267,6 +275,13 @@ export function TvChase({ room, roster, onOver }: Props) {
               <span style={{ ['--c' as string]: B.color }}>
                 {B.name}
                 <small>{chaseCharOf(B.char).name} · commence en Souris</small>
+              </span>
+            </div>
+            <div className={styles.vsArena} style={{ ['--c' as string]: chaseArenaOf(snap.arena).accent }}>
+              <img src={chaseArenaOf(snap.arena).image} alt="" />
+              <span>
+                Arène
+                <b>{chaseArenaOf(snap.arena).name}</b>
               </span>
             </div>
             {tournament && (

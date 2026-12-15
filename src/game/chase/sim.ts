@@ -13,9 +13,23 @@
  */
 import type { BotLevel } from '../config'
 import { CHASE } from './config'
-import { freeAt, HALF, OBSTACLES, pushOut, rayBox, SPAWNS, SWING_HALF, type Obstacle } from './arena'
+import { alongX, freeAt, HALF, pushOut, rayBox, SPAWNS, type Obstacle } from './arena'
+import { chaseArenaOf } from './arenas'
 import { chaseCharOf, type ChaseMods } from './chars'
-import type { ChaseAct, ChaseCharId, ChasePhase, ChaseResult, ChaseResultEntry, ChaseRole, ChaseSnapshot, ChaseState } from './types'
+import {
+  CHASE_ARENA_IDS,
+  type ChaseAct,
+  type ChaseArenaId,
+  type ChaseArenaPick,
+  type ChaseCharId,
+  type ChaseCtx,
+  type ChasePhase,
+  type ChaseResult,
+  type ChaseResultEntry,
+  type ChaseRole,
+  type ChaseSnapshot,
+  type ChaseState,
+} from './types'
 
 export interface ChaseSpec {
   slot: number
@@ -63,6 +77,10 @@ export interface ChaseRunner extends ChaseSpec {
   /** Recharge du bouton d'action, et sa durée (affichage). */
   cd: number
   cdMax: number
+  /** Recharge de la glissade (bouton). */
+  slideCd: number
+  /** Pas de passage automatique juste après un geste (évite d'enchaîner deux fois le même obstacle). */
+  autoLock: number
   /** Duel en cours. */
   points: number
   matchWins: number
@@ -132,8 +150,37 @@ export function schedule(n: number): [number, number][] {
   return out
 }
 
+export interface ChaseOptions {
+  /** Arène choisie par l'hôte, ou « Aléatoire » (une arène par duel). */
+  arena?: ChaseArenaPick
+  /** Graine du tirage des arènes (code de salle + numéro de partie). */
+  seed?: number
+}
+
+/** Ordre des arènes en « Aléatoire » : permutation tirée de la graine, parcourue en boucle (jamais deux fois de suite). */
+function arenaOrder(seed: number): ChaseArenaId[] {
+  let x = (seed >>> 0) || 1
+  const rnd = () => {
+    x ^= x << 13
+    x ^= x >>> 17
+    x ^= x << 5
+    return (x >>> 0) / 4294967296
+  }
+  const list = [...CHASE_ARENA_IDS]
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1))
+    ;[list[i], list[j]] = [list[j], list[i]]
+  }
+  return list
+}
+
 export class ChaseSim {
   players: ChaseRunner[]
+  /** Arène du duel en cours et ses obstacles. */
+  arenaId: ChaseArenaId = 'stade'
+  obstacles: Obstacle[] = []
+  private arenaPick: ChaseArenaPick
+  private arenas: ChaseArenaId[]
   duels: [number, number][]
   duel = 0
   phase: ChasePhase = 'versus'
@@ -153,7 +200,9 @@ export class ChaseSim {
   private listeners = new Set<(e: ChaseEvent) => void>()
   private lastCount = 0
 
-  constructor(roster: ChaseSpec[]) {
+  constructor(roster: ChaseSpec[], opts: ChaseOptions = {}) {
+    this.arenaPick = opts.arena ?? 'random'
+    this.arenas = arenaOrder(opts.seed ?? Math.floor(Math.random() * 1e9))
     this.players = roster.map((r, idx) => ({
       ...r,
       idx,
@@ -182,6 +231,8 @@ export class ChaseSim {
       turnTo: 0,
       cd: 0,
       cdMax: 1,
+      slideCd: 0,
+      autoLock: 0,
       points: 0,
       matchWins: 0,
       totalPoints: 0,
@@ -238,10 +289,20 @@ export class ChaseSim {
   act(i: number, a: ChaseAct) {
     const p = this.players[i]
     if (!p || this.phase !== 'play' || (i !== this.cat && i !== this.mouse)) return
-    if (a === 'jump') this.tryJump(p)
-    else if (a === 'slide') this.trySlide(p)
-    else if (i === this.cat) this.tryLunge(p)
-    else this.tryDodge(p)
+    if (a === 'jump') return this.tryJump(p)
+    if (a === 'slide') return this.trySlide(p)
+    // Bouton contextuel : l'objet à portée d'abord ; le Chat qui tient la Souris à portée de fente la tente quand même
+    if (i === this.cat) {
+      const m = this.players[this.mouse]
+      const dx = m.x - p.x
+      const dz = m.z - p.z
+      const d = Math.hypot(dx, dz)
+      const inReach = d < CHASE.lungeDist + p.mods.lungeReach + 0.5 && (Math.sin(p.face) * dx + Math.cos(p.face) * dz) / Math.max(d, 1e-3) > 0.5
+      if (!inReach && this.doContext(p)) return
+      return this.tryLunge(p)
+    }
+    if (this.doContext(p)) return
+    this.tryDodge(p)
   }
 
   setOffline(i: number, offline: boolean) {
@@ -284,6 +345,8 @@ export class ChaseSim {
     }
     ;[this.a, this.b] = pair
     this.round = 0
+    this.arenaId = this.arenaPick === 'random' ? this.arenas[k % this.arenas.length] : this.arenaPick
+    this.obstacles = chaseArenaOf(this.arenaId).obstacles
     for (const p of this.players) {
       p.points = 0
       p.state = 'idle'
@@ -315,6 +378,8 @@ export class ChaseSim {
       p.state = 'ready'
       p.stateT = 0
       p.cd = 0
+      p.slideCd = 0
+      p.autoLock = 0
       p.straightT = 0
       p.sprinting = false
       p.lookBack = false
@@ -336,25 +401,46 @@ export class ChaseSim {
     this.setPhase('intro')
   }
 
+  /**
+   * Capture : le Chat saisit la Souris tout de suite (clips de saisie et de chute lancés au contact) ; l'image
+   * figée qui suit montre ce contact.
+   */
+  private startCapture() {
+    const cat = this.players[this.cat]
+    const mouse = this.players[this.mouse]
+    const dx = mouse.x - cat.x
+    const dz = mouse.z - cat.z
+    if (Math.hypot(dx, dz) > 1e-3) cat.face = Math.atan2(dx, dz)
+    // La Souris est emportée vers l'avant, dos au Chat
+    mouse.face = cat.face
+    for (const p of [cat, mouse]) {
+      p.speed = 0
+      p.lookBack = false
+      p.dodging = false
+      p.ignore = null
+    }
+    this.setState(cat, 'grab', 2.25)
+    this.setState(mouse, 'caught', 2.2)
+    this.capture = this.playT
+    this.emit({ type: 'capture', cat: this.cat, mouse: this.mouse, time: this.capture })
+    this.setPhase('freeze')
+  }
+
   private endRound(captured: boolean) {
     const cat = this.players[this.cat]
     const mouse = this.players[this.mouse]
-    for (const p of [cat, mouse]) {
-      p.speed = 0
-      p.stateT = 0
-      p.lookBack = false
-    }
     if (captured) {
       cat.points += 1
       cat.totalPoints += 1
       cat.captures += 1
       const t = this.capture ?? CHASE.roundTime
       cat.bestCapture = cat.bestCapture === null ? t : Math.min(cat.bestCapture, t)
-      cat.state = 'grab'
-      cat.stateDur = 1.6
-      mouse.state = 'caught'
-      mouse.stateDur = 1.8
     } else {
+      for (const p of [cat, mouse]) {
+        p.speed = 0
+        p.stateT = 0
+        p.lookBack = false
+      }
       mouse.points += 1
       mouse.totalPoints += 1
       mouse.escapes += 1
@@ -389,6 +475,8 @@ export class ChaseSim {
     for (const p of this.active) {
       p.stateT += dt
       p.cd = Math.max(0, p.cd - dt)
+      p.slideCd = Math.max(0, p.slideCd - dt)
+      p.autoLock = Math.max(0, p.autoLock - dt)
     }
     switch (this.phase) {
       case 'versus':
@@ -416,11 +504,8 @@ export class ChaseSim {
           this.move(p, dt)
         }
         this.lookBacks()
-        if (this.checkCapture()) {
-          this.capture = this.playT
-          this.emit({ type: 'capture', cat: this.cat, mouse: this.mouse, time: this.capture })
-          this.setPhase('freeze')
-        } else if (this.time <= 0) this.endRound(false)
+        if (this.checkCapture()) this.startCapture()
+        else if (this.time <= 0) this.endRound(false)
         break
       case 'freeze':
         // Image figée : rien ne bouge (les clips sont figés par le rendu)
@@ -460,80 +545,174 @@ export class ChaseSim {
     return len > 0.3 ? [p.mx / len, p.mz / len] : this.dir(p)
   }
 
+  /** Prêt à agir (course libre). */
   private canAct(p: ChaseRunner) {
     return p.state === 'run' && !p.offline
   }
 
-  private tryJump(p: ChaseRunner) {
-    if (!this.canAct(p)) return
+  /** Bloc à franchir droit devant (entrée à moins de `reach`), avec son point de réception libre. */
+  private vaultTarget(p: ChaseRunner, reach: number): { o: Obstacle; tx: number; tz: number } | null {
     const [dx, dz] = this.dir(p)
     const r = CHASE.radius
-    // Franchissement : bloc moyen juste devant
-    for (const o of OBSTACLES) {
+    let best: { o: Obstacle; tx: number; tz: number; t: number } | null = null
+    for (const o of this.obstacles) {
       if (o.kind !== 'vault') continue
       const hit = rayBox(o, p.x, p.z, dx, dz, r)
-      if (!hit || hit.tIn > CHASE.vaultReach) continue
+      if (!hit || hit.tIn > reach) continue
       const tx = p.x + dx * (hit.tOut + 0.25)
       const tz = p.z + dz * (hit.tOut + 0.25)
-      if (!freeAt(tx, tz, r)) continue
-      this.setState(p, 'vault', CHASE.vaultTime * p.mods.vault)
+      if (!freeAt(this.obstacles, tx, tz, r)) continue
+      if (!best || hit.tIn < best.t) best = { o, tx, tz, t: hit.tIn }
+    }
+    return best
+  }
+
+  /** Barre basse droit devant, à moins de `reach`. */
+  private barAhead(p: ChaseRunner, reach: number) {
+    const [dx, dz] = this.dir(p)
+    return this.obstacles.some((o) => {
+      if (o.kind !== 'lowBar') return false
+      const hit = rayBox(o, p.x, p.z, dx, dz, CHASE.radius)
+      return !!hit && hit.tIn <= reach
+    })
+  }
+
+  /**
+   * Mur de course à portée : sa face à moins de `reach`, le perso dans sa longueur. Course dans le sens du
+   * mouvement le long du mur ; arrivé de face, vers le bout le plus éloigné (la course la plus longue).
+   */
+  private wallNear(p: ChaseRunner, reach: number): { o: Obstacle; side: number; along: number } | null {
+    const r = CHASE.radius
+    for (const o of this.obstacles) {
+      if (o.kind !== 'wallRun') continue
+      const ax = alongX(o)
+      const pa = ax ? p.x - o.x : p.z - o.z
+      const pn = ax ? p.z - o.z : p.x - o.x
+      const half = ax ? o.hw : o.hd
+      const thick = ax ? o.hd : o.hw
+      if (Math.abs(pa) > half + 0.1) continue
+      const gap = Math.abs(pn) - thick - r
+      if (gap < -0.05 || gap > reach) continue
+      const va = ax ? Math.sin(p.face) : Math.cos(p.face)
+      const along = Math.abs(va) > 0.25 ? Math.sign(va) : pa > 0 ? -1 : 1
+      return { o, side: Math.sign(pn) || 1, along }
+    }
+    return null
+  }
+
+  /** Corde (barre de fer) du portique à portée. */
+  private nearRope(p: ChaseRunner) {
+    return Math.hypot(p.x, p.z) < CHASE.swingReach
+  }
+
+  /** Objet à portée : action du bouton contextuel (affichée sur la manette). */
+  contextOf(p: ChaseRunner): ChaseCtx | null {
+    if (p.state !== 'run') return null
+    if (this.nearRope(p)) return 'swing'
+    if (this.vaultTarget(p, CHASE.vaultReach)) return 'vault'
+    if (this.barAhead(p, CHASE.vaultReach)) return 'underBar'
+    if (this.wallNear(p, CHASE.wallReach)) return 'wallRun'
+    return null
+  }
+
+  /** Action de l'objet à portée. Faux s'il n'y en a pas. */
+  private doContext(p: ChaseRunner) {
+    if (!this.canAct(p)) return false
+    if (this.nearRope(p) && this.startHang(p)) return true
+    const v = this.vaultTarget(p, CHASE.vaultReach)
+    if (v) {
+      this.startVault(p, v)
+      return true
+    }
+    if (this.barAhead(p, CHASE.vaultReach)) {
+      this.trySlide(p, true)
+      return true
+    }
+    const w = this.wallNear(p, CHASE.wallReach)
+    if (w) {
+      this.startWallRun(p, w)
+      return true
+    }
+    return false
+  }
+
+  private startVault(p: ChaseRunner, v: { o: Obstacle; tx: number; tz: number }) {
+    this.setState(p, 'vault', CHASE.vaultTime * p.mods.vault)
+    p.fromX = p.x
+    p.fromZ = p.z
+    p.toX = v.tx
+    p.toZ = v.tz
+    p.ignore = v.o
+    this.emit({ type: 'move', who: p.idx, kind: 'vault' })
+  }
+
+  private startWallRun(p: ChaseRunner, w: { o: Obstacle; side: number; along: number }) {
+    const { o, side, along } = w
+    const ax = alongX(o)
+    const r = CHASE.radius
+    const half = ax ? o.hw : o.hd
+    const thick = ax ? o.hd : o.hw
+    const pa = ax ? p.x - o.x : p.z - o.z
+    // Jusqu'au bout du mur, puis un peu au-delà
+    const room = along * half - pa
+    const dur = Math.min(CHASE.wallTime, Math.max(0.35, (Math.abs(room) + 1.2) / CHASE.wallSpeed))
+    if (ax) p.z = o.z + side * (thick + r + 0.04)
+    else p.x = o.x + side * (thick + r + 0.04)
+    p.dirX = ax ? along : 0
+    p.dirZ = ax ? 0 : along
+    p.face = Math.atan2(p.dirX, p.dirZ)
+    this.setState(p, 'wallRun', dur)
+    this.emit({ type: 'move', who: p.idx, kind: 'wallRun' })
+  }
+
+  /**
+   * Corde du portique : accroche (le corps file sous la corde), balancement, envol dans la direction visée,
+   * réception en roulade. L'arrivée doit être libre (raccourcie au besoin).
+   */
+  private startHang(p: ChaseRunner) {
+    const [dx, dz] = this.aim(p)
+    const r = CHASE.radius
+    for (let d = CHASE.releaseDist; d >= 1.2; d -= 0.4) {
+      if (!freeAt(this.obstacles, dx * d, dz * d, r)) continue
+      this.setState(p, 'hang', CHASE.hangTime)
       p.fromX = p.x
       p.fromZ = p.z
-      p.toX = tx
-      p.toZ = tz
-      p.ignore = o
-      this.emit({ type: 'move', who: p.idx, kind: 'vault' })
-      return
+      p.toX = dx * d
+      p.toZ = dz * d
+      p.dirX = dx
+      p.dirZ = dz
+      p.face = Math.atan2(dx, dz)
+      this.emit({ type: 'move', who: p.idx, kind: 'hang' })
+      return true
     }
-    // Portique : sous la barre, en la traversant
-    if (Math.abs(p.z) < CHASE.swingReach && Math.abs(p.x) < SWING_HALF - 0.1 && Math.abs(dz) > 0.45) {
-      const side = Math.sign(dz) || 1
-      const tz = side * CHASE.releaseDist
-      if (freeAt(p.x, tz, r)) {
-        this.setState(p, 'hang', CHASE.hangTime)
-        p.fromX = p.x
-        p.fromZ = p.z
-        p.toX = p.x
-        p.toZ = tz
-        p.dirX = 0
-        p.dirZ = side
-        p.face = side > 0 ? 0 : Math.PI
-        this.emit({ type: 'move', who: p.idx, kind: 'hang' })
-        return
-      }
-    }
-    // Course murale : mur longé à angle ras
-    for (const o of OBSTACLES) {
-      if (o.kind !== 'wallRun') continue
-      const s = Math.sign(o.x)
-      const inner = o.x - s * o.hw
-      const gap = s * (inner - p.x)
-      if (gap < 0 || gap > CHASE.wallReach + r || Math.abs(p.z - o.z) > o.hd + 0.3) continue
-      if (Math.abs(dz) < Math.cos(CHASE.wallAngle)) continue
-      const along = Math.sign(dz)
-      const room = o.z + along * o.hd - p.z
-      const dur = Math.min(CHASE.wallTime, Math.max(0.35, (Math.abs(room) + 1.2) / CHASE.wallSpeed))
-      this.setState(p, 'wallRun', dur)
-      p.x = inner - s * (r + 0.04)
-      p.dirX = 0
-      p.dirZ = along
-      p.face = along > 0 ? 0 : Math.PI
-      this.emit({ type: 'move', who: p.idx, kind: 'wallRun' })
-      return
-    }
+    return false
+  }
+
+  /** Sauter : la corde du portique si elle est à portée, sinon franchissement d'un bloc devant, sinon saut libre. */
+  private tryJump(p: ChaseRunner) {
+    if (!this.canAct(p)) return
+    if (this.nearRope(p) && this.startHang(p)) return
+    const v = this.vaultTarget(p, CHASE.vaultReach)
+    if (v) return this.startVault(p, v)
+    const w = this.wallNear(p, CHASE.wallReach)
+    if (w) return this.startWallRun(p, w)
+    const [dx, dz] = this.dir(p)
     this.setState(p, 'jump', CHASE.jumpTime)
     p.dirX = dx
     p.dirZ = dz
     this.emit({ type: 'move', who: p.idx, kind: 'jump' })
   }
 
-  private trySlide(p: ChaseRunner) {
+  /** Glissade : élan qui donne de la vitesse (bouton, avec recharge), ou passage sous une barre basse (`auto`). */
+  private trySlide(p: ChaseRunner, auto = false) {
     if (!this.canAct(p) || p.speed < 1.5) return
+    if (!auto && p.slideCd > 0) return
     const [dx, dz] = this.dir(p)
     this.setState(p, 'slide', CHASE.slideTime * p.mods.slide)
     p.dirX = dx
     p.dirZ = dz
     p.speed = Math.max(p.speed, CHASE.slideSpeed)
+    if (!auto) p.slideCd = CHASE.slideCd
     this.emit({ type: 'move', who: p.idx, kind: 'slide' })
   }
 
@@ -561,11 +740,50 @@ export class ChaseSim {
     this.emit({ type: 'move', who: p.idx, kind: 'dodge' })
   }
 
+  /** Trébuchement : seulement après une fente ratée (les obstacles ne font jamais de tort). */
   private stumble(p: ChaseRunner, dur: number) {
     this.setState(p, 'stumble', dur)
     p.sprinting = false
     p.straightT = 0
     this.emit({ type: 'stumble', who: p.idx })
+  }
+
+  /** Fin d'un geste : retour à la course, sans repasser aussitôt un obstacle automatique. */
+  private backToRun(p: ChaseRunner) {
+    p.state = 'run'
+    p.ignore = null
+    p.autoLock = 0.3
+  }
+
+  /**
+   * Passage automatique : en courant vers un bloc, une barre basse ou un mur de course qu'on touche, le geste se
+   * déclenche tout seul (franchir, glisser dessous, course murale).
+   */
+  private autoObstacle(p: ChaseRunner) {
+    if (p.state !== 'run' || p.offline || p.autoLock > 0 || p.speed < CHASE.autoSpeed) return
+    const [dx, dz] = this.dir(p)
+    const r = CHASE.radius
+    for (const o of this.obstacles) {
+      if (o.kind === 'post') continue
+      // Point de l'obstacle le plus proche : contact, et cap tourné vers lui
+      const cx = Math.max(o.x - o.hw, Math.min(o.x + o.hw, p.x))
+      const cz = Math.max(o.z - o.hd, Math.min(o.z + o.hd, p.z))
+      const ox = cx - p.x
+      const oz = cz - p.z
+      const d = Math.hypot(ox, oz)
+      if (d > r + CHASE.autoReach) continue
+      const toward = d > 1e-4 ? (dx * ox + dz * oz) / d : 1
+      if (o.kind === 'wallRun') {
+        const w = this.wallNear(p, CHASE.autoReach)
+        if (w && (toward > 0.2 || d < r + 0.06)) return this.startWallRun(p, w)
+        continue
+      }
+      if (toward < 0.4) continue
+      if (o.kind === 'vault') {
+        const v = this.vaultTarget(p, r + CHASE.autoReach)
+        if (v) return this.startVault(p, v)
+      } else if (o.kind === 'lowBar') return this.trySlide(p, true)
+    }
   }
 
   /** Avance d'un pas : geste en cours ou course au joystick, puis collisions. */
@@ -574,6 +792,7 @@ export class ChaseSim {
     switch (p.state) {
       case 'run':
         this.locomotion(p, dt)
+        this.autoObstacle(p)
         break
       case 'turn180': {
         const k = p.mods.keepTurn ? 1 : CHASE.turnKeep
@@ -589,29 +808,18 @@ export class ChaseSim {
         const v = Math.max(p.speed, 2)
         p.x += p.dirX * v * dt
         p.z += p.dirZ * v * dt
-        if (u >= 1) p.state = 'run'
+        if (u >= 1) this.backToRun(p)
         break
       }
       case 'vault':
-      case 'hang':
       case 'release': {
-        if (p.state !== 'hang') {
-          const k = smooth(u)
-          p.x = p.fromX + (p.toX - p.fromX) * k
-          p.z = p.fromZ + (p.toZ - p.fromZ) * k
-        } else {
-          // Accroche : le corps file sous la barre (z = 0)
-          p.z = p.fromZ * (1 - smooth(u))
-        }
+        const k = smooth(u)
+        p.x = p.fromX + (p.toX - p.fromX) * k
+        p.z = p.fromZ + (p.toZ - p.fromZ) * k
         if (u >= 1) {
           if (p.state === 'vault') {
-            p.state = 'run'
-            p.ignore = null
+            this.backToRun(p)
             p.speed = Math.max(p.speed, CHASE.run)
-          } else if (p.state === 'hang') {
-            this.setState(p, 'swing', CHASE.swingTime)
-            p.fromX = p.x
-            p.fromZ = p.z
           } else {
             // Réception en roulade, élan gardé
             this.setState(p, 'roll', CHASE.landRollTime)
@@ -621,25 +829,39 @@ export class ChaseSim {
         }
         break
       }
+      case 'hang': {
+        // Accroche : le corps file sous la corde (centre du portique)
+        const k = smooth(u)
+        p.x = p.fromX * (1 - k)
+        p.z = p.fromZ * (1 - k)
+        if (u >= 1) this.setState(p, 'swing', CHASE.swingTime)
+        break
+      }
       case 'swing':
+        p.x = p.z = 0
         if (u >= 1) {
           this.setState(p, 'release', CHASE.releaseTime)
-          p.fromX = p.x
-          p.fromZ = p.z
+          p.fromX = p.fromZ = 0
         }
         break
       case 'slide': {
-        p.speed = Math.max(CHASE.run * 0.6, p.speed - 3 * dt)
+        // Élan : la glissade garde sa vitesse, et on en ressort en sprint
+        p.speed = Math.max(CHASE.slideSpeed * 0.85, p.speed - 1.2 * dt)
         p.x += p.dirX * p.speed * dt
         p.z += p.dirZ * p.speed * dt
-        if (u >= 1) p.state = 'run'
+        if (u >= 1) {
+          this.backToRun(p)
+          p.speed = CHASE.sprint * p.mods.sprint
+          p.sprinting = true
+          p.straightT = CHASE.sprintAfter
+        }
         break
       }
       case 'wallRun':
         p.x += p.dirX * CHASE.wallSpeed * dt
         p.z += p.dirZ * CHASE.wallSpeed * dt
         if (u >= 1) {
-          p.state = 'run'
+          this.backToRun(p)
           p.speed = CHASE.sprint * p.mods.sprint
           p.sprinting = true
           p.straightT = CHASE.sprintAfter
@@ -668,7 +890,7 @@ export class ChaseSim {
         p.x += p.dirX * v * dt
         p.z += p.dirZ * v * dt
         if (u >= 1) {
-          p.state = 'run'
+          this.backToRun(p)
           p.dodging = false
           p.speed = CHASE.run
         }
@@ -715,29 +937,23 @@ export class ChaseSim {
     p.z += Math.cos(p.face) * p.speed * dt
   }
 
-  /** Collisions : obstacles (choc de face à pleine vitesse : trébuchement) et murs de l'arène. */
+  /**
+   * Collisions : on glisse le long des obstacles et des murs de l'arène, sans trébucher ni perdre sa vitesse
+   * (rien sur le terrain ne fait de tort aux coureurs).
+   */
   private collide(p: ChaseRunner) {
     const r = CHASE.radius
-    for (const o of OBSTACLES) {
+    for (const o of this.obstacles) {
       if (o === p.ignore) continue
       if (o.kind === 'lowBar' && p.state === 'slide') continue
       const hit = pushOut(o, p.x, p.z, r)
       if (!hit) continue
       p.x += hit.nx * hit.depth
       p.z += hit.nz * hit.depth
-      const head = -(Math.sin(p.face) * hit.nx + Math.cos(p.face) * hit.nz)
-      if (p.state === 'run' && p.speed > CHASE.bumpSpeed && head > CHASE.bumpCos) this.stumble(p, CHASE.stumbleTime)
-      else if (head > 0) p.speed *= Math.max(0.35, 1 - head * 0.6)
     }
     const lim = HALF - r
-    if (Math.abs(p.x) > lim) {
-      p.x = Math.sign(p.x) * lim
-      p.speed *= 0.85
-    }
-    if (Math.abs(p.z) > lim) {
-      p.z = Math.sign(p.z) * lim
-      p.speed *= 0.85
-    }
+    p.x = Math.max(-lim, Math.min(lim, p.x))
+    p.z = Math.max(-lim, Math.min(lim, p.z))
   }
 
   private lookBacks() {
@@ -801,7 +1017,7 @@ export class ChaseSim {
       const dz = Math.cos(a)
       let s = dx * ax + dz * az
       for (const step of [0.8, 1.5]) {
-        if (!freeAt(p.x + dx * step, p.z + dz * step, CHASE.radius)) s -= step < 1 ? 1.2 : 0.5
+        if (!freeAt(this.obstacles, p.x + dx * step, p.z + dz * step, CHASE.radius)) s -= step < 1 ? 1.2 : 0.5
       }
       if (!isCat) {
         // Rester loin des bords et des coins (on regarde 2,5 m devant)
@@ -843,23 +1059,18 @@ export class ChaseSim {
     p.mz = bz
     if (p.state !== 'run') return
     const skill = BOT_SKILL[lvl]
-    // Obstacle devant : saut (bloc, portique, mur) ou glissade (barre basse)
+    // Les obstacles se passent tout seuls au contact
     const [fx, fz] = this.dir(p)
-    for (const ob of OBSTACLES) {
-      const hit = rayBox(ob, p.x, p.z, fx, fz, CHASE.radius)
-      if (!hit || hit.tIn > 1.0 || hit.tIn < 0) continue
-      if (ob.kind === 'vault') this.tryJump(p)
-      else if (ob.kind === 'lowBar') this.trySlide(p)
-      break
-    }
-    if (p.state !== 'run') return
     if (isCat) {
       const reach = CHASE.lungeDist + p.mods.lungeReach
       const facing = (fx * (o.x - p.x) + fz * (o.z - p.z)) / Math.max(dist, 1e-3)
       if (dist < reach + 0.4 && facing > 0.9 && Math.random() < skill) this.tryLunge(p)
     } else {
       const lunging = o.state === 'lunge' && dist < 2.6
-      if ((lunging || dist < 1.3) && Math.random() < skill) {
+      // Chat dans le dos : glissade pour reprendre de la vitesse
+      const behind = (fx * (o.x - p.x) + fz * (o.z - p.z)) / Math.max(dist, 1e-3) < -0.3
+      if (!lunging && behind && dist < 3 && p.speed > 3 && Math.random() < skill * 0.5) this.trySlide(p)
+      else if ((lunging || dist < 1.3) && Math.random() < skill) {
         // Esquive de côté
         const side = Math.random() < 0.5 ? 1 : -1
         p.mx = -az * side
@@ -882,6 +1093,7 @@ export class ChaseSim {
       pair: this.a < 0 ? null : [this.players[this.a].slot, this.players[this.b].slot],
       next: next ? [this.players[next[0]].slot, this.players[next[1]].slot] : null,
       capture: this.capture,
+      arena: this.arenaId,
       players: this.players.map((p) => ({
         slot: p.slot,
         name: p.name,
@@ -892,6 +1104,8 @@ export class ChaseSim {
         matchWins: p.matchWins,
         state: p.state,
         cd: p.cdMax > 0 ? Math.min(1, p.cd / p.cdMax) : 0,
+        slideCd: Math.min(1, p.slideCd / CHASE.slideCd),
+        ctx: this.roleOf(p.idx) && this.phase === 'play' ? this.contextOf(p) : null,
         bot: p.bot,
         offline: p.offline || undefined,
       })),

@@ -28,6 +28,7 @@ export function DevTrain() {
     mode: 'boxe',
     quiz: DEFAULT_QUIZ_SETTINGS,
     dodge: DEFAULT_DODGE_SETTINGS,
+    chase: { arena: 'random' },
     slots: [{ slot: 0, name: PLAYER_PRESETS[0].name, color: PLAYER_PRESETS[0].color, ready: true, connected: true, host: true }, null, null, null, null, null],
     bots: { count: 0, level: 'normal' },
     roster,

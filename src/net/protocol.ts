@@ -8,7 +8,7 @@ import type { FighterState, Phase } from '../game/sim'
 import type { CharacterId } from '../game/characters'
 import type { AvatarId, QuizAvatarPick, QuizQuestion, QuizResult, QuizSettings, QuizStateMsg } from '../game/quiz/types'
 import type { DodgePick, DodgeResult, DodgeSettings, DodgeSnapshot, LauncherId } from '../game/dodge/types'
-import type { ChaseAct, ChaseCharId, ChasePick, ChaseResult, ChaseSnapshot } from '../game/chase/types'
+import type { ChaseAct, ChaseCharId, ChasePick, ChaseResult, ChaseSettings, ChaseSnapshot } from '../game/chase/types'
 
 /** Jeu choisi par l'hôte au salon. */
 export type GameMode = 'boxe' | 'quiz' | 'dodge' | 'chase'
@@ -64,6 +64,8 @@ export interface RoomView {
   quiz: QuizSettings
   /** Réglages de Dodgeball Royale (balle de la partie). */
   dodge: DodgeSettings
+  /** Réglages de Chat & Souris (arène, ou « Aléatoire » à chaque duel). */
+  chase: ChaseSettings
   slots: (SlotInfo | null)[]
   bots: { count: number; level: BotLevel }
   /** Combattants de la partie en cours (vide au salon). */
@@ -146,10 +148,11 @@ export type BusMsg =
   | { t: 'ready'; ready: boolean }
   | { t: 'bots'; count: number; level: BotLevel }
   | { t: 'host'; cmd: HostCmd }
-  /** Hôte, au salon : choix du jeu, réglages du quiz et du dodgeball. */
+  /** Hôte, au salon : choix du jeu, réglages du quiz, du dodgeball et de Chat & Souris. */
   | { t: 'mode'; mode: GameMode }
   | { t: 'quiz:settings'; s: Partial<QuizSettings> }
   | { t: 'dodge:settings'; s: Partial<DodgeSettings> }
+  | { t: 'chase:settings'; s: Partial<ChaseSettings> }
   // Manette → console (le serveur remplace `p` par la place réelle du téléphone)
   | { t: 'input'; p: number; jx: number; jy: number; guard: boolean }
   /** Bouton d'attaque : coup de base gauche / droit, technique 1 / 2, spéciale. */

@@ -1,13 +1,14 @@
 /**
- * Arène de Chat & Souris (« Quad » de 14 × 14 m), partagée par la simulation et le rendu 3D.
+ * Géométrie des arènes de Chat & Souris (« Quad » de 14 × 14 m), partagée par la simulation et le rendu 3D.
  * Repère : x vers la droite de l'écran, z vers la caméra (le haut de l'écran est -z), sol à y = 0.
+ * Les dispositions d'obstacles de chaque arène sont dans arenas.ts.
  *
- * Obstacles (boîtes de collision exactes, cahier § 2) :
- *   - `vault` : blocs moyens de 1,1 m, franchis d'un saut à moins de 1,2 m devant ;
- *   - `lowBar` : barres basses à 0,85 m, passées en glissade ; leurs poteaux bloquent toujours ;
- *   - `wallRun` : murs de 2,4 × 3,5 m, longés en course murale ;
- *   - `post` : poteaux du portique central, dont la barre (2,3 m) passe au-dessus du couloir.
- * La disposition est symétrique par rapport au centre : les deux coins de départ se valent.
+ * Types d'obstacles (boîtes de collision exactes) :
+ *   - `vault` : blocs, franchis d'un saut par-dessus au contact (ou au bouton d'action, à 1,2 m) ;
+ *   - `lowBar` : barres basses à 0,85 m, passées en glissade (au contact, ou au bouton) ;
+ *   - `wallRun` : murs de 2,4 m, longés en course murale (au contact, ou au bouton) ;
+ *   - `post` : poteaux (barres basses, portique central), contournés.
+ * Toutes les arènes ont au centre le portique carré, sa corde (barre de fer) et son tapis.
  */
 
 export const HALF = 7
@@ -19,6 +20,23 @@ export const SPAWNS: [number, number][] = [
 
 export type ObstacleKind = 'vault' | 'lowBar' | 'wallRun' | 'post'
 
+/** Habillage d'un obstacle (purement visuel, choisi par arène). */
+export type ObstacleSkin =
+  | 'box'
+  | 'crate'
+  | 'plinth'
+  | 'tires'
+  | 'pallets'
+  | 'steel'
+  | 'bench'
+  | 'rail'
+  | 'barrier'
+  | 'plywood'
+  | 'container'
+  | 'panel'
+  | 'bamboo'
+  | 'rig'
+
 export interface Obstacle {
   kind: ObstacleKind
   x: number
@@ -28,39 +46,62 @@ export interface Obstacle {
   hd: number
   /** Hauteur de l'objet affiché (barre basse : hauteur de la barre). */
   h: number
+  skin: ObstacleSkin
 }
 
 export const VAULT_H = 1.1
 export const LOW_BAR_H = 0.85
 export const WALL_H = 2.4
+
+/** Portique central : 4 poteaux à ±RIG_HALF, traverses à RIG_H ; la corde pend au centre, prise à SWING_H. */
+export const RIG_HALF = 1.6
+export const RIG_H = 3.2
 export const SWING_H = 2.3
+const RIG_POST = 0.12
+const BAR_POST = 0.09
 
-/** Portique central : barre le long de x, de -SWING_HALF à +SWING_HALF, à z = 0. */
-export const SWING_HALF = 1.6
-const POST = 0.09
+/** Bloc à franchir. */
+export const block = (x: number, z: number, hw: number, hd: number, skin: ObstacleSkin, h = VAULT_H): Obstacle => ({ kind: 'vault', x, z, hw, hd, h, skin })
 
-const lowBar = (x: number, z: number, half: number): Obstacle[] => [
-  { kind: 'lowBar', x, z, hw: half, hd: 0.06, h: LOW_BAR_H },
-  { kind: 'post', x: x - half - POST, z, hw: POST, hd: POST, h: LOW_BAR_H },
-  { kind: 'post', x: x + half + POST, z, hw: POST, hd: POST, h: LOW_BAR_H },
-]
+/** Barre basse (le long de x ou de z) et ses deux poteaux. */
+export function lowBar(x: number, z: number, half: number, axis: 'x' | 'z', skin: ObstacleSkin): Obstacle[] {
+  const along = axis === 'x'
+  return [
+    { kind: 'lowBar', x, z, hw: along ? half : 0.06, hd: along ? 0.06 : half, h: LOW_BAR_H, skin },
+    ...[-1, 1].map(
+      (s): Obstacle => ({
+        kind: 'post',
+        x: along ? x + s * (half + BAR_POST) : x,
+        z: along ? z : z + s * (half + BAR_POST),
+        hw: BAR_POST,
+        hd: BAR_POST,
+        h: LOW_BAR_H,
+        skin,
+      }),
+    ),
+  ]
+}
 
-export const OBSTACLES: Obstacle[] = [
-  // Blocs moyens
-  { kind: 'vault', x: -3.2, z: 2.4, hw: 0.6, hd: 0.45, h: VAULT_H },
-  { kind: 'vault', x: 3.2, z: -2.4, hw: 0.6, hd: 0.45, h: VAULT_H },
-  { kind: 'vault', x: -2.2, z: -3.4, hw: 0.45, hd: 0.6, h: VAULT_H },
-  { kind: 'vault', x: 2.2, z: 3.4, hw: 0.45, hd: 0.6, h: VAULT_H },
-  // Barres basses, vers les bords haut et bas
-  ...lowBar(1.6, -5.1, 1.2),
-  ...lowBar(-1.6, 5.1, 1.2),
-  // Murs de course, à gauche et à droite (le long de z)
-  { kind: 'wallRun', x: -5.6, z: 0, hw: 0.15, hd: 1.75, h: WALL_H },
-  { kind: 'wallRun', x: 5.6, z: 0, hw: 0.15, hd: 1.75, h: WALL_H },
-  // Poteaux du portique
-  { kind: 'post', x: -SWING_HALF - 0.12, z: 0, hw: 0.12, hd: 0.12, h: SWING_H },
-  { kind: 'post', x: SWING_HALF + 0.12, z: 0, hw: 0.12, hd: 0.12, h: SWING_H },
-]
+/** Mur de course (le long de x ou de z), demi-épaisseur `thick`. */
+export const wall = (x: number, z: number, half: number, axis: 'x' | 'z', skin: ObstacleSkin, thick = 0.15): Obstacle => ({
+  kind: 'wallRun',
+  x,
+  z,
+  hw: axis === 'x' ? half : thick,
+  hd: axis === 'x' ? thick : half,
+  h: WALL_H,
+  skin,
+})
+
+/** Poteaux du portique central. */
+export const centerRig = (): Obstacle[] =>
+  [-1, 1].flatMap((sx) => [-1, 1].map((sz): Obstacle => ({ kind: 'post', x: sx * RIG_HALF, z: sz * RIG_HALF, hw: RIG_POST, hd: RIG_POST, h: RIG_H, skin: 'rig' })))
+
+/** Copie par symétrie centrale (x, z) → (−x, −z) : les deux coins de départ se valent. */
+export const mirror = (list: Obstacle[]): Obstacle[] => [...list, ...list.map((o) => ({ ...o, x: -o.x, z: -o.z }))]
+
+/** Mur de course : longé selon x (sinon selon z). */
+export const alongX = (o: Obstacle) => o.hw > o.hd
 
 /**
  * Repousse un cercle (x, z, rayon r) hors d'une boîte. Renvoie la normale de sortie et la profondeur, ou null
@@ -109,7 +150,7 @@ export function rayBox(o: Obstacle, x: number, z: number, dx: number, dz: number
 }
 
 /** Point libre (dans l'arène, hors de tout obstacle) pour un cercle de rayon r. */
-export function freeAt(x: number, z: number, r: number) {
+export function freeAt(list: Obstacle[], x: number, z: number, r: number) {
   if (Math.abs(x) > HALF - r || Math.abs(z) > HALF - r) return false
-  return OBSTACLES.every((o) => !pushOut(o, x, z, r))
+  return list.every((o) => !pushOut(o, x, z, r))
 }

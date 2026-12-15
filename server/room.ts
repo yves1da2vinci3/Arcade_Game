@@ -5,7 +5,7 @@
  */
 import { BOT_NAMES, MAX_PLAYERS, PLAYER_PRESETS, RECONNECT_GRACE, type BotLevel } from '../src/game/config.ts'
 import { BALL_IDS, DEFAULT_DODGE_SETTINGS, type DodgeResult, type DodgeSettings } from '../src/game/dodge/types.ts'
-import type { ChaseResult } from '../src/game/chase/types.ts'
+import { CHASE_ARENA_PICKS, DEFAULT_CHASE_SETTINGS, type ChaseResult, type ChaseSettings } from '../src/game/chase/types.ts'
 import {
   CUSTOM_THEME_MAX,
   DEFAULT_QUIZ_SETTINGS,
@@ -58,6 +58,7 @@ interface Room {
   mode: GameMode
   quiz: QuizSettings
   dodge: DodgeSettings
+  chase: ChaseSettings
   quizResult: QuizResult | null
   dodgeResult: DodgeResult | null
   chaseResult: ChaseResult | null
@@ -191,6 +192,7 @@ export class Hub {
       mode: 'boxe',
       quiz: { ...DEFAULT_QUIZ_SETTINGS },
       dodge: { ...DEFAULT_DODGE_SETTINGS },
+      chase: { ...DEFAULT_CHASE_SETTINGS },
       quizResult: null,
       dodgeResult: null,
       chaseResult: null,
@@ -312,6 +314,11 @@ export class Hub {
       case 'dodge:settings': {
         if (!this.isHost(room, slotIdx) || room.stage !== 'salon' || !msg.s || typeof msg.s !== 'object') return
         if (BALL_IDS.includes(msg.s.ball as never)) room.dodge.ball = msg.s.ball!
+        return this.broadcastRoom(room)
+      }
+      case 'chase:settings': {
+        if (!this.isHost(room, slotIdx) || room.stage !== 'salon' || !msg.s || typeof msg.s !== 'object') return
+        if (CHASE_ARENA_PICKS.includes(msg.s.arena as never)) room.chase.arena = msg.s.arena!
         return this.broadcastRoom(room)
       }
       case 'skip':
@@ -544,6 +551,7 @@ export class Hub {
       mode: room.mode,
       quiz: room.quiz,
       dodge: room.dodge,
+      chase: room.chase,
       slots,
       bots: room.bots,
       roster: room.roster,

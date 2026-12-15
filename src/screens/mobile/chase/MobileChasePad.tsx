@@ -3,12 +3,20 @@ import { ArrowDownToLine, ArrowUpFromLine, Eye, FastForward, Shuffle, Tv, Zap } 
 import { listen, send } from '../../../net/bus'
 import { CHASE } from '../../../game/chase/config'
 import { chaseCharOf } from '../../../game/chase/chars'
-import type { ChaseAct, ChaseSnapshot } from '../../../game/chase/types'
+import type { ChaseAct, ChaseCtx, ChaseSnapshot } from '../../../game/chase/types'
 import { vibrate, type PadPlayer } from '../useController'
 import { RotateHint } from '../RotateHint'
 import { FloatingStick } from '../dodge/MobileDodgePad'
 import d from '../dodge/MobileDodge.module.css'
 import styles from './MobileChase.module.css'
+
+/** Gros bouton près d'un objet : l'action liée à cet objet. */
+const CTX: Record<ChaseCtx, { title: string; hint: string }> = {
+  vault: { title: 'Franchir', hint: 'Passer par-dessus le bloc' },
+  wallRun: { title: 'Course murale', hint: 'Courir le long du mur' },
+  swing: { title: 'Barre', hint: 'S’accrocher et s’envoler du portique' },
+  underBar: { title: 'Passer dessous', hint: 'Glissade sous la barre' },
+}
 
 const ROLE = {
   cat: { label: 'CHAT', color: '#FF2A4B' },
@@ -17,8 +25,9 @@ const ROLE = {
 
 /**
  * Manette Chat & Souris (paysage, d'après la maquette) : rôle, perso et chrono en haut ; joystick flottant
- * « Course & esquive » à gauche ; à droite, Sauter et Glisser, puis le gros bouton du rôle : fente de capture
- * pour le Chat, esquive / feinte pour la Souris (avec sa recharge). Hors du duel en cours : écran spectateur.
+ * « Course & esquive » à gauche ; à droite, Sauter (barre du portique) et Glisser (vitesse), puis le gros bouton
+ * contextuel : près d'un objet, l'action de l'objet ; sinon fente de capture pour le Chat, esquive / feinte pour
+ * la Souris (avec sa recharge). Hors du duel en cours : écran spectateur.
  */
 export function MobileChasePad({ player }: { player: PadPlayer }) {
   const idx = player.slot
@@ -65,6 +74,8 @@ export function MobileChasePad({ player }: { player: PadPlayer }) {
   const char = chaseCharOf(me?.char ?? 'blaze')
   const r = role ? ROLE[role] : null
   const cdReady = (me?.cd ?? 0) <= 0.01
+  const ctx = playing ? (me?.ctx ?? null) : null
+  const slideCd = me?.slideCd ?? 0
   const time = snap ? (snap.phase === 'play' ? snap.time : snap.phase === 'intro' || snap.phase === 'versus' ? CHASE.roundTime : snap.time) : CHASE.roundTime
   const hot = snap?.phase === 'play' && time <= 5
 
@@ -107,28 +118,37 @@ export function MobileChasePad({ player }: { player: PadPlayer }) {
 
       <section className={styles.right}>
         <div className={styles.row}>
-          <button type="button" className={styles.small} onPointerDown={act('jump')} onContextMenu={(e) => e.preventDefault()}>
+          <button type="button" className={`${styles.small} ${ctx === 'swing' ? styles.smallHot : ''}`} onPointerDown={act('jump')} onContextMenu={(e) => e.preventDefault()}>
             <ArrowUpFromLine size={30} />
             <b>Sauter</b>
+            <small>Barre du portique</small>
           </button>
-          <button type="button" className={styles.small} onPointerDown={act('slide')} onContextMenu={(e) => e.preventDefault()}>
+          <button
+            type="button"
+            className={`${styles.small} ${styles.slideBtn}`}
+            onPointerDown={act('slide')}
+            onContextMenu={(e) => e.preventDefault()}
+            style={{ ['--scd' as string]: slideCd }}
+          >
+            <span className={styles.slideFill} />
             <ArrowDownToLine size={30} />
             <b>Glisser</b>
+            <small>{slideCd > 0.01 ? 'Recharge…' : 'Vitesse'}</small>
           </button>
         </div>
         <button
           type="button"
-          className={`${styles.big} ${cdReady ? styles.bigReady : ''}`}
+          className={`${styles.big} ${cdReady || ctx ? styles.bigReady : ''}`}
           onPointerDown={act('action')}
           onContextMenu={(e) => e.preventDefault()}
-          style={{ ['--cd' as string]: me?.cd ?? 0 }}
+          style={{ ['--cd' as string]: ctx ? 0 : (me?.cd ?? 0) }}
         >
           <span className={styles.bigFill} />
           <span className={styles.bigTitle}>
-            <Zap size={44} fill="currentColor" /> {role === 'cat' ? 'Tag Lunge' : 'Esquive / Feinte'}
+            <Zap size={44} fill="currentColor" /> {ctx ? CTX[ctx].title : role === 'cat' ? 'Tag Lunge' : 'Esquive / Feinte'}
           </span>
           <span className={styles.bigHint}>
-            {cdReady ? (role === 'cat' ? 'Fente de 1,5 m · ratée : vous trébuchez' : 'Roulade : insaisissable un instant') : `Recharge ${Math.round((1 - (me?.cd ?? 0)) * 100)} %`}
+            {ctx ? CTX[ctx].hint : cdReady ? (role === 'cat' ? 'Fente de 1,5 m · ratée : vous trébuchez' : 'Roulade : insaisissable un instant') : `Recharge ${Math.round((1 - (me?.cd ?? 0)) * 100)} %`}
           </span>
         </button>
       </section>

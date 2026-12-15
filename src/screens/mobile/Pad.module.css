@@ -845,3 +845,18 @@
     min-height: 36px;
   }
 }
+
+/* Chat & Souris : vignette de l'arène dans le choix de l'hôte */
+.arenaThumb {
+  flex: none;
+  width: 54px;
+  height: 34px;
+  padding: 4px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+img.arenaThumb {
+  padding: 0;
+}

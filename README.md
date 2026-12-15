@@ -399,30 +399,49 @@ Course-poursuite parkour en 1 contre 1, inspirée du chase tag. Cahier des charg
 
 ### Règles
 
-- **Arène** : 14 × 14 m. Départ aux coins (−5, −5) et (+5, +5), après le décompte 3-2-1-CHASE !
-- **Manche** : 20 s. Le Chat (rouge `#FF2A4B`) doit toucher la Souris (cyan `#00E5FF`). Une capture donne +1 au Chat, avec une image figée de 0,4 s. Si le temps s'écoule, la Souris marque +1.
+- **Terrain** : 14 × 14 m. Départ aux coins (−5, −5) et (+5, +5), après le décompte 3-2-1-CHASE !
+- **Manche** : 20 s. Le Chat (rouge `#FF2A4B`) doit toucher la Souris (cyan `#00E5FF`). Une capture donne +1 au Chat : le Chat passe tout de suite à l'attrape et la Souris à la chute, avec une image figée de 0,4 s sur le contact. Si le temps s'écoule, la Souris marque +1.
 - **Rôles** : ils s'inversent à chaque manche ; le coin de départ du Chat alterne aussi. Premier à 3 points gagne le duel.
 - **Plus de 2 joueurs** : tournoi en rotation. Toutes les paires se rencontrent une fois. L'ordre des duels laisse souffler chacun quand c'est possible. Chaque duel est annoncé 4 s à l'avance (« Prochain duel »), avec le classement en cours.
 - **Classement final** : duels gagnés, puis points, puis capture la plus rapide.
 - **Téléphones hors duel** : ils affichent un écran spectateur, qui prévient quand le joueur joue le duel suivant.
 
+### Arènes
+
+L'hôte choisit l'arène au salon, sur son téléphone (`chase:settings`, réglage `RoomView.chase`). Avec **Aléatoire** (par défaut), l'arène change à chaque duel : l'ordre est tiré d'une graine (code de salle + numéro de partie) et ne répète jamais la même arène deux duels de suite.
+
+| Arène | Ambiance | Obstacles |
+| --- | --- | --- |
+| Toits d'Abidjan (`abidjan`) | Toit-terrasse au coucher du soleil, lagune, immeubles et palmiers | Caisses, plinthes, pneus, rampes, murs en contreplaqué |
+| Dojo de nuit (`dojo`) | Cour aux lanternes, bassin à koïs, pavillons, bambous, cerisiers | Plinthes, caisses, banc, rampes, mur de bambou |
+| Cargo Dock (`cargo`) | Port industriel la nuit sous la pluie, grues, projecteurs | Cubes acier, palettes, barrières à rayures, conteneurs (murs de course) |
+| Stade WCT (`stade`) | Salle de stade : gradins pleins, truss lumineux, écran géant, néons | Boîtes noires, barrières, panneaux à rayures |
+
+- **Disposition** : propre à chaque arène (`src/game/chase/arenas.ts`), symétrique par rapport au centre ; boîtes de collision exactes.
+- **Portique central** : commun aux 4 arènes. Truss carré de 3,2 m, barre de fer et corde au centre, tapis au sol.
+- **Décors** : un fichier par arène dans `src/three/chase/envs/`, en primitives et textures dessinées au canvas (`envKit.tsx`), sans modèle à charger. Les skins d'obstacles sont dans `ChaseObstacles.tsx`.
+- **Vignettes** : `public/chase/arenas/{id}.jpg` (salon et annonce du duel).
+
 ### Obstacles
 
-Leurs boîtes de collision sont exactes (`arena.ts`), et la disposition est symétrique par rapport au centre.
+Aucun obstacle ne fait de tort : on les passe tout seuls au contact, en courant vers eux.
 
-| Obstacle | Dimensions | Comment le passer |
+| Obstacle | Au contact | Bouton d'action |
 | --- | --- | --- |
-| Blocs | 4 blocs de 1,1 m | Franchissement : Sauter à moins de 1,2 m devant. Le perso retombe derrière le bloc. |
-| Barres basses | 2 barres à 0,85 m | Glissade dessous. Leurs poteaux bloquent toujours. |
-| Murs de course | 2 murs de 2,4 × 3,5 m, à gauche et à droite | Course murale : Sauter le long du mur, à moins de 35° de son axe (7,4 m/s), puis sprint. |
-| Portique central | Barre à 2,3 m au-dessus d'un couloir | Sauter dessous en le traversant : accroche, balancement, envol de 2,8 m, puis roulade. |
+| Bloc (1,1 m ou moins) | Franchissement automatique, le perso retombe derrière | « Franchir » |
+| Barre basse (0,85 m) | Glissade automatique dessous ; ses poteaux bloquent toujours | « Passer dessous » |
+| Mur de course (2,4 m) | Course murale dans le sens du mouvement (vers le bout le plus éloigné si on arrive de face), puis sprint | « Course murale » |
+| Portique central | — | Sauter (ou « Barre ») à moins de 1 m du centre : accroche, balancement, envol dans la direction de course, roulade |
+
+Poteaux et bords du terrain : le perso glisse le long, sans perdre sa vitesse.
 
 ### Mouvements
 
 - **Course** : le sprint se lance seul après 0,8 s en ligne droite (4,6 puis 6 m/s).
 - **Demi-tour** : joystick inversé à plus de 135° à pleine vitesse. Le perso garde 35 % de sa vitesse.
 - **Regard arrière** : la Souris regarde derrière elle quand le Chat est à moins de 2,5 m dans son dos.
-- **Choc** : foncer de face dans un obstacle à plus de 4 m/s fait trébucher (0,9 s).
+- **Glissade boost** : Glisser à tout moment ; le perso ressort en plein sprint (6,6 m/s pendant la glissade). Recharge de 1,2 s, ignorée par la glissade automatique sous une barre.
+- **Trébuchement** : seulement après une fente ratée.
 - **Fente du Chat** : 1,5 m en 0,28 s, avec une zone de capture élargie. Ratée, le Chat trébuche et attend 1,2 s avant de recommencer.
 - **Esquive / feinte de la Souris** : roulade de 2,2 m, insaisissable pendant 0,25 s. Recharge de 2,5 s.
 
@@ -443,7 +462,8 @@ Leurs modèles texturés sont repris du Dodgeball et de la Boxe (`chars.ts`).
 En paysage :
 
 - à gauche : rôle, perso et chrono, puis le joystick flottant « Course & esquive » ;
-- à droite : **Sauter** et **Glisser**, puis le gros bouton du rôle (**Tag Lunge** pour le Chat, **Esquive / Feinte** pour la Souris), avec sa recharge.
+- à droite : **Sauter** (barre du portique, allumé quand elle est à portée) et **Glisser** (vitesse, avec sa jauge de recharge) ;
+- le gros bouton contextuel : près d'un objet, son action (Franchir, Course murale, Barre, Passer dessous) ; sinon **Tag Lunge** pour le Chat, **Esquive / Feinte** pour la Souris, avec sa recharge. L'objet à portée arrive dans l'instantané (`ctx`).
 
 Messages réseau :
 
@@ -458,7 +478,8 @@ Messages réseau :
 - **Chrono** : géant ; il passe au rouge et pulse sous 5 s.
 - **Bandeau haut** : les deux duellistes, leur rôle et leurs points.
 - **Marquage au sol** : cercle rouge et cône de portée de la fente sous le Chat (éteint pendant la recharge), cercle cyan sous la Souris. Aucun texte au-dessus des persos.
-- **Bannières** : « ATTRAPÉ EN XX.XXs ! », « ÉCHAPPÉ ! (20.00s) », « INVERSION DES RÔLES ».
+- **Bannières** : nom de l'arène au premier départ, « ATTRAPÉ EN XX.XXs ! », « ÉCHAPPÉ ! (20.00s) », « INVERSION DES RÔLES ».
+- **Annonce du duel** : vignette et nom de l'arène.
 
 ### Animations
 
@@ -468,11 +489,12 @@ Messages réseau :
 - **Racine** : verrouillée en X/Z (`inPlace`). La simulation déplace les persos ; le clip ne garde que la hauteur du bassin.
 - **Lecture** : `AnimationMixer`, avec un fondu `crossFadeTo(0.15)` à chaque changement d'état. Les boucles suivent la vitesse ; les gestes sont calés sur la durée de l'état dans la simulation.
 - **Clips** : idle, ready, jog, run, sprint, lookBack, turn180, jump, vault, slide, wallRun, hang, swing, lunge, grab, stumble, roll, caught, flip, taunt.
+- **Capture** : `grab` commence juste avant le contact des mains (source 1,35 s) et `caught` juste avant la chute (0,35 s) ; les deux jouent à ×1,15. Pendant l'image figée, le rendu bascule sans fondu sur la pose de contact.
 - **Écart avec le cahier** :
   - pas de FBXLoader à l'exécution : les FBX sont lourds et doivent être reciblés, donc les clips sont cuits au build ;
   - « Swing To Land » n'est pas repris (il finit hissé sur un rebord de 2,4 m) : après l'envol du portique, le perso fait un salto puis une roulade.
 
-Outil : `/dev/chase?n=2..4` (bots seuls, à partir de 3 bots : tournoi) ; `?screen=select` affiche l'écran de choix.
+Outil : `/dev/chase?n=2..4` (bots seuls, à partir de 3 bots : tournoi) ; `?arena=abidjan|dojo|cargo|stade|random` ; `?screen=select` affiche l'écran de choix.
 
 ## Son
 

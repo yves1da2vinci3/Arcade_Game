@@ -34,26 +34,28 @@ export const CHASE = {
   /** Franchissement : bloc à moins de `vaultReach` devant ; durée. */
   vaultReach: 1.2,
   vaultTime: 0.75,
-  /** Glissade : durée, vitesse au départ (gardée puis freinée), hauteur de la hitbox. */
+  /** Glissade : durée, vitesse (élan qui donne de la vitesse : on en ressort en sprint), recharge du bouton. */
   slideTime: 0.7,
-  slideSpeed: 6.4,
+  slideSpeed: 6.6,
+  slideCd: 1.2,
   /** Course murale : mur à moins de `wallReach`, angle ras (< 35°) ; durée, vitesse. */
   wallReach: 0.95,
   wallAngle: (35 * Math.PI) / 180,
   wallTime: 0.75,
   wallSpeed: 7.4,
-  /** Portique : sous la barre à moins de `swingReach` ; accroche, balancement, envol (distance). */
-  swingReach: 0.9,
+  /** Portique : corde (barre de fer) à moins de `swingReach` ; accroche, balancement, envol (distance). */
+  swingReach: 1.0,
   hangTime: 0.45,
   swingTime: 0.6,
   releaseTime: 0.55,
   releaseDist: 2.8,
   /** Roulade de réception (après l'envol du portique). */
   landRollTime: 0.5,
-  /** Choc de face (sans saut ni glissade) au-delà de cette vitesse : trébuchement. */
-  bumpSpeed: 4,
-  bumpCos: 0.8,
-  stumbleTime: 0.9,
+  /** Passage automatique : obstacle touché (ou à moins de `autoReach` devant), en courant au-delà de `autoSpeed`. */
+  autoReach: 0.3,
+  autoSpeed: 1.2,
+  /** Capture : vitesse des clips de saisie (Chat) et de chute (Souris). */
+  grabRate: 1.15,
 
   /** Fente de capture du Chat : distance, durée, zone de capture élargie, trébuchement et recharge si ratée. */
   lungeDist: 1.5,

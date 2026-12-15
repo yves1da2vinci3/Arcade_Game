@@ -109,12 +109,14 @@ const CLIPS = [
   { from: 'Jump To Hang', as: 'hang', start: 0, end: 1.3, once: true, inPlace: { from: 0, to: 1.3 }, trace },
   // Fente de capture : les deux mains poussées devant (0,55 m vers 0,8 s de la source)
   once('Push', 'lunge', 0.3, 1.1),
-  // Capture réussie : saisie, puis projection au sol
-  once('Grab And Slam', 'grab', 0.3, 3.6),
+  // Capture réussie : le clip démarre juste avant la saisie à deux mains (1,47 s de la source), pour que la pose
+  // figée de la capture montre le contact ; puis projection au sol (bassin au plus bas vers 3,5 s)
+  once('Grab And Slam', 'grab', 1.35, 3.6),
   once('Jogging Stumble', 'stumble', 0, 1.17),
   // Roulade plongée puis relance : esquive de la Souris, réception après la course murale ou le portique
   once('Quick Roll To Run', 'roll', 0, 1.4),
-  once('Fall Flat', 'caught', 0, 2.53),
+  // Souris attrapée : la course titubante du début est coupée, la chute (0,6 → 1 s de la source) arrive vite
+  once('Fall Flat', 'caught', 0.35, 2.53),
   once('Running Forward Flip', 'flip', 0, 1.1),
   once('Vampiric Bite', 'taunt', 0, 3.03),
 ]

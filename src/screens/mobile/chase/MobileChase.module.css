@@ -112,6 +112,38 @@
   text-transform: uppercase;
 }
 
+.small small {
+  font-family: var(--font-body);
+  font-size: clamp(10px, 3dvh, 13px);
+  font-weight: 800;
+  color: var(--text-dim);
+}
+
+/* Sauter quand la barre du portique est à portée */
+.smallHot {
+  border-color: #ffd21f;
+  box-shadow: 0 0 18px rgba(255, 210, 31, 0.45);
+}
+
+/* Glisser : jauge de recharge qui se vide */
+.slideBtn {
+  position: relative;
+  overflow: hidden;
+}
+
+.slideBtn > :not(.slideFill) {
+  position: relative;
+}
+
+.slideFill {
+  position: absolute;
+  inset: 0;
+  transform-origin: bottom;
+  transform: scaleY(var(--scd, 0));
+  background: rgba(255, 255, 255, 0.12);
+  pointer-events: none;
+}
+
 .big {
   position: relative;
   overflow: hidden;

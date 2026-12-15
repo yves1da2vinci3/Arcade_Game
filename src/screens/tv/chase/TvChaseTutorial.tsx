@@ -9,10 +9,10 @@ import styles from '../dodge/TvDodgeScreens.module.css'
 
 export const CHASE_TUTO = [
   { Icon: Footprints, color: '#FF2A4B', title: '1. Chat ou Souris', text: 'Manches de 20 s. Le Chat (rouge) doit toucher la Souris (cyan). Capture : +1 Chat. Temps écoulé : +1 Souris.' },
-  { Icon: Move, color: '#6ccff0', title: '2. Courir', text: 'Pouce gauche pour courir. Tout droit pendant 0,8 s : sprint automatique. Joystick inversé : demi-tour.' },
-  { Icon: ArrowUpFromLine, color: '#ffd21f', title: '3. Sauter', text: 'Devant un bloc : franchissement. Sous le portique : balancement. Le long d’un mur : course murale.' },
-  { Icon: ArrowDownToLine, color: '#6fd8a0', title: '4. Glisser', text: 'En courant, glissez sous les barres basses. Attention : foncer de face dans un obstacle fait trébucher.' },
-  { Icon: Zap, color: '#ff8fb1', title: '5. Fente / Esquive', text: 'Chat : fente de capture de 1,5 m (ratée : trébuche). Souris : esquive en roulade, insaisissable un instant.' },
+  { Icon: Move, color: '#6ccff0', title: '2. Courir', text: 'Pouce gauche pour courir, sprint automatique après 0,8 s. Blocs, murs et barres basses se passent tout seuls au contact.' },
+  { Icon: ArrowUpFromLine, color: '#ffd21f', title: '3. Sauter', text: 'Au centre, sous le portique : attrapez la barre, balancez-vous et envolez-vous dans la direction de course.' },
+  { Icon: ArrowDownToLine, color: '#6fd8a0', title: '4. Glisser', text: 'Glissade boost : vous ressortez en plein sprint. Petite recharge entre deux glissades.' },
+  { Icon: Zap, color: '#ff8fb1', title: '5. Bouton d’action', text: 'Près d’un objet : son action (franchir, course murale…). Sinon, Chat : fente de 1,5 m (ratée : trébuche) ; Souris : roulade.' },
   { Icon: RefreshCcw, color: '#b79bff', title: '6. Inversion', text: 'Les rôles s’inversent à chaque manche. Premier à 3 points gagne le duel. À plus de 2 : tournoi, tout le monde se rencontre.' },
 ]
 
