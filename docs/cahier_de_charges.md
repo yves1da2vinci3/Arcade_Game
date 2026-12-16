@@ -247,6 +247,7 @@ Le serveur de salle est un processus sur le même PC que la console : il est int
 * L’état du combat et les événements vont aux téléphones, chacun pour sa propre interface.
 * Les changements d’étape (`salon`, `choix`, `tutoriel`, `combat`, `podium`) sont envoyés aux deux, et chacun affiche l’écran de son rôle.
 * L’hôte envoie `lancer`, `rejouer`, `salon`, le réglage des bots et l’arène (`boxe:settings`). Le serveur refuse une arène inconnue, un réglage hors du salon ou envoyé par un autre téléphone.
+* Pour tout jeu à plusieurs arènes (Boxe Royale, Dodgeball Royale, Chat & Souris), l’hôte les choisit sur un écran dédié de son téléphone (`arena:screen`) ; la TV montre l’arène en cours de choix en grand. Le serveur refuse le message d’un autre téléphone, hors du salon, ou pour un jeu sans arène (Quiz) ; l’écran se ferme au lancement, au changement de jeu et si l’hôte change.
 * La reconnexion en moins de 30 secondes réutilise la même place. Un jeton est gardé par le navigateur.
 * Si la console est rechargée, elle retrouve la même salle. Les places sont gardées, et tout le monde revient au salon.
 

@@ -30,6 +30,7 @@ import {
   type SlotInfo,
   type Stage,
 } from '../src/net/protocol.ts'
+import { hasArenas } from '../src/game/games.ts'
 import { generateQuiz } from './quiz-gen.ts'
 
 export interface Peer {
@@ -76,6 +77,8 @@ interface Room {
   game: number
   /** Boxe Royale en mode Entraînement. */
   training: boolean
+  /** Place de l'hôte qui a ouvert l'écran de choix de l'arène (null : fermé). Invalide si l'hôte change. */
+  arenaPick: number | null
   result: MatchResult | null
   /** Compteur d'arrivées des téléphones. */
   seq: number
@@ -208,6 +211,7 @@ export class Hub {
       quick: false,
       game: 0,
       training: false,
+      arenaPick: null,
       result: null,
       seq: 0,
     }
@@ -299,6 +303,11 @@ export class Hub {
       case 'mode':
         if (!this.isHost(room, slotIdx) || room.stage !== 'salon') return
         room.mode = msg.mode === 'quiz' || msg.mode === 'dodge' || msg.mode === 'chase' ? msg.mode : 'boxe'
+        room.arenaPick = null
+        return this.broadcastRoom(room)
+      case 'arena:screen':
+        if (!this.isHost(room, slotIdx) || room.stage !== 'salon') return
+        room.arenaPick = msg.open === true && hasArenas(room.mode) ? slotIdx : null
         return this.broadcastRoom(room)
       case 'boxe:settings': {
         if (!this.isHost(room, slotIdx) || room.stage !== 'salon' || !msg.s || typeof msg.s !== 'object') return
@@ -377,6 +386,7 @@ export class Hub {
   }
 
   private hostCmd(room: Room, cmd: HostCmd) {
+    room.arenaPick = null
     if (cmd === 'salon') {
       this.toSalon(room)
       this.broadcastRoom(room)
@@ -568,6 +578,7 @@ export class Hub {
       quick: room.quick,
       game: room.game,
       training: room.training,
+      arenaPick: room.stage === 'salon' && room.arenaPick !== null && room.arenaPick === host,
       consoleOnline: !!room.console,
       result: room.result,
       quizResult: room.quizResult,

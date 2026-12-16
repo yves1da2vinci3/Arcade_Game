@@ -11,6 +11,7 @@ const DevModel = import.meta.env.DEV ? lazy(() => import('./screens/dev/DevModel
 const DevDodge = import.meta.env.DEV ? lazy(() => import('./screens/dev/DevDodge').then((m) => ({ default: m.DevDodge }))) : null
 const DevChase = import.meta.env.DEV ? lazy(() => import('./screens/dev/DevChase').then((m) => ({ default: m.DevChase }))) : null
 const DevTrain = import.meta.env.DEV ? lazy(() => import('./screens/dev/DevTrain').then((m) => ({ default: m.DevTrain }))) : null
+const DevArena = import.meta.env.DEV ? lazy(() => import('./screens/dev/DevArena').then((m) => ({ default: m.DevArena }))) : null
 
 export function App() {
   return (
@@ -70,6 +71,16 @@ export function App() {
           element={
             <Suspense fallback={null}>
               <DevTrain />
+            </Suspense>
+          }
+        />
+      )}
+      {DevArena && (
+        <Route
+          path="/dev/arena"
+          element={
+            <Suspense fallback={null}>
+              <DevArena />
             </Suspense>
           }
         />

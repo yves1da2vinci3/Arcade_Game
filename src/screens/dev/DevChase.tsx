@@ -37,6 +37,7 @@ export function DevChase() {
     game: 1,
     training: false,
     consoleOnline: true,
+    arenaPick: false,
     result: null,
     quizResult: null,
     dodgeResult: null,

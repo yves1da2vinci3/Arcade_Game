@@ -40,6 +40,7 @@ export function DevTrain() {
     game: 1,
     training: true,
     consoleOnline: true,
+    arenaPick: false,
     result: null,
     quizResult: null,
     dodgeResult: null,

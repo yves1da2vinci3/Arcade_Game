@@ -4,9 +4,8 @@ import { Bot, Check, Crown, Heart, MapPin, Smartphone, Sparkles, Timer, Users, W
 import { GameIcon } from '../../components/GameIcon'
 import { BallSwatch } from '../../components/BallSwatch'
 import { ballOf } from '../../game/dodge/balls'
-import { BOXE_ARENAS } from '../../game/arenas'
-import { dodgeArenaOf } from '../../game/dodge/arenas'
-import { chaseArenaOf } from '../../game/chase/arenas'
+import { arenaChoiceOf } from '../../game/arenaCatalog'
+import { TvArenaPick } from './TvArenaPick'
 import { BOT_LEVELS, MAX_PLAYERS, PLAYER_PRESETS } from '../../game/config'
 import type { NetStatus, RoomView } from '../../net/bus'
 import { GAMES, gameOf } from '../../game/games'
@@ -16,6 +15,12 @@ import { SoundToggle } from '../../components/SoundToggle'
 import { music } from '../../audio/music'
 import { sfx } from '../../audio/sfx'
 import styles from './TvLobby.module.css'
+
+/** Arène en cours, pour la carte du jeu. */
+const arenaLabel = (view: RoomView) => {
+  const c = arenaChoiceOf(view)
+  return !c || c.pick === 'random' ? 'Arène aléatoire' : c.name
+}
 
 /** Places occupées par les bots dans le salon : les premières couleurs libres. */
 export function lobbyBotSlots(view: RoomView) {
@@ -92,7 +97,7 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
           </div>
         </header>
 
-        <main className={styles.main}>
+        <main className={styles.main} style={view.arenaPick ? { visibility: 'hidden' } : undefined}>
           <section className={styles.join}>
             <div className={styles.qrWrap}>{qr ? <img src={qr} alt="QR code pour rejoindre" className={styles.qr} /> : <div className={styles.qr} />}</div>
             <div className={styles.codeLabel}>Code de la salle</div>
@@ -148,7 +153,7 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
                     ) : g.id === 'boxe' && on ? (
                       <div className={styles.gameSettings}>
                         <span>
-                          <MapPin size={16} /> {view.boxe?.arena && view.boxe.arena !== 'random' ? BOXE_ARENAS[view.boxe.arena].name : 'Arène aléatoire'}
+                          <MapPin size={16} /> {arenaLabel(view)}
                         </span>
                       </div>
                     ) : g.id === 'dodge' && on ? (
@@ -160,13 +165,13 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
                           <BallSwatch id={view.dodge.ball} size={18} /> {ballOf(view.dodge.ball).name}
                         </span>
                         <span>
-                          <MapPin size={16} /> {view.dodge.arena && view.dodge.arena !== 'random' ? dodgeArenaOf(view.dodge.arena).name : 'Arène aléatoire'}
+                          <MapPin size={16} /> {arenaLabel(view)}
                         </span>
                       </div>
                     ) : g.id === 'chase' && on ? (
                       <div className={styles.gameSettings}>
                         <span>
-                          <MapPin size={16} /> {view.chase?.arena && view.chase.arena !== 'random' ? chaseArenaOf(view.chase.arena).name : 'Arène aléatoire'}
+                          <MapPin size={16} /> {arenaLabel(view)}
                         </span>
                       </div>
                     ) : on ? (
@@ -218,7 +223,7 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
           </div>
         </main>
 
-        <footer className={`${styles.footer} ${canLaunch ? styles.footerGo : ''}`}>
+        <footer className={`${styles.footer} ${canLaunch ? styles.footerGo : ''}`} style={view.arenaPick ? { visibility: 'hidden' } : undefined}>
           <span className={styles.count}>
             <b>{fighters}</b> {quiz ? 'joueur' : 'combattant'}{fighters > 1 ? 's' : ''} prêt{fighters > 1 ? 's' : ''}
             {bots.length > 0 && (
@@ -230,6 +235,7 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
           </span>
           <span className={styles.hint}>{hint}</span>
         </footer>
+        {view.arenaPick && <TvArenaPick view={view} hostName={host?.name} />}
       </ScaledStage>
     </div>
   )

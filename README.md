@@ -192,6 +192,12 @@ L'hôte choisit l'arène au salon, sur son téléphone (`boxe:settings`, réglag
 
 Outil : `/dev/train?arena=cascades|temple|tokyo|metro|neon`.
 
+### Écran de choix de l'arène (tous les jeux à arènes)
+
+Boxe Royale, Dodgeball Royale et Chat & Souris partagent le même écran de choix. Au salon, la ligne « Arène · Changer » du téléphone de l'hôte ouvre un écran plein (grandes cartes, « Aléatoire » en premier, « Valider » pour revenir) ; la TV affiche en même temps l'arène en cours de choix en grand (`TvArenaPick`), puis le salon reprend. L'état est `RoomView.arenaPick`, ouvert et fermé par `arena:screen` (hôte seul, au salon, jeu à arènes seulement) ; il se ferme au lancement, au changement de jeu et si l'hôte change. Le choix lui-même reste `boxe|dodge|chase:settings`.
+
+Un nouveau jeu à arènes : `arenas: true` dans `src/game/games.ts`, une entrée dans `src/game/arenaCatalog.ts` et son message de réglages. Aucun écran à écrire. Outil : `/dev/arena?screen=tv|phone|salon&game=boxe|dodge|chase&pick=<arène>`.
+
 ### Entraînement et esquives
 
 Au salon, en mode Boxe, l'hôte a un bouton **Entraînement**. Il ouvre une partie sans manche ni podium : l'hôte et un deuxième joueur prêt au plus, face au **patin** : un mannequin de frappe en cuir noir capitonné (modèle `pantin.glb`), qui reprend le kit, la garde et l'esquive de Titan.

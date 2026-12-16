@@ -1,63 +1,29 @@
-import { Bot, Check, Crown, Dumbbell, Minus, Pencil, Play, Plus, Shuffle } from 'lucide-react'
+import { Bot, Check, Crown, Dumbbell, Minus, Pencil, Play, Plus } from 'lucide-react'
 import { GameIcon } from '../../components/GameIcon'
 import { BOT_LEVELS, MAX_PLAYERS, type BotLevel } from '../../game/config'
-import { BOXE_ARENAS, BOXE_ARENA_PICKS, type BoxeSettings } from '../../game/arenas'
-import { GAMES, gameOf } from '../../game/games'
+import { GAMES, gameOf, hasArenas } from '../../game/games'
 import { BALLS } from '../../game/dodge/balls'
-import { DODGE_ARENAS } from '../../game/dodge/arenas'
-import { BALL_IDS, DODGE_ARENA_PICKS, type DodgeSettings } from '../../game/dodge/types'
+import { BALL_IDS, type DodgeSettings } from '../../game/dodge/types'
 import { BallSwatch } from '../../components/BallSwatch'
-import { CHASE_ARENAS } from '../../game/chase/arenas'
-import { CHASE_ARENA_PICKS, type ChaseSettings } from '../../game/chase/types'
 import { THEMES } from '../../game/quiz/catalog'
 import { CUSTOM_THEME_MAX, QUIZ_BED_INFO, QUIZ_COUNTS, QUIZ_DURATIONS, type QuizSettings } from '../../game/quiz/types'
 import { send, type RoomView } from '../../net/bus'
+import { ArenaRow, MobileArena } from './MobileArena'
 import { vibrate, type PadPlayer } from './useController'
 import styles from './Pad.module.css'
 
 const LEVELS = Object.keys(BOT_LEVELS) as BotLevel[]
 
-/** Choix de l'arène (boxe, dodgeball, Chat & Souris) : vignettes, et « Aléatoire ». */
-function ArenaPicks<T extends string>({ picks, arenas, value, random, onPick }: { picks: (T | 'random')[]; arenas: Record<T, { name: string; tagline: string; image: string; accent: string }>; value: T | 'random'; random: string; onPick: (id: T | 'random') => void }) {
-  return (
-    <div>
-      <div className={styles.optLabel}>Arène</div>
-      <div className={styles.balls}>
-        {picks.map((id) => {
-          const a = id === 'random' ? null : arenas[id as T]
-          return (
-            <button key={id} type="button" className={value === id ? styles.ballOn : undefined} style={{ ['--a' as string]: a?.accent ?? '#c9a7ff' }} onClick={() => onPick(id)}>
-              {a ? <img className={styles.arenaThumb} src={a.image} alt="" /> : <Shuffle className={styles.arenaThumb} size={26} />}
-              <span>
-                <b>{a?.name ?? 'Aléatoire'}</b>
-                <em>{a ? a.tagline : random}</em>
-              </span>
-            </button>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
-
-/** Hôte : choix du jeu, puis réglages de la boxe (arène), du quiz (thème, questions, durée, ambiance), du dodgeball (balle, arène) ou de Chat & Souris (arène). */
+/** Hôte : choix du jeu, puis ses réglages (quiz : thème, questions, durée, ambiance ; dodgeball : balle) et la ligne de l'arène. */
 function GamePicker({ view }: { view: RoomView }) {
   const quiz = view.quiz
   const set = (s: Partial<QuizSettings>) => {
     vibrate(10)
     send({ t: 'quiz:settings', s })
   }
-  const setBoxe = (s: Partial<BoxeSettings>) => {
-    vibrate(10)
-    send({ t: 'boxe:settings', s })
-  }
   const setDodge = (s: Partial<DodgeSettings>) => {
     vibrate(10)
     send({ t: 'dodge:settings', s })
-  }
-  const setChase = (s: Partial<ChaseSettings>) => {
-    vibrate(10)
-    send({ t: 'chase:settings', s })
   }
   return (
     <>
@@ -141,11 +107,6 @@ function GamePicker({ view }: { view: RoomView }) {
           </label>
         </div>
       )}
-      {view.mode === 'boxe' && (
-        <div className={styles.quizPanel}>
-          <ArenaPicks picks={BOXE_ARENA_PICKS} arenas={BOXE_ARENAS} value={view.boxe?.arena ?? 'random'} random="Une arène différente à chaque partie" onPick={(arena) => setBoxe({ arena })} />
-        </div>
-      )}
       {view.mode === 'dodge' && (
         <div className={styles.quizPanel}>
           <div>
@@ -171,12 +132,11 @@ function GamePicker({ view }: { view: RoomView }) {
               })}
             </div>
           </div>
-          <ArenaPicks picks={DODGE_ARENA_PICKS} arenas={DODGE_ARENAS} value={view.dodge.arena ?? 'random'} random="Une arène tirée au sort à chaque partie" onPick={(arena) => setDodge({ arena })} />
         </div>
       )}
-      {view.mode === 'chase' && (
+      {hasArenas(view.mode) && (
         <div className={styles.quizPanel}>
-          <ArenaPicks picks={CHASE_ARENA_PICKS} arenas={CHASE_ARENAS} value={view.chase?.arena ?? 'random'} random="Une arène différente à chaque duel" onPick={(arena) => setChase({ arena })} />
+          <ArenaRow view={view} />
         </div>
       )}
     </>
@@ -197,6 +157,9 @@ export function MobileLobby({ view, player, onEdit }: { view: RoomView; player: 
     vibrate(10)
     send({ t: 'bots', count: Math.max(0, Math.min(maxBots, count)), level })
   }
+
+  // Écran dédié au choix de l'arène : seulement sur le téléphone de l'hôte
+  if (view.arenaPick && me.host) return <MobileArena view={view} />
 
   return (
     <div className={styles.root} style={{ ['--c' as string]: player.color }}>

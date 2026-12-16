@@ -13,6 +13,8 @@ export interface GameInfo {
   controls: string
   /** Nom court (bouton du téléphone), sinon le premier mot du nom. */
   short?: string
+  /** Plusieurs arènes : l'hôte les choisit sur un écran dédié (cf. arenaCatalog.ts). */
+  arenas?: boolean
 }
 
 export const GAMES: GameInfo[] = [
@@ -23,6 +25,7 @@ export const GAMES: GameInfo[] = [
     players: '2–6 J',
     accent: '#f07b3f',
     cover: '/lobby/boxe.jpg',
+    arenas: true,
     controls: 'Paysage • Joystick',
   },
   {
@@ -41,6 +44,7 @@ export const GAMES: GameInfo[] = [
     players: '2–6 J',
     accent: '#3fc8ff',
     cover: '/lobby/dodge.jpg',
+    arenas: true,
     controls: 'Paysage • Joystick',
   },
   {
@@ -51,8 +55,12 @@ export const GAMES: GameInfo[] = [
     players: '2–6 J',
     accent: '#FF2A4B',
     cover: '/lobby/chase.jpg',
+    arenas: true,
     controls: 'Paysage • Joystick',
   },
 ]
+
+/** Ce jeu propose-t-il plusieurs arènes ? */
+export const hasArenas = (id: GameMode) => !!GAMES.find((g) => g.id === id)?.arenas
 
 export const gameOf = (id: GameMode) => GAMES.find((g) => g.id === id) ?? GAMES[0]

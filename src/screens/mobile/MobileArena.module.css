@@ -1,0 +1,246 @@
+/* Choix de l'arène : écran plein de l'hôte (grandes cartes), la TV montre l'arène choisie. */
+
+.root {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.6dvh;
+  padding: max(2dvh, env(safe-area-inset-top)) max(3dvw, env(safe-area-inset-right)) max(2dvh, env(safe-area-inset-bottom))
+    max(3dvw, env(safe-area-inset-left));
+  background:
+    radial-gradient(ellipse 60% 70% at 50% 100%, color-mix(in srgb, var(--a) 26%, transparent), transparent 70%),
+    linear-gradient(180deg, #1a0d2c, #0e0719);
+  font-family: var(--font-display);
+  user-select: none;
+  transition: background 0.4s;
+}
+
+.head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.back,
+.ok {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  background: #1f1233;
+  color: #fff;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.ok {
+  border-color: var(--a);
+  background: color-mix(in srgb, var(--a) 40%, #1f1233);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--a) 40%, transparent);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #fff;
+  font-weight: 700;
+  font-size: 18px;
+}
+
+.title small {
+  margin-left: 6px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+/* Cartes : 3 à 4 colonnes en paysage, 2 en portrait ; défilement si ça ne tient pas */
+.grid {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(190px, 44%), 1fr));
+  gap: 10px;
+  align-content: start;
+  padding: 4px;
+}
+
+.card {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  padding: 0;
+  border-radius: 14px;
+  border: 3px solid rgba(255, 255, 255, 0.14);
+  background: #1f1233;
+  color: #fff;
+  opacity: 0.72;
+  cursor: pointer;
+  transition: transform 0.15s, opacity 0.15s, border-color 0.15s;
+}
+
+.card img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.shuffle {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  transform: translate(-50%, -50%);
+  color: var(--a);
+}
+
+.name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 18px 10px 6px;
+  background: linear-gradient(transparent, rgba(8, 3, 16, 0.92));
+  font-weight: 700;
+  font-size: 15px;
+  text-align: left;
+  text-shadow: 0 1px 4px #000;
+}
+
+.on {
+  opacity: 1;
+  border-color: var(--a);
+  transform: scale(1.03);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--a) 55%, transparent);
+}
+
+.tick {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--a);
+  color: #170b28;
+}
+
+.detail {
+  flex: none;
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.25;
+  color: var(--text-dim);
+}
+
+.detail b {
+  margin-right: 6px;
+  font-family: var(--font-display);
+  color: #fff;
+}
+
+@media (max-width: 460px) {
+  .title small {
+    display: none;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 430px) {
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .name {
+    font-size: 13px;
+    padding-top: 14px;
+  }
+}
+
+/* Salon : ligne « Arène en cours · Changer » à la place de la liste */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 10px;
+  border-radius: var(--radius-s);
+  border: 2px solid var(--a);
+  background: color-mix(in srgb, var(--a) 18%, #1f1233);
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row img,
+.row svg {
+  flex: none;
+  width: 62px;
+  height: 36px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.row svg {
+  padding: 6px 20px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--a);
+}
+
+.row span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.row small {
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.row b {
+  font-weight: 600;
+  font-size: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row em {
+  flex: none;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--a);
+  color: #170b28;
+  font-style: normal;
+  font-weight: 700;
+  font-size: 13px;
+}

@@ -80,6 +80,8 @@ export interface RoomView {
   /** Boxe Royale en mode Entraînement (patin, sans manches ni podium). */
   training: boolean
   consoleOnline: boolean
+  /** L'hôte a ouvert l'écran de choix de l'arène (jeux à arènes) : la TV montre l'arène en cours de choix. */
+  arenaPick: boolean
   result: MatchResult | null
   quizResult: QuizResult | null
   dodgeResult: DodgeResult | null
@@ -157,6 +159,8 @@ export type BusMsg =
   | { t: 'quiz:settings'; s: Partial<QuizSettings> }
   | { t: 'dodge:settings'; s: Partial<DodgeSettings> }
   | { t: 'chase:settings'; s: Partial<ChaseSettings> }
+  /** Hôte, au salon : ouvre ou ferme l'écran de choix de l'arène (jeu à arènes seulement). */
+  | { t: 'arena:screen'; open: boolean }
   // Manette → console (le serveur remplace `p` par la place réelle du téléphone)
   | { t: 'input'; p: number; jx: number; jy: number; guard: boolean }
   /** Bouton d'attaque : coup de base gauche / droit, technique 1 / 2, spéciale. */
