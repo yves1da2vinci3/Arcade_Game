@@ -42,11 +42,11 @@ Les deux interfaces changent en même temps.
 
 | Étape | Console (TV) | Téléphone |
 | --- | --- | --- |
-| Salon | Code, QR code, places des joueurs et des bots, qui est prêt | Pseudo, couleur, **Prêt**. L’hôte règle les bots et a **Lancer** dès que 2 combattants sont prêts |
+| Salon | Code, QR code, places des joueurs et des bots, qui est prêt | Pseudo, couleur, **Prêt**. L’hôte choisit l’arène, règle les bots et a **Lancer** dès que 2 combattants sont prêts |
 | Choix | Un boxeur par combattant, avec le compte à rebours (20 s) | Faire défiler les boxeurs et verrouiller le sien |
 | Tutoriel | Prise en main, 5 secondes | Les mêmes gestes, téléphone à l’horizontale |
 | Entrée | Chaque boxeur est présenté sur le ring, façon jeu de combat d’arcade (voir 4.1), puis écran « VS » | « Regardez la TV », puis la manette s’active au gong. L’hôte a **Passer** |
-| Combat | Ring, HUD, bonus, K.O. | Joystick, coups, garde |
+| Combat | Plan large sur l’arène, puis ring, HUD, bonus, K.O. | Joystick, coups, garde |
 | K.O. d’un joueur | Le boxeur est au tapis | Ses commandes se verrouillent : **Encourager** ou **Huer** |
 | Fin de manche | Vainqueur de la manche, puis la suivante tant que la partie n’a pas de vainqueur | La manette revient pour la manche suivante |
 | Podium | Classement, titres, statistiques. Le combat ne repart pas tout seul | Rang et statistiques du joueur. L’hôte voit **Rejouer** et **Retour au salon** |
@@ -60,6 +60,12 @@ Un téléphone qui rejoint pendant une partie, ou qui n’était pas prêt au la
 Mêlée générale, chacun pour soi. Vue de dessus inclinée, ring en 3D. Une manche dure 90 secondes. Le premier à gagner 2 manches remporte la partie, en 3 manches au plus.
 
 Une manche se termine lorsque tous les adversaires sont K.O. À 00:00, c’est le combattant qui a le plus de points de vie qui l’emporte. En cas d’égalité de points de vie, la manche est nulle : personne ne la marque, et on en joue une autre dans la limite de 3. Après 3 manches sans vainqueur, la partie revient au combattant qui a gagné le plus de manches. En cas d’égalité, elle revient à celui qui a infligé le plus de dégâts.
+
+### Arènes
+
+La partie se joue dans une arène choisie par l’hôte au salon, ou tirée au sort (réglage par défaut) : Les Cascades, Temple de la Lune, Toit de Tokyo, Station fantôme, Salle néon. Toute la partie garde la même arène. Le décor ne change ni les dimensions du ring, ni les règles, ni l’angle de la caméra de combat.
+
+Chaque manche s’ouvre sur un plan large de l’arène. Son nom s’affiche en bas de l’écran à la première manche.
 
 ### 4.1. Boxeurs
 
@@ -240,7 +246,7 @@ Le serveur de salle est un processus sur le même PC que la console : il est int
 * Les ordres des manettes (`pick`, `input`, `action`, `dash`, `emote`) vont à la console. Le serveur y inscrit lui-même la place du téléphone.
 * L’état du combat et les événements vont aux téléphones, chacun pour sa propre interface.
 * Les changements d’étape (`salon`, `choix`, `tutoriel`, `combat`, `podium`) sont envoyés aux deux, et chacun affiche l’écran de son rôle.
-* L’hôte envoie `lancer`, `rejouer`, `salon` et le réglage des bots.
+* L’hôte envoie `lancer`, `rejouer`, `salon`, le réglage des bots et l’arène (`boxe:settings`). Le serveur refuse une arène inconnue, un réglage hors du salon ou envoyé par un autre téléphone.
 * La reconnexion en moins de 30 secondes réutilise la même place. Un jeton est gardé par le navigateur.
 * Si la console est rechargée, elle retrouve la même salle. Les places sont gardées, et tout le monde revient au salon.
 

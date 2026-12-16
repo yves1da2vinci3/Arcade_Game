@@ -1,6 +1,7 @@
 import { Bot, Check, Crown, Dumbbell, Minus, Pencil, Play, Plus, Shuffle } from 'lucide-react'
 import { GameIcon } from '../../components/GameIcon'
 import { BOT_LEVELS, MAX_PLAYERS, type BotLevel } from '../../game/config'
+import { BOXE_ARENAS, BOXE_ARENA_PICKS, type BoxeSettings } from '../../game/arenas'
 import { GAMES, gameOf } from '../../game/games'
 import { BALLS } from '../../game/dodge/balls'
 import { DODGE_ARENAS } from '../../game/dodge/arenas'
@@ -16,7 +17,7 @@ import styles from './Pad.module.css'
 
 const LEVELS = Object.keys(BOT_LEVELS) as BotLevel[]
 
-/** Choix de l'arène (dodgeball, Chat & Souris) : vignettes, et « Aléatoire ». */
+/** Choix de l'arène (boxe, dodgeball, Chat & Souris) : vignettes, et « Aléatoire ». */
 function ArenaPicks<T extends string>({ picks, arenas, value, random, onPick }: { picks: (T | 'random')[]; arenas: Record<T, { name: string; tagline: string; image: string; accent: string }>; value: T | 'random'; random: string; onPick: (id: T | 'random') => void }) {
   return (
     <div>
@@ -39,12 +40,16 @@ function ArenaPicks<T extends string>({ picks, arenas, value, random, onPick }: 
   )
 }
 
-/** Hôte : choix du jeu, puis réglages du quiz (thème, questions, durée, ambiance), du dodgeball (balle, arène) ou de Chat & Souris (arène). */
+/** Hôte : choix du jeu, puis réglages de la boxe (arène), du quiz (thème, questions, durée, ambiance), du dodgeball (balle, arène) ou de Chat & Souris (arène). */
 function GamePicker({ view }: { view: RoomView }) {
   const quiz = view.quiz
   const set = (s: Partial<QuizSettings>) => {
     vibrate(10)
     send({ t: 'quiz:settings', s })
+  }
+  const setBoxe = (s: Partial<BoxeSettings>) => {
+    vibrate(10)
+    send({ t: 'boxe:settings', s })
   }
   const setDodge = (s: Partial<DodgeSettings>) => {
     vibrate(10)
@@ -134,6 +139,11 @@ function GamePicker({ view }: { view: RoomView }) {
             <input type="checkbox" checked={quiz.specials} onChange={(e) => set({ specials: e.target.checked })} />
             <span>Question spéciale</span>
           </label>
+        </div>
+      )}
+      {view.mode === 'boxe' && (
+        <div className={styles.quizPanel}>
+          <ArenaPicks picks={BOXE_ARENA_PICKS} arenas={BOXE_ARENAS} value={view.boxe?.arena ?? 'random'} random="Une arène différente à chaque partie" onPick={(arena) => setBoxe({ arena })} />
         </div>
       )}
       {view.mode === 'dodge' && (

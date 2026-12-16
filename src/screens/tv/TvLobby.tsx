@@ -4,6 +4,7 @@ import { Bot, Check, Crown, Heart, MapPin, Smartphone, Sparkles, Timer, Users, W
 import { GameIcon } from '../../components/GameIcon'
 import { BallSwatch } from '../../components/BallSwatch'
 import { ballOf } from '../../game/dodge/balls'
+import { BOXE_ARENAS } from '../../game/arenas'
 import { dodgeArenaOf } from '../../game/dodge/arenas'
 import { chaseArenaOf } from '../../game/chase/arenas'
 import { BOT_LEVELS, MAX_PLAYERS, PLAYER_PRESETS } from '../../game/config'
@@ -142,6 +143,12 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
                         <span>{view.quiz.count} Q</span>
                         <span>
                           <Timer size={16} /> {view.quiz.duration} s
+                        </span>
+                      </div>
+                    ) : g.id === 'boxe' && on ? (
+                      <div className={styles.gameSettings}>
+                        <span>
+                          <MapPin size={16} /> {view.boxe?.arena && view.boxe.arena !== 'random' ? BOXE_ARENAS[view.boxe.arena].name : 'Arène aléatoire'}
                         </span>
                       </div>
                     ) : g.id === 'dodge' && on ? (

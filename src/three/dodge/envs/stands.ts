@@ -21,7 +21,7 @@ const AISLE = 1.1
 
 const world = (s: Stand, u: number, v: number): [number, number] => [s.x + u * Math.cos(s.ry) + v * Math.sin(s.ry), s.z - u * Math.sin(s.ry) + v * Math.cos(s.ry)]
 
-export function drawStand(k: Kit, s: Stand, o: { step?: string; rail?: string; seat?: string; stairs?: string } = {}) {
+export function drawStand(k: Kit, s: Stand, o: { step?: string; rail?: string; seat?: string; stairs?: string; flank?: string } = {}) {
   const y0 = s.y0 ?? 0.35
   const rail = { color: o.rail ?? '#23252b', r: 0.024 }
   k.at([s.x, 0, s.z], s.ry, () => {
@@ -42,7 +42,7 @@ export function drawStand(k: Kit, s: Stand, o: { step?: string; rail?: string; s
     // Flancs et garde-corps
     for (const e of [-1, 1]) {
       const x = (e * s.w) / 2
-      k.profile('stand', [[0, 0], [0, y0 + 0.05], [-L, top + 0.1], [-L, 0]].map(([a, b]) => [a, b] as [number, number]), 0.1, [x, 0, 0], 0, { color: '#2f3138', uv: 2 })
+      k.profile('stand', [[0, 0], [0, y0 + 0.05], [-L, top + 0.1], [-L, 0]].map(([a, b]) => [a, b] as [number, number]), 0.1, [x, 0, 0], 0, { color: o.flank ?? '#2f3138', uv: 2 })
       for (let i = 0; i <= s.rows; i += 1) {
         const y = Math.min(top, y0 + i * RISE)
         k.bar('rail', [x, y, -DEPTH * i], [x, y + 0.95, -DEPTH * i], 0.018, rail)

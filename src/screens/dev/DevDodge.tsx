@@ -28,6 +28,7 @@ export function DevDodge() {
     joinUrl: 'http://localhost:5173/play?room=0000',
     stage: 'combat',
     mode: 'dodge',
+    boxe: { arena: 'random' },
     quiz: DEFAULT_QUIZ_SETTINGS,
     dodge: { ball, arena },
     chase: { arena: 'random' },

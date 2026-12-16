@@ -2,6 +2,7 @@
  * Messages échangés entre la console (TV), le serveur de salle et les manettes.
  * Indépendants du transport : aujourd'hui Socket.io (événement unique « msg »), demain des WebSocket bruts si besoin.
  */
+import type { BoxeSettings } from '../game/arenas'
 import type { BonusType, BotLevel } from '../game/config'
 import type { ActionId } from '../game/kits'
 import type { FighterState, Phase } from '../game/sim'
@@ -61,6 +62,8 @@ export interface RoomView {
   stage: Stage
   /** Jeu de la soirée (Boxe Royale, Quiz Éclair, Dodgeball Royale ou Chat & Souris). */
   mode: GameMode
+  /** Réglages de Boxe Royale (arène, ou « Aléatoire » à chaque partie). */
+  boxe: BoxeSettings
   quiz: QuizSettings
   /** Réglages de Dodgeball Royale (balle de la partie). */
   dodge: DodgeSettings
@@ -148,8 +151,9 @@ export type BusMsg =
   | { t: 'ready'; ready: boolean }
   | { t: 'bots'; count: number; level: BotLevel }
   | { t: 'host'; cmd: HostCmd }
-  /** Hôte, au salon : choix du jeu, réglages du quiz, du dodgeball et de Chat & Souris. */
+  /** Hôte, au salon : choix du jeu, réglages de la boxe, du quiz, du dodgeball et de Chat & Souris. */
   | { t: 'mode'; mode: GameMode }
+  | { t: 'boxe:settings'; s: Partial<BoxeSettings> }
   | { t: 'quiz:settings'; s: Partial<QuizSettings> }
   | { t: 'dodge:settings'; s: Partial<DodgeSettings> }
   | { t: 'chase:settings'; s: Partial<ChaseSettings> }

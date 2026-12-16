@@ -1,22 +1,14 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { RoundedBox } from '@react-three/drei'
 import { useSim } from '../game/SimContext'
 import { RULES } from '../game/config'
-import { makeMatTexture } from './textures'
+import type { RingTheme } from './boxe/theme'
+import { canvasTex } from './chase/envKit'
+import { RING } from './ringSize'
 
 /** Durée de l'enfoncement dans les cordes (simulation). */
 const ROPE_IN = RULES.rope.inT
-
-export const RING = {
-  half: 4.7,
-  postAt: 4.35,
-  height: 1.1,
-  ropeY: [0.48, 0.88, 1.28],
-}
-
-export const SIDE_COLORS = ['#ff4fd8', '#3fd0ff', '#ff9a3d', '#a04fff']
 
 /** Corde qui encaisse un boxeur : elle se tend jusqu'à `PULL` m au point touché, puis vibre en s'amortissant. */
 const PULL = 0.55
@@ -26,157 +18,118 @@ interface Pluck {
   at: number
   t: number
 }
+const P = RING.postAt
+const CORNERS: [number, number][] = [
+  [-P, -P],
+  [P, -P],
+  [P, P],
+  [-P, P],
+]
 
-function Rope({ from, to, y, color, pluck }: { from: [number, number]; to: [number, number]; y: number; color: string; pluck: Pluck }) {
-  const [x1, z1] = from
-  const [x2, z2] = to
-  const len = Math.hypot(x2 - x1, z2 - z1)
-  // Axe du cylindre (son y) le long de la corde, son x vers l'extérieur du ring : la flèche se fait en x
-  const quat = useMemo(() => {
-    const along = new THREE.Vector3(x2 - x1, 0, z2 - z1).normalize()
-    const out = new THREE.Vector3(x1 + x2, 0, z1 + z2).normalize()
-    return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(out, along, new THREE.Vector3().crossVectors(out, along)))
-  }, [x1, z1, x2, z2])
-  const geo = useMemo(() => new THREE.CylinderGeometry(0.038, 0.038, len, 10, 28), [len])
+/** Flèche d'un côté touché, au point `s` de la corde (m, depuis son milieu) : 0 au repos. */
+function bend(pluck: Pluck, s: number) {
+  const k = pluck.t
+  if (k >= PLUCK_LIFE) return 0
+  const u = s < pluck.at ? (s + P) / (pluck.at + P) : (P - s) / (P - pluck.at)
+  const pull = PULL * (k < ROPE_IN ? Math.sin((Math.PI / 2) * (k / ROPE_IN)) : Math.exp(-4.2 * (k - ROPE_IN)) * Math.cos(2 * Math.PI * 5.5 * (k - ROPE_IN)))
+  return pull * Math.pow(Math.min(1, Math.max(0, u)), 1.25)
+}
+/** Les cordes du milieu prennent le dos en plein, celles du haut et du bas un peu moins. */
+const shareOf = (i: number, n: number) => (i > 0 && i < n - 1 ? 1 : 0.75)
+
+/** Repère d'un côté du ring : x vers l'extérieur, y le long de la corde. */
+function sideFrame(side: number) {
+  const [x1, z1] = CORNERS[side]
+  const [x2, z2] = CORNERS[(side + 1) % 4]
+  const along = new THREE.Vector3(x2 - x1, 0, z2 - z1).normalize()
+  const out = new THREE.Vector3(x1 + x2, 0, z1 + z2).normalize()
+  return { mid: new THREE.Vector3((x1 + x2) / 2, 0, (z1 + z2) / 2), along, out, quat: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(out, along, new THREE.Vector3().crossVectors(out, along))) }
+}
+
+function Rope({ side, y, share, r, material, pluck }: { side: number; y: number; share: number; r: number; material: THREE.Material; pluck: Pluck }) {
+  const { mid, quat } = useMemo(() => sideFrame(side), [side])
+  const geo = useMemo(() => new THREE.CylinderGeometry(r, r, 2 * P, 10, 28), [r])
+  useEffect(() => () => geo.dispose(), [geo])
   const rest = useMemo(() => Float32Array.from(geo.attributes.position.array), [geo])
   const bent = useRef(false)
-  // La corde du milieu prend le dos en plein, celles du haut et du bas un peu moins
-  const share = y === RING.ropeY[1] ? 1 : 0.75
   useFrame(() => {
     const on = pluck.t < PLUCK_LIFE
     if (!on && !bent.current) return
     bent.current = on
-    const k = pluck.t
-    const pull = !on ? 0 : PULL * share * (k < ROPE_IN ? Math.sin((Math.PI / 2) * (k / ROPE_IN)) : Math.exp(-4.2 * (k - ROPE_IN)) * Math.cos(2 * Math.PI * 5.5 * (k - ROPE_IN)))
     const pos = geo.attributes.position as THREE.BufferAttribute
-    for (let i = 0; i < pos.count; i++) {
-      const s = rest[3 * i + 1]
-      const u = s < pluck.at ? (s + len / 2) / (pluck.at + len / 2) : (len / 2 - s) / (len / 2 - pluck.at)
-      pos.setX(i, rest[3 * i] + pull * Math.pow(Math.min(1, Math.max(0, u)), 1.25))
-    }
+    for (let i = 0; i < pos.count; i++) pos.setX(i, rest[3 * i] + share * bend(pluck, rest[3 * i + 1]))
     pos.needsUpdate = true
   })
+  return <mesh position={[mid.x, y, mid.z]} quaternion={quat} geometry={geo} material={material} frustumCulled={false} />
+}
+
+/** Attache verticale entre les cordes : elle suit la corde du milieu. */
+function Tie({ side, s, y0, y1, color, pluck }: { side: number; s: number; y0: number; y1: number; color: string; pluck: Pluck }) {
+  const { mid, along, out } = useMemo(() => sideFrame(side), [side])
+  const ref = useRef<THREE.Mesh>(null)
+  useFrame(() => {
+    ref.current?.position.set(mid.x, (y0 + y1) / 2, mid.z).addScaledVector(along, s).addScaledVector(out, 0.9 * bend(pluck, s))
+  })
   return (
-    <mesh position={[(x1 + x2) / 2, y, (z1 + z2) / 2]} quaternion={quat} geometry={geo} frustumCulled={false}>
-      <meshStandardMaterial color={color} emissive={color} emissiveIntensity={2.6} roughness={0.35} />
+    <mesh ref={ref} rotation-y={Math.atan2(out.x, out.z)} castShadow>
+      <boxGeometry args={[0.07, y1 - y0 + 0.08, 0.1]} />
+      <meshStandardMaterial color={color} roughness={0.6} />
     </mesh>
   )
 }
 
-export function Ring() {
-  const matTex = useMemo(() => makeMatTexture(), [])
-  const P = RING.postAt
-  const corners: [number, number][] = [
-    [-P, -P],
-    [P, -P],
-    [P, P],
-    [-P, P],
-  ]
+/** Ring : tapis, cordes qui se tendent, et l'habillage de l'arène (estrade, poteaux, marches). */
+export function Ring({ theme }: { theme: RingTheme }) {
+  const matTex = useMemo(() => theme.mat(), [theme])
+  useEffect(() => () => matTex.dispose(), [matTex])
   // Un boxeur projeté dans les cordes : le côté touché se tend puis vibre
   const sim = useSim()
-  const plucks = useMemo<Pluck[]>(() => corners.map(() => ({ at: 0, t: 99 })), []) // eslint-disable-line react-hooks/exhaustive-deps
+  const plucks = useMemo<Pluck[]>(() => CORNERS.map(() => ({ at: 0, t: 99 })), [])
   useEffect(
     () =>
       sim.on((e) => {
         if (e.type !== 'ropes') return
         // Côtés dans l'ordre des coins : z = -P, x = P, z = P, x = -P
         const side = Math.abs(e.x) > Math.abs(e.z) ? (e.x > 0 ? 1 : 3) : e.z > 0 ? 2 : 0
-        const [a, b] = [corners[side], corners[(side + 1) % 4]]
+        const [a, b] = [CORNERS[side], CORNERS[(side + 1) % 4]]
         const s = ((e.x - (a[0] + b[0]) / 2) * (b[0] - a[0]) + (e.z - (a[1] + b[1]) / 2) * (b[1] - a[1])) / (2 * P)
         plucks[side].at = THREE.MathUtils.clamp(s, -P * 0.85, P * 0.85)
         plucks[side].t = 0
       }),
-    [sim, plucks], // eslint-disable-line react-hooks/exhaustive-deps
+    [sim, plucks],
   )
   useFrame((_, dt) => {
     if (sim.superT <= 0) for (const p of plucks) p.t += Math.min(dt, 0.05) * sim.timeScale
   })
-  const padColors = ['#3fd0ff', '#ff4fd8', '#ff9a3d', '#a04fff']
+  const { ropes, ropePaint, ropeR = 0.038, ties, Body } = theme
+  // Une matière par corde et par côté : le côté donne sa couleur aux tubes de la salle néon
+  const mats = useMemo(() => {
+    const map = ropePaint ? canvasTex(64, ropePaint, [1, 46]) : null
+    return ropes.map((r) => {
+      const one = (color: string) => new THREE.MeshStandardMaterial({ map, color, emissive: r.glow ? color : '#000000', emissiveIntensity: r.glow ?? 0, roughness: r.glow ? 0.35 : 0.6 })
+      const cols = r.color.split(',')
+      return CORNERS.map((_, i) => one(cols[i % cols.length]))
+    })
+  }, [ropes, ropePaint])
+  useEffect(
+    () => () =>
+      mats.flat().forEach((m) => {
+        m.map?.dispose()
+        m.dispose()
+      }),
+    [mats],
+  )
 
   return (
     <group>
-      {/* Plateforme */}
-      <mesh position={[0, -RING.height / 2, 0]} receiveShadow castShadow>
-        <boxGeometry args={[RING.half * 2, RING.height, RING.half * 2]} />
-        <meshStandardMaterial color="#1b1030" roughness={0.7} metalness={0.2} />
-      </mesh>
       {/* Tapis */}
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.002, 0]} receiveShadow>
         <planeGeometry args={[RING.half * 2 - 0.05, RING.half * 2 - 0.05]} />
         <meshStandardMaterial map={matTex} roughness={0.85} metalness={0} />
       </mesh>
-
-      {/* Liserés néon de la plateforme */}
-      {[0, 1, 2, 3].map((i) => {
-        const a = (i * Math.PI) / 2
-        const color = SIDE_COLORS[i]
-        return (
-          <group key={i} rotation-y={a}>
-            <mesh position={[0, -0.04, RING.half + 0.01]}>
-              <boxGeometry args={[RING.half * 2 + 0.02, 0.05, 0.04]} />
-              <meshStandardMaterial color={color} emissive={color} emissiveIntensity={3} />
-            </mesh>
-            <mesh position={[0, -RING.height + 0.05, RING.half + 0.01]}>
-              <boxGeometry args={[RING.half * 2 + 0.02, 0.035, 0.04]} />
-              <meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.6} />
-            </mesh>
-            {/* Lignes au sol autour du ring */}
-            <mesh position={[0, -RING.height + 0.01, RING.half + 1.4]} rotation-x={-Math.PI / 2}>
-              <planeGeometry args={[RING.half * 2 + 2.8, 0.07]} />
-              <meshBasicMaterial color={color} toneMapped={false} />
-            </mesh>
-            <mesh position={[0, -RING.height + 0.01, RING.half + 2.6]} rotation-x={-Math.PI / 2}>
-              <planeGeometry args={[RING.half * 2 + 5.2, 0.05]} />
-              <meshBasicMaterial color={SIDE_COLORS[(i + 1) % 4]} toneMapped={false} />
-            </mesh>
-          </group>
-        )
-      })}
-
-      {/* Poteaux + coussins */}
-      {corners.map(([x, z], i) => (
-        <group key={i} position={[x, 0, z]}>
-          <mesh position={[0, 0.8, 0]} castShadow>
-            <cylinderGeometry args={[0.085, 0.1, 1.9, 16]} />
-            <meshStandardMaterial color="#2a2340" metalness={0.85} roughness={0.25} />
-          </mesh>
-          <mesh position={[0, 1.78, 0]}>
-            <sphereGeometry args={[0.11, 16, 12]} />
-            <meshStandardMaterial color={padColors[i]} emissive={padColors[i]} emissiveIntensity={3} />
-          </mesh>
-          <RoundedBox
-            args={[0.26, 1.15, 0.26]}
-            radius={0.07}
-            position={[-Math.sign(x) * 0.12, 0.88, -Math.sign(z) * 0.12]}
-            castShadow
-          >
-            <meshStandardMaterial color={padColors[i]} roughness={0.45} emissive={padColors[i]} emissiveIntensity={0.25} />
-          </RoundedBox>
-        </group>
-      ))}
-
-      {/* Cordes */}
-      {corners.map((c, i) => {
-        const next = corners[(i + 1) % 4]
-        return RING.ropeY.map((y, k) => (
-          <Rope key={`${i}-${k}`} from={c} to={next} y={y} pluck={plucks[i]} color={k === 1 ? SIDE_COLORS[(i + 2) % 4] : SIDE_COLORS[i]} />
-        ))
-      })}
-
-      {/* Marches d'accès */}
-      {[
-        [P + 0.95, P + 0.95, Math.PI / 4],
-        [-P - 0.95, -P - 0.95, Math.PI + Math.PI / 4],
-      ].map(([x, z, r], i) => (
-        <group key={i} position={[x, -RING.height, z]} rotation-y={r}>
-          {[0, 1, 2].map((s) => (
-            <mesh key={s} position={[0, 0.17 + s * 0.3, 0.45 - s * 0.32]} castShadow receiveShadow>
-              <boxGeometry args={[1.1, 0.34 + s * 0.3, 0.34]} />
-              <meshStandardMaterial color="#231538" roughness={0.6} metalness={0.3} />
-            </mesh>
-          ))}
-        </group>
-      ))}
+      {CORNERS.map((_, i) => ropes.map((r, k) => <Rope key={`${i}-${k}`} side={i} y={r.y} share={shareOf(k, ropes.length)} r={ropeR} pluck={plucks[i]} material={mats[k][i]} />))}
+      {ties && CORNERS.map((_, i) => [-P / 3, P / 3].map((s) => <Tie key={`${i}-${s}`} side={i} s={s} y0={ropes[0].y} y1={ropes[ropes.length - 1].y} color={ties} pluck={plucks[i]} />))}
+      <Body />
     </group>
   )
 }

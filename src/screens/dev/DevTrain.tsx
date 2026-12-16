@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import type { RoomView } from '../../net/bus'
+import { BOXE_ARENA_PICKS } from '../../game/arenas'
 import { DEFAULT_QUIZ_SETTINGS } from '../../game/quiz/types'
 import { DEFAULT_DODGE_SETTINGS } from '../../game/dodge/types'
 import { PLAYER_PRESETS, screenToRing } from '../../game/config'
@@ -12,6 +13,7 @@ import { TvFight } from '../tv/TvFight'
 /**
  * Outil de développement : entraînement de Boxe Royale au clavier, sans salle ni téléphone (/dev/train).
  * ?char=titan|nova|flash|kobra|ken|mantis : boxeur joué ; ?diff=statue|balancier|garde|vive : mode du patin.
+ * ?arena=cascades|temple|tokyo|metro|neon|random : arène.
  * ZQSD / WASD / flèches : se déplacer · J / K : gauche / droite · U / I : techniques · O : spéciale
  * Espace : esquive · Maj : garde · P : saisie · 1 / 2 / 3 / 4 : mode du patin (4 : en garde) · R : reset · L : esquives lentes.
  */
@@ -20,12 +22,14 @@ export function DevTrain() {
   const raw = q.get('char') ?? ''
   const char: CharacterId = isCharacterId(raw) ? raw : 'titan'
   const diff = (['statue', 'balancier', 'vive', 'garde'] as const).find((d) => d === q.get('diff')) ?? 'balancier'
+  const arena = BOXE_ARENA_PICKS.find((a) => a === q.get('arena')) ?? 'random'
   const roster = useMemo(() => [{ slot: 0, name: PLAYER_PRESETS[0].name, color: PLAYER_PRESETS[0].color, char }], [char])
   const room: RoomView = {
     code: '0000',
     joinUrl: 'http://localhost:5173/play?room=0000',
     stage: 'combat',
     mode: 'boxe',
+    boxe: { arena },
     quiz: DEFAULT_QUIZ_SETTINGS,
     dodge: DEFAULT_DODGE_SETTINGS,
     chase: { arena: 'random' },

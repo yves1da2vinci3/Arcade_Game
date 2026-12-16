@@ -26,6 +26,7 @@ export function DevChase() {
     joinUrl: 'http://localhost:5173/play?room=0000',
     stage: 'combat',
     mode: 'chase',
+    boxe: { arena: 'random' },
     quiz: DEFAULT_QUIZ_SETTINGS,
     dodge: DEFAULT_DODGE_SETTINGS,
     chase: { arena },

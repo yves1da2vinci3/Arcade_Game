@@ -6,6 +6,9 @@ import { useSim } from '../game/SimContext'
 import { segmentMatrix } from './Ring'
 import { fontsReady, makeNeonSign, makeScreenTexture } from './textures'
 
+/** Couleurs néon des quatre côtés du ring. */
+export const SIDE_COLORS = ['#ff4fd8', '#3fd0ff', '#ff9a3d', '#a04fff']
+
 const TRUSS_Y = 7.2
 const TRUSS_HALF = 5.4
 const TRUSS_W = 0.42

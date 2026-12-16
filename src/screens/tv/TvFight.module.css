@@ -632,6 +632,46 @@
   margin: -28px -6px -28px -22px;
 }
 
+/* Nom de l'arène, au plan large d'ouverture */
+.arenaTag {
+  position: absolute;
+  left: 48px;
+  bottom: 110px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 16px 34px 16px 24px;
+  border-left: 8px solid var(--c);
+  border-radius: 6px 18px 18px 6px;
+  background: rgba(10, 8, 18, 0.72);
+  color: var(--c);
+  animation: arena-tag 0.5s ease-out;
+}
+
+.arenaTag b,
+.arenaTag em {
+  display: block;
+}
+
+.arenaTag b {
+  color: #fff;
+  font-size: 40px;
+  line-height: 1.1;
+}
+
+.arenaTag em {
+  color: #d9d3e6;
+  font-size: 22px;
+  font-style: normal;
+}
+
+@keyframes arena-tag {
+  from {
+    opacity: 0;
+    transform: translateX(-40px);
+  }
+}
+
 .toast {
   position: absolute;
   bottom: 110px;

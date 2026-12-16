@@ -56,7 +56,7 @@ export function Sky({ stops, radius = 110 }: { stops: [number, string][]; radius
   )
   useEffect(() => () => tex.dispose(), [tex])
   return (
-    <mesh>
+    <mesh userData={{ dim: true }}>
       <sphereGeometry args={[radius, 24, 24]} />
       <meshBasicMaterial map={tex} side={THREE.BackSide} fog={false} toneMapped={false} depthWrite={false} />
     </mesh>
@@ -236,9 +236,9 @@ function chaseEnergy(sim: ChaseSim, calm: number) {
 
 /**
  * Public : un seul maillage instancié, animé dans le shader. Son ambiance suit le duel (`sim`), ou `energy` (0 à 1)
- * pour un autre jeu.
+ * pour un autre jeu. `shirts` et `pants` : couleurs des vêtements.
  */
-export function Fans({ list, sim, energy, calm = 0.25, dim = 1, mute = 0, far = false }: { list: Fan[]; sim?: ChaseSim; energy?: () => number; far?: boolean; calm?: number; dim?: number; mute?: number }) {
+export function Fans({ list, sim, energy, calm = 0.25, dim = 1, mute = 0, far = false, shirts = SHIRTS, pants = PANTS }: { list: Fan[]; shirts?: string[]; pants?: string[]; sim?: ChaseSim; energy?: () => number; far?: boolean; calm?: number; dim?: number; mute?: number }) {
   const ref = useRef<THREE.InstancedMesh>(null)
   const uni = useMemo(() => ({ uT: { value: 0 }, uE: { value: calm } }), [calm])
   const geo = useMemo(() => {
@@ -250,8 +250,8 @@ export function Fans({ list, sim, energy, calm = 0.25, dim = 1, mute = 0, far = 
     const c = new THREE.Color()
     const pick = (l: string[]) => l[Math.floor(R() * l.length)]
     list.forEach((f, i) => {
-      c.set(pick(SHIRTS)).lerp(GREY, mute).toArray(arr.aShirt, i * 3)
-      c.set(pick(PANTS)).toArray(arr.aPants, i * 3)
+      c.set(pick(shirts)).lerp(GREY, mute).toArray(arr.aShirt, i * 3)
+      c.set(pick(pants)).toArray(arr.aPants, i * 3)
       c.set(pick(SKINS)).toArray(arr.aSkin, i * 3)
       c.set(R() < 0.85 ? '#141014' : '#4a2f1c').toArray(arr.aHair, i * 3)
       misc.set([f.up ? 1 : 0, R() * 6.28, 5 + R() * 4], i * 3)
@@ -259,7 +259,7 @@ export function Fans({ list, sim, energy, calm = 0.25, dim = 1, mute = 0, far = 
     for (const [k, v] of Object.entries(arr)) g.setAttribute(k, new THREE.InstancedBufferAttribute(v, 3))
     g.setAttribute('aMisc', new THREE.InstancedBufferAttribute(misc, 3))
     return g
-  }, [list, mute, far])
+  }, [list, mute, far, shirts, pants])
   const mat = useMemo(() => {
     const m = new THREE.MeshLambertMaterial({ color: new THREE.Color(dim, dim, dim) })
     m.onBeforeCompile = (sh) => {

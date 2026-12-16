@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { useSim } from '../game/SimContext'
 import { RING_ROT } from '../game/config'
-import { SIDE_COLORS } from './Ring'
+import { useHype } from './boxe/common'
+import { SIDE_COLORS } from './Stage'
 
 const ROWS = 10
 const FLOOR_Y = -1.1
@@ -27,11 +27,10 @@ interface Fan {
 
 /** Public en gradins (instancié) qui saute plus fort quand les coups pleuvent. */
 export function Crowd() {
-  const sim = useSim()
   const bodies = useRef<THREE.InstancedMesh>(null)
   const heads = useRef<THREE.InstancedMesh>(null)
   const arms = useRef<THREE.InstancedMesh>(null)
-  const hype = useRef(0.3)
+  const hype = useHype()
 
   const { fans, cheerIdx, stands } = useMemo(() => {
     const fans: Fan[] = []
@@ -89,20 +88,10 @@ export function Crowd() {
     })
   }, [fans, cheerIdx])
 
-  useEffect(
-    () =>
-      sim.on((e) => {
-        if (e.type === 'hit') hype.current = Math.min(1, hype.current + (e.strong ? 0.55 : 0.12))
-        if (e.type === 'ko' || (e.type === 'phase' && e.phase !== 'intro')) hype.current = 1
-      }),
-    [sim],
-  )
-
   const dummy = useMemo(() => new THREE.Object3D(), [])
 
-  useFrame((state, dt) => {
+  useFrame((state) => {
     const t = state.clock.elapsedTime
-    hype.current = Math.max(0.22, hype.current - dt * 0.35)
     const H = hype.current
     const b = bodies.current
     const h = heads.current

@@ -1,35 +1,23 @@
 import { Suspense, useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Environment, Lightformer, MeshReflectorMaterial } from '@react-three/drei'
 import { Bloom, ChromaticAberration, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode, type ChromaticAberrationEffect } from 'postprocessing'
 import * as THREE from 'three'
+import type { BoxeArenaId } from '../game/arenas'
 import { SimContext, useSim } from '../game/SimContext'
 import { MATCH_END_TIME, ROUND_END_TIME, type BoxingSim } from '../game/sim'
 import { RING_ROT } from '../game/config'
-import { Ring, RING } from './Ring'
+import { Ring } from './Ring'
 import { Boxer } from './Boxer'
-import { Crowd } from './Crowd'
-import { Rig, Venue } from './Stage'
 import { PowerUp } from './PowerUp'
 import { HitFx } from './HitFx'
+import { SCENES } from './boxe/scenes'
+import type { ArenaFx, ArenaScene } from './boxe/theme'
 import { ENTRANCE_CLOSE_END, entrancePos, entranceShot, ringToWorld, spotlightOf } from './spotlight'
 import { ENTRANCE_WALK } from './boxer/showClips'
 
-interface Fx {
-  shake: number
-  aberr: number
-  /** Coup de zoom vers l'impact d'un coup spécial (1 → 0). */
-  punch: number
-  /** Point d'impact, repère monde. */
-  focus: THREE.Vector3
-  /** Décor assombri pendant le lancement d'une spéciale (0 → 1). */
-  dim: number
-}
-
 const CAM_POS = new THREE.Vector3(0, 10.2, 12.4)
 const LOOK_AT = new THREE.Vector3(0, -0.2, 0.6)
-const FLOOR_Y = -RING.height
 
 /** Cadrage du combat : distance de la caméra (m) et plongée (rad) du plus serré au plus large. */
 const FRAME = {
@@ -40,8 +28,8 @@ const FRAME = {
 }
 /** Poursuite du lanceur d'une spéciale : au-dessus de lui, côté caméra. */
 const SPOT_AT = new THREE.Vector3(0.8, 3, 2.4)
-/** Éclairage d'ambiance de la salle. */
-const ENV_INTENSITY = 0.45
+/** Plan large d'ouverture de manche : il s'arrête quand il reste ce temps avant le gong (s), le temps de descendre. */
+const WIDE_UNTIL = 1.2
 /** Demi-angle de vue vertical (focale de 40°). */
 const TAN_V = Math.tan((20 * Math.PI) / 180)
 
@@ -98,9 +86,9 @@ function frameFight(sim: BoxingSim, aspect: number, t: number, pos: THREE.Vector
  * ring : le joystick ne correspondrait plus). Légère dérive, tremblements sur les gros coups, petit zoom vers
  * l'impact, plongée sur le lanceur d'une spéciale. Entrées façon arcade en 3 plans coupés net (arrivée en
  * contre-plongée, gros plan sur le visage en lent travelling pendant la réplique, pose signature en pied) ;
- * victoire en plan large, puis rapproché, puis travelling circulaire autour du boxeur qui danse.
+ * chaque manche s'ouvre sur un plan large de l'arène ; victoire en plan large, puis rapproché, puis travelling circulaire autour du boxeur qui danse.
  */
-function CameraRig({ fx }: { fx: Fx }) {
+function CameraRig({ fx, wide }: { fx: ArenaFx; wide: ArenaScene['wide'] }) {
   const sim = useSim()
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
   const st = useMemo(
@@ -203,7 +191,18 @@ function CameraRig({ fx }: { fx: Fx }) {
       wantLook = st.wantLook.set(T.x - Math.cos(a) * (e < 0.9 ? 1.3 : 0.9), e < 0.9 ? 1.5 : 1.55, T.z + Math.sin(a) * 0.9)
       lam = 3.2
     }
-    // Coupe franche à chaque changement de plan d'entrée
+    // Ouverture de manche : toute l'arène, en légère poussée, puis descente vers le ring avant le gong
+    const open = sim.phase === 'intro' && sim.phaseT > Math.min(WIDE_UNTIL, sim.training ? 0.8 : 9)
+    if (open) {
+      shot = `manche:${sim.round}`
+      wantPos = st.want.set(...wide.pos)
+      wantLook = st.wantLook.set(...wide.look)
+      wantPos.lerp(wantLook, Math.max(0, 2.6 - sim.phaseT) * 0.025)
+      shotFov = wide.fov
+      lam = 6
+    } else if (sim.phase === 'intro') lam = 4.6
+    fx.wide = open ? 1 : Math.max(0, fx.wide - dt * 1.4)
+    // Coupe franche à chaque changement de plan d'entrée, et au plan large
     if (shot && shot !== st.shot) {
       st.pos.copy(wantPos)
       st.look.copy(wantLook)
@@ -235,7 +234,7 @@ function CameraRig({ fx }: { fx: Fx }) {
   return null
 }
 
-function Effects({ fx }: { fx: Fx }) {
+function Effects({ fx, bloom, vignette }: { fx: ArenaFx; bloom: number; vignette: number }) {
   const ca = useRef<ChromaticAberrationEffect>(null)
   const offset = useMemo(() => new THREE.Vector2(0.0004, 0.0004), [])
   useFrame((_, dt) => {
@@ -246,84 +245,31 @@ function Effects({ fx }: { fx: Fx }) {
   })
   return (
     <EffectComposer multisampling={4}>
-      <Bloom mipmapBlur intensity={1.15} luminanceThreshold={1} luminanceSmoothing={0.2} radius={0.75} />
+      <Bloom mipmapBlur intensity={bloom} luminanceThreshold={1} luminanceSmoothing={0.2} radius={0.75} />
       <ChromaticAberration ref={ca} offset={offset} radialModulation={false} modulationOffset={0} />
-      <Vignette offset={0.25} darkness={0.75} />
+      <Vignette offset={0.25} darkness={vignette} />
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
     </EffectComposer>
   )
 }
 
-function Lights({ fx }: { fx: Fx }) {
-  const group = useRef<THREE.Group>(null)
+/** Lancement d'une spéciale : la salle s'éteint (`Dim`, dans chaque décor), une poursuite éclaire le lanceur. */
+function SpecialSpot({ fx, envIntensity }: { fx: ArenaFx; envIntensity: number }) {
   const scene = useThree((s) => s.scene)
   const sim = useSim()
   const spot = useRef<THREE.PointLight>(null)
-  // Lancement d'une spéciale : la salle s'éteint, une poursuite éclaire le lanceur ; néons et aura restent
   useFrame(() => {
     const caster = sim.fighters[sim.superWho]
     if (spot.current) {
       spot.current.intensity = caster ? 55 * fx.dim : 0
       if (caster) ringToWorld(caster.x, 0, caster.z, spot.current.position).add(SPOT_AT)
     }
-    const k = 1 - 0.78 * fx.dim
-    for (const l of (group.current?.children ?? []) as THREE.Light[]) {
-      l.userData.full ??= l.intensity
-      l.intensity = l.userData.full * k
-    }
-    scene.environmentIntensity = ENV_INTENSITY * k
+    scene.environmentIntensity = envIntensity * (1 - 0.78 * fx.dim)
   })
-  return (
-    <>
-    <pointLight ref={spot} intensity={0} distance={7} color="#fff3e0" />
-    <group ref={group}>
-      <ambientLight intensity={0.35} color="#7a5ab8" />
-      <hemisphereLight args={['#8f74ff', '#1a0f2e', 0.7]} />
-      <directionalLight
-        position={[3, 13, 6]}
-        intensity={2.2}
-        color="#fff1e6"
-        castShadow
-        shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-7}
-        shadow-camera-right={7}
-        shadow-camera-top={7}
-        shadow-camera-bottom={-7}
-        shadow-camera-near={1}
-        shadow-camera-far={30}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.02}
-      />
-      <pointLight position={[-7, 3, -6]} intensity={60} distance={18} color="#ff4fd8" />
-      <pointLight position={[7, 3, -6]} intensity={60} distance={18} color="#3fd0ff" />
-      <pointLight position={[0, 2.5, 7]} intensity={25} distance={12} color="#b48cff" />
-    </group>
-    </>
-  )
+  return <pointLight ref={spot} intensity={0} distance={7} color="#fff3e0" />
 }
 
-function Floor() {
-  return (
-    <mesh rotation-x={-Math.PI / 2} position={[0, FLOOR_Y, 0]} receiveShadow>
-      <planeGeometry args={[60, 60]} />
-      <MeshReflectorMaterial
-        blur={[400, 120]}
-        resolution={512}
-        mixBlur={1}
-        mixStrength={2.2}
-        roughness={0.85}
-        depthScale={0.8}
-        minDepthThreshold={0.4}
-        maxDepthThreshold={1.2}
-        color="#120a1f"
-        metalness={0.55}
-        mirror={0.5}
-      />
-    </mesh>
-  )
-}
-
-function Scene({ fx }: { fx: Fx }) {
+function Scene({ fx, def }: { fx: ArenaFx; def: ArenaScene }) {
   const sim = useSim()
   useEffect(
     () =>
@@ -350,46 +296,34 @@ function Scene({ fx }: { fx: Fx }) {
   return (
     <>
       <SimDriver />
-      <CameraRig fx={fx} />
-      <Lights fx={fx} />
-      <Environment resolution={256} environmentIntensity={ENV_INTENSITY}>
-        <Lightformer form="rect" intensity={3} color="#ff4fd8" position={[-6, 4, -4]} scale={[8, 1.5, 1]} />
-        <Lightformer form="rect" intensity={3} color="#3fd0ff" position={[6, 4, -4]} scale={[8, 1.5, 1]} />
-        <Lightformer form="circle" intensity={4} color="#ffffff" position={[0, 8, 0]} rotation-x={Math.PI / 2} scale={4} />
-        <Lightformer form="rect" intensity={1.5} color="#ff9a3d" position={[0, 2, 8]} scale={[10, 1, 1]} />
-      </Environment>
-
-      <Floor />
-      <Venue />
+      <CameraRig fx={fx} wide={def.wide} />
+      <SpecialSpot fx={fx} envIntensity={def.envIntensity} />
+      <def.Env fx={fx} />
       <group rotation-y={RING_ROT}>
-        <Ring />
-        <Rig />
-        <Crowd />
+        <Ring theme={def.ring} />
         <PowerUp />
         {sim.fighters.map((f) => (
           <Boxer key={f.idx} idx={f.idx} />
         ))}
         <HitFx />
       </group>
-      <Effects fx={fx} />
+      <Effects fx={fx} bloom={def.bloom} vignette={def.vignette} />
     </>
   )
 }
 
-export function Arena({ sim }: { sim: BoxingSim }) {
-  const fx = useMemo<Fx>(() => ({ shake: 0, aberr: 0, punch: 0, focus: new THREE.Vector3(), dim: 0 }), [])
+export function Arena({ sim, arena }: { sim: BoxingSim; arena: BoxeArenaId }) {
+  const fx = useMemo<ArenaFx>(() => ({ shake: 0, aberr: 0, punch: 0, focus: new THREE.Vector3(), dim: 0, wide: 0 }), [])
   return (
     <Canvas
       shadows
       dpr={[1, 1.75]}
-      camera={{ position: CAM_POS.toArray(), fov: 40, near: 0.1, far: 120 }}
+      camera={{ position: CAM_POS.toArray(), fov: 40, near: 0.1, far: 260 }}
       gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}
     >
-      <color attach="background" args={['#0b0614']} />
-      <fog attach="fog" args={['#0b0614', 18, 42]} />
       <SimContext.Provider value={sim}>
         <Suspense fallback={null}>
-          <Scene fx={fx} />
+          <Scene key={arena} fx={fx} def={SCENES[arena]} />
         </Suspense>
       </SimContext.Provider>
     </Canvas>

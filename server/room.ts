@@ -4,6 +4,7 @@
  * le plugin Socket.io (server/plugin.ts) lui passe des `Peer`.
  */
 import { BOT_NAMES, MAX_PLAYERS, PLAYER_PRESETS, RECONNECT_GRACE, type BotLevel } from '../src/game/config.ts'
+import { BOXE_ARENA_PICKS, DEFAULT_BOXE_SETTINGS, type BoxeSettings } from '../src/game/arenas.ts'
 import { BALL_IDS, DEFAULT_DODGE_SETTINGS, DODGE_ARENA_PICKS, type DodgeResult, type DodgeSettings } from '../src/game/dodge/types.ts'
 import { CHASE_ARENA_PICKS, DEFAULT_CHASE_SETTINGS, type ChaseResult, type ChaseSettings } from '../src/game/chase/types.ts'
 import {
@@ -56,6 +57,7 @@ interface Room {
   slots: (Slot | null)[]
   stage: Stage
   mode: GameMode
+  boxe: BoxeSettings
   quiz: QuizSettings
   dodge: DodgeSettings
   chase: ChaseSettings
@@ -190,6 +192,7 @@ export class Hub {
       slots: Array(MAX_PLAYERS).fill(null),
       stage: 'salon',
       mode: 'boxe',
+      boxe: { ...DEFAULT_BOXE_SETTINGS },
       quiz: { ...DEFAULT_QUIZ_SETTINGS },
       dodge: { ...DEFAULT_DODGE_SETTINGS },
       chase: { ...DEFAULT_CHASE_SETTINGS },
@@ -297,6 +300,11 @@ export class Hub {
         if (!this.isHost(room, slotIdx) || room.stage !== 'salon') return
         room.mode = msg.mode === 'quiz' || msg.mode === 'dodge' || msg.mode === 'chase' ? msg.mode : 'boxe'
         return this.broadcastRoom(room)
+      case 'boxe:settings': {
+        if (!this.isHost(room, slotIdx) || room.stage !== 'salon' || !msg.s || typeof msg.s !== 'object') return
+        if (BOXE_ARENA_PICKS.includes(msg.s.arena as never)) room.boxe.arena = msg.s.arena!
+        return this.broadcastRoom(room)
+      }
       case 'quiz:settings': {
         if (!this.isHost(room, slotIdx) || room.stage !== 'salon' || !msg.s || typeof msg.s !== 'object') return
         const q = room.quiz
@@ -550,6 +558,7 @@ export class Hub {
       joinUrl: `${this.opts.baseUrl()}/play?room=${room.code}`,
       stage: room.stage,
       mode: room.mode,
+      boxe: room.boxe,
       quiz: room.quiz,
       dodge: room.dodge,
       chase: room.chase,

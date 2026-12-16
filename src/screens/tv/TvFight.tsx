@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Bot, Crown, Dumbbell, Footprints, Lightbulb, Swords, Target, Timer, WifiOff, Zap } from 'lucide-react'
+import { Bot, Crown, Dumbbell, Footprints, Lightbulb, MapPin, Swords, Target, Timer, WifiOff, Zap } from 'lucide-react'
 import { hitBubble, type HitBubble } from '../../game/hitWords'
 import { BonusIcon } from '../../components/BonusIcon'
 import { BoxingSim, type FighterSpec } from '../../game/sim'
 import { BONUS_INFO, RULES, TRAIN_DIFFS, screenToRing, type BonusType } from '../../game/config'
 import { listen, send, type MatchResult, type PlayerSnapshot, type RoomView, type StateSnapshot } from '../../net/bus'
+import { BOXE_ARENAS, pickBoxeArena } from '../../game/arenas'
 import { Arena } from '../../three/Arena'
 import { CHARACTERS } from '../../game/characters'
 import { ScaledStage } from '../../components/ScaledStage'
@@ -151,6 +152,7 @@ export function TvFight({ room, roster, entrance, onOver, training = false }: Pr
     if (import.meta.env.DEV) (window as unknown as { __sim?: BoxingSim }).__sim = s
     return s
   }, [room.game])
+  const arena = useMemo(() => pickBoxeArena(room.boxe?.arena, room.code, room.game), [room.game]) // eslint-disable-line react-hooks/exhaustive-deps
   const onOverRef = useRef(onOver)
   onOverRef.current = onOver
   // Précharge les répliques des boxeurs de cette partie
@@ -410,7 +412,7 @@ export function TvFight({ room, roster, entrance, onOver, training = false }: Pr
   return (
     <div className={styles.root}>
       <div className={styles.canvas}>
-        <Arena sim={sim} />
+        <Arena sim={sim} arena={arena} />
       </div>
 
       <ScaledStage className={`${styles.hud} ${snap.phase === 'entrance' ? styles.cinema : ''} ${duel ? styles.duel : ''}`}>
@@ -442,6 +444,16 @@ export function TvFight({ room, roster, entrance, onOver, training = false }: Pr
         </div>
 
         <EntranceOverlay sim={sim} players={snap.players} />
+
+        {snap.phase === 'intro' && snap.round === 1 && (
+          <div className={styles.arenaTag} style={{ ['--c' as string]: BOXE_ARENAS[arena].accent }}>
+            <MapPin size={34} />
+            <span>
+              <b>{BOXE_ARENAS[arena].name}</b>
+              <em>{BOXE_ARENAS[arena].tagline}</em>
+            </span>
+          </div>
+        )}
 
         {banner && (
           <div key={banner.id} className={`${styles.banner} ${styles[`banner_${banner.tone}`]}`} style={{ ['--c' as string]: banner.color ?? '#b18cff' }}>

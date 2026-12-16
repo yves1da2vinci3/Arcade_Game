@@ -172,6 +172,26 @@ Impact :
 
 À la TV, la caméra cadre les boxeurs debout et se rapproche quand ils sont proches (`frameFight`, `Arena.tsx`). Elle ne tourne jamais autour du ring, sinon le joystick ne correspondrait plus. À deux boxeurs, l'écran passe en duel : deux grandes barres face à face, chrono au centre.
 
+### Arènes de Boxe Royale
+
+L'hôte choisit l'arène au salon, sur son téléphone (`boxe:settings`, réglage `RoomView.boxe`). Avec **Aléatoire** (par défaut), elle change à chaque partie, sans jamais se répéter deux fois de suite (`pickBoxeArena`). L'entraînement utilise la même arène. Seul le décor change : le ring garde ses dimensions, ses cordes et ses règles.
+
+| Arène | Décor | Animé |
+| --- | --- | --- |
+| Les Cascades (`cascades`) | Ring turquoise sur un piton de pierre, deux falaises, pont de pierre, pont suspendu, tribunes de bois sous des toiles | Chutes d'eau, rivière, embruns, arc-en-ciel, fanions |
+| Temple de la Lune (`temple`) | Estrade de bois sculpté, cour dallée, galeries, pagode, pavillon, torii, lions de pierre, pleine lune | Feu de trois braseros, pétales, lanternes |
+| Toit de Tokyo (`tokyo`) | Ring à tubes cyan et magenta, gradins, terrasses vitrées, portique et cube vidéo, tours allumées | Écrans géants, faisceaux, drones, guirlandes |
+| Station fantôme (`metro`) | Ring d'acier grillagé, arcade de brique, quais, voie, deux rames, charpente rivetée | Étincelles, fumée, poussière, faisceaux |
+| Salle néon (`neon`) | La salle d'origine | Néons, public |
+
+- **Fiches et tirage** : `src/game/arenas.ts`. Vignettes dans `public/boxe/arenas/`, images de référence dans `docs/ref/boxe-arena-*.jpg`.
+- **Décors** : un fichier par arène dans `src/three/boxe/envs/`, réunis dans `scenes.ts`, sans modèle à charger. Chacun décrit un `ArenaScene` (`theme.ts`) : décor, thème du ring (toile, cordes, estrade), reflets, halo, vignettage et plan large. Les toiles sont peintes dans `mats.ts`, les pièces de ring sont dans `ringKit.ts`, les effets communs dans `common.tsx`.
+- **Plan large** : chaque manche s'ouvre sur le cadrage de l'image de référence, puis la caméra descend vers le combat avant le gong. Le nom de l'arène s'affiche en bas à gauche à la manche 1. Pendant ce plan, le groupe `Lift` abaisse le portique et le fond peint ; il les remonte ensuite hors du cadre de combat.
+- **Cadrage à respecter** : rien de haut entre la caméra et le ring (|x| < 10 et z > 4,5 en coordonnées du monde).
+- **Spéciale** : tout ce qui doit s'éteindre va dans `<Dim>` (lumières, et fonds peints marqués `userData.dim`).
+
+Outil : `/dev/train?arena=cascades|temple|tokyo|metro|neon`.
+
 ### Entraînement et esquives
 
 Au salon, en mode Boxe, l'hôte a un bouton **Entraînement**. Il ouvre une partie sans manche ni podium : l'hôte et un deuxième joueur prêt au plus, face au **patin** : un mannequin de frappe en cuir noir capitonné (modèle `pantin.glb`), qui reprend le kit, la garde et l'esquive de Titan.
@@ -613,7 +633,10 @@ En développement, le bouton « Simuler état » de la manette force Normal / É
 - `src/game/` — boxe (`config.ts`, `sim.ts`), quiz, dodge (`dodge/`), chase (`chase/`).
 - `src/game/characters.ts` — les 9 boxeurs : apparence, statistiques, bonus.
 - `src/game/kits.ts` — coups, boutons et combos de chaque boxeur.
+- `src/game/arenas.ts` — arènes de Boxe Royale : fiches et tirage.
 - `src/three/` — scènes 3D : ring / boxeurs, dodge, chase, portraits, effets.
+- `src/three/boxe/` — décors, rings et toiles des arènes de Boxe Royale.
+- `src/three/chase/` — outils de décor communs aux jeux (`kit.ts`, `paint.ts`, `scenery.tsx`, `japan.ts` pour l'architecture japonaise).
 - `src/audio/` — moteur WebAudio, effets sonores, musique.
 - `src/screens/tv/` — écrans TV (HUD à l'échelle 1920×1080).
 - `src/screens/mobile/` — écrans manette (paysage, multi-touch, vibrations).
