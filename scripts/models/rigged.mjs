@@ -31,8 +31,9 @@ export function gameBone(name) {
   // Orteils nommés par suffixe (Lotus, LOTUS (Mei-Lin)) : ils suivent la cheville
   if (/^Toe_[LR]$/.test(name)) return 'foot' + name.slice(-1)
   if (name === 'Hips') return 'body'
-  // Racine et cibles d'IK d'un squelette Unreal (backfist de Jin-Soo, unreal.mjs) : sans poids, au bassin
-  if (name === 'root' || /^ik_/.test(name)) return 'body'
+  // Racine, cibles d'IK et os d'aide d'un squelette Unreal (backfist de Jin-Soo, captures MotionSmith de Kobra,
+  // unreal.mjs) : sans poids, au bassin
+  if (name === 'root' || /^ik_/.test(name) || name === 'center_of_mass' || name === 'interaction') return 'body'
   if (name === 'Spine') return 'torso'
   if (/^Spine\d/.test(name) || name === 'Chest' || /Shoulder$/.test(name)) return 'chest'
   if (name === 'Neck' || name === 'Head' || name === 'HeadTop_End') return 'head'

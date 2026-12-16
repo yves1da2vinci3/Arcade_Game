@@ -38,6 +38,66 @@ export async function loadFbx(path) {
 
 const mixamoName = (n) => n.replace(/^mixamorig:?/, '')
 
+/** Segments du maillage de substitution : os principaux du tronc et des membres (nom Mixamo, sans suffixe `~`). */
+const PROXY_BONE = /^(Hips|Spine\d?|Neck|Head|(Left|Right)(Shoulder|Arm|ForeArm|Hand|UpLeg|Leg|Foot|ToeBase))$/
+
+/**
+ * Maillage de substitution d'un squelette sans peau (`proxyMesh`) : une boîte de chaque os principal vers chacun de
+ * ses enfants principaux (largeur : un quart de la longueur), plus une boîte pour la tête. Repère du monde, pose de
+ * liaison `bindWorld`. Renvoie un objet de la forme d'un SkinnedMesh, lu comme les autres maillages plus bas.
+ */
+function proxySkin(bones, bindWorld, boneName, index, parentOf, log) {
+  const P = [], N = [], UV = [], SI = [], SW = []
+  const at = (i) => new Vector3().setFromMatrixPosition(bindWorld[i])
+  const box = (a, b, bi, width) => {
+    const axis = b.clone().sub(a)
+    const len = axis.length()
+    if (len < 1e-6) return
+    const u = axis.clone().normalize()
+    const side = Math.abs(u.y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0)
+    const v = new Vector3().crossVectors(u, side).normalize().multiplyScalar(width / 2)
+    const w = new Vector3().crossVectors(u, v).normalize().multiplyScalar(width / 2)
+    const c = [a, b].flatMap((e) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => e.clone().addScaledVector(v, x).addScaledVector(w, y)))
+    const faces = [[0, 1, 2, 3], [7, 6, 5, 4], [0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0]]
+    for (const [q0, q1, q2, q3] of faces) {
+      const n = new Vector3().crossVectors(c[q1].clone().sub(c[q0]), c[q2].clone().sub(c[q0])).normalize()
+      for (const k of [q0, q1, q2, q0, q2, q3]) {
+        P.push(c[k].x, c[k].y, c[k].z)
+        N.push(n.x, n.y, n.z)
+        UV.push(0.5, 0.5)
+        SI.push(bi, 0, 0, 0)
+        SW.push(1, 0, 0, 0)
+      }
+    }
+  }
+  let segs = 0
+  bones.forEach((b, i) => {
+    const name = boneName(b.name)
+    if (!PROXY_BONE.test(name)) return
+    const pi = parentOf(b)
+    if (pi >= 0 && PROXY_BONE.test(boneName(bones[pi].name))) {
+      const len = at(pi).distanceTo(at(i))
+      box(at(pi), at(i), pi, Math.max(len * 0.35, 0.04 * len + 1e-3))
+      segs++
+    }
+    if (name === 'Head') {
+      const neck = bones.findIndex((n) => boneName(n.name) === 'Neck')
+      const up = neck >= 0 ? at(i).sub(at(neck)) : new Vector3(0, 0.1, 0)
+      box(at(i), at(i).addScaledVector(up, 2), i, up.length() * 2)
+      segs++
+    }
+  })
+  log(`maillage de substitution : ${segs} segments, ${P.length / 3} sommets`)
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(P), 3))
+  geometry.setAttribute('normal', new BufferAttribute(new Float32Array(N), 3))
+  geometry.setAttribute('uv', new BufferAttribute(new Float32Array(UV), 2))
+  geometry.setAttribute('skinIndex', new BufferAttribute(new Float32Array(SI), 4))
+  geometry.setAttribute('skinWeight', new BufferAttribute(new Float32Array(SW), 4))
+  // Indices déjà dans l'ordre de `bones`, géométrie déjà dans le repère du monde
+  return { geometry, bindMatrix: new Matrix4(), skeleton: { bones, boneInverses: [] } }
+}
+
 /**
  * @param {object} o
  * @param {string} o.model        FBX avec la peau (maillage + squelette)
@@ -51,9 +111,12 @@ const mixamoName = (n) => n.replace(/^mixamorig:?/, '')
  * @param {boolean} [o.bindFromRest]  pose de liaison prise sur la pose de repos des os, et non sur celle de la
  *   peau : le backfist Unreal a une liaison dans d'autres axes d'os que ses pistes (écart repos / liaison ~1),
  *   ce qui tord tout le corps. Le maillage ne suit plus le squelette : à réserver à une source d'animation seule
+ * @param {boolean} [o.proxyMesh]  FBX d'animation sans peau (captures MotionSmith, squelette UE5 seul) : un maillage
+ *   de substitution est fabriqué, une boîte par segment d'os principal, poids rigides, dans la pose de repos (avec
+ *   `bindFromRest`). Il ne sert qu'à passer dans le pipeline des persos riggés, pour cuire les animations
  * @param {(...a: unknown[]) => void} o.log
  */
-export async function fbxDocument({ model, animations, textures, material: matName = 'nova', flipV = false, rename, bindFromRest = false, log }) {
+export async function fbxDocument({ model, animations, textures, material: matName = 'nova', flipV = false, rename, bindFromRest = false, proxyMesh = false, log }) {
   const boneName = (n) => (rename ? rename(mixamoName(n)) : mixamoName(n))
   const { mergeVertices } = await import('three/examples/jsm/utils/BufferGeometryUtils.js')
   const scene = await loadFbx(model)
@@ -63,7 +126,7 @@ export async function fbxDocument({ model, animations, textures, material: matNa
   scene.traverse((o) => {
     if (o.isSkinnedMesh) meshes.push(o)
   })
-  if (!meshes.length) throw new Error(`${model} : aucun maillage riggé`)
+  if (!meshes.length && !proxyMesh) throw new Error(`${model} : aucun maillage riggé`)
 
   // ───── Squelette unique, par nom d'os ─────
   // Un modèle en plusieurs maillages (Lotus : corps, gants, bottes) a un squelette partiel par maillage, et
@@ -104,6 +167,7 @@ export async function fbxDocument({ model, animations, textures, material: matNa
   if (meshes.length > 1) log(`FBX ${model} : ${meshes.length} maillages, ${bones.length} os ; écart repos / liaison ${drift.toExponential(1)}`)
 
   // ───── Géométrie : repère du monde, maillages fusionnés, soudée ─────
+  if (!meshes.length) meshes.push(proxySkin(bones, bindWorld, boneName, index, parentOf, log))
   const parts = meshes.map((m) => {
     const g = m.geometry.clone().toNonIndexed()
     g.applyMatrix4(m.bindMatrix)

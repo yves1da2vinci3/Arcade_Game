@@ -262,6 +262,19 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       boots: '#151515',
       model: `${import.meta.env.BASE_URL}models/kobra.glb`,
       danceClip: 'dance',
+      // Rig Mixamo : coups capturés (Mixamo, mannequin Unreal, MotionSmith), garde, blocage des deux bras, pas de
+      // côté en esquive ; pas repris de Nova ; danse en entrée et en victoire (scripts/build-kobra.mjs). Le low kick
+      // reste fait main
+      moveClips: ['kobraJab', 'kobraCross', 'kobraTeep', 'kobraMiddle', 'kobraElbowDown', 'kobraElbow', 'kobraSpin', 'kobraClinch', 'kobraSpecial'],
+      mocap: {
+        idle: 'idle',
+        back: { clip: 'back', dur: 0.8, speed: 0.78 },
+        left: { clip: 'left', dur: 0.667, speed: 3.6 },
+        right: { clip: 'right', dur: 0.667, speed: 3.6 },
+        guard: { clip: 'guard', dur: 0.35 },
+        dash: { clip: 'dash', dur: 0.7, facing: true },
+        entrance: { clip: 'dance', dur: 2.8 },
+      },
     },
   },
   ken: {

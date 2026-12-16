@@ -80,6 +80,22 @@ export const CLIP_AT = {
   kenPush: [0.524],
   // Fin de l'appel (pied G), puis pied D, G, D du pédalage en l'air (Flying Bicycle Kick)
   kenSpecial: [0.154, 0.324, 0.462, 0.61],
+  // Kobra (muay-thaï), riggée sur Mixamo : ses coups sont des animations capturées du modèle (look.moveClips),
+  // impacts relevés par scripts/build-kobra.mjs (poing, coude, genou ou cheville au plus loin). Le low kick reste
+  // le clip fait main `lowKick` : aucune capture ne frappe aussi bas
+  kobraJab: [0.42],
+  kobraCross: [0.4],
+  kobraTeep: [0.68],
+  kobraMiddle: [0.43],
+  // Coude descendant : armé au-dessus de la tête, abattu en avant ; coude horizontal : balayage à hauteur de tête
+  kobraElbowDown: [0.5],
+  kobraElbow: [0.36],
+  // Coude retourné : gros swing tournant du droit (haymaker MotionSmith)
+  kobraSpin: [0.33],
+  // Clinch : mains sur la nuque, deux genoux du droit
+  kobraClinch: [0.27, 0.78],
+  // Fureur du Cobra : saisie, trois genoux du droit, puis uppercut (Knee Jabs To Uppercut)
+  kobraSpecial: [0.17, 0.34, 0.49, 0.74],
   // Mante religieuse (Mantis) — lames sur les avant-bras
   mantisHook: [0.4],
   mantisSlash: [0.42],
@@ -468,15 +484,15 @@ export const KITS: Record<CharacterId, Kit> = {
   // casse les appuis au low kick, puis finit de près aux coudes et aux genoux.
   kobra: kit(
     [
-      move('jab', 'Jab', 'jab', 'L', 'punch', { dur: 0.24, dmg: 6, range: 1.55, kb: 1, lunge: 0.1, sta: 2.5, cd: 0.25 }),
-      move('teep', 'Teep', 'teep', 'L', 'kick', { dur: 0.58, dmg: 8, range: 1.9, kb: 3.2, lunge: 0.15, sta: 5, cd: 0.4, h: 1.05 }),
-      move('direct', 'Direct', 'cross', 'R', 'punch', { dur: 0.32, dmg: 10, range: 1.6, kb: 1.6, lunge: 0.2, sta: 4, cd: 0.32 }),
+      move('jab', 'Jab', 'kobraJab', 'L', 'punch', { dur: 0.24, dmg: 6, range: 1.55, kb: 1, lunge: 0.1, sta: 2.5, cd: 0.25 }),
+      move('teep', 'Teep', 'kobraTeep', 'L', 'kick', { dur: 0.58, dmg: 8, range: 1.9, kb: 3.2, lunge: 0.15, sta: 5, cd: 0.4, h: 1.05 }),
+      move('direct', 'Direct', 'kobraCross', 'R', 'punch', { dur: 0.32, dmg: 10, range: 1.6, kb: 1.6, lunge: 0.2, sta: 4, cd: 0.32 }),
       move('low', 'Low kick', 'lowKick', 'R', 'kick', { dur: 0.43, dmg: 10, range: 1.75, kb: 1.2, lunge: 0.15, sta: 5, cd: 0.38, h: 0.45, slow: 1.2, label: ['LOW', 'KICK'] }),
-      move('middle', 'Middle kick', 'midKick', 'R', 'kick', { dur: 0.58, dmg: 15, range: 1.95, kb: 3.5, lunge: 0.2, sta: 8, cd: 0.45, heavy: true, h: 1.15, drain: 10, label: ['MIDDLE', 'KICK'] }),
-      move('sokSab', 'Coude descendant', 'downElbow', 'R', 'elbow', { dur: 0.36, dmg: 11, range: 1.3, kb: 1.4, lunge: 0.3, sta: 5, cd: 0.35, label: ['COUDE', 'DESCENDANT'] }),
-      move('sokTat', 'Coude horizontal', 'elbow', 'L', 'elbow', { dur: 0.3, dmg: 13, range: 1.3, kb: 2.5, lunge: 0.28, sta: 6, cd: 0.4, label: ['COUDE', 'HORIZONTAL'] }),
-      move('clinch', 'Clinch du Cobra', 'clinchKnee', 'R', 'knee', {
-        dur: 0.8,
+      move('middle', 'Middle kick', 'kobraMiddle', 'R', 'kick', { dur: 0.58, dmg: 15, range: 1.95, kb: 3.5, lunge: 0.2, sta: 8, cd: 0.45, heavy: true, h: 1.15, drain: 10, label: ['MIDDLE', 'KICK'] }),
+      move('sokSab', 'Coude descendant', 'kobraElbowDown', 'R', 'elbow', { dur: 0.36, dmg: 11, range: 1.3, kb: 1.4, lunge: 0.3, sta: 5, cd: 0.35, label: ['COUDE', 'DESCENDANT'] }),
+      move('sokTat', 'Coude horizontal', 'kobraElbow', 'L', 'elbow', { dur: 0.3, dmg: 13, range: 1.3, kb: 2.5, lunge: 0.28, sta: 6, cd: 0.4, label: ['COUDE', 'HORIZONTAL'] }),
+      move('clinch', 'Clinch du Cobra', 'kobraClinch', 'R', 'knee', {
+        dur: 0.9,
         dmg: [8, 10],
         range: 1.35,
         kb: [0.4, 2],
@@ -489,12 +505,13 @@ export const KITS: Record<CharacterId, Kit> = {
         color: T1,
         label: ['CLINCH', 'DU COBRA'],
       }),
-      move('retourne', 'Coude retourné', 'spinElbow', 'R', 'elbow', { dur: 0.52, dmg: 18, range: 1.4, kb: 4, lunge: 0.4, sta: 12, cd: 3.2, heavy: true, word: 'SOK KLAP !', color: T2, label: ['COUDE', 'RETOURNÉ'] }),
-      move('fureur', 'Fureur du Cobra', 'venomStrike', 'R', 'knee', {
-        dur: 1.25,
-        dmg: [7, 12, 15],
+      move('retourne', 'Coude retourné', 'kobraSpin', 'R', 'elbow', { dur: 0.52, dmg: 18, range: 1.4, kb: 4, lunge: 0.4, sta: 12, cd: 3.2, heavy: true, word: 'SOK KLAP !', color: T2, label: ['COUDE', 'RETOURNÉ'] }),
+      // Trois genoux puis l'uppercut de la capture : quatre touches, même total de dégâts qu'avant (34)
+      move('fureur', 'Fureur du Cobra', 'kobraSpecial', 'R', 'knee', {
+        dur: 1.9,
+        dmg: [6, 6, 8, 14],
         range: 1.9,
-        kb: [0.5, 1.5, 8],
+        kb: [0.4, 0.4, 1.5, 8],
         lunge: 0.6,
         sta: 26,
         cd: SPECIAL_COOLDOWN,

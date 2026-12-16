@@ -25,9 +25,11 @@ import { unrealToMixamo } from './unreal.mjs'
  * @param {import('./rigged.mjs').BakeClip[]} o.bakeClip  extraits à cuire (`as` : nom du clip chez la cible)
  * @param {{ color: Buffer, normal?: Buffer, metalRough?: Buffer, mime?: string }} o.textures  n'importe lesquelles
  * @param {string} o.name  préfixe du glb temporaire et des logs
+ * @param {boolean} [o.proxyMesh]  FBX sans maillage (captures MotionSmith, squelette UE5) : maillage de substitution
+ *   (`proxyMesh` de fbx.mjs)
  * @param {(...a: unknown[]) => void} o.log
  */
-export async function mannequinClips({ target, animations, bakeClip, textures, name, log }) {
+export async function mannequinClips({ target, animations, bakeClip, textures, name, proxyMesh = false, log }) {
   const tmp = `${os.tmpdir()}/${name}-mannequin.glb`
   const mlog = (...a) => log('[mannequin]', ...a)
   const doc = await fbxDocument({
@@ -37,6 +39,7 @@ export async function mannequinClips({ target, animations, bakeClip, textures, n
     material: 'mannequin',
     rename: unrealToMixamo,
     bindFromRest: true,
+    proxyMesh,
     log: mlog,
   })
   await buildRigged({

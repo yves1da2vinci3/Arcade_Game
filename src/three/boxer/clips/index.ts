@@ -8,6 +8,7 @@ import { JINSOO } from './jinsoo'
 import { KARATE } from './karate'
 import { KEN } from './ken'
 import { KICKBOXING } from './kickboxing'
+import { KOBRA } from './kobra'
 import { MANTIS } from './mantis'
 import { MUAY } from './muay'
 import { LOTUS } from './lotus'
@@ -16,7 +17,7 @@ import { ZUMBI } from './zumbi'
 import { TAEKWONDO } from './taekwondo'
 import { WINGCHUN } from './wingchun'
 
-const CLIPS: Record<ClipId, Key[]> = { ...BOXE, ...KICKBOXING, ...TAEKWONDO, ...MUAY, ...KARATE, ...CAPOEIRA, ...MANTIS, ...WINGCHUN, ...DRUNKEN, ...NOVA, ...LOTUS, ...ZUMBI, ...JINSOO, ...KEN }
+const CLIPS: Record<ClipId, Key[]> = { ...BOXE, ...KICKBOXING, ...TAEKWONDO, ...MUAY, ...KARATE, ...CAPOEIRA, ...MANTIS, ...WINGCHUN, ...DRUNKEN, ...NOVA, ...LOTUS, ...ZUMBI, ...JINSOO, ...KEN, ...KOBRA }
 
 const FLAT = Object.fromEntries(Object.entries(CLIPS).map(([id, keys]) => [id, flattenClip(keys)])) as Record<ClipId, FlatKey[]>
 

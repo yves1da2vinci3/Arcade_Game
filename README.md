@@ -258,7 +258,7 @@ Pour tester au clavier, sans téléphone : `/dev/train?char=nova&diff=vive` (dé
 
 Les neuf boxeurs et les trois bonus utilisent des modèles 3D (`public/models/*.glb`, dans le dépôt), générés par des scripts.
 
-Les fichiers sources (`Titan/`, `Nova/`, `FLash/`, `Kobra_new/`, `Ken_character/`, `Kick/`, `Mantis_Koffi/`, `Lotus/`, `Jinsoo/`, `Zumbi_character/`, `Pantin/`, `Gant_or/`, `Canette/`, `Botte_eclair/`) pèsent plusieurs centaines de Mo et ne sont pas dans le dépôt (`.gitignore`). Pour reconstruire un modèle, déposer le dossier source à la racine du projet, puis lancer :
+Les fichiers sources (`Titan/`, `Nova/`, `FLash/`, `Kobra/`, `Ken_character/`, `Kick/`, `Mantis_Koffi/`, `Lotus/`, `Jinsoo/`, `Zumbi_character/`, `Pantin/`, `Gant_or/`, `Canette/`, `Botte_eclair/`) pèsent plusieurs centaines de Mo et ne sont pas dans le dépôt (`.gitignore`). Pour reconstruire un modèle, déposer le dossier source à la racine du projet, puis lancer :
 
 ```bash
 npm run build:models   # tout (boxeurs + bonus)
@@ -316,7 +316,12 @@ Aucun outil de conversion n'est installé (ni Blender, ni assimp, ni FBX2glTF). 
 
 **Flash** (`scripts/build-flash.mjs`). Source : `FLash/base_basic_pbr.glb`, texturé en PBR et déjà riggé (squelette de type Mixamo à 52 os). Le script le simplifie (52 k triangles) et réduit ses textures (~1,2 Mo). Il reprend les poids d'origine, regroupés sur les articulations du jeu : ses gants touchent la veste, donc un découpage géométrique des bras ne marcherait pas. Sa danse de victoire, un shuffle en garde (`human_000063`, boucle de 2,8 s), est reciblée et écrite sous le nom `dance`.
 
-**Kobra** (`scripts/build-kobra.mjs`). Source : `Kobra_new/base_basic_pbr.glb`, texturée en PBR et déjà riggée : squelette de type Mixamo à 53 os, avec un os `Chest`, et 8 influences par sommet. Ce squelette est fait pour le muay-thaï : genoux et coudes bien pondérés. Le script reprend ses poids d'origine (pipeline de Flash). Sa danse de victoire (`human_000079`, boucle de 4,5 s) est reciblée et écrite sous le nom `dance`. ~1,2 Mo.
+**Kobra** (`scripts/build-kobra.mjs`). Sources dans `Kobra/` :
+- `Kobra_fiighnting_idle.fbx` : Kobra riggée sur Mixamo (4 maillages, sans texture) et sa garde au repos. Le maillage vient de l'ancien kobra.glb (exporté en OBJ, puis riggé sur Mixamo) : mêmes triangles, mêmes UV. Comme pour Ken, l'ancien modèle est gardé en `Kobra/ancien_kobra.glb` : on y reprend les trois textures PBR et la danse (`dance`) ;
+- `Animations/` : genoux Mixamo (Knee Jab pour le clinch, Knee Jabs To Uppercut pour la spéciale) et captures MotionSmith sur le squelette UE5 « Manny » (coude descendant, coude retourné en haymaker, middle kick, pas de côté en esquive). Illegal Knee, Knee Kick Lead et knee strike ne servent pas ;
+- repris d'autres dossiers : Lead Jab et Jab Cross (`Ken_character/`), Illegal Elbow Punch (`Lotus/`, coude horizontal), push kick (`Kick/`, teep en miroir), blocage des deux bras (`Ken_character/`), Step Backward et Left Strafe (`Nova/`).
+
+Les FBX MotionSmith n'ont que le squelette : `fbxDocument` fabrique alors un maillage de substitution (`proxyMesh`, une boîte par segment d'os) pour les cuire avec `mannequinClips`, comme les captures du mannequin Unreal. Tous les coups sont capturés sauf le low kick, qui reste le clip fait main `lowKick` : aucune capture ne frappe aussi bas. La Fureur du Cobra a quatre touches (trois genoux, puis l'uppercut), pour le même total de dégâts. ~1,3 Mo.
 
 **Ken** (`scripts/build-ken.mjs`). Sources dans `Ken_character/` :
 - `Ken_Fighting Idle.fbx` : Ken riggé sur Mixamo, avec sa garde basse. Il a été fait à partir de l'ancien `ken.glb` (exporté en OBJ), donc mêmes sommets et mêmes UV ;
