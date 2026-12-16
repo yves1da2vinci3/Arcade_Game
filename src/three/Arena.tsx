@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { WarmGate, WarmUp, useWarmGate } from './WarmUp'
 import { Bloom, ChromaticAberration, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode, type ChromaticAberrationEffect } from 'postprocessing'
 import * as THREE from 'three'
@@ -35,7 +36,9 @@ const TAN_V = Math.tan((20 * Math.PI) / 180)
 
 function SimDriver() {
   const sim = useSim()
-  useFrame((_, dt) => sim.step(dt), -1)
+  const gate = useWarmGate()
+  // Arrêtée tant que l'arène se prépare (rideau, WarmUp.tsx)
+  useFrame((_, dt) => gate.current && sim.step(dt), -1)
   return null
 }
 
@@ -312,8 +315,9 @@ function Scene({ fx, def }: { fx: ArenaFx; def: ArenaScene }) {
   )
 }
 
-export function Arena({ sim, arena }: { sim: BoxingSim; arena: BoxeArenaId }) {
+export function Arena({ sim, arena, onReady }: { sim: BoxingSim; arena: BoxeArenaId; onReady?: () => void }) {
   const fx = useMemo<ArenaFx>(() => ({ shake: 0, aberr: 0, punch: 0, focus: new THREE.Vector3(), dim: 0, wide: 0 }), [])
+  const gate = useRef(false)
   return (
     <Canvas
       shadows
@@ -322,9 +326,12 @@ export function Arena({ sim, arena }: { sim: BoxingSim; arena: BoxeArenaId }) {
       gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}
     >
       <SimContext.Provider value={sim}>
-        <Suspense fallback={null}>
-          <Scene key={arena} fx={fx} def={SCENES[arena]} />
-        </Suspense>
+        <WarmGate.Provider value={gate}>
+          <Suspense fallback={null}>
+            <Scene key={arena} fx={fx} def={SCENES[arena]} />
+            <WarmUp onReady={onReady} />
+          </Suspense>
+        </WarmGate.Provider>
       </SimContext.Provider>
     </Canvas>
   )

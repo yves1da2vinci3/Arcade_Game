@@ -43,6 +43,12 @@ Pour tester sur un seul PC : un onglet `/tv`, et un ou plusieurs onglets `/play?
 | `/play?room=1234` | Manette (téléphone) : rejoindre, prêt, choix, tutoriel, commandes, podium |
 | `/dev/model` | Galerie des poses (développement uniquement) |
 
+### Chargement
+
+- **TV** : à l'ouverture de `/tv`, l'écran « Chargement de la soirée » (`TvBoot`, `src/screens/tv/preload.ts`) charge le code des écrans des 4 jeux, et avec lui tous les modèles 3D (`useGLTF.preload` en tête des modules), les images et les voix. La salle s'ouvre en même temps ; le salon s'affiche à la fin (au plus tard après 25 s). Aucun perso n'apparaît plus en blocs (modèle de repli tant que son glb charge).
+- **Téléphones** : au salon, les persos du jeu en cours chargent en fond (`usePadPreload`), avec une petite barre sous le bouton Prêt. Un seul jeu à la fois.
+- **Rideau « Préparation de l'arène »** (`ArenaCurtain`, `src/three/WarmUp.tsx`) : au début de chaque partie de Boxe Royale, Dodgeball et Chat & Souris, il cache la scène le temps de compiler ses shaders (`compileAsync`) et de rendre quelques images, puis s'ouvre. La simulation n'avance qu'à ce moment (`WarmGate`) : entrées, plan large et décompte ne sont jamais coupés par un gel.
+
 ### Réseau
 
 Le serveur de salle tourne dans le même process que Vite (`server/plugin.ts`, Socket.io sur `/socket.io`). La logique de salle est dans `server/room.ts` : places, hôte, étapes, reconnexion en 30 s, relais. Elle ne dépend pas du transport. Le protocole est dans `src/net/protocol.ts`, le client dans `src/net/bus.ts`. La simulation du combat (`src/game/sim.ts`) tourne sur la console.

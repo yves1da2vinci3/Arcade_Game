@@ -1,3 +1,5 @@
+import { ArenaCurtain } from '../ArenaCurtain'
+import { dodgeArenaOf } from '../../../game/dodge/arenas'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Bot, Crown, Footprints, Hand, Heart, QrCode, Volleyball, WifiOff, X, Zap } from 'lucide-react'
 import { listen, send, type RoomView } from '../../../net/bus'
@@ -126,6 +128,8 @@ export function TvDodge({ room, roster, onOver }: Props) {
   const onOverRef = useRef(onOver)
   onOverRef.current = onOver
   const [snap, setSnap] = useState<DodgeSnapshot>(() => sim.snapshot())
+  /** Arène prête (shaders compilés) : le rideau s'ouvre, la simulation avance. */
+  const [ready, setReady] = useState(false)
   const [banner, setBanner] = useState<Banner | null>(null)
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null)
   const ids = useRef(1)
@@ -368,8 +372,9 @@ export function TvDodge({ room, roster, onOver }: Props) {
   return (
     <div className={styles.root}>
       <div className={styles.canvas}>
-        <DodgeArena sim={sim} fx={fx} ball={room.dodge.ball} />
+        <DodgeArena sim={sim} fx={fx} ball={room.dodge.ball} onReady={() => setReady(true)} />
       </div>
+      <ArenaCurtain mode="dodge" arena={dodgeArenaOf(sim.arenaId).name} image={dodgeArenaOf(sim.arenaId).image} ready={ready} />
 
       <ScaledStage className={styles.hud}>
         <div className={styles.topBar}>

@@ -1,0 +1,109 @@
+/* Écran de chargement de la console (calque 1920×1080) */
+
+.root {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 55% 50% at 50% 45%, rgba(155, 92, 255, 0.28), transparent 70%),
+    radial-gradient(ellipse 50% 50% at 85% 85%, rgba(255, 79, 216, 0.12), transparent 70%),
+    linear-gradient(180deg, #160b26, #0c0616);
+  font-family: var(--font-display);
+  transition: opacity 0.4s ease;
+}
+
+.leaving {
+  opacity: 0;
+}
+
+.bgGrid {
+  position: absolute;
+  inset: -50%;
+  background-image:
+    linear-gradient(rgba(155, 92, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(155, 92, 255, 0.08) 1px, transparent 1px);
+  background-size: 80px 80px;
+  transform: perspective(800px) rotateX(60deg) translateY(30%);
+  animation: grid 6s linear infinite;
+  mask-image: linear-gradient(transparent 30%, #000 70%);
+}
+
+@keyframes grid {
+  to {
+    background-position: 0 80px;
+  }
+}
+
+.center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+
+.logo {
+  border-radius: 32px;
+  box-shadow: 0 0 60px rgba(155, 92, 255, 0.55);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    transform: scale(1.04);
+    box-shadow: 0 0 90px rgba(155, 92, 255, 0.75);
+  }
+}
+
+.kicker {
+  margin-top: 18px;
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #6fd3ff;
+}
+
+.title {
+  margin: 0;
+  font-size: 84px;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 0 40px rgba(155, 92, 255, 0.6);
+}
+
+.bar {
+  position: relative;
+  width: 820px;
+  height: 22px;
+  margin-top: 30px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 2px solid rgba(255, 255, 255, 0.12);
+}
+
+.bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #9b5cff, #ff4fd8);
+  box-shadow: 0 0 24px rgba(255, 79, 216, 0.6);
+  transition: width 0.3s ease;
+}
+
+.meta {
+  display: flex;
+  justify-content: space-between;
+  width: 820px;
+  font-family: var(--font-body);
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
+.meta b {
+  color: #fff;
+}

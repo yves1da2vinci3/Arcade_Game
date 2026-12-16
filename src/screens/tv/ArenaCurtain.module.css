@@ -1,0 +1,105 @@
+/* Rideau « Préparation de l'arène » : plein écran, au-dessus de la scène et du HUD, le temps de compiler les shaders */
+
+.root {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 60% 55% at 50% 50%, color-mix(in srgb, var(--a) 24%, transparent), transparent 75%),
+    linear-gradient(180deg, #160b26, #0c0616);
+  font-family: var(--font-display);
+  transition: opacity 0.5s ease;
+}
+
+.open {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.22;
+  filter: blur(6px) saturate(0.8);
+  transform: scale(1.05);
+}
+
+.box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.2vh;
+  text-align: center;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 9vh;
+  height: 9vh;
+  border-radius: 50%;
+  border: 3px solid var(--a);
+  background: color-mix(in srgb, var(--a) 22%, #1f1233);
+  color: #fff;
+  box-shadow: 0 0 40px color-mix(in srgb, var(--a) 50%, transparent);
+}
+
+.game {
+  font-size: 2.4vh;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.arena {
+  font-size: 6.5vh;
+  font-weight: 700;
+  line-height: 1.05;
+  color: #fff;
+  text-shadow: 0 0 30px color-mix(in srgb, var(--a) 60%, transparent);
+}
+
+.bar {
+  position: relative;
+  width: 34vh;
+  height: 0.8vh;
+  margin-top: 2vh;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.bar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 40%;
+  border-radius: 999px;
+  background: var(--a);
+  box-shadow: 0 0 14px var(--a);
+  animation: sweep 1.1s ease-in-out infinite;
+}
+
+.label {
+  font-family: var(--font-body);
+  font-size: 2vh;
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
+@keyframes sweep {
+  from {
+    left: -40%;
+  }
+  to {
+    left: 100%;
+  }
+}

@@ -1,3 +1,4 @@
+import { ArenaCurtain } from '../ArenaCurtain'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Bot, Crown, Megaphone, QrCode, WifiOff, Zap } from 'lucide-react'
 import { listen, send, type RoomView } from '../../../net/bus'
@@ -147,6 +148,8 @@ export function TvChase({ room, roster, onOver }: Props) {
   const onOverRef = useRef(onOver)
   onOverRef.current = onOver
   const [snap, setSnap] = useState<ChaseSnapshot>(() => sim.snapshot())
+  /** Arène prête (shaders compilés) : le rideau s'ouvre, la simulation avance. */
+  const [ready, setReady] = useState(false)
   const [banner, setBanner] = useState<Banner | null>(null)
   const ids = useRef(1)
 
@@ -289,8 +292,9 @@ export function TvChase({ room, roster, onOver }: Props) {
   return (
     <div className={styles.root}>
       <div className={styles.canvas}>
-        <ChaseArena sim={sim} fx={fx} />
+        <ChaseArena sim={sim} fx={fx} onReady={() => setReady(true)} />
       </div>
+      <ArenaCurtain mode="chase" arena={chaseArenaOf(sim.arenaId).name} image={chaseArenaOf(sim.arenaId).image} ready={ready} />
 
       <ScaledStage className={styles.hud}>
         {A && B && (

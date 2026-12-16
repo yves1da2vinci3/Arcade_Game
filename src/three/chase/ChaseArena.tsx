@@ -1,7 +1,8 @@
 /**
  * Arène de Chat & Souris : décor de l'arène du duel (envs/), coureurs, caméra en diagonale. La simulation avance ici, à chaque image.
  */
-import { Suspense, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { WarmGate, WarmUp, useWarmGate } from '../WarmUp'
+import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Environment, Lightformer, PerformanceMonitor } from '@react-three/drei'
 import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
@@ -30,7 +31,9 @@ export interface ChaseFx {
 }
 
 function SimDriver({ sim }: { sim: ChaseSim }) {
-  useFrame((_, dt) => sim.step(dt), -1)
+  const gate = useWarmGate()
+  // Arrêtée tant que l'arène se prépare (rideau, WarmUp.tsx)
+  useFrame((_, dt) => gate.current && sim.step(dt), -1)
   return null
 }
 
@@ -158,16 +161,20 @@ function Scene({ sim, fx }: { sim: ChaseSim; fx: ChaseFx }) {
   )
 }
 
-export function ChaseArena({ sim, fx }: { sim: ChaseSim; fx: ChaseFx }) {
+export function ChaseArena({ sim, fx, onReady }: { sim: ChaseSim; fx: ChaseFx; onReady?: () => void }) {
+  const gate = useRef(false)
   // Résolution adaptée à la machine : baisse si la cadence chute, remonte si elle tient
   const [dpr, setDpr] = useState(1.25)
   const max = Math.min(1.75, window.devicePixelRatio || 1)
   return (
     <Canvas shadows dpr={Math.min(max, dpr)} camera={{ position: [15, 10, 15], fov: FOV, near: 0.2, far: 160 }} gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}>
       <PerformanceMonitor bounds={() => [45, 57]} flipflops={4} onFallback={() => setDpr(1)} onChange={({ factor }) => setDpr(0.85 + factor * 0.9)} />
-      <Suspense fallback={null}>
-        <Scene sim={sim} fx={fx} />
-      </Suspense>
+      <WarmGate.Provider value={gate}>
+        <Suspense fallback={null}>
+          <Scene sim={sim} fx={fx} />
+          <WarmUp onReady={onReady} />
+        </Suspense>
+      </WarmGate.Provider>
     </Canvas>
   )
 }

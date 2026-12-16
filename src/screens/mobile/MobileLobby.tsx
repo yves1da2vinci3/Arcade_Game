@@ -9,6 +9,7 @@ import { THEMES } from '../../game/quiz/catalog'
 import { CUSTOM_THEME_MAX, QUIZ_BED_INFO, QUIZ_COUNTS, QUIZ_DURATIONS, type QuizSettings } from '../../game/quiz/types'
 import { send, type RoomView } from '../../net/bus'
 import { ArenaRow, MobileArena } from './MobileArena'
+import { usePadPreload } from './usePadPreload'
 import { vibrate, type PadPlayer } from './useController'
 import styles from './Pad.module.css'
 
@@ -158,6 +159,9 @@ export function MobileLobby({ view, player, onEdit }: { view: RoomView; player: 
     send({ t: 'bots', count: Math.max(0, Math.min(maxBots, count)), level })
   }
 
+  // Persos du jeu en cours chargés en fond (choix du perso sans modèle en blocs)
+  const preload = usePadPreload(view.mode)
+
   // Écran dédié au choix de l'arène : seulement sur le téléphone de l'hôte
   if (view.arenaPick && me.host) return <MobileArena view={view} />
 
@@ -198,6 +202,12 @@ export function MobileLobby({ view, player, onEdit }: { view: RoomView; player: 
           </button>
 
           <div className={styles.lobbySide}>
+            {preload !== null && (
+              <div className={styles.preload}>
+                <span>Chargement des persos… {Math.round(preload * 100)} %</span>
+                <i style={{ width: `${Math.round(preload * 100)}%` }} />
+              </div>
+            )}
             <div className={styles.roster}>
               {players.map((s) => (
                 <span key={s.slot} className={`${styles.mini} ${s.ready ? styles.miniOn : ''}`} style={{ ['--c' as string]: s.color }}>

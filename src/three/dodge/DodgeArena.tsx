@@ -2,6 +2,7 @@
  * Arène de Dodgeball Royale : décor (envs/), joueurs, balles, abris, zone, caméra. La simulation avance ici, à chaque
  * image.
  */
+import { WarmGate, WarmUp, useWarmGate } from '../WarmUp'
 import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { PerformanceMonitor, Trail } from '@react-three/drei'
@@ -47,7 +48,9 @@ function place(r: number, f: number, y: number): [number, number, number] {
 
 function SimDriver() {
   const { sim } = useDodge()
-  useFrame((_, dt) => sim.step(dt), -1)
+  const gate = useWarmGate()
+  // Arrêtée tant que l'arène se prépare (rideau, WarmUp.tsx)
+  useFrame((_, dt) => gate.current && sim.step(dt), -1)
   return null
 }
 
@@ -449,7 +452,8 @@ function Scene() {
   )
 }
 
-export function DodgeArena({ sim, fx, ball = 'classic' }: { sim: DodgeSim; fx: DodgeFx; ball?: BallId }) {
+export function DodgeArena({ sim, fx, ball = 'classic', onReady }: { sim: DodgeSim; fx: DodgeFx; ball?: BallId; onReady?: () => void }) {
+  const gate = useRef(false)
   const value = useMemo(() => ({ sim, fx, ball, hands: sim.players.map(() => null) }), [sim, fx, ball])
   // Résolution adaptée à la machine : baisse si la cadence chute, remonte si elle tient
   const [dpr, setDpr] = useState(1.25)
@@ -458,9 +462,12 @@ export function DodgeArena({ sim, fx, ball = 'classic' }: { sim: DodgeSim; fx: D
     <Canvas shadows dpr={Math.min(max, dpr)} camera={{ position: place(0, 28, 16), fov: FOV, near: 0.2, far: 220 }} gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}>
       <PerformanceMonitor bounds={() => [45, 57]} flipflops={4} onFallback={() => setDpr(1)} onChange={({ factor }) => setDpr(0.85 + factor * 0.9)} />
       <DodgeCtx.Provider value={value}>
-        <Suspense fallback={null}>
-          <Scene />
-        </Suspense>
+        <WarmGate.Provider value={gate}>
+          <Suspense fallback={null}>
+            <Scene />
+            <WarmUp onReady={onReady} />
+          </Suspense>
+        </WarmGate.Provider>
       </DodgeCtx.Provider>
     </Canvas>
   )

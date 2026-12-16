@@ -6,6 +6,7 @@ import type { AvatarId } from '../../game/quiz/types'
 import { LAUNCHER_IDS, type LauncherId } from '../../game/dodge/types'
 import { CHASE_CHAR_IDS, type ChaseCharId } from '../../game/chase/types'
 import { TvLobby } from './TvLobby'
+import { TvBoot } from './TvBoot'
 import styles from './TvLobby.module.css'
 
 // Les écrans 3D embarquent Three.js : chargés à la demande
@@ -44,6 +45,8 @@ function Waiting({ text }: { text: string }) {
  */
 export function TvConsole() {
   const { view, status } = useRoom()
+  /** Écran de chargement terminé (TvBoot) : une fois par ouverture de la page. */
+  const [booted, setBooted] = useState(false)
   /** Boxeurs choisis, par partie (dans l'ordre du roster). */
   const [chars, setChars] = useState<{ game: number; chars: CharacterId[] } | null>(null)
   /** Dernier boxeur de chaque place, proposé par défaut après « Rejouer ». */
@@ -60,6 +63,8 @@ export function TvConsole() {
 
   useEffect(() => connectConsole(), [])
 
+  // Chargement de la soirée (modèles, images, voix), pendant que la salle s'ouvre
+  if (!booted) return <TvBoot onDone={() => setBooted(true)} />
   if (!view) return <Waiting text={status === 'offline' ? 'Serveur de salle injoignable… nouvelle tentative' : 'Ouverture de la salle…'} />
 
   const roster = view.roster

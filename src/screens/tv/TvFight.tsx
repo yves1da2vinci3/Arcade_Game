@@ -1,3 +1,4 @@
+import { ArenaCurtain } from './ArenaCurtain'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Bot, Crown, Dumbbell, Footprints, Lightbulb, MapPin, Swords, Target, Timer, WifiOff, Zap } from 'lucide-react'
 import { hitBubble, type HitBubble } from '../../game/hitWords'
@@ -160,6 +161,8 @@ export function TvFight({ room, roster, entrance, onOver, training = false }: Pr
     for (const f of sim.fighters) preloadVoice(f.char)
   }, [sim])
   const [snap, setSnap] = useState<StateSnapshot>(() => sim.snapshot())
+  /** Arène prête (shaders compilés) : le rideau s'ouvre, la simulation avance. */
+  const [ready, setReady] = useState(false)
   const [toast, setToast] = useState<Toast | null>(null)
   const [banner, setBanner] = useState<Banner | null>(null)
   const [emotes, setEmotes] = useState<Emote[]>([])
@@ -412,8 +415,9 @@ export function TvFight({ room, roster, entrance, onOver, training = false }: Pr
   return (
     <div className={styles.root}>
       <div className={styles.canvas}>
-        <Arena sim={sim} arena={arena} />
+        <Arena sim={sim} arena={arena} onReady={() => setReady(true)} />
       </div>
+      <ArenaCurtain mode="boxe" arena={BOXE_ARENAS[arena].name} image={BOXE_ARENAS[arena].image} ready={ready} />
 
       <ScaledStage className={`${styles.hud} ${snap.phase === 'entrance' ? styles.cinema : ''} ${duel ? styles.duel : ''}`}>
         <div className={styles.cards}>

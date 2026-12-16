@@ -860,3 +860,26 @@
 img.arenaThumb {
   padding: 0;
 }
+
+/* Salon : chargement en fond des persos du jeu en cours (usePadPreload) */
+.preload {
+  position: relative;
+  overflow: hidden;
+  padding: 6px 12px 10px;
+  border-radius: var(--radius-s);
+  background: rgba(255, 255, 255, 0.05);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text-dim);
+}
+
+.preload i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--c, var(--violet));
+  transition: width 0.3s ease;
+}

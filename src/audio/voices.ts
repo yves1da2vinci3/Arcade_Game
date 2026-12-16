@@ -49,6 +49,14 @@ function load(char: CharacterId, line: VoiceLine): Promise<AudioBuffer | null> {
   return p
 }
 
+/** Fichiers de répliques d'un boxeur (écran de chargement de la TV : mis en cache HTTP, décodés plus tard). */
+export function voiceUrls(char: CharacterId): string[] {
+  const lines: VoiceLine[] = ['entrance', 'special', 'win', 'ko']
+  if (SWEEP_LINE[char]) lines.push('sweep')
+  for (let i = 1; i <= (KIAI[char] ?? 0); i++) lines.push(`kiai${i}`)
+  return lines.map((l) => url(char, l))
+}
+
 /** Précharge les répliques d'un boxeur (entrée / spéciale / fin). */
 export function preloadVoice(char: CharacterId) {
   for (const line of ['entrance', 'special', 'win', 'ko'] as VoiceLine[]) load(char, line)
