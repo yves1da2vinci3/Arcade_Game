@@ -143,6 +143,8 @@ function Posed({ charId, pose, x, yaw, bind, phase, measure }: { charId: keyof t
         stunFor: 0.5,
         hitZone: pose.zone,
         hitSide: pose.side,
+        // Esquive : signature du style tenue à mi-course, vers la gauche du perso
+        dash: state === 'dash' ? { lat: 1, fwd: 0, p: 0.5 } : null,
         grabbing: state === 'grab',
         heldT: stateT,
       },

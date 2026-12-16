@@ -543,9 +543,9 @@ const PRAY: ArmPose = { sx: -0.85, inw: 0.95, ex: -1.95 }
 
 const k = (at: number, p: P): Key => ({ at, pose: pose(p) })
 
-/** Mantis : bras de mante levés devant, poignets crochetés (lames vers l'avant). */
-const MANTIS_HI: ArmPose = { sx: -2.0, inw: 0.25, ex: -1.7, wx: 1.0 }
-const MANTIS_LO: ArmPose = { sx: -1.6, inw: 0.3, ex: -1.9, wx: 1.0 }
+/** Koffi (Wing Chun) : avant-bras ouverts sur les côtés, lames vers l'extérieur, puis croisés devant la poitrine. */
+const KNIFE_OPEN: ArmPose = { sx: -1.2, inw: -0.6, ex: -0.9, wx: 0.4 }
+const KNIFE_CROSS: ArmPose = { sx: -1.45, inw: 0.85, ex: -1.1, wx: 0.6 }
 
 /**
  * Entrée capoeira : ginga (bras bas pendant le gros plan, pour laisser voir le visage), croissant haut,
@@ -644,23 +644,23 @@ const ENTRANCES: Record<CharacterId, Key[]> = {
     k(0.92, { ...zenkutsu(true), yaw: 0.35, ty: 0.35, tx: 0.15, hx: 0.06, armA: ZUKI, armB: HIKITE }),
     k(1, GUARD),
   ],
-  // Mantis : mains jointes en prière, la tête pivote par à-coups comme celle d'un insecte, puis fixe la
-  // caméra pour la réplique. Signature : posture de la mante sur une jambe, genou levé, deux crochets levés.
+  // Koffi (id `mantis`, Wing Chun aux couteaux papillon) : salut poing-paume, regard sur la caméra pour la
+  // réplique, puis les deux lames tournoient et se croisent devant lui. Signature : couteaux croisés sur la ligne
+  // centrale, en fente.
   mantis: [
     k(0, GUARD),
-    k(0.08, { ...STAND, armA: PRAY, armB: PRAY }),
-    k(0.13, { ...STAND, hy: 0.4, cz: -0.04, armA: PRAY, armB: PRAY }),
-    k(0.2, { ...STAND, hy: 0.4, cz: -0.04, armA: PRAY, armB: PRAY }),
-    k(0.25, { ...STAND, hy: -0.35, cz: 0.04, armA: PRAY, armB: PRAY }),
-    k(0.32, { ...STAND, hy: -0.35, cz: 0.04, armA: PRAY, armB: PRAY }),
+    k(0.08, { ...STAND, armA: SALUTE_FIST, armB: SALUTE_PALM }),
+    k(0.17, { ...STAND, tx: 0.3, cx: 0.08, hx: 0.2, armA: SALUTE_FIST, armB: SALUTE_PALM }),
+    k(0.26, { ...STAND, armA: SALUTE_FIST, armB: SALUTE_PALM }),
     // Regard droit sur la caméra pendant la réplique
-    k(0.37, { ...STAND, hx: -0.04, armA: PRAY, armB: PRAY }),
-    k(0.55, { ...STAND, hx: -0.06, armA: PRAY, armB: PRAY }),
-    // Les bras se déplient en crochets, le corps s'abaisse
-    k(0.62, { y: -0.08, tx: 0.1, legA: F(0.2, 0.5), legB: F(-0.2, 0.5), armA: MANTIS_LO, armB: MANTIS_LO }),
-    // Signature (arrêt sur image) : sur la jambe gauche, genou droit levé, crochets dressés
-    k(0.7, { y: -0.04, tx: 0.08, hx: 0.12, legA: UP(-1.2, 1.9, 0.08, 0.5), legB: F(0.04, 0.35), armA: MANTIS_HI, armB: MANTIS_LO }),
-    k(0.92, { y: -0.05, tx: 0.09, hx: 0.13, legA: UP(-1.25, 1.95, 0.08, 0.5), legB: F(0.04, 0.37), armA: MANTIS_HI, armB: MANTIS_LO }),
+    k(0.37, { ...STAND, hx: -0.04, armA: SALUTE_FIST, armB: SALUTE_PALM }),
+    k(0.52, { ...STAND, hx: -0.06, armA: SALUTE_FIST, armB: SALUTE_PALM }),
+    // Les lames tournent devant lui (bras qui s'ouvrent puis se referment)
+    k(0.57, { ...LOTUS_READY, armA: KNIFE_OPEN, armB: KNIFE_OPEN }),
+    k(0.63, { ...LOTUS_READY, armA: KNIFE_CROSS, armB: KNIFE_CROSS }),
+    // Signature (arrêt sur image) : couteaux croisés sur la ligne centrale, en fente
+    k(0.7, { ...LOTUS_READY, y: -0.08, tx: 0.12, hx: 0.04, armA: KNIFE_CROSS, armB: { ...KNIFE_CROSS, sx: -1.55 } }),
+    k(0.92, { ...LOTUS_READY, y: -0.09, tx: 0.12, hx: 0.05, armA: KNIFE_CROSS, armB: { ...KNIFE_CROSS, sx: -1.55 } }),
     k(1, GUARD),
   ],
   // Lotus : salut poing-paume et inclinaison, regard sur la caméra pour la réplique, puis ouverture

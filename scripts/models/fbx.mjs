@@ -114,12 +114,14 @@ function proxySkin(bones, bindWorld, boneName, index, parentOf, log) {
  * @param {boolean} [o.proxyMesh]  FBX d'animation sans peau (captures MotionSmith, squelette UE5 seul) : un maillage
  *   de substitution est fabriqué, une boîte par segment d'os principal, poids rigides, dans la pose de repos (avec
  *   `bindFromRest`). Il ne sert qu'à passer dans le pipeline des persos riggés, pour cuire les animations
+ * @param {(path: string) => Promise<import('three').Object3D>} [o.load]  lecteur de fichier (défaut : `loadFbx`) ;
+ *   renvoie une scène three (os `isBone`, `animations`). Sert à lire d'autres formats (clips vid2anim, vid2anim.mjs)
  * @param {(...a: unknown[]) => void} o.log
  */
-export async function fbxDocument({ model, animations, textures, material: matName = 'nova', flipV = false, rename, bindFromRest = false, proxyMesh = false, log }) {
+export async function fbxDocument({ model, animations, textures, material: matName = 'nova', flipV = false, rename, bindFromRest = false, proxyMesh = false, load = loadFbx, log }) {
   const boneName = (n) => (rename ? rename(mixamoName(n)) : mixamoName(n))
   const { mergeVertices } = await import('three/examples/jsm/utils/BufferGeometryUtils.js')
-  const scene = await loadFbx(model)
+  const scene = await load(model)
   scene.updateMatrixWorld(true)
   /** @type {import('three').SkinnedMesh[]} */
   const meshes = []
@@ -250,7 +252,7 @@ export async function fbxDocument({ model, animations, textures, material: matNa
   // ───── Animations : pistes des os, par nom ─────
   const byName = new Map(nodes.map((n) => [n.getName(), n]))
   for (const { file, name } of animations) {
-    const clip = (file === model ? scene : await loadFbx(file)).animations[0]
+    const clip = (file === model ? scene : await load(file)).animations[0]
     if (!clip) throw new Error(`${file} : aucune animation`)
     const anim = doc.createAnimation(name)
     let used = 0

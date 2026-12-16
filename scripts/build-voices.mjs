@@ -70,11 +70,11 @@ const LINES = {
     kiai3: 'Haaa !',
     kiai4: 'Seiya !',
   },
-  // Mante religieuse
+  // Wing Chun aux couteaux papillon (Koffi)
   mantis: {
-    entrance: 'La mante ne chasse pas. Elle attend.',
-    special: 'Ciseaux !',
-    win: 'La mante a frappé.',
+    entrance: 'Deux lames, une seule ligne : la mienne.',
+    special: 'Rafale !',
+    win: 'Ligne centrale. Fin de l’histoire.',
     ko: 'Je… reviendrai.',
   },
   // Wing Chun & Aïkido

@@ -11,9 +11,12 @@ import { TAEKWONDO } from './taekwondo'
 import { hitAt, retime } from './util'
 
 export const JINSOO: Record<
-  'jinsooKick' | 'jinsooCoupe' | 'jinsooHook' | 'jinsooSweep' | 'jinsooCartwheel' | 'jinsooDrop' | 'jinsooKnee' | 'jinsooClub' | 'jinsooFall' | 'jinsooImmortals',
+  'gvKick' | 'gvStrike1' | 'jinsooKick' | 'jinsooCoupe' | 'jinsooHook' | 'jinsooSweep' | 'jinsooCartwheel' | 'jinsooDrop' | 'jinsooKnee' | 'jinsooClub' | 'jinsooFall' | 'jinsooImmortals',
   Key[]
 > = {
+  // Clips GVHMR : repli sur les anciens clips de l'ivrogne, recalés sur leur impact
+  gvKick: retime(DRUNKEN.drunkKick, hitAt('drunkKick'), hitAt('gvKick')),
+  gvStrike1: retime(DRUNKEN.cupStrike, hitAt('cupStrike'), hitAt('gvStrike1')),
   jinsooKick: retime(DRUNKEN.drunkKick, hitAt('drunkKick'), hitAt('jinsooKick')),
   jinsooHook: retime(DRUNKEN.cupStrike, hitAt('cupStrike'), hitAt('jinsooHook')),
   // Coupe de vin : un seul impact, calé sur le backfist

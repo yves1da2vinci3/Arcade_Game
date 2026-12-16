@@ -27,9 +27,13 @@ import { unrealToMixamo } from './unreal.mjs'
  * @param {string} o.name  préfixe du glb temporaire et des logs
  * @param {boolean} [o.proxyMesh]  FBX sans maillage (captures MotionSmith, squelette UE5) : maillage de substitution
  *   (`proxyMesh` de fbx.mjs)
+ * @param {(path: string) => Promise<import('three').Object3D>} [o.load]  lecteur de fichier (défaut : FBX), cf. fbxDocument
+ * @param {(name: string) => string} [o.rename]  noms d'os ramenés à Mixamo (défaut : `unrealToMixamo`)
+ * @param {boolean} [o.trunk]  aligne aussi bassin, buste et tête sur leurs repères de repos (défaut : oui, garde de profil
+ *   du mannequin ; non pour une source déjà droite et de face, comme les clips vid2anim)
  * @param {(...a: unknown[]) => void} o.log
  */
-export async function mannequinClips({ target, animations, bakeClip, textures, name, proxyMesh = false, log }) {
+export async function mannequinClips({ target, animations, bakeClip, textures, name, proxyMesh = false, load, rename = unrealToMixamo, trunk = true, log }) {
   const tmp = `${os.tmpdir()}/${name}-mannequin.glb`
   const mlog = (...a) => log('[mannequin]', ...a)
   const doc = await fbxDocument({
@@ -37,7 +41,8 @@ export async function mannequinClips({ target, animations, bakeClip, textures, n
     animations,
     textures,
     material: 'mannequin',
-    rename: unrealToMixamo,
+    rename,
+    load,
     bindFromRest: true,
     proxyMesh,
     log: mlog,
@@ -55,7 +60,7 @@ export async function mannequinClips({ target, animations, bakeClip, textures, n
   })
   await MeshoptDecoder.ready
   const io = (await createIO()).registerDependencies({ 'meshopt.decoder': MeshoptDecoder })
-  const r = transferClips(await io.read(tmp), bakeClip.map((c) => c.as), target, { label: 'mannequin', trunk: true })
+  const r = transferClips(await io.read(tmp), bakeClip.map((c) => c.as), target, { label: 'mannequin', trunk })
   fs.rmSync(tmp)
   log(`mannequin transposé : hanche ×${r.scale.toFixed(2)}, alignement épaule ${r.shoulder.toFixed(0)}°, coude ${r.elbow.toFixed(0)}°, hanche ${r.hip.toFixed(0)}°, buste ${r.chest.toFixed(0)}°`)
 }

@@ -610,21 +610,20 @@ function dashSig(id: DashId, s: number, p: number, st: (typeof STYLES)[Character
         chasse: { len: 0.28, lift: 0.03, fwd: 0.6 },
       }
     case 'mantis':
-      // La mante plonge : très bas sur des appuis larges, buste couché sur le côté, deux crochets levés
+      // Pas pivoté du Wing Chun (chuen ma, Chum Kiu) : il reste droit et bas sur ses appuis, pivote les hanches d'un
+      // quart de tour pour sortir de la ligne, petit pas chassé sur le côté ; bras avant en bong sao, l'autre en garde
       return {
-        lift: -0.36,
-        lean: 0.42,
-        roll: -s * 0.32,
-        bodyRoll: -s * 0.08,
-        yaw: s * 0.25,
-        bx: s * 0.1,
+        lift: -0.05,
+        lean: 0.02,
+        roll: -s * 0.04,
+        bodyRoll: 0,
+        yaw: s * 0.7,
+        bx: s * 0.06,
         bz: 0,
-        headX: -0.15,
-        arms: [gd.lead, mix(gd.rear, gd.blockR, 0.4)],
-        legs: {
-          L: { ...st.legLead, hz: st.legLead.hz + 0.28, knee: st.legLead.knee + 0.25, plant: 1 },
-          R: { ...st.legRear, hz: st.legRear.hz + 0.28, knee: st.legRear.knee + 0.25, plant: 1 },
-        },
+        headX: 0.05,
+        arms: [mix(gd.lead, gd.block, 0.5), gd.rear],
+        legs: planted,
+        chasse: { len: 0.3, lift: 0.03, fwd: 0 },
       }
     case 'lotus':
       // Tenkan d'aïkido : pivot circulaire sur les appuis, bassin bas, le bras avant balaie en arc pour
@@ -770,7 +769,7 @@ function stateClip(f: RigInput, look: CharacterLook, mem: BoxerRig['koMem']['cur
       if (f.guard) return { key: 'guard', name: g.clip, rate: 1, p: g.loop ? undefined : (t) => clamp01(t / g.dur) }
       if (sp > 0.25) {
         // Déplacement : clip de l'axe dominant, cadence suivant la vitesse ; la marche avant rejoue le recul à l'envers
-        const side = Math.abs(vx) > Math.abs(vz) ? (vx > 0 ? m.left : m.right) : m.back
+        const side = Math.abs(vx) > Math.abs(vz) ? (vx > 0 ? m.left : m.right) : vz > 0 && m.fwd ? m.fwd : m.back
         // Marche toutes directions (Jin-Soo) : jouée à l'envers à reculons
         const c = side ?? m.walk
         // Sans clip de déplacement (Zumbi) : la garde au repos (ginga) s'accélère avec la vitesse

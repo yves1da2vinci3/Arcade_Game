@@ -68,6 +68,8 @@ export interface MocapLook {
    * à reculons, jouée à l'envers. `back` / `left` / `right` passent avant s'ils existent.
    */
   walk?: MocapClip
+  /** Marche avant sur place, en boucle (Lotus) : sinon le recul (`back`) rejoué à l'envers. */
+  fwd?: MocapClip
   /** Blocage : le geste monte puis reste tenu sur sa dernière image (ou boucle, `loop`). */
   guard: MocapClip
   /** Coup encaissé, joué une fois. Absent : rig procédural. */
@@ -323,15 +325,14 @@ export const CHARACTERS: Record<CharacterId, Character> = {
   },
   mantis: {
     id: 'mantis',
-    name: 'Mantis',
-    fullName: 'Kofi',
-    className: 'Mante religieuse',
-    tagline: 'Style de la mante religieuse • Agilité mortelle',
-    quote: 'La mante ne chasse pas. Elle attend.',
-    special: 'Ciseaux de la Mante',
+    name: 'Koffi',
+    className: 'Wing Chun',
+    tagline: 'Wing Chun • Couteaux papillon, ligne centrale',
+    quote: 'Deux lames, une seule ligne : la mienne.',
+    special: 'Rafale des papillons',
     accent: '#8fe05a',
     stats: { force: 75, vitesse: 98 },
-    // La mante esquive et frappe dans le même souffle
+    // Le Wing Chun esquive et frappe dans le même souffle
     perk: 'Riposte : +35 % juste après une esquive',
     mods: { ...BASE_MODS, dmg: dmgFromForce(75), speed: speedFromVitesse(98), counterBonus: 0.35, dashCounter: true },
     // Repli procédural pendant le chargement : capuche et sweat verts, pantalon cargo noir, mitaines, baskets vertes
@@ -348,7 +349,13 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       bottoms: { kind: 'pants', color: '#1b1b1e', trim: '#2a2a2e' },
       boots: '#2f7a45',
       model: `${import.meta.env.BASE_URL}models/mantis.glb`,
+      // Koffi, Wing Chun aux couteaux papillon : coups codés à la main (clips/mantis.ts), esquive (dashPose) et
+      // entrée (showClips.ts) ; danse de victoire Kpangor animation du modèle (scripts/build-mantis-style.mjs).
       danceClip: 'dance',
+      // Wing Chun extrait de vidéos (scripts/build-mantis-style.mjs) : garde, blocage, Pied du centre et Fente du
+      // papillon. Les autres coups gardent leurs poses codées à la main (clips/mantis.ts).
+      moveClips: ['mantisPatte', 'mantisEnvol'],
+      mocap: { idle: 'wcIdle', guard: { clip: 'wcGuard', dur: 1.88, loop: true } },
     },
   },
   lotus: {
@@ -388,6 +395,9 @@ export const CHARACTERS: Record<CharacterId, Character> = {
         back: { clip: 'back', dur: 0.9, speed: 0.42 },
         left: { clip: 'left', dur: 0.7, speed: 3.3 },
         right: { clip: 'right', dur: 0.73, speed: 2.6 },
+        // Marche avant et coup encaissé étourdi : capturés d'une vidéo de kung-fu féminin (scripts/build-lotus-style.mjs)
+        fwd: { clip: 'walkFwd', dur: 1.5, speed: 1.6 },
+        hit: { clip: 'hit', dur: 1 },
         guard: { clip: 'guard', dur: 2.77, loop: true },
         entrance: { clip: 'entrance', dur: 4.57 },
       },
@@ -424,13 +434,13 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       danceClip: 'dance',
       // Tous ses coups sont des animations de son modèle (scripts/build-jinsoo.mjs) : capturées sur Mixamo, le
       // backfist de la Coupe de vin repris du mannequin Unreal, la chute de l'ivrogne faite main
-      moveClips: ['jinsooKick', 'jinsooCoupe', 'jinsooHook', 'jinsooSweep', 'jinsooCartwheel', 'jinsooDrop', 'jinsooKnee', 'jinsooClub', 'jinsooFall', 'jinsooImmortals'],
+      moveClips: ['gvKick', 'jinsooCoupe', 'gvStrike1', 'jinsooSweep', 'jinsooCartwheel', 'jinsooDrop', 'jinsooKnee', 'jinsooClub', 'jinsooFall', 'jinsooImmortals'],
       // Idle ivre, marche titubante, esquive du buste en arrière (garde), roulade (esquive). Le tangage de la
       // simulation (esquive passive) s'ajoute au buste par-dessus (BoxerRig.sway, GltfBoxer). Faits main :
       // coup encaissé titubant et gorgée d'entrée
       mocap: {
-        idle: 'idle',
-        walk: { clip: 'walk', dur: 3.0, speed: 0.9 },
+        idle: 'gvIdle',
+        walk: { clip: 'gvWalk', dur: 2.3, speed: 0.9 },
         guard: { clip: 'guard', dur: 0.3 },
         dash: { clip: 'dash', dur: 0.75 },
         hit: { clip: 'hit', dur: 1 },

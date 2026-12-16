@@ -96,13 +96,16 @@ export const CLIP_AT = {
   kobraClinch: [0.27, 0.78],
   // Fureur du Cobra : saisie, trois genoux du droit, puis uppercut (Knee Jabs To Uppercut)
   kobraSpecial: [0.17, 0.34, 0.49, 0.74],
-  // Mante religieuse (Mantis) — lames sur les avant-bras
-  mantisHook: [0.4],
-  mantisSlash: [0.42],
-  mantisGrab: [0.45],
-  mantisLeap: [0.55],
-  mantisCross: [0.5],
-  mantisScissor: [0.3, 0.42, 0.54, 0.74],
+  // Wing Chun aux couteaux papillon (Koffi, id `mantis`) : clips extraits de vidéos (look.moveClips,
+  // scripts/build-mantis-style.mjs), poses codées à la main (clips/mantis.ts) pour les autres
+  mantisGriffe: [0.4],
+  mantisRevers: [0.4],
+  mantisTaille: [0.44],
+  mantisPatte: [0.46],
+  mantisCroix: [0.5],
+  mantisCrochet: [0.46],
+  mantisEnvol: [0.56],
+  mantisCiseaux: [0.24, 0.38, 0.56, 0.78],
   // Wing Chun & Aïkido (Lotus)
   chainPunch: [0.36],
   palmStrike: [0.42],
@@ -144,6 +147,9 @@ export const CLIP_AT = {
   // Zui Quan, boxe de l'homme ivre (Jin-Soo) : animations Mixamo de son modèle (look.moveClips), impacts
   // relevés dans le log de scripts/build-jinsoo.mjs
   jinsooKick: [0.35],
+  // Clips GVHMR (drunken_martialarts_animset, scripts/build-jinsoo-style.mjs) : impacts relevés dans son log
+  gvKick: [0.636],
+  gvStrike1: [0.59],
   // Coupe de vin : crochet (Hook), puis backfist capturé sur le mannequin Unreal (enchaînement du build) ;
   // le crochet seul sert dans les suites
   jinsooCoupe: [0.172, 0.758],
@@ -291,9 +297,9 @@ interface Opts {
 /** Clips des coups circulaires (crochets, coups tournants, balayages). Les autres sont droits. */
 const CIRCULAR = new Set<ClipId>([
   ...(['hook', 'bodyHook', 'lowKick', 'roundKick', 'highKick', 'axeKick', 'tornado', 'novaRound', 'novaHurricane'] as const),
-  ...(['elbow', 'spinElbow', 'midKick', 'ashiBarai', 'ushiroMawashi', 'mantisHook', 'mantisSlash', 'mantisCross', 'mantisScissor'] as const),
+  ...(['elbow', 'spinElbow', 'midKick', 'ashiBarai', 'ushiroMawashi', 'mantisGriffe', 'mantisRevers', 'mantisTaille', 'mantisCroix', 'mantisCiseaux'] as const),
   ...(['lotusCrescent', 'lotusSweep', 'dragonWhirl', 'zumbiMartelo', 'zumbiRasteira', 'zumbiCompasso', 'zumbiRoda', 'zumbiArmada'] as const),
-  ...(['zumbiMartelo3', 'zumbiChao', 'zumbiRasteira2', 'jinsooKick', 'jinsooCoupe', 'jinsooHook', 'jinsooSweep', 'jinsooCartwheel'] as const),
+  ...(['zumbiMartelo3', 'zumbiChao', 'zumbiRasteira2', 'jinsooKick', 'jinsooCoupe', 'jinsooHook', 'jinsooSweep', 'jinsooCartwheel', 'gvKick', 'gvStrike1'] as const),
   ...(['jinsooClub', 'jinsooImmortals', 'meiaLua', 'martelo', 'queixada', 'armada', 'rasteira', 'compasso'] as const),
   ...(['kenHook', 'kenMma', 'kenAxe'] as const),
 ])
@@ -612,16 +618,16 @@ export const KITS: Record<CharacterId, Kit> = {
     },
   ),
 
-  // Mante religieuse (Tang Lang Quan) : crochets de poignet et entailles des lames, très vite et de près.
-  // Il accroche la garde pour l'ouvrir, fauche la jambe, et bondit sur sa proie.
+  // Wing Chun aux couteaux papillon (Koffi, id `mantis`) : estocs et tailles sur la ligne centrale, très vite et
+  // de près. Il saisit la garde pour l'ouvrir (lap sao), frappe bas du pied, et entre en fente sur sa cible.
   mantis: kit(
     [
-      move('griffe', 'Griffe', 'mantisHook', 'L', 'slash', { dur: 0.24, dmg: 6, range: 1.6, kb: 0.9, lunge: 0.12, sta: 2.5, cd: 0.24, h: 1.45 }),
-      move('revers', 'Revers', 'mantisHook', 'R', 'slash', { dur: 0.28, dmg: 8, range: 1.6, kb: 1.2, lunge: 0.15, sta: 3.5, cd: 0.3, h: 1.45 }),
-      move('taille', 'Taille', 'mantisSlash', 'R', 'slash', { dur: 0.32, dmg: 10, range: 1.7, kb: 1.6, lunge: 0.2, sta: 4.5, cd: 0.34, h: 1.3 }),
-      move('patte', 'Patte de mante', 'lowKick', 'L', 'kick', { dur: 0.41, dmg: 9, range: 1.75, kb: 1.2, lunge: 0.15, sta: 5, cd: 0.36, h: 0.45, slow: 1.2, label: ['PATTE', 'DE MANTE'] }),
-      move('croix', 'Croix', 'mantisCross', 'R', 'slash', { dur: 0.42, dmg: 13, range: 1.65, kb: 2.8, lunge: 0.25, sta: 7, cd: 0.42, h: 1.35 }),
-      move('crochet', 'Crochet de mante', 'mantisGrab', 'L', 'slash', {
+      move('griffe', 'Estoc', 'mantisGriffe', 'L', 'slash', { dur: 0.24, dmg: 6, range: 1.6, kb: 0.9, lunge: 0.12, sta: 2.5, cd: 0.24, h: 1.45 }),
+      move('revers', 'Revers', 'mantisRevers', 'R', 'slash', { dur: 0.28, dmg: 8, range: 1.6, kb: 1.2, lunge: 0.15, sta: 3.5, cd: 0.3, h: 1.45 }),
+      move('taille', 'Taille', 'mantisTaille', 'R', 'slash', { dur: 0.32, dmg: 10, range: 1.7, kb: 1.6, lunge: 0.2, sta: 4.5, cd: 0.34, h: 1.3 }),
+      move('patte', 'Pied du centre', 'mantisPatte', 'L', 'kick', { dur: 0.41, dmg: 9, range: 1.75, kb: 1.2, lunge: 0.15, sta: 5, cd: 0.36, h: 0.45, slow: 1.2, label: ['PIED', 'DU CENTRE'] }),
+      move('croix', 'Croix', 'mantisCroix', 'R', 'slash', { dur: 0.42, dmg: 13, range: 1.65, kb: 2.8, lunge: 0.25, sta: 7, cd: 0.42, h: 1.35 }),
+      move('crochet', 'Lap Sao', 'mantisCrochet', 'L', 'slash', {
         dur: 0.42,
         dmg: 10,
         range: 1.55,
@@ -630,12 +636,12 @@ export const KITS: Record<CharacterId, Kit> = {
         sta: 12,
         cd: 2.6,
         guardBreak: true,
-        word: 'ACCROCHÉ !',
+        word: 'OUVERT !',
         color: T1,
-        label: ['CROCHET', 'DE MANTE'],
+        label: ['LAP SAO'],
       }),
-      move('envol', 'Envol de la mante', 'mantisLeap', 'R', 'slash', { dur: 0.7, dmg: 19, range: 2, kb: 5, lunge: 0.7, sta: 15, cd: 3.6, heavy: true, h: 1.6, word: 'ENVOL !', color: T2, label: ['ENVOL'] }),
-      move('ciseaux', 'Ciseaux de la Mante', 'mantisScissor', 'R', 'slash', {
+      move('envol', 'Fente du papillon', 'mantisEnvol', 'R', 'slash', { dur: 0.7, dmg: 19, range: 2, kb: 5, lunge: 0.7, sta: 15, cd: 3.6, heavy: true, h: 1.6, word: 'FENTE !', color: T2, label: ['FENTE', 'DU PAPILLON'] }),
+      move('ciseaux', 'Rafale des papillons', 'mantisCiseaux', 'R', 'slash', {
         dur: 0.95,
         dmg: [5, 5, 5, 16],
         range: 1.9,
@@ -645,9 +651,9 @@ export const KITS: Record<CharacterId, Kit> = {
         cd: SPECIAL_COOLDOWN,
         heavy: true,
         h: 1.4,
-        word: 'CISEAUX !',
+        word: 'RAFALE !',
         special: true,
-        label: ['CISEAUX', 'DE LA MANTE'],
+        label: ['RAFALE', 'DES PAPILLONS'],
       }),
     ],
     {
@@ -656,9 +662,9 @@ export const KITS: Record<CharacterId, Kit> = {
       tech: ['crochet', 'envol'],
       special: 'ciseaux',
       combos: [
-        { name: 'La Prière', seq: ['L', 'L', 'R'], moves: ['griffe', 'revers', 'taille'] },
-        { name: 'Coupe-Vent', seq: ['L', 'R', 'L'], moves: ['griffe', 'taille', 'patte'] },
-        { name: 'Fauchage', seq: ['R', 'L', 'R'], moves: ['taille', 'patte', 'croix'] },
+        { name: 'Ligne centrale', seq: ['L', 'L', 'R'], moves: ['griffe', 'revers', 'taille'] },
+        { name: 'Papillon', seq: ['L', 'R', 'L'], moves: ['griffe', 'taille', 'patte'] },
+        { name: 'Chum Kiu', seq: ['R', 'L', 'R'], moves: ['taille', 'patte', 'croix'] },
       ],
     },
   ),
@@ -748,11 +754,11 @@ export const KITS: Record<CharacterId, Kit> = {
   // Aucun combo ne commence par G D : cette suite est réservée au piège.
   jinsoo: kit(
     [
-      move('pied', 'Coup de pied ivre', 'jinsooKick', 'L', 'kick', { dur: 0.55, dmg: 7, range: 1.75, kb: 1.2, lunge: 0.15, sta: 3.5, cd: 0.3, h: 1.5, label: ['COUP DE PIED', 'IVRE'] }),
+      move('pied', 'Coup de pied ivre', 'gvKick', 'L', 'kick', { dur: 0.55, dmg: 7, range: 1.75, kb: 1.2, lunge: 0.15, sta: 3.5, cd: 0.3, h: 1.5, label: ['COUP DE PIED', 'IVRE'] }),
       // Coupe de vin : crochet du droit, puis le revers du même poing (backfist)
       move('coupe', 'Coupe de vin', 'jinsooCoupe', 'R', 'punch', { dur: 0.9, dmg: [5, 6], range: 1.55, kb: [0.4, 1.6], lunge: 0.2, sta: 5, cd: 0.45, h: 1.45, label: ['COUPE', 'DE VIN'] }),
       // Milieu des suites : le crochet seul (une touche ; la Coupe de vin en ferait quatre en trois appuis)
-      move('crochet', 'Crochet de l’ivrogne', 'jinsooHook', 'R', 'punch', { dur: 0.45, dmg: 9, range: 1.55, kb: 1.6, lunge: 0.2, sta: 4, cd: 0.36, h: 1.45, label: ['CROCHET', 'IVRE'] }),
+      move('crochet', 'Crochet de l’ivrogne', 'gvStrike1', 'R', 'punch', { dur: 0.45, dmg: 9, range: 1.55, kb: 1.6, lunge: 0.2, sta: 4, cd: 0.36, h: 1.45, label: ['CROCHET', 'IVRE'] }),
       // Fins de combo : recharge courte (elle devient celle des coups de base après la suite), sans chute
       // Chute de l'ivrogne (faite main) : il bascule en arrière, main au sol, et le pied part du sol
       move('chute', 'Chute de l’ivrogne', 'jinsooFall', 'R', 'kick', { dur: 0.85, dmg: 12, range: 1.7, kb: 4.5, lunge: 0.4, sta: 8, cd: 0.5, heavy: true, h: 1.1, label: ['CHUTE DE', 'L’IVROGNE'] }),

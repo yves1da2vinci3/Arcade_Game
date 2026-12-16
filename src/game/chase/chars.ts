@@ -77,7 +77,7 @@ export const CHASE_CHARS: Record<ChaseCharId, ChaseChar> = {
   },
   mantis: {
     id: 'mantis',
-    name: 'Mantis',
+    name: 'Koffi',
     style: 'Vitesse',
     tagline: 'Vitesse • Sprint et franchissements rapides',
     perk: 'Sprint +8 % · franchissement plus rapide',

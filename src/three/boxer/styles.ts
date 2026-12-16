@@ -53,7 +53,7 @@ export interface FightStyle {
 
 /**
  * Signatures d'esquive : pas chassé lourd (titan), petit saut pivoté (nova), slip arrière-latéral (flash),
- * esquive muay jambe chargée (kobra), irimi en diagonale (ken), plongée de la mante (mantis), tenkan d'aïkido
+ * esquive muay jambe chargée (kobra), irimi en diagonale (ken), pas pivoté du Wing Chun (mantis), tenkan d'aïkido
  * (lotus), chute ivre rattrapée (jinsoo), esquiva de capoeira.
  */
 export type DashId = 'titan' | 'nova' | 'flash' | 'kobra' | 'ken' | 'mantis' | 'lotus' | 'jinsoo' | 'esquiva'
@@ -177,23 +177,24 @@ export const STYLES: Record<CharacterId, FightStyle> = {
     footwork: { len: 0.44, lift: 0.035, dip: 0.025 },
     dash: 'ken',
   },
-  // Mante religieuse (Tang Lang Quan) : posture du chat, poids sur la jambe arrière, pied avant posé
-  // sur la pointe, prêt à fouetter. Deux crochets levés devant, poignets cassés (lames vers l'avant) :
-  // main avant haute et loin, main arrière devant la poitrine. Balancement lent, comme une mante sur sa branche.
+  // Wing Chun aux couteaux papillon (Koffi) : garde mesurée sur le clip extrait de sa garde (`horse_stance_guard`,
+  // Chum Kiu, video-to-motion/tools/pose_report.py) : buste droit (4°), bassin tourné d'environ 20°, appuis
+  // écartés, genoux fléchis (0,4), poids au centre. Les deux lames devant le sternum, coudes bas, la main avant
+  // plus loin que la main arrière. Les coups codés à la main (clips/mantis.ts) partent de ces appuis.
   mantis: {
-    lead: { x: 0.1, y: 0.16, z: 0.42, pole: [0.25, -1, -0.1], wx: 0.9 },
-    rear: { x: -0.06, y: -0.02, z: 0.28, pole: [0.25, -1, -0.1], wx: 0.9 },
-    block: { x: 0.07, y: 0.24, z: 0.17, pole: [0.05, -1, 0.3] },
-    legLead: { hx: -0.3, hz: 0.04, knee: 0.35, ank: 0.6, plant: 1 },
-    legRear: { hx: 0.24, hz: 0.08, knee: 0.55, ank: 0.2, plant: 1 },
-    blade: 0.45,
-    lean: 0.12,
-    chest: 0.08,
-    headX: 0.1,
-    crouch: -0.08,
-    bounce: { freq: 2.6, amp: 0.012, sway: 0.05 },
-    walk: { freq: 11, stride: 0.55 },
-    footwork: { len: 0.46, lift: 0.03, dip: 0.03 },
+    lead: { x: 0.08, y: 0.0, z: 0.5, pole: [0.3, -1, -0.1], wx: 0.2 },
+    rear: { x: -0.04, y: 0.03, z: 0.34, pole: [0.3, -1, -0.1], wx: 0.2 },
+    block: { x: 0.07, y: 0.28, z: 0.2, pole: [0.2, -1, 0.2], wx: 0.2 },
+    legLead: { hx: -0.05, hz: 0.18, knee: 0.42, plant: 1 },
+    legRear: { hx: 0.12, hz: 0.1, knee: 0.4, ank: 0.05, plant: 1 },
+    blade: 0.35,
+    lean: 0.07,
+    chest: 0.03,
+    headX: 0.05,
+    crouch: -0.06,
+    bounce: { freq: 2.2, amp: 0.008, sway: 0.03 },
+    walk: { freq: 10, stride: 0.5 },
+    footwork: { len: 0.42, lift: 0.03, dip: 0.015 },
     dash: 'mantis',
   },
   // Wing Chun (Lotus) : presque de face, tout sur la ligne centrale. Main avant tendue devant le sternum
