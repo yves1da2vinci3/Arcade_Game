@@ -112,7 +112,7 @@ export function unionFind(n) {
  *
  * `extra` : autres attributs par sommet à conserver ({ nom: { array, size } }), compactés de même.
  */
-export function simplifyPbr(prim, { headFrac, headTris, totalTris, extra = {}, log }) {
+export function simplifyPbr(prim, { headFrac, headTris, totalTris, extra = {}, keepSeams = false, log }) {
   const P0 = prim.getAttribute('POSITION').getArray()
   const N0 = prim.getAttribute('NORMAL').getArray()
   const T0 = prim.getAttribute('TEXCOORD_0').getArray()
@@ -132,12 +132,15 @@ export function simplifyPbr(prim, { headFrac, headTris, totalTris, extra = {}, l
   for (let v = 0; v < nv0; v++) attr.set([N0[3 * v], N0[3 * v + 1], N0[3 * v + 2], T0[2 * v], T0[2 * v + 1]], 5 * v)
   const weights = [0.3, 0.3, 0.3, 2, 2]
   // Partie déjà sous la cible (source déjà simplifiée, ex. Lotus repassée par Mixamo) : gardée telle quelle
-  const simp = (list, target) =>
+  // 'Permissive' fusionne par-dessus les coutures de la texture : quelques triangles débordent alors de leur îlot et
+  // montrent le fond noir de l'atlas (petites taches). `keepSeams` l'interdit sur le corps ; pas sur la tête, dont
+  // les cheveux ont trop de coutures pour descendre à la cible
+  const simp = (list, target, flags) =>
     target * 3 >= list.length
       ? Uint32Array.from(list)
-      : MeshoptSimplifier.simplifyWithAttributes(Uint32Array.from(list), P0, 3, attr, 5, weights, null, target * 3, 0.01, ['LockBorder', 'Permissive'])[0]
-  const h = simp(head, headTris)
-  const bd = simp(body, totalTris - headTris)
+      : MeshoptSimplifier.simplifyWithAttributes(Uint32Array.from(list), P0, 3, attr, 5, weights, null, target * 3, 0.01, flags)[0]
+  const h = simp(head, headTris, ['LockBorder', 'Permissive'])
+  const bd = simp(body, totalTris - headTris, keepSeams ? ['LockBorder'] : ['LockBorder', 'Permissive'])
   log('simplifié :', h.length / 3, 'triangles (tête) +', bd.length / 3, '(corps)')
   // Compactage des sommets utilisés
   const used = new Map()
@@ -499,7 +502,7 @@ export function skinVertices(P, bones, B, Y, armOfVertex, gloveBelow = Y.wrist) 
 /**
  * Pour des poids déjà calculés (4 par sommet, le plus fort en premier) : rattachement aux gants
  * (sommet sous `gloveBelow` dont l'os principal est un coude, 1 = gant G, -1 = gant D) et part
- * « bras » de chaque sommet (somme des poids épaule + coude).
+ * « bras » de chaque sommet (somme des poids épaule + coude). Les os de doigts (`dig…`, rigged.mjs) vont avec la main.
  */
 export function skinInfo(P, bones, JOINTS, WEIGHTS, gloveBelow) {
   const nv = P.length / 3
@@ -507,11 +510,11 @@ export function skinInfo(P, bones, JOINTS, WEIGHTS, gloveBelow) {
   for (let i = 0; i < nv; i++) {
     const main = WEIGHTS[4 * i] && bones[JOINTS[4 * i]].name
     // Os principal du gant : l'avant-bras, ou la main quand elle est pondérée
-    if (P[3 * i + 1] < gloveBelow && /^(el|hand)[LR]$/.test(main)) glove[i] = main.endsWith('L') ? 1 : -1
+    if (P[3 * i + 1] < gloveBelow && /^(el|hand|dig\w+)[LR]$/.test(main)) glove[i] = main.endsWith('L') ? 1 : -1
   }
   const armWeight = (i) => {
     let w = 0
-    for (let k = 0; k < 4; k++) if (/^(sh|el|hand)/.test(bones[JOINTS[4 * i + k]].name)) w += WEIGHTS[4 * i + k]
+    for (let k = 0; k < 4; k++) if (/^(sh|el|hand|dig)/.test(bones[JOINTS[4 * i + k]].name)) w += WEIGHTS[4 * i + k]
     return w
   }
   return { glove, armWeight }

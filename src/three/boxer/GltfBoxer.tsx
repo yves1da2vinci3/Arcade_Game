@@ -67,6 +67,22 @@ function applyClip(clips: ReturnType<typeof modelClips>, c: { name: string; t: n
   }
 }
 
+/**
+ * Doigts et orteils (modèles du Studio 3D, rigged.mjs `digits`) : le rig procédural ne les connaît pas. Hors
+ * animation, ils tiennent la première pose de la garde, sinon ils garderaient la dernière pose jouée.
+ */
+function digitRest(clips: ReturnType<typeof modelClips>, bones: Record<string, THREE.Bone>) {
+  const guard = clips.get('guard') ?? clips.get('idle')
+  return Object.values(bones)
+    .filter((b) => /^(dig\w+|toe)[LR]$/.test(b.name))
+    .map((bone) => {
+      const tr = bone.name.startsWith('dig') ? guard?.tracks.find((t) => t.bone === bone && t.kind === 'quaternion') : undefined
+      const rest = bone.quaternion.clone()
+      if (tr) rest.fromArray(Array.from(tr.it.evaluate(0) as ArrayLike<number>))
+      return { bone, rest }
+    })
+}
+
 interface ArmBones {
   sh: THREE.Bone
   el: THREE.Bone
@@ -154,12 +170,14 @@ export function GltfBoxer({ look, rig, mats }: { look: CharacterLook; rig: Boxer
       target.needsUpdate = true
       mesh.material = target
     })
+    const clips = modelClips(gltf.animations, bones)
     return {
       root,
+      digits: digitRest(clips, bones),
       // Racine du squelette : seules les animations du modèle la déplacent (rendue à son repos chaque image)
       body: bones.body as THREE.Bone | undefined,
       bodyRest: bones.body ? { p: bones.body.position.clone(), q: bones.body.quaternion.clone() } : null,
-      clips: modelClips(gltf.animations, bones),
+      clips,
       torso: bones.torso,
       head: bones.head,
       legL: bones.legL,
@@ -188,6 +206,7 @@ export function GltfBoxer({ look, rig, mats }: { look: CharacterLook; rig: Boxer
       model.body.position.copy(model.bodyRest.p)
       model.body.quaternion.copy(model.bodyRest.q)
     }
+    for (const d of model.digits) d.bone.quaternion.copy(d.rest)
     const copy = (bone: THREE.Bone, g: THREE.Group | null) => g && bone.quaternion.copy(g.quaternion)
     copy(model.torso, rig.torso.current)
     copy(model.head, rig.head.current)

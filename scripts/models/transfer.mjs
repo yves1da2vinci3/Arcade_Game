@@ -110,12 +110,14 @@ export function readAnimation(doc, name) {
 export function transferClips(src, names, target, { label = 'source', trunk = false } = {}) {
   const srcSk = skeleton(src)
   const sk = skeleton(target)
-  // Même squelette de jeu (noms et parents)
+  // Même squelette de jeu (noms et parents). La cible peut avoir des os en plus (doigts et orteils des persos du
+  // Studio 3D) : ils gardent leur rotation de repos pendant ces animations.
   const bad = srcSk.filter((s) => {
     const t = sk.find((o) => o.name === s.name)
     return !t || t.parent !== s.parent
   })
-  if (bad.length || sk.length !== srcSk.length) throw new Error(`squelette différent de celui de ${label} (${bad.map((b) => b.name).join(', ')})`)
+  if (bad.length) throw new Error(`squelette différent de celui de ${label} (${bad.map((b) => b.name).join(', ')})`)
+  const extra = sk.filter((b) => !srcSk.some((s) => s.name === b.name))
   const clips = names.map((name) => {
     const c = readAnimation(src, name)
     if (!c) throw new Error(`${label} : animation absente ${name}`)
@@ -133,7 +135,13 @@ export function transferClips(src, names, target, { label = 'source', trunk = fa
   removeAnimations(target, names)
   for (const c of clips) {
     const n = c.times.length
-    const rot = new Map(sk.map((b) => [b.name, new Float32Array(n * 4)]))
+    const rot = new Map(srcSk.map((b) => [b.name, new Float32Array(n * 4)]))
+    for (const b of extra) {
+      const r = b.node.getRotation()
+      const v = new Float32Array(n * 4)
+      for (let f = 0; f < n; f++) v.set(r, 4 * f)
+      rot.set(b.name, v)
+    }
     const W = new Map()
     const Wt = new Map()
     const q = new Quaternion()

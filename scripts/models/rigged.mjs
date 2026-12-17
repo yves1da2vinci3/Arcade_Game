@@ -46,6 +46,21 @@ export function gameBone(name) {
   throw new Error(`articulation non prévue : ${name}`)
 }
 
+/** Doigts et orteils gardés comme os du jeu (option `digits`) : { os du jeu, articulation source, os parent }. */
+function digitBones(joints) {
+  const names = new Set(joints.map((j) => j.getName().replace(/^mixamorig:?/, '')))
+  const out = []
+  for (const [side, full] of [['L', 'Left'], ['R', 'Right']]) {
+    for (const f of ['Index', 'Middle', 'Ring', 'Pinky', 'Thumb'])
+      for (let k = 1; k <= 3; k++) {
+        const ref = `${full}Hand${f}${k}`
+        if (names.has(ref)) out.push({ name: `dig${f}${k}${side}`, ref, parent: k > 1 ? `dig${f}${k - 1}${side}` : 'hand' + side })
+      }
+    if (names.has(`${full}ToeBase`)) out.push({ name: 'toe' + side, ref: `${full}ToeBase`, parent: 'foot' + side })
+  }
+  return out
+}
+
 /**
  * @param {object} o
  * @param {string} o.name        nom du matériau et préfixe des logs
@@ -63,9 +78,12 @@ export function gameBone(name) {
  * @param {{ color?: number, normal?: number, metalRough?: number }} [o.texSize]  côtés des textures (pbrTextures)
  * @param {BakeClip | BakeClip[]} [o.bakeClip]
  *   animation(s) du fichier source à recibler sur le squelette du jeu (cf. bakeAnimation)
+ * @param {boolean} [o.digits]   garde doigts et orteils comme os du jeu (Studio 3D) au lieu de les fondre dans la main
+ *   et le pied ; ils ne bougent que par les animations du modèle
+ * @param {boolean} [o.keepSeams]  simplification qui ne franchit pas les coutures de la texture (cf. simplifyPbr)
  */
 export async function buildRigged(o) {
-  const { name, src, skinSrc = src, out, headFrac, gloveBelow, bootTop, cutBelow, height = 1.9, totalTris = 52000, headTris = 16000, bakeClip, texSize } = o
+  const { name, src, skinSrc = src, out, headFrac, gloveBelow, bootTop, cutBelow, height = 1.9, totalTris = 52000, headTris = 16000, bakeClip, texSize, digits = false, keepSeams = false } = o
   const log = (...a) => console.log(`[${name}]`, ...a)
 
   // ───────────── 1. Lecture + simplification ─────────────
@@ -111,6 +129,7 @@ export async function buildRigged(o) {
     headFrac,
     headTris,
     totalTris,
+    keepSeams,
     extra: { J: { array: JN, size: INF }, W: { array: WN, size: INF } },
     log,
   })
@@ -150,9 +169,15 @@ export async function buildRigged(o) {
   // Poitrine (Spine1) et chevilles, comme buildBones
   const spine1 = jointPos('Spine1')
   addSpineAndFeet(bones, B, { chest: spine1[1], waist: 0, shoulder: 0 }, (side) => jointPos(`${side === 'L' ? 'Left' : 'Right'}Foot`), spine1[2])
+  const extraBones = digits ? digitBones(srcJoints) : []
+  for (const d of extraBones) {
+    B[d.name] = bone(d.name, B[d.parent], jointPos(d.ref))
+    bones[B[d.name]].ref = d.ref
+  }
+  const digitOf = new Map(extraBones.map((d) => [d.ref, B[d.name]]))
   for (const b of bones) log(`os ${b.name.padEnd(6)} (${b.p.map((v) => v.toFixed(3)).join(', ')})`)
 
-  const map = srcJoints.map((j) => B[gameBone(j.getName())])
+  const map = srcJoints.map((j) => digitOf.get(j.getName().replace(/^mixamorig:?/, '').replace(/Toe_End$/, 'ToeBase')) ?? B[gameBone(j.getName())])
   const nv = pos.length / 3
   const JOINTS = new Uint8Array(nv * 4)
   const WEIGHTS = new Float32Array(nv * 4)
@@ -368,8 +393,9 @@ function sampleClip(doc, { from, start, end, blend = 0.3, once = false }, bones,
     const at = (jn) => norm.apply(new Vector3().setFromMatrixPosition(world(byName.get(jn))).toArray())
     ankles.push({ t, hips: at('Hips'), L: at('LeftFoot'), R: at('RightFoot'), hL: at('LeftHand'), hR: at('RightHand') })
     const qWorld = bones.map((b) => {
-      const j = byName.get(BAKE_REF[b.name])
-      if (!j) throw new Error(`articulation de référence absente pour ${b.name} : ${BAKE_REF[b.name]}`)
+      const ref = b.ref ?? BAKE_REF[b.name]
+      const j = byName.get(ref)
+      if (!j) throw new Error(`articulation de référence absente pour ${b.name} : ${ref}`)
       const S = world(j).clone().multiply(ibm.get(j))
       const q = new Quaternion()
       S.decompose(p, q, s)

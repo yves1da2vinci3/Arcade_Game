@@ -177,10 +177,10 @@ export const STYLES: Record<CharacterId, FightStyle> = {
     footwork: { len: 0.44, lift: 0.035, dip: 0.025 },
     dash: 'ken',
   },
-  // Wing Chun aux couteaux papillon (Koffi) : garde mesurée sur le clip extrait de sa garde (`horse_stance_guard`,
-  // Chum Kiu, video-to-motion/tools/pose_report.py) : buste droit (4°), bassin tourné d'environ 20°, appuis
-  // écartés, genoux fléchis (0,4), poids au centre. Les deux lames devant le sternum, coudes bas, la main avant
-  // plus loin que la main arrière. Les coups codés à la main (clips/mantis.ts) partent de ces appuis.
+  // Koffi (boxe de la mante) : garde de repli, mesurée sur son ancienne garde extraite (`horse_stance_guard`,
+  // video-to-motion/tools/pose_report.py) : buste droit (4°), bassin tourné d'environ 20°, appuis écartés, genoux
+  // fléchis (0,4), poids au centre. Les deux mains devant le sternum, coudes bas, la main avant plus loin que la
+  // main arrière. Avec son modèle chargé, la garde est le clip `idle` du Studio 3D.
   mantis: {
     lead: { x: 0.08, y: 0.0, z: 0.5, pole: [0.3, -1, -0.1], wx: 0.2 },
     rear: { x: -0.04, y: 0.03, z: 0.34, pole: [0.3, -1, -0.1], wx: 0.2 },

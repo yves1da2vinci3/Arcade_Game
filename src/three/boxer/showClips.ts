@@ -543,7 +543,7 @@ const PRAY: ArmPose = { sx: -0.85, inw: 0.95, ex: -1.95 }
 
 const k = (at: number, p: P): Key => ({ at, pose: pose(p) })
 
-/** Koffi (Wing Chun) : avant-bras ouverts sur les côtés, lames vers l'extérieur, puis croisés devant la poitrine. */
+/** Koffi : avant-bras ouverts sur les côtés, mains vers l'extérieur, puis croisés devant la poitrine (pattes de mante). */
 const KNIFE_OPEN: ArmPose = { sx: -1.2, inw: -0.6, ex: -0.9, wx: 0.4 }
 const KNIFE_CROSS: ArmPose = { sx: -1.45, inw: 0.85, ex: -1.1, wx: 0.6 }
 
@@ -644,9 +644,9 @@ const ENTRANCES: Record<CharacterId, Key[]> = {
     k(0.92, { ...zenkutsu(true), yaw: 0.35, ty: 0.35, tx: 0.15, hx: 0.06, armA: ZUKI, armB: HIKITE }),
     k(1, GUARD),
   ],
-  // Koffi (id `mantis`, Wing Chun aux couteaux papillon) : salut poing-paume, regard sur la caméra pour la
-  // réplique, puis les deux lames tournoient et se croisent devant lui. Signature : couteaux croisés sur la ligne
-  // centrale, en fente.
+  // Koffi (id `mantis`, boxe de la mante) : repli si son modèle n'a pas d'entrée capturée (look.mocap.entrance).
+  // Salut poing-paume, regard sur la caméra pour la réplique, puis les bras s'ouvrent et se croisent devant lui.
+  // Signature : avant-bras croisés sur la ligne centrale, en fente.
   mantis: [
     k(0, GUARD),
     k(0.08, { ...STAND, armA: SALUTE_FIST, armB: SALUTE_PALM }),
@@ -655,10 +655,10 @@ const ENTRANCES: Record<CharacterId, Key[]> = {
     // Regard droit sur la caméra pendant la réplique
     k(0.37, { ...STAND, hx: -0.04, armA: SALUTE_FIST, armB: SALUTE_PALM }),
     k(0.52, { ...STAND, hx: -0.06, armA: SALUTE_FIST, armB: SALUTE_PALM }),
-    // Les lames tournent devant lui (bras qui s'ouvrent puis se referment)
+    // Les bras s'ouvrent puis se referment devant lui
     k(0.57, { ...LOTUS_READY, armA: KNIFE_OPEN, armB: KNIFE_OPEN }),
     k(0.63, { ...LOTUS_READY, armA: KNIFE_CROSS, armB: KNIFE_CROSS }),
-    // Signature (arrêt sur image) : couteaux croisés sur la ligne centrale, en fente
+    // Signature (arrêt sur image) : avant-bras croisés sur la ligne centrale, en fente
     k(0.7, { ...LOTUS_READY, y: -0.08, tx: 0.12, hx: 0.04, armA: KNIFE_CROSS, armB: { ...KNIFE_CROSS, sx: -1.55 } }),
     k(0.92, { ...LOTUS_READY, y: -0.09, tx: 0.12, hx: 0.05, armA: KNIFE_CROSS, armB: { ...KNIFE_CROSS, sx: -1.55 } }),
     k(1, GUARD),

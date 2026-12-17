@@ -326,13 +326,13 @@ export const CHARACTERS: Record<CharacterId, Character> = {
   mantis: {
     id: 'mantis',
     name: 'Koffi',
-    className: 'Wing Chun',
-    tagline: 'Wing Chun • Couteaux papillon, ligne centrale',
-    quote: 'Deux lames, une seule ligne : la mienne.',
-    special: 'Rafale des papillons',
+    className: 'Mante religieuse',
+    tagline: 'Boxe de la mante • Griffes, fauchage et fentes basses',
+    quote: 'La mante ne court pas. Elle attend, puis elle frappe.',
+    special: 'Rafale de la mante',
     accent: '#8fe05a',
     stats: { force: 75, vitesse: 98 },
-    // Le Wing Chun esquive et frappe dans le même souffle
+    // La mante esquive et frappe dans le même souffle
     perk: 'Riposte : +35 % juste après une esquive',
     mods: { ...BASE_MODS, dmg: dmgFromForce(75), speed: speedFromVitesse(98), counterBonus: 0.35, dashCounter: true },
     // Repli procédural pendant le chargement : capuche et sweat verts, pantalon cargo noir, mitaines, baskets vertes
@@ -349,13 +349,19 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       bottoms: { kind: 'pants', color: '#1b1b1e', trim: '#2a2a2e' },
       boots: '#2f7a45',
       model: `${import.meta.env.BASE_URL}models/mantis.glb`,
-      // Koffi, Wing Chun aux couteaux papillon : coups codés à la main (clips/mantis.ts), esquive (dashPose) et
-      // entrée (showClips.ts) ; danse de victoire Kpangor animation du modèle (scripts/build-mantis-style.mjs).
+      // Koffi, boxe de la mante à mains nues, livré par le Studio 3D (projet koffi, Mantis/studio/mantis.json) :
+      // clips de video-to-motion (mantis_clean, monk_gvhmr) reciblés et posés au sol dans Blender. Entrée :
+      // relevé de fente basse et salut ; victoire (`dance`) : posture de la grue, main en crochet levée.
       danceClip: 'dance',
-      // Wing Chun extrait de vidéos (scripts/build-mantis-style.mjs) : garde, blocage, Pied du centre et Fente du
-      // papillon. Les autres coups gardent leurs poses codées à la main (clips/mantis.ts).
-      moveClips: ['mantisPatte', 'mantisEnvol'],
-      mocap: { idle: 'wcIdle', guard: { clip: 'wcGuard', dur: 1.88, loop: true } },
+      moveClips: ['mantisGriffe', 'mantisRevers', 'mantisTaille', 'mantisPatte', 'mantisCroix', 'mantisFauche', 'mantisEnvol', 'mantisCiseaux'],
+      mocap: {
+        // Garde basse du moine, main avant en crochet ; debout dès qu'il se déplace (sinon il glisserait en fente)
+        idle: 'idle',
+        walk: { clip: 'walk', dur: 1.9 },
+        guard: { clip: 'guard', dur: 0.5 },
+        entrance: { clip: 'entrance', dur: 1.4 },
+        dash: { clip: 'dash', dur: 1.57 },
+      },
     },
   },
   lotus: {

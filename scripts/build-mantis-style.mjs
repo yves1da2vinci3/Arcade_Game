@@ -1,4 +1,9 @@
 /**
+ * N'est plus la source des clips de Koffi : depuis la boxe de la mante (mains nues), son modèle et toutes ses
+ * animations sont livrés par le Studio 3D (projet koffi, `deliver`, scripts/build-studio.mjs, Mantis/studio/).
+ * Lancer ce script remplacerait public/models/mantis.glb par l'ancien Koffi aux couteaux.
+ */
+/**
  * Animations du modèle de Mantis (public/models/mantis.glb), extraites de vidéos par `vid2anim` (video-to-motion/) :
  *   - `dance` : danse de victoire Kpangor (`look.danceClip`, game/characters.ts) ;
  *   - Wing Chun de Sifu Scott Smith (Dragon Tao : « Baat Jaam Do » et « Chum Kiu »), extraction locale MediaPipe :

@@ -33,6 +33,8 @@ type Pose = {
   show?: 'dance' | 'entrance'
   /** Instant figé du coup, en secondes (planche ?strip). */
   at?: number
+  /** Autre GLB que celui du perso (?model=, rig livré par le Studio 3D). */
+  model?: string
   /** Coup encaissé : zone (planche ?react). */
   zone?: HitZone
   /** Clip du modèle joué tel quel, figé à cet avancement (planche ?clip). */
@@ -87,7 +89,8 @@ const STRIKE_BONE: Record<MoveDef['kind'], string> = { punch: 'hand', kick: 'foo
 const probe = new THREE.Vector3()
 
 function Posed({ charId, pose, x, yaw, bind, phase, measure }: { charId: keyof typeof CHARACTERS; pose: Pose; x: number; yaw: number; bind: boolean; phase: number | 'hit' | null; measure?: boolean }) {
-  const character = CHARACTERS[charId]
+  const base = CHARACTERS[charId]
+  const character = useMemo(() => (pose.model ? { ...base, look: { ...base.look, model: pose.model } } : base), [base, pose.model])
   const rig = useBoxerRig()
   const mats = useMemo(() => createBoxerMats(character.look), [character])
   const g = useRef<THREE.Group>(null)
@@ -217,7 +220,7 @@ export function DevModel() {
   /** ?all=i : la pose n° i de la liste pour chaque perso (comparer les gardes de style). */
   const all = params.get('all')
   const lineup = !!showKind || all !== null || params.get('combo') !== null
-  const poses = showKind
+  let poses: Pose[] = showKind
     ? CHARACTER_IDS.map((id) => ({ label: id, state: 'idle' as FighterState, t: 0, show: showKind }))
     : all !== null
       ? CHARACTER_IDS.map((id) => ({ ...listOf(id)[Number(all)], label: id }))
@@ -230,6 +233,15 @@ export function DevModel() {
       : only
       ? list.filter((_, i) => only.includes(i))
       : list
+  // ?model=/models/pilot/zumbi.glb : GLB livré par le Studio 3D à la place de celui du perso ;
+  // &compare=1 : chaque pose deux fois, modèle du jeu puis modèle livré, côte à côte
+  const model = params.get('model')
+  if (model) {
+    const url = `${import.meta.env.BASE_URL}${model.replace(/^\//, '')}`
+    poses = params.get('compare')
+      ? poses.flatMap((q) => [{ ...q, label: `${q.label} · jeu` }, { ...q, label: `${q.label} · studio`, model: url }])
+      : poses.map((q) => ({ ...q, model: url }))
+  }
   const p = params.get('p')
   const phase = p === 'hit' ? 'hit' : p !== null ? Number(p) : null
   const zoom = Number(params.get('zoom') ?? 95)
