@@ -553,7 +553,7 @@ const FLASH_ARM: ArmPose = { sx: -0.82, inw: 0.3, ex: -1.85 }
 const NOVA_GUARD: P = { ...GUARD, armA: NOVA_ARM, armB: NOVA_ARM }
 const FLASH_GUARD: P = { ...GUARD, armA: FLASH_ARM, armB: FLASH_ARM }
 /** Nova, fin d'entrée : de profil, pied gauche devant, proche de sa garde capturée qui se fond par-dessus. */
-const NOVA_STANCE: P = { y: -0.05, yaw: -0.7, hy: 0.7, legA: F(0.16, 0.3, 0.16), legB: F(-0.18, 0.3, 0.16), armA: { sx: -0.85, inw: 0.2, ex: -2.0 }, armB: { sx: -0.5, inw: -0.2, ex: -0.95 } }
+const NOVA_STANCE: P = { y: -0.05, yaw: -0.7, hy: 0.7, legA: F(0.16, 0.3, 0.16), legB: F(-0.18, 0.3, 0.16), armA: { sx: -0.85, inw: 0.2, ex: -2.0 }, armB: { sx: -0.95, inw: -0.25, ex: -1.2 } }
 /** Nova au garde-à-vous : bras le long du corps, un peu devant et écartés (sans quoi les mains passent derrière les hanches). */
 const NOVA_SIDE: ArmPose = { sx: -0.12, inw: -0.32, ex: -0.25 }
 /** Titan, rugissement : bras en double biceps sur les côtés, pas tirés en arrière (le buste s'étirait). */

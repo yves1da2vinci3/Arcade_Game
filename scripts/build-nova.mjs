@@ -3,7 +3,7 @@
  *
  * Sources :
  *   - Nova/Nova_Fighting_Idle.fbx : le personnage riggé sur Mixamo (65 os `mixamorig*`, ~500 k triangles,
- *     UV, poids) ; sa garde « Fighting Idle » (boxe) n'est pas reprise ;
+ *     UV, poids) et son animation « Fighting Idle » ;
  *   - Nova/Animations/*.fbx : animations Mixamo sans peau, même squelette ;
  *   - Nova/textures/ : couleur, normales et métal / rugosité du modèle d'origine (le passage par Mixamo les
  *     a perdues). Extraites une fois du nova.glb précédent si le dossier n'existe pas ; les UV du FBX
@@ -14,12 +14,13 @@
  * d'un portable), et chaque animation reciblée sur le squelette du jeu :
  *   - coups (`look.moveClips`, calés sur l'avancement du coup, impacts dans CLIP_AT) : extrait joué une fois,
  *     déplacement retiré (`inPlace`), la simulation fait avancer le boxeur (`lunge`) ;
- *   - états (`look.mocap`, BoxerModel.tsx) : garde au repos (Bouncing Fight Idle, remise en garde de combat olympique par `restance`), pas en arrière / chassés (sur place, en boucle ;
- *     le pas chassé vers la droite est le miroir du gauche), blocage, coup encaissé (les K.O. sont communs à
+ *   - états (`look.mocap`, BoxerModel.tsx) : garde au repos, pas en arrière / chassés (sur place, en boucle ;
+ *     le pas chassé vers la droite est le miroir du gauche), coup encaissé (les K.O. sont communs à
  *     tous les persos : build-lotus.mjs puis build-knockouts.mjs) ;
  *   - danse de victoire (`dance`).
  * Puis le double coup de pied (Kick/Kick_-_double_kick.fbx, capturé sur le mannequin Unreal) : cuit sur le
  * mannequin et transposé sur Nova (models/mannequin.mjs), comme les coups de Ken.
+ * Enfin le blocage (`guard`), posé à la main sur une image de la garde (models/keyed.mjs).
  *
  * Usage : npm run build:nova (`-- --trace` : course des chevilles et poignets de chaque coup, image par image)
  */
@@ -28,7 +29,7 @@ import fs from 'node:fs'
 import { createIO } from './models/common.mjs'
 import { fbxDocument } from './models/fbx.mjs'
 import { Quaternion, Vector3 } from 'three'
-import { restance } from './models/keyed.mjs'
+import { keyedClip } from './models/keyed.mjs'
 import { mannequinClips } from './models/mannequin.mjs'
 import { readAnimation } from './models/transfer.mjs'
 import { buildRigged } from './models/rigged.mjs'
@@ -54,10 +55,10 @@ if (!fs.existsSync(`${TEX}/color.jpg`)) {
 
 const anim = (file) => `${DIR}/Animations/${file}.fbx`
 const MODEL = `${DIR}/Nova_Fighting_Idle.fbx`
-const ANIMS = ['Lead Jab', 'Jab Cross', 'Side Kick', 'Roundhouse Kick', 'Kicking', 'Flying Kick', 'Hurricane Kick', 'Right Block', 'Hit To Body', 'Left Strafe', 'Step Backward', 'Dancing Twerk', 'Bouncing Fight Idle']
+const ANIMS = ['Lead Jab', 'Jab Cross', 'Side Kick', 'Roundhouse Kick', 'Kicking', 'Flying Kick', 'Hurricane Kick', 'Hit To Body', 'Left Strafe', 'Step Backward', 'Dancing Twerk']
 const doc = await fbxDocument({
   model: MODEL,
-  animations: [...ANIMS.map((n) => ({ file: anim(n), name: n }))],
+  animations: [{ file: MODEL, name: 'Fighting Idle' }, ...ANIMS.map((n) => ({ file: anim(n), name: n }))],
   textures: {
     color: fs.readFileSync(`${TEX}/color.jpg`),
     normal: fs.readFileSync(`${TEX}/normal.jpg`),
@@ -95,14 +96,12 @@ await buildRigged({
     { from: 'Flying Kick', as: 'novaFlying', start: 0, end: 1.2, once: true, inPlace: { from: 0.05, to: 1.05 }, trace },
     { from: 'Hurricane Kick', as: 'novaHurricane', start: 0, end: 1.83, once: true, inPlace: { from: 0, to: 1.83, linear: true }, trace },
     // ── États ──
-    // Garde : rebond sur l'avant des pieds, mains et appuis de taekwondo posés ensuite (`restance`, plus bas)
-    { from: 'Bouncing Fight Idle', as: 'idle' },
+    { from: 'Fighting Idle', as: 'idle', start: 0, end: 3.3 },
     // Pas en boucle : la pose de fin rejoint celle du départ, sans fondu de bouclage (`once`), qui ramènerait
     // la racine au départ avant que son déplacement ne soit retiré
     { from: 'Step Backward', as: 'back', start: 0, end: 0.8, once: true, inPlace: { from: 0, to: 0.8, linear: true } },
     { from: 'Left Strafe', as: 'left', start: 0, end: 0.667, once: true, inPlace: { from: 0, to: 0.667, linear: true } },
     { from: 'Left Strafe', as: 'right', start: 0, end: 0.667, once: true, inPlace: { from: 0, to: 0.667, linear: true }, mirror: true },
-    { from: 'Right Block', as: 'guard', start: 0, end: 0.55, once: true },
     { from: 'Hit To Body', as: 'hit', start: 0, end: 1.1, once: true },
     { from: 'Dancing Twerk', as: 'dance', start: 0, end: 15.2 },
   ],
@@ -148,26 +147,28 @@ await mannequinClips({
   })
 }
 
-// ───────────── Garde de taekwondo (combat olympique) ─────────────
+// ───────────── Blocage de taekwondo : double avant-bras ─────────────
 
-// De profil, pied gauche devant. Main avant basse et détendue devant la hanche, poing arrière devant la poitrine : les
-// captures Mixamo tiennent une garde de boxe, deux mains au menton. Les pas gardent les mêmes mains.
-const HANDS = {
-  handL: { at: [0.15, -0.12, 0.38], pole: [0.5, -1, -0.4] },
-  handR: { at: [-0.1, 0.08, 0.2], pole: [-0.3, -1, -0.3] },
-}
-restance(out, {
-  clip: 'idle',
-  hands: HANDS,
-  feet: { footL: [0.1, 0.34], footR: [-0.14, -0.34] },
-  body: [0, -0.1, 0],
-  pose: { body: [0, -10, 0] },
-  upright: 0.6,
-  bounce: { count: 4, amp: 0.035, heel: { footL: [2, 12], footR: [12, 24] } },
-  speed: 1.3,
-  log,
+// Posé sur une image de la garde, donc mêmes appuis : de profil, buste droit, genoux plus fléchis. L'avant-bras avant (G)
+// se dresse devant le visage, poing à hauteur du front ; l'autre couvre les côtes. En boucle, il respire à peine. La
+// capture Mixamo (« Right Block ») pliait Nova en deux, tête 40 cm plus bas, et la laissait figée ainsi.
+const BLOCK = (dip) => ({
+  body: [0, -0.06 - dip, 0],
+  // Buste tourné vers l'adversaire, tête qui compense : de profil, le bras arrière traversait les côtes
+  pose: { chest: [0, 26, 0], head: [6, -26, 0] },
+  reach: {
+    handL: { to: 'head', at: [0.145, 0.03 - dip, 0.38], pole: [0.15, -1, 0.1] },
+    handR: { to: 'chest', at: [-0.17, 0.02 + dip, 0.18], pole: [-1, -0.8, 0] },
+    footL: { to: 'world', at: [0.08, 0.2, 0.3], pole: [0.2, 0, 1] },
+    footR: { to: 'world', at: [-0.02, 0.19, -0.25], pole: [-0.5, 0, 1] },
+  },
 })
-for (const clip of ['back', 'left', 'right']) restance(out, { clip, hands: HANDS, upright: 0.3, log })
+keyedClip(out, {
+  as: 'guard',
+  base: { clip: 'idle', t: 0.83 },
+  log,
+  keys: [{ t: 0, ...BLOCK(0) }, { t: 0.8, ...BLOCK(0.012) }, { t: 1.6, ...BLOCK(0) }],
+})
 
 await io.write(OUT, out)
 log(`écrit ${OUT} : ${out.getRoot().listAnimations().map((a) => a.getName()).join(', ')}`)

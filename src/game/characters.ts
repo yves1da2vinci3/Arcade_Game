@@ -224,7 +224,7 @@ export const CHARACTERS: Record<CharacterId, Character> = {
         back: { clip: 'back', dur: 0.8, speed: 0.78 },
         left: { clip: 'left', dur: 0.667, speed: 3.6 },
         right: { clip: 'right', dur: 0.667, speed: 3.6 },
-        guard: { clip: 'guard', dur: 0.55 },
+        guard: { clip: 'guard', dur: 1.6, loop: true },
         hit: { clip: 'hit', dur: 1.1 },
       },
     },
