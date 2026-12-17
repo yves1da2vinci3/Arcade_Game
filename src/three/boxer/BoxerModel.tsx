@@ -183,6 +183,11 @@ export interface BoxerRig {
    * quand le perso s'agenouille (wai kru, salut de victoire). 0 tant qu'il n'y a pas de modèle.
    */
   headDrop: { current: number }
+  /**
+   * Écart horizontal du buste à la position du boxeur (m, monde), mesuré par le modèle chargé : grand quand un
+   * clip déplace le corps (macaco de Zumbi). La caméra de l'entrée le suit. Nul sans modèle.
+   */
+  bodyShift: { current: THREE.Vector3 }
 }
 
 /**
@@ -250,6 +255,7 @@ export function useBoxerRig(): BoxerRig {
     koMem: useRef({ state: null, from: null, pick: 0, up: null, upLen: 1, roll: null }),
     sway: useRef({ lean: 0, roll: 0 }),
     headDrop: useRef(0),
+    bodyShift: useRef(new THREE.Vector3()),
   }
 }
 
@@ -728,7 +734,10 @@ function stateClip(f: RigInput, look: CharacterLook, mem: BoxerRig['koMem']['cur
   const m = look.mocap
   // Geste d'entrée (Lotus : bisou soufflé), calé sur l'avancement de l'entrée ; prime sur la pose procédurale
   const entrance = m?.entrance
-  if (entrance && f.entrance !== undefined) return { key: 'entrance', name: entrance.clip, rate: 1, p: () => clamp01(f.entrance ?? 1) }
+  if (entrance && f.entrance !== undefined) {
+    const from = entrance.from ?? 0
+    return { key: 'entrance', name: entrance.clip, rate: 1, p: () => clamp01(((f.entrance ?? 1) - from) / (1 - from)) }
+  }
   // Esquive capturée (roulade de Jin-Soo) : jouée une fois depuis le début du dash, réception comprise
   if (m?.dash && mem.roll !== null && !f.show) {
     const d = m.dash

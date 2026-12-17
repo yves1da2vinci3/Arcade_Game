@@ -57,6 +57,11 @@ export interface MocapClip {
   loop?: boolean
   /** Esquive (`dash`) jouée face à l'adversaire (Ken : plongeon sur place), sans tourner vers la direction du dash. */
   facing?: boolean
+  /**
+   * Entrée : part du geste (après la marche, 0..1) où le clip démarre ; avant, sa première image est tenue. Pour
+   * qu'une acrobatie ou un bras devant le visage tombe dans le plan large, pas pendant le gros plan de la réplique.
+   */
+  from?: number
 }
 
 export interface MocapLook {
@@ -463,7 +468,8 @@ export const CHARACTERS: Record<CharacterId, Character> = {
         guard: { clip: 'guard', dur: 0.3 },
         dash: { clip: 'dash', dur: 0.75 },
         hit: { clip: 'hit', dur: 1 },
-        entrance: { clip: 'jinsooSwig', dur: 1.65 },
+        // Gorgée dans le plan large : le gros plan de la réplique garde le visage dégagé
+        entrance: { clip: 'jinsooSwig', dur: 1.65, from: 0.47 },
       },
     },
   },
@@ -501,7 +507,8 @@ export const CHARACTERS: Record<CharacterId, Character> = {
         idle: 'idle',
         guard: { clip: 'guard', dur: 0.7 },
         hit: { clip: 'hit', dur: 1.6 },
-        entrance: { clip: 'entrance', dur: 3.3 },
+        // Ginga pendant le gros plan, macaco dans le plan large (sinon il sort du cadre pendant la réplique)
+        entrance: { clip: 'entrance', dur: 3.3, from: 0.44 },
       },
     },
   },

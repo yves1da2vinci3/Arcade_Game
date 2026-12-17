@@ -14,8 +14,14 @@ import { PowerUp } from './PowerUp'
 import { HitFx } from './HitFx'
 import { SCENES } from './boxe/scenes'
 import type { ArenaFx, ArenaScene } from './boxe/theme'
-import { ENTRANCE_CLOSE_END, entrancePos, entranceShot, headDrops, ringToWorld, spotlightOf } from './spotlight'
+import { bodyShifts, ENTRANCE_CLOSE_END, entrancePos, entranceShot, headDrops, ringToWorld, spotlightOf } from './spotlight'
+
 import { ENTRANCE_WALK } from './boxer/showClips'
+
+/** Descente maximale de la caméra qui suit la tête du boxeur mis en avant (m). */
+const DROP_MAX = 0.75
+/** Écart du buste (m) que la caméra de l'entrée ignore : elle ne suit que les grands déplacements du corps (acrobaties). */
+const SHIFT_DEAD = 0.25
 
 const CAM_POS = new THREE.Vector3(0, 10.2, 12.4)
 const LOOK_AT = new THREE.Vector3(0, -0.2, 0.6)
@@ -109,6 +115,8 @@ function CameraRig({ fx, wide }: { fx: ArenaFx; wide: ArenaScene['wide'] }) {
       fov: 40,
       /** Descente lissée de la tête du boxeur mis en avant (perso à genoux) : les plans d'entrée et de victoire la suivent. */
       drop: 0,
+      /** Écart lissé du buste du boxeur présenté (macaco de Zumbi) : les plans de l'entrée le gardent dans le cadre. */
+      shift: new THREE.Vector3(),
     }),
     [],
   )
@@ -127,8 +135,9 @@ function CameraRig({ fx, wide }: { fx: ArenaFx; wide: ArenaScene['wide'] }) {
     let shot = ''
     frameFight(sim, camera.aspect, t, st.want, st.wantLook, st.tmp)
     const spot = spotlightOf(sim)
-    // Tête du boxeur mis en avant : une garde basse (≤ 15 cm) ne bouge pas la caméra, un genou au sol la descend
-    st.drop = THREE.MathUtils.damp(st.drop, spot ? Math.max(0, (headDrops[spot.idx] ?? 0) - 0.15) : 0, 6, dt)
+    // Tête du boxeur mis en avant : une garde basse (≤ 15 cm) ne bouge pas la caméra, un genou au sol la descend.
+    // Bornée à la hauteur d'un salut à genoux : une acrobatie tête en bas (macaco de Zumbi) ne fait pas plonger la caméra
+    st.drop = THREE.MathUtils.damp(st.drop, spot ? THREE.MathUtils.clamp((headDrops[spot.idx] ?? 0) - 0.15, 0, DROP_MAX) : 0, 6, dt)
     const d = st.drop
     // Lancement d'une spéciale : la caméra fond sur le lanceur, puis revient d'elle-même au plan de combat
     const casting = sim.superT > 0 && sim.phase === 'fight' ? sim.fighters[sim.superWho] : null
@@ -150,6 +159,13 @@ function CameraRig({ fx, wide }: { fx: ArenaFx; wide: ArenaScene['wide'] }) {
       const at = entrancePos(f, p, st.walk)
       ringToWorld(at.x, 0, at.z, st.target)
       const T = st.target
+      // Corps déplacé par le clip (au-delà de SHIFT_DEAD) : le cadre le suit
+      const b = bodyShifts[spot.idx]
+      const l = b ? Math.hypot(b.x, b.z) : 0
+      st.tmp.set(0, 0, 0)
+      if (b && l > SHIFT_DEAD) st.tmp.set(b.x, 0, b.z).multiplyScalar((l - SHIFT_DEAD) / l)
+      st.shift.lerp(st.tmp, 1 - Math.exp(-6 * dt))
+      T.add(st.shift)
       if (k === 0) {
         // Arrivée : caméra basse dans le ring, devant le boxeur et de côté, qui le regarde arriver d'en bas
         const q = p / ENTRANCE_WALK

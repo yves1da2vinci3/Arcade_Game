@@ -25,6 +25,9 @@ export function spotlightOf(sim: BoxingSim): { idx: number; kind: 'entrance' | '
  */
 export const headDrops: number[] = []
 
+/** Écart horizontal du buste de chaque boxeur à sa position (monde), publié à chaque image (Boxer) : cf. `BoxerRig.bodyShift`. */
+export const bodyShifts: THREE.Vector3[] = []
+
 /** Distance parcourue pendant la marche d'entrée (depuis l'extérieur du ring, en mètres). */
 const WALK_IN = 2.6
 

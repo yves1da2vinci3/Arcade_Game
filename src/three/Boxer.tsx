@@ -11,7 +11,7 @@ import { makeBlobTexture } from './textures'
 import { placeLabel, useDomLabels } from './domLabels'
 import { BoxerModel, DASH_TAIL, animateRig, createBoxerMats, updateBoxerMats, useBoxerRig } from './boxer/BoxerModel'
 import { ENTRANCE_WALK, evalDance, evalEntrance } from './boxer/showClips'
-import { entrancePos, headDrops, spotlightOf } from './spotlight'
+import { bodyShifts, entrancePos, headDrops, spotlightOf } from './spotlight'
 import styles from './Boxer.module.css'
 
 type G = THREE.Group
@@ -109,6 +109,7 @@ export function Boxer({ idx }: { idx: number }) {
     const a = anim.current
     const r = root.current
     headDrops[idx] = rig.headDrop.current
+    bodyShifts[idx] = rig.bodyShift.current
     if (!r) return
     // Joueur parti en cours de match : il quitte le ring. Entrées : un boxeur n'apparaît qu'à sa présentation.
     const waiting = sim.phase === 'entrance' && idx > sim.entranceWho

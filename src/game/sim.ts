@@ -292,6 +292,8 @@ const TRACK_SEEK = 2
 /** Coup suivi : vitesse à laquelle l'attaquant rejoint une cible qui s'éloigne (m/s), et marge sous la portée visée (m). */
 const TRACK_SPEED = 3.5
 const TRACK_MARGIN = 0.4
+/** Distance minimale entre deux corps pendant un coup au corps-à-corps (`MoveDef.close`, jusqu'à la fin du geste), sinon Infinity. */
+const clinchGap = (f: Fighter) => (f.state === 'move' && f.move?.close !== undefined ? f.move.close : Infinity)
 /** Marche titubante : la vitesse oscille de 0,8× à 1,2× sur cette période (s). */
 const STAGGER_PERIOD = 0.8
 const STAGGER_AMP = 0.2
@@ -905,6 +907,8 @@ export class BoxingSim {
       this.superWho = f.idx
       this.emit({ type: 'super', who: f.idx, stop })
     }
+    // Corps-à-corps : l'élan amène l'attaquant à la distance du clip (au plus 0,9 m de plus que l'élan prévu)
+    if (m.close !== undefined && near && near.d < m.range + m.lunge + 0.3) f.lunge = Math.max(0, Math.min(m.lunge + 0.9, near.d - m.close))
     if (chained) {
       // Coup d'une suite : un pas de plus si le coup précédent a repoussé la cible hors de portée
       if (near && near.d < m.range + 1.2) f.lunge = Math.max(m.lunge, Math.min(m.lunge + 0.9, near.d - (m.range - 0.35)))
@@ -1436,8 +1440,9 @@ export class BoxingSim {
             turn = Math.atan2(Math.sin(turn), Math.cos(turn))
             f.facing += Math.max(-TRACK_TURN * dt, Math.min(TRACK_TURN * dt, turn))
             // Poursuite seulement une fois la première touche portée : lancé de trop loin, le coup reste dans le vide
-            if (f.landed && near.d > m.range - TRACK_MARGIN) {
-              const step = Math.min(TRACK_SPEED * dt, near.d - (m.range - TRACK_MARGIN))
+            const keep = m.close ?? m.range - TRACK_MARGIN
+            if (f.landed && near.d > keep) {
+              const step = Math.min(TRACK_SPEED * dt, near.d - keep)
               f.x += ((near.f.x - f.x) / near.d) * step
               f.z += ((near.f.z - f.z) / near.d) * step
             }
@@ -1581,8 +1586,10 @@ export class BoxingSim {
         const dx = b.x - a.x
         const dz = b.z - a.z
         const d = Math.hypot(dx, dz) || 0.0001
-        if (d < r2) {
-          const push = (r2 - d) / 2
+        // Corps-à-corps (MoveDef.close) : pendant le geste, l'attaquant colle sa cible
+        const r = Math.min(r2, clinchGap(a), clinchGap(b))
+        if (d < r) {
+          const push = (r - d) / 2
           a.x -= (dx / d) * push
           a.z -= (dz / d) * push
           b.x += (dx / d) * push

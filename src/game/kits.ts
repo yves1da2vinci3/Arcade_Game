@@ -244,6 +244,12 @@ export interface MoveDef {
    * l'adversaire le plus proche et le rejoint s'il s'éloigne. Cf. `TRACK_*`, sim.ts.
    */
   track?: boolean
+  /**
+   * Coup au corps-à-corps (Fureur du Cobra : coude, saisie, genou), avec `track` : distance à la cible (m)
+   * où l'attaquant se place. L'élan du départ l'en approche, puis le suivi l'y ramène entre les touches. Sans
+   * cela, le genou du clip, frappé sur place, partirait dans le vide à la distance de portée.
+   */
+  close?: number
 }
 
 export interface ComboDef {
@@ -295,6 +301,7 @@ interface Opts {
   downLast?: boolean
   counter?: [number, number]
   track?: boolean
+  close?: number
 }
 
 /** Clips des coups circulaires (crochets, coups tournants, balayages). Les autres sont droits. */
@@ -339,6 +346,7 @@ function move(id: string, name: string, clip: ClipId, side: Side, kind: MoveKind
     slow: o.slow,
     counter: o.counter,
     track: o.track,
+    close: o.close,
   }
 }
 
@@ -537,8 +545,11 @@ export const KITS: Record<CharacterId, Kit> = {
         dur: 2.0,
         dmg: [9, 10, 15],
         range: 1.9,
-        kb: [0.5, 0.8, 8],
+        // Saisie : les deux premières touches gardent l'adversaire collé, le genou final le projette
+        kb: [0, 0.1, 8],
         lunge: 0.6,
+        track: true,
+        close: 0.7,
         sta: 26,
         cd: SPECIAL_COOLDOWN,
         heavy: true,

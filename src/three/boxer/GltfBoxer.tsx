@@ -29,6 +29,8 @@ const v = new THREE.Vector3()
 const e = new THREE.Euler()
 const hv = new THREE.Vector3()
 const hs = new THREE.Vector3()
+const bv = new THREE.Vector3()
+const rv = new THREE.Vector3()
 
 /** Piste d'une animation du modèle : os visé, rotation ou position, interpolant (échantillonnage à la demande). */
 interface ClipTrack {
@@ -219,6 +221,9 @@ export function GltfBoxer({ look, rig, mats }: { look: CharacterLook; rig: Boxer
     model.head.getWorldPosition(hv)
     model.root.worldToLocal(hv)
     rig.headDrop.current = Math.max(0, model.headRestY - hv.y) * model.root.getWorldScale(hs).y
+    model.torso.getWorldPosition(bv)
+    model.root.getWorldPosition(rv)
+    rig.bodyShift.current.set(bv.x - rv.x, 0, bv.z - rv.z)
     if (model.body && model.bodyRest) {
       model.body.position.copy(model.bodyRest.p)
       model.body.quaternion.copy(model.bodyRest.q)

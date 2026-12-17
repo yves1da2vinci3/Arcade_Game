@@ -324,6 +324,7 @@ Aucun outil de conversion n'est installé (ni Blender, ni assimp, ni FBX2glTF). 
 
 **Kobra** : construite dans le Studio 3D (`../studio3d`, projet `kobra`), livrée par `scripts/build-studio.mjs`. Ne plus lancer `npm run build:kobra` (`scripts/build-kobra.mjs`) : il écraserait cette version par l'ancienne.
 - Maillage : `Kobra/kobra_clean.glb`, tiré de `kobra_src.glb` par `studio3d/data/projects/kobra/clean_mesh.py` (pompons des brassards enlevés). Mains à « 2 doigts » : quatre doigts en un bloc, plus le pouce.
+- Fureur du Cobra : corps-à-corps (`MoveDef.close: 0.7`, `track`) ; l'élan amène Kobra à 0,7 m, les deux corps restent à cette distance jusqu'à la fin du geste, et les deux premières touches ne repoussent pas : coude, saisie et genou touchent.
 - Clips : garde, pas, coups, entrée et victoire viennent d'une seule vidéo de muay-thaï (`video-to-motion/output/muay_thai_v2/mkrecipe.py`). Trois coups de combo viennent de captures MotionSmith : teep, coude plongeant et middle kick. Réglages de reciblage : `studio3d/data/projects/kobra/clips.py`.
 
 **Ken** (`scripts/build-ken.mjs`). Sources dans `Ken_character/` :
@@ -356,7 +357,7 @@ La spéciale (`kenSpecial`, 2,5 s) est montée par `concatClips` (`scripts/model
 - Coups (`Animations/`) : Martelo 2 (`zumbiMartelo`), Bencao (`zumbiBencao`), Rasteira 1 (`zumbiRasteira`), Meia Lua De Compasso (`zumbiCompasso`), et pour les combos Armada (`zumbiArmada`), Martelo 3 (`zumbiMartelo3`), Martelo Do Chau (`zumbiChao`), Rasteira 2 (`zumbiRasteira2`).
 - Spéciale (`zumbiRoda`, 5,75 s) : un seul clip qui enchaîne Au, Macaco Side (le saut seulement), Armada et Meia Lua De Compasso Back (option `then` de `bakeClip`). Chaque extrait repart de l'endroit où le précédent s'arrête, et ses articulations glissent depuis la dernière pose du précédent en 0,15 s. Le log du build donne le début et l'impact de chaque extrait (`CLIP_AT.zumbiRoda`).
 - États (`look.mocap`) : Ginga Variation 1 (`idle`, en boucle, de face), la descente d'Esquiva 1 tenue basse (`guard`), Hit Reaction (`hit`). Pas d'animation de déplacement : en marche, la ginga est jouée plus vite (cadence selon la vitesse). L'esquive reste l'esquiva procédurale.
-- Entrée : Macaco Side sur place (`entrance`). Victoire : Backflip (`dance`).
+- Entrée : Macaco Side sur place (`entrance`), démarré à 44 % du geste (`from`) : ginga pendant le gros plan de la réplique, macaco dans le plan large. Victoire : Backflip (`dance`).
 - Non repris : Ginga Sideways 1 (le bassin y tourne de 170° à chaque boucle : Zumbi finissait dos à l'adversaire), Armada To Esquiva, Esquiva 2 et 5, Stumble Backwards.
 
 ~1,3 Mo avec les K.O. communs.
@@ -370,7 +371,7 @@ La spéciale (`kenSpecial`, 2,5 s) est montée par `concatClips` (`scripts/model
   - sa pose de liaison n'est pas dans les axes de ses os animés : elle est reprise de la pose de repos (option `bindFromRest`), et la racine du squelette est l'os `root` au-dessus du bassin ;
   - il est cuit sur le mannequin (glb temporaire), puis transposé sur Jin-Soo (`transferClips`, `models/transfer.mjs`). Son repos est une garde de profil : l'option `trunk` aligne aussi bassin, buste et tête sur leur repère de repos. Le poing droit arrive 0,51 m devant, à hauteur de tête.
 - Gestes faits main (`models/keyed.mjs`), posés sur l'idle ivre : décalages d'os en degrés, et cibles des mains et des pieds résolues par IK à deux os (pieds gardés au sol). Le log donne la position des mains, des pieds et de la tête à chaque clé.
-  - `jinsooSwig` : la gorgée (gourde à la bouche, tête renversée, il s'essuie du revers). Elle sert d'entrée (`look.mocap.entrance`) et ouvre la spéciale.
+  - `jinsooSwig` : la gorgée (gourde à la bouche, tête renversée, il s'essuie du revers). Elle sert d'entrée (`look.mocap.entrance`, `from: 0.47` : la gourde passe devant le visage dans le plan large, pas pendant la réplique) et ouvre la spéciale.
   - `jinsooFall` : la chute de l'ivrogne (fin de « La Gourde qui roule »).
   - `hit` : le coup encaissé titubant (`look.mocap.hit`).
 - Enchaînements (`concatClips`, fondu de 0,15 s entre les parties ; le log donne le début de chaque partie, pour `CLIP_AT`) :
@@ -455,7 +456,7 @@ Le squelette compte aussi une poitrine (`chest`), des chevilles (`footL` / `foot
 
 Chaque perso a une entrée sur le ring et une danse de victoire (clips dans `src/three/boxer/showClips.ts`) :
 
-- l'entrée se joue en 3 plans coupés net (`src/three/Arena.tsx`) : arrivée en contre-plongée, gros plan avec la réplique sous-titrée, geste signature avec arrêt sur image. L'habillage (bandes cinéma, sous-titre, nom, écran VS) est dans `src/screens/tv/EntranceOverlay.tsx`. L'hôte peut passer les entrées depuis sa manette ;
+- l'entrée se joue en 3 plans coupés net (`src/three/Arena.tsx`) : arrivée en contre-plongée, gros plan avec la réplique sous-titrée, geste signature avec arrêt sur image. Pendant l'entrée, la caméra suit le corps quand il s'écarte de plus de 25 cm de sa place (macaco de Zumbi) et ne descend pas de plus de 75 cm avec la tête. `look.mocap.entrance.from` retarde le geste capturé (première image tenue avant) pour qu'une acrobatie ou un bras devant le visage tombe dans le plan large. L'habillage (bandes cinéma, sous-titre, nom, écran VS) est dans `src/screens/tv/EntranceOverlay.tsx`. L'hôte peut passer les entrées depuis sa manette ;
 - chaque perso danse l'animation de son modèle (`look.danceClip`) : Titan saute, Flash fait un shuffle en garde, Kobra danse, Mantis fait un flare de breakdance, Nova twerke et Ken salue (main au front). Ce ne sont pas des clips de poses. `animateRig` les déclenche par `rig.clip`, avec un fondu, et `GltfBoxer` les applique sur les os du modèle. Pendant ce temps, le rig reste dans une pose neutre (`evalDance`) ;
 - les danses procédurales de `showClips.ts` restent en repli : running man (Titan), Ali shuffle et dab (Flash), pas du cheval (Kobra), floss (Nova), kata (Ken : mae-geri sauté, salut « Osu »).
 
