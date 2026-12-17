@@ -302,17 +302,26 @@ function sampleAt(sampler, t, size) {
  * clip (spéciale de Zumbi). Chaque extrait repart de la position horizontale où s'arrête le précédent, et ses
  * articulations glissent depuis la dernière pose du précédent pendant `THEN_BLEND` s. Le temps du clip reste celui
  * du premier extrait (`inPlace.from` / `to` y sont donnés) ; le log donne le début et l'impact de chaque extrait.
+ * Placement d'un extrait (`turn`, `pin`, sur le premier extrait comme sur ceux de `then`) :
+ *   - `turn` : rotation autour de la verticale, en degrés (positif : vers sa gauche), constante ou en clés
+ *     [secondes depuis le début de l'extrait, degrés]. Ex. une roue captée de côté, tournée vers l'adversaire ;
+ *   - `pin` : le bassin reste à la place du perso pendant tout l'extrait. Son trajet lissé (`PIN_SMOOTH` s) est retiré,
+ *     pas les petits transferts d'appui ; c'est la simulation qui avance le boxeur (`lunge`). `inPlace` ne retire que
+ *     la différence entre le début et la fin : une roue aller-retour partait quand même 2 m sur le côté ;
+ *   - `blend` (extraits de `then`) : durée du fondu depuis l'extrait précédent, au lieu de `THEN_BLEND`.
  *
- * @typedef {{ from: string, start: number, end: number }} BakeSegment
+ * @typedef {{ from: string, start: number, end: number, turn?: number | [number, number][], pin?: boolean, blend?: number }} BakeSegment
  * @typedef {{ from: string, as: string, start?: number, end?: number, blend?: number, once?: boolean, trace?: boolean,
  *   inPlace?: { from: number, to: number, linear?: boolean, keep?: number }, mirror?: boolean, warp?: [number, number],
- *   then?: BakeSegment[] }} BakeClip
+ *   turn?: number | [number, number][], pin?: boolean, then?: BakeSegment[] }} BakeClip
  */
 /** Hauteur minimale des poignets et chevilles au-dessus du sol pendant un clip cuit (épaisseur de la main). */
 const FLOOR_GAP = 0.03
 const FLOOR_JOINTS = ['LeftHand', 'RightHand', 'LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase']
 /** Fondu d'un extrait enchaîné (`then`) depuis la dernière pose du précédent, en secondes. */
 const THEN_BLEND = 0.15
+/** Lissage (écart type, s) du trajet du bassin retiré par `pin`. */
+const PIN_SMOOTH = 0.12
 /** Écart entre la dernière clé d'un extrait et la première du suivant, en secondes. */
 const THEN_GAP = 1 / 30
 
@@ -418,6 +427,51 @@ function sampleClip(doc, { from, start, end, blend = 0.3, once = false }, bones,
   return { times, rot, bodyT, floor, ankles }
 }
 
+/** Tourne un extrait échantillonné et ramène son bassin sur place (`turn`, `pin`, cf. bakeAnimation), en place. */
+function placeClip({ times, rot, bodyT, ankles }, { turn, pin }, bodyIdx) {
+  if (!turn && !pin) return
+  const keys = typeof turn === 'number' ? [[0, turn]] : (turn ?? [[0, 0]])
+  const at = (t) => {
+    const i = Math.max(0, keys.findLastIndex(([k]) => k <= t))
+    const a = keys[i], b = keys[Math.min(i + 1, keys.length - 1)]
+    return a[1] + (b[1] - a[1]) * (b[0] > a[0] ? smooth01((t - a[0]) / (b[0] - a[0])) : 0)
+  }
+  const spin = times.map((t) => new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (at(t - times[0]) * Math.PI) / 180))
+  // Rotation autour du bassin de départ ; avec `pin`, autour du bassin de chaque image (trajet retiré avant de tourner :
+  // un extrait qui s'est éloigné balaierait sinon le sol de côté)
+  const pivot = new Vector3(ankles[0].hips[0], 0, ankles[0].hips[2])
+  const path = ankles.map((a) => new Vector3(...a.hips).sub(pivot).setY(0))
+  const drift = times.map((t) => {
+    if (!pin) return new Vector3()
+    // Droite ajustée autour de t (poids gaussien × durée de l'image, les clés ne sont pas régulières) : une simple
+    // moyenne traînerait derrière le bassin aux deux bouts de l'extrait
+    let sw = 0, st = 0, stt = 0
+    const sp = new Vector3(), stp = new Vector3()
+    path.forEach((p, i) => {
+      const u = times[i] - t
+      const w = Math.exp(-0.5 * (u / PIN_SMOOTH) ** 2) * ((times[i + 1] ?? times[i]) - (times[i - 1] ?? times[i]))
+      sw += w
+      st += w * u
+      stt += w * u * u
+      sp.addScaledVector(p, w)
+      stp.addScaledVector(p, w * u)
+    })
+    return sp.multiplyScalar(stt).addScaledVector(stp, -st).divideScalar(sw * stt - st * st)
+  })
+  const placed = (p, f) => {
+    const v = new Vector3(...p).sub(pivot).sub(drift[f]).applyQuaternion(spin[f])
+    return pin ? v : v.add(pivot)
+  }
+  const prev = new Quaternion()
+  times.forEach((_, f) => {
+    const q = new Quaternion().fromArray(rot[bodyIdx], 4 * f).premultiply(spin[f])
+    if (f > 0 && q.dot(prev) < 0) q.set(-q.x, -q.y, -q.z, -q.w)
+    prev.copy(q).toArray(rot[bodyIdx], 4 * f)
+    placed(bodyT.subarray(3 * f, 3 * f + 3), f).toArray(bodyT, 3 * f)
+    for (const k of ['hips', 'L', 'R', 'hL', 'hR']) ankles[f][k] = placed(ankles[f][k], f).toArray()
+  })
+}
+
 /** Membre le plus en avant du bassin : chevilles (`L` / `R`) ou poignets (`hL` / `hR`) ; t depuis t0. */
 function reachOf(ankles, keys, t0) {
   let r = { d: -Infinity, t: 0, side: 'L', y: 0 }
@@ -432,21 +486,24 @@ function reachOf(ankles, keys, t0) {
 /** Cap (rotation autour de la verticale) d'un quaternion, en degrés : partie « twist » de sa décomposition. */
 const yawDeg = (q) => (2 * Math.atan2(q[1], q[3]) * 180) / Math.PI
 
-function bakeAnimation(doc, { from, as, start, end, blend = 0.3, once = false, trace = false, inPlace, mirror = false, warp, then = [] }, bones, norm, log) {
+function bakeAnimation(doc, { from, as, start, end, blend = 0.3, once = false, trace = false, inPlace, mirror = false, warp, turn, pin = false, then = [] }, bones, norm, log) {
   const first = sampleClip(doc, { from, start, end, blend, once }, bones, norm)
   let { times, rot, bodyT, floor } = first
   const extract = start !== undefined && end !== undefined
   let ankles = first.ankles
   const bodyIdx = bones.findIndex((b) => b.name === 'body')
+  placeClip(first, { turn, pin }, bodyIdx)
   // Extraits enchaînés : décalés dans le temps et sur le sol, fondus depuis la dernière pose du précédent
   const segLog = []
   for (const seg of then) {
     const s = sampleClip(doc, { ...seg, once: true }, bones, norm)
+    placeClip(s, seg, bodyIdx)
+    const fade = seg.blend ?? THEN_BLEND
     const n = times.length, m = s.times.length
     const last = times[n - 1]
     const shift = last + THEN_GAP - s.times[0]
-    const dx = bodyT[3 * (n - 1)] - s.bodyT[0]
-    const dz = bodyT[3 * (n - 1) + 2] - s.bodyT[2]
+    const dx = seg.pin ? 0 : bodyT[3 * (n - 1)] - s.bodyT[0]
+    const dz = seg.pin ? 0 : bodyT[3 * (n - 1) + 2] - s.bodyT[2]
     const qPrev = Array.from(rot[bodyIdx].subarray(4 * (n - 1), 4 * n))
     const qNext = Array.from(s.rot[bodyIdx].subarray(0, 4))
     const tNew = s.times.map((t) => t + shift)
@@ -455,7 +512,7 @@ function bakeAnimation(doc, { from, as, start, end, blend = 0.3, once = false, t
       out.set(r)
       const prev = Array.from(r.subarray(4 * (n - 1), 4 * n))
       for (let f = 0; f < m; f++) {
-        const w = smooth01((s.times[f] - s.times[0]) / THEN_BLEND)
+        const w = smooth01((s.times[f] - s.times[0]) / fade)
         const v = Array.from(s.rot[i].subarray(4 * f, 4 * f + 4))
         let q = w < 1 ? mixValue(prev, v, w) : v
         // Continuité avec la clé précédente (q et -q sont la même rotation)
@@ -468,10 +525,15 @@ function bakeAnimation(doc, { from, as, start, end, blend = 0.3, once = false, t
     const bt = new Float32Array((n + m) * 3)
     bt.set(bodyT)
     const prevT = Array.from(bodyT.subarray(3 * (n - 1), 3 * n))
+    // Avec `pin`, le fondu suit le bassin et non la racine : penchée d'un côté puis de l'autre, elle ferait glisser le perso
+    const bodyQ = (f) => new Quaternion().fromArray(rot[bodyIdx], 4 * f)
+    const hipsAt = ankles[n - 1].hips
+    const hipsOff = new Vector3(...hipsAt).sub(new Vector3(...prevT)).applyQuaternion(bodyQ(n - 1).invert())
     for (let f = 0; f < m; f++) {
-      const w = smooth01((s.times[f] - s.times[0]) / THEN_BLEND)
+      const w = smooth01((s.times[f] - s.times[0]) / fade)
       const v = [s.bodyT[3 * f] + dx, s.bodyT[3 * f + 1], s.bodyT[3 * f + 2] + dz]
-      bt.set(mixValue(prevT, v, w), 3 * (n + f))
+      if (seg.pin && w < 1) new Vector3(...mixValue(hipsAt, s.ankles[f].hips, w)).sub(hipsOff.clone().applyQuaternion(bodyQ(n + f))).toArray(bt, 3 * (n + f))
+      else bt.set(mixValue(prevT, v, w), 3 * (n + f))
     }
     bodyT = bt
     times = [...times, ...tNew]

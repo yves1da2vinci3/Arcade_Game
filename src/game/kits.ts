@@ -49,7 +49,7 @@ export const CLIP_AT = {
   novaFlying: [0.361],
   novaHurricane: [0.246, 0.492, 0.747, 0.98],
   // Double coup de pied (mannequin Unreal, Kick/) : le même pied au corps, puis à la tête sans reposer
-  novaDouble: [0.172, 0.33],
+  novaDouble: [0.19, 0.35],
   // Muay-thaï
   teep: [0.55],
   elbow: [0.34],
@@ -140,9 +140,9 @@ export const CLIP_AT = {
   zumbiBencao: [0.49],
   zumbiRasteira: [0.36],
   zumbiCompasso: [0.69],
-  // Roda de Fogo (clip enchaîné, build-zumbi.mjs) : les deux jambes de l'aú, puis l'armada après le saut
-  // du macaco, puis le talon de la meia-lua de compasso arrière (finale, fait tomber)
-  zumbiRoda: [0.18, 0.23, 0.71, 0.93],
+  // Roda de Fogo (clip enchaîné, build-zumbi.mjs) : les deux jambes de l'aú qui retombent, l'armada,
+  // puis le talon de la meia-lua de compasso arrière (finale, fait tomber)
+  zumbiRoda: [0.27, 0.352, 0.628, 0.911],
   zumbiArmada: [0.77],
   zumbiMartelo3: [0.37],
   zumbiChao: [0.53],
@@ -250,6 +250,11 @@ export interface MoveDef {
    * cela, le genou du clip, frappé sur place, partirait dans le vide à la distance de portée.
    */
   close?: number
+  /**
+   * Avec `track` et `close` : lancé à portée, le coup rattrape sa cible dès le départ, même si elle marche
+   * (la roue de Zumbi dure près d'une seconde avant la première touche). L'esquive au dash reste possible.
+   */
+  chase?: boolean
 }
 
 export interface ComboDef {
@@ -302,6 +307,7 @@ interface Opts {
   counter?: [number, number]
   track?: boolean
   close?: number
+  chase?: boolean
 }
 
 /** Clips des coups circulaires (crochets, coups tournants, balayages). Les autres sont droits. */
@@ -347,6 +353,7 @@ function move(id: string, name: string, clip: ClipId, side: Side, kind: MoveKind
     counter: o.counter,
     track: o.track,
     close: o.close,
+    chase: o.chase,
   }
 }
 
@@ -865,20 +872,23 @@ export const KITS: Record<CharacterId, Kit> = {
         color: T2,
         label: ['MEIA-LUA', 'DE COMPASSO'],
       }),
-      // Spéciale : aú, saut arrière en macaco, armada, puis meia-lua de compasso arrière qui fait tomber.
-      // Clip de 5,75 s joué en 4 s ; repoussé à peine avant la finale, l'adversaire reste à portée.
+      // Spéciale : aú vers l'adversaire (une touche par jambe), armada, puis meia-lua de compasso arrière qui fait tomber.
+      // Clip de 4,5 s joué en 3,2 s. `close` : portée réelle du pied (0,9 m du bassin, à l'échelle du ring) ; l'élan y
+      // amène Zumbi, le suivi l'y garde, et l'adversaire n'est presque pas repoussé avant la finale.
       move('roda', 'Roda de Fogo', 'zumbiRoda', 'R', 'kick', {
-        dur: 4,
+        dur: 3.2,
         dmg: [7, 7, 10, 16],
-        range: 2.1,
-        kb: [0.6, 0.6, 1, 9],
-        lunge: 2.5,
+        range: 1.7,
+        close: 1.15,
+        chase: true,
+        kb: [0, 0, 0.1, 9],
+        lunge: 2,
         sta: 25,
         cd: SPECIAL_COOLDOWN,
         heavy: true,
         h: 1.4,
         downLast: true,
-        // 4 s de geste : sans suivi, un pas de côté pendant l'aú fait tout passer à côté
+        // 3,2 s de geste : sans suivi, un pas de côté pendant l'aú fait tout passer à côté
         track: true,
         word: 'RODA DE FOGO !',
         special: true,

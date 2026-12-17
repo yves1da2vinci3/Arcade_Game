@@ -8,7 +8,8 @@
  *   - rotations monde W de la source, puis W' = W · A, où A amène la direction de repos du segment de la cible
  *     (épaule → coude, coude → poignet, hanche → genou, genou → cheville) sur celle de la source ; la main suit
  *     l'alignement du coude, le pied celui du genou, le tronc et la tête n'en ont pas ;
- *     (option `trunk` : bassin, buste et tête alignés sur leur repère de repos, cf. `trunkFrame`) ;
+ *     (option `trunk` : bassin, buste et tête alignés sur leur repère de repos, cf. `trunkFrame` ; option `twist` : les
+ *     jambes et les pieds tournent d'abord avec le bassin, sans quoi une source au repos de profil les visse de 90°) ;
  *   - rotations locales q' = W'_parent⁻¹ · W' ;
  *   - translation du bassin mise à l'échelle de la hauteur de hanche de la cible.
  * Les animations du même nom sont remplacées dans la cible.
@@ -104,10 +105,12 @@ export function readAnimation(doc, name) {
  * @param {import('@gltf-transform/core').Document} src
  * @param {string[]} names
  * @param {import('@gltf-transform/core').Document} target
- * @param {{ label?: string, trunk?: boolean }} [o]  `trunk` : aligne aussi bassin, buste et tête sur leurs repères
+ * @param {{ label?: string, trunk?: boolean, twist?: boolean }} [o]  `trunk` : aligne aussi bassin, buste et tête sur leurs repères
  *   de repos (source dont la pose de repos n'est pas droite, de face : la garde de profil du backfist)
+ *   `twist` : amène d'abord jambes et pieds dans le repère de repos du bassin, puis aligne leur direction. La seule
+ *   direction laisse libre la rotation du segment sur lui-même (genou, tibia et pied de travers)
  */
-export function transferClips(src, names, target, { label = 'source', trunk = false } = {}) {
+export function transferClips(src, names, target, { label = 'source', trunk = false, twist = false } = {}) {
   const srcSk = skeleton(src)
   const sk = skeleton(target)
   // Même squelette de jeu (noms et parents). La cible peut avoir des os en plus (doigts et orteils des persos du
@@ -123,7 +126,9 @@ export function transferClips(src, names, target, { label = 'source', trunk = fa
     if (!c) throw new Error(`${label} : animation absente ${name}`)
     return c
   })
+  const pelvis = twist ? trunkFrame(srcSk, 'body').multiply(trunkFrame(sk, 'body').invert()) : null
   const alignOf = (name) => {
+    if (pelvis && /^(leg|knee|foot)/.test(name)) return new Quaternion().setFromUnitVectors(segDir(sk, name).applyQuaternion(pelvis), segDir(srcSk, name)).multiply(pelvis)
     if (SEGMENT[name]) return new Quaternion().setFromUnitVectors(segDir(sk, name), segDir(srcSk, name))
     // A = Fsource · Fcible⁻¹ : amène le repère de repos de la cible sur celui de la source
     if (trunk && TRUNK[name]) return trunkFrame(srcSk, name).multiply(trunkFrame(sk, name).invert())

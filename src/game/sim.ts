@@ -71,6 +71,8 @@ export interface Fighter {
   hitIdx: number
   /** Distance à parcourir avant la première touche du coup en cours. */
   lunge: number
+  /** Coup en poursuite (MoveDef.chase) lancé à portée : il rattrape sa cible jusqu'à la première touche. */
+  chase: boolean
   /** Suite d'appuis GAUCHE / DROITE en cours, et temps restant pour la prolonger une fois le coup fini. */
   chain: Side[]
   chainT: number
@@ -292,6 +294,9 @@ const TRACK_SEEK = 2
 /** Coup suivi : vitesse à laquelle l'attaquant rejoint une cible qui s'éloigne (m/s), et marge sous la portée visée (m). */
 const TRACK_SPEED = 3.5
 const TRACK_MARGIN = 0.4
+/** Poursuite (MoveDef.chase) : au contact à cette part du temps qui précède la première touche, vitesse bornée (m/s). */
+const CHASE_END = 0.8
+const CHASE_SPEED = 4.5
 /** Distance minimale entre deux corps pendant un coup au corps-à-corps (`MoveDef.close`, jusqu'à la fin du geste), sinon Infinity. */
 const clinchGap = (f: Fighter) => (f.state === 'move' && f.move?.close !== undefined ? f.move.close : Infinity)
 /** Marche titubante : la vitesse oscille de 0,8× à 1,2× sur cette période (s). */
@@ -432,6 +437,7 @@ export class BoxingSim {
       move: null,
       hitIdx: 0,
       lunge: 0,
+      chase: false,
       chain: [],
       chainT: 0,
       finisher: null,
@@ -892,6 +898,7 @@ export class BoxingSim {
     if (chain.length) f.basicCd = m.cooldown
     const near = this.faceNearest(f, m.range + 1.2)
     f.lunge = m.lunge
+    f.chase = false
     if (chain.length === 1) {
       // Nouvelle suite : la cible encore sonnée par ce boxeur redevient libre. Marteler le premier coup
       // ne l'enferme pas : elle a le temps du démarrage du coup pour se mettre en garde ou esquiver.
@@ -909,6 +916,11 @@ export class BoxingSim {
     }
     // Corps-à-corps : l'élan amène l'attaquant à la distance du clip (au plus 0,9 m de plus que l'élan prévu)
     if (m.close !== undefined && near && near.d < m.range + m.lunge + 0.3) f.lunge = Math.max(0, Math.min(m.lunge + 0.9, near.d - m.close))
+    // Poursuite : la distance à couvrir est recalculée à chaque pas, l'élan fixe ne sert que si la cible est trop loin
+    if (m.chase && near && near.d < m.range + m.lunge + 0.3) {
+      f.chase = true
+      f.lunge = 0
+    }
     if (chained) {
       // Coup d'une suite : un pas de plus si le coup précédent a repoussé la cible hors de portée
       if (near && near.d < m.range + 1.2) f.lunge = Math.max(m.lunge, Math.min(m.lunge + 0.9, near.d - (m.range - 0.35)))
@@ -1441,8 +1453,11 @@ export class BoxingSim {
             f.facing += Math.max(-TRACK_TURN * dt, Math.min(TRACK_TURN * dt, turn))
             // Poursuite seulement une fois la première touche portée : lancé de trop loin, le coup reste dans le vide
             const keep = m.close ?? m.range - TRACK_MARGIN
-            if (f.landed && near.d > keep) {
-              const step = Math.min(TRACK_SPEED * dt, near.d - keep)
+            if ((f.landed || f.chase) && near.d > keep) {
+              // En poursuite, avant la première touche : allure qui amène au contact juste à temps
+              const left = f.chase ? first * CHASE_END - f.stateT : 0
+              const speed = left > dt ? Math.min(CHASE_SPEED, (near.d - keep) / left) : TRACK_SPEED
+              const step = Math.min(speed * dt, near.d - keep)
               f.x += ((near.f.x - f.x) / near.d) * step
               f.z += ((near.f.z - f.z) / near.d) * step
             }

@@ -10,7 +10,8 @@
  * le perso (`transferClips`, models/transfer.mjs). Le glb est réécrit (compression meshopt), maillage intact ;
  * les animations du même nom sont remplacées.
  *
- * Usage : npm run build:knockouts (à relancer après chaque build de boxeur, ce que font les scripts npm)
+ * Usage : npm run build:knockouts (à relancer après chaque build de boxeur, ce que font les scripts npm) ;
+ * un seul perso : node scripts/build-knockouts.mjs nova (les autres modèles ne sont pas réécrits)
  */
 import { MeshoptDecoder } from 'meshoptimizer'
 import fs from 'node:fs'
@@ -19,7 +20,12 @@ import { transferClips } from './models/transfer.mjs'
 
 const SRC = 'public/models/lotus.glb'
 const CLIPS = ['koA', 'koB', 'koC', 'fall', 'getUp']
-const TARGETS = ['titan', 'nova', 'flash', 'kobra', 'ken', 'mantis', 'jinsoo', 'zumbi', 'pantin']
+const ALL = ['titan', 'nova', 'flash', 'kobra', 'ken', 'mantis', 'jinsoo', 'zumbi', 'pantin']
+/** Persos à mettre à jour : ceux donnés en argument, tous par défaut. */
+const ONLY = process.argv.slice(2)
+const bad = ONLY.filter((w) => !ALL.includes(w))
+if (bad.length) throw new Error(`perso inconnu : ${bad.join(', ')} (${ALL.join(', ')})`)
+const TARGETS = ONLY.length ? ONLY : ALL
 const log = (...a) => console.log('[knockouts]', ...a)
 
 await MeshoptDecoder.ready

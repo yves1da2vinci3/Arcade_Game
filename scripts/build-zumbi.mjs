@@ -23,7 +23,8 @@ import { fbxDocument } from './models/fbx.mjs'
 import { buildRigged } from './models/rigged.mjs'
 
 const DIR = 'Zumbi_character'
-const OUT = 'public/models/zumbi.glb'
+/** `OUT=public/models/pilot/zumbi.glb` : essai, sans toucher au modèle du jeu. */
+const OUT = process.env.OUT ?? 'public/models/zumbi.glb'
 const log = (...a) => console.log('[zumbi]', ...a)
 
 // ───────────── Textures du modèle d'origine ─────────────
@@ -93,22 +94,21 @@ await buildRigged({
     { from: 'Rasteira 1', as: 'zumbiRasteira', start: 0.15, end: 1.6, once: true, inPlace: { from: 0.15, to: 1.6 }, trace },
     // Meia-lua de compasso : main au sol, tour complet, talon droit qui passe devant vers 1,2 s
     { from: 'Meia Lua De Compasso', as: 'zumbiCompasso', start: 0.2, end: 1.65, once: true, inPlace: { from: 0.2, to: 1.65 }, trace },
-    // Spéciale « Roda de Fogo » : quatre extraits en un clip (option `then`, 5,75 s, joué en 4 s par la durée du
-    // coup), tout le déplacement retiré (l'élan vient de la sim). Aú (jambes en l'air vers 1,03 et 1,32 s du clip),
-    // saut arrière du macaco sans touche, armada (pied gauche vers 4,08 s), meia-lua de compasso arrière en
-    // finale (talon gauche vers 5,35 s, fait tomber)
+    // Spéciale « Roda de Fogo » : trois extraits en un clip (option `then`). Le bassin reste à la place du perso (`pin`),
+    // la simulation avance (`lunge`). Aú tourné vers l'adversaire : il roule sur lui, les deux jambes retombent devant
+    // (deux touches) ; armada, qui continue le tour ; meia-lua de compasso arrière en finale (fait tomber)
     {
       from: 'Au',
       as: 'zumbiRoda',
       start: 0.3,
       end: 2.15,
       once: true,
+      turn: [[0, 0], [0.3, -90], [1.45, -90], [1.85, -60]],
+      pin: true,
       then: [
-        { from: 'Macaco Side', start: 1.0, end: 2.2 },
-        { from: 'Armada', start: 0.3, end: 1.5 },
-        { from: 'Meia Lua De Compasso Back', start: 0.6, end: 2.0 },
+        { from: 'Armada', start: 0.3, end: 1.5, turn: [[0, -60], [0.4, 0]], pin: true, blend: 0.25 },
+        { from: 'Meia Lua De Compasso Back', start: 0.6, end: 2.0, pin: true, blend: 0.2 },
       ],
-      inPlace: { from: 0.3, to: 99 },
       trace,
     },
     // Armada : coup de pied retourné, pied gauche devant vers 1,25 s

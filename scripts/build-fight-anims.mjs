@@ -16,7 +16,8 @@
  * Les deux FBX sont cuits sur Blaze (maillage temporaire, jeté), comme dans build-dodge-anims.mjs, puis tout est
  * transposé sur chaque perso (`transferClips`). Le script peut être relancé.
  *
- * Usage : npm run build:fight-anims (après build:knockouts ; les scripts npm de chaque boxeur l'enchaînent)
+ * Usage : npm run build:fight-anims (après build:knockouts ; les scripts npm de chaque boxeur l'enchaînent) ;
+ * un seul perso : node scripts/build-fight-anims.mjs nova
  */
 import { MeshoptDecoder } from 'meshoptimizer'
 import { Quaternion, Vector3 } from 'three'
@@ -28,7 +29,12 @@ import { concatClips, keyedClip } from './models/keyed.mjs'
 import { buildRigged } from './models/rigged.mjs'
 import { readAnimation, removeAnimations, skeleton, transferClips, writeAnimation } from './models/transfer.mjs'
 
-const TARGETS = ['titan', 'nova', 'flash', 'kobra', 'ken', 'mantis', 'lotus', 'jinsoo', 'zumbi', 'pantin']
+const ALL = ['titan', 'nova', 'flash', 'kobra', 'ken', 'mantis', 'lotus', 'jinsoo', 'zumbi', 'pantin']
+/** Persos à mettre à jour : ceux donnés en argument, tous par défaut. */
+const ONLY = process.argv.slice(2)
+const bad = ONLY.filter((w) => !ALL.includes(w))
+if (bad.length) throw new Error(`perso inconnu : ${bad.join(', ')} (${ALL.join(', ')})`)
+const TARGETS = ONLY.length ? ONLY : ALL
 const TMP = `${os.tmpdir()}/fight-anims.glb`
 const log = (...a) => console.log('[fight-anims]', ...a)
 

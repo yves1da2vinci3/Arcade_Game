@@ -234,3 +234,86 @@ export function concatClips(doc, as, parts, log) {
   log?.(`${as} : ${parts.map((p, i) => `${p.clip} à ${starts[i].toFixed(2)} s`).join(', ')} ; ${total.toFixed(2)} s`)
   return starts
 }
+
+/** Pointe du pied par rapport à la cheville, au repos (pied gauche ; x inversé à droite). */
+const TOE = new Vector3(0.05, -0.1, 0.19)
+
+/**
+ * Change la garde d'un clip capturé sans perdre son mouvement (rebond, souffle, pas) : chaque main et chaque pied
+ * est ramené autour d'une nouvelle place moyenne, image par image, par IK. Remplace le clip.
+ *   - `hands` : place moyenne de chaque main par rapport à la poitrine (`chest`), dans les axes du perso, `pole` la
+ *     direction du coude ; `keep` (0..1) : part du mouvement d'origine de la main autour de sa moyenne ;
+ *   - `feet` : place moyenne [x, z] de chaque cheville au sol, par rapport au bassin. La hauteur et l'orientation du
+ *     pied restent celles de la capture. Le genou garde son plan ;
+ *   - `body` : décalage du bassin (m), pour fléchir les genoux ; `pose` : décalages d'os en degrés, comme `keyedClip` ;
+ *   - `bounce` : rebond ajouté, `count` fois par clip : le bassin monte et descend de `amp` m et les talons se décollent
+ *     (`heel` : [mini, maxi] en degrés pour chaque pied, pointe tenue au sol) ;
+ *   - `upright` (0..1) : redresse le buste et la tête vers la verticale, sans changer leur cap ;
+ *   - `speed` : vitesse du clip.
+ * @param {import('@gltf-transform/core').Document} doc
+ * @param {{ clip: string, hands?: Record<string, { at: number[], pole: number[] }>, keep?: number,
+ *   feet?: Record<string, number[]>, body?: number[], pose?: Record<string, number[]>, upright?: number, speed?: number,
+ *   bounce?: { count: number, amp: number, heel: Record<string, number[]> },
+ *   log?: (...a: unknown[]) => void }} o
+ */
+export function restance(doc, { clip, hands = {}, keep = 0.5, feet = {}, body, pose, upright = 0, bounce, speed = 1, log }) {
+  const sk = skeleton(doc)
+  const src = readAnimation(doc, clip)
+  if (!src) throw new Error(`clip absent : ${clip}`)
+  const frames = Array.from(src.times, (t) => sampleClip(src, sk, t)).map((p) => keyPose(p, sk, { pose, body }))
+  if (upright > 0)
+    for (const p of frames)
+      for (const b of ['torso', 'chest', 'head']) {
+        const { W } = forward(p, sk)
+        const w = W.get(b)
+        // Cap seul : partie « twist » autour de la verticale
+        const yaw = new Quaternion(0, w.y, 0, w.w).normalize()
+        const parent = sk.find((s) => s.name === b).parent
+        p.rot.set(b, W.get(parent).clone().invert().multiply(w.clone().slerp(yaw, upright)))
+      }
+  /** Avancement du rebond, 0 en bas, 1 en haut. */
+  const hop = (i) => (bounce ? 0.5 - 0.5 * Math.cos((2 * Math.PI * bounce.count * src.times[i]) / src.times.at(-1)) : 0)
+  if (bounce) frames.forEach((p, i) => (p.body.y += bounce.amp * (hop(i) - 0.5)))
+  const worlds = frames.map((p) => forward(p, sk))
+  const mean = (f) => worlds.reduce((a, w) => a.add(f(w.P)), new Vector3()).divideScalar(worlds.length)
+  const hips = (P) => P.get('legL').clone().add(P.get('legR')).multiplyScalar(0.5)
+  const mHips = mean(hips)
+  const ankle = sk.find((b) => b.name === 'footL').at.y
+  const off = new Map()
+  for (const h of Object.keys(hands)) off.set(h, mean((P) => P.get(h).clone().sub(P.get('chest'))))
+  for (const f of Object.keys(feet)) off.set(f, mean((P) => P.get(f)))
+  frames.forEach((p, i) => {
+    const { W, P } = worlds[i]
+    for (const [f, [x, z]] of Object.entries(feet)) {
+      const m = off.get(f)
+      const at = P.get(f).clone().add(new Vector3(mHips.x + x - m.x, 0, mHips.z + z - m.z))
+      const turn = new Quaternion()
+      if (bounce?.heel[f]) {
+        const [lo, hi] = bounce.heel[f]
+        const a = (lo + (hi - lo) * hop(i)) * D2R
+        // Axe transversal du pied, à plat ; la cheville monte et avance d'autant que la pointe doit rester en place
+        const side = new Vector3(1, 0, 0).applyQuaternion(W.get(f)).setY(0).normalize()
+        turn.setFromAxisAngle(side, a)
+        const tip = TOE.clone().setX(f.endsWith('L') ? TOE.x : -TOE.x).applyQuaternion(W.get(f))
+        at.y -= P.get(f).y - ankle
+        at.add(tip).sub(tip.applyQuaternion(turn))
+      }
+      const [up, mid] = CHAIN[f]
+      const knee = P.get(mid).clone().sub(P.get(up).clone().add(P.get(f)).multiplyScalar(0.5))
+      solveReach(p, sk, f, at, knee.lengthSq() > 1e-6 ? knee : new Vector3(0, 0, 1))
+      // Pied : même orientation au sol que dans la capture
+      p.rot.set(f, forward(p, sk).W.get(mid).clone().invert().multiply(turn.multiply(W.get(f))))
+    }
+    for (const [h, { at, pole }] of Object.entries(hands)) {
+      const move = P.get(h).clone().sub(P.get('chest')).sub(off.get(h)).multiplyScalar(keep)
+      solveReach(p, sk, h, P.get('chest').clone().add(new Vector3(...at)).add(move), new Vector3(...pole))
+    }
+  })
+  const { rot, bodyT } = framesOut(sk, frames)
+  const times = Array.from(src.times, (t) => t / speed)
+  removeAnimations(doc, [clip])
+  writeAnimation(doc, clip, times, rot, bodyT)
+  const { P } = forward(frames[0], sk)
+  const rel = (n) => fmt(P.get(n).clone().sub(new Vector3(P.get('body').x, 0, P.get('body').z)))
+  log?.(`garde de « ${clip} » : mains G ${rel('handL')} D ${rel('handR')}, pieds G ${rel('footL')} D ${rel('footR')}, hanches à ${hips(P).y.toFixed(2)} m, ${times.at(-1).toFixed(2)} s`)
+}
