@@ -12,6 +12,7 @@ import { ChaseArena, type ChaseFx } from '../../../three/chase/ChaseArena'
 import { ScaledStage } from '../../../components/ScaledStage'
 import { SoundToggle } from '../../../components/SoundToggle'
 import { music } from '../../../audio/music'
+import { chaseTrack } from '../../../audio/tracks'
 import { sfx } from '../../../audio/sfx'
 import styles from './TvChase.module.css'
 
@@ -189,6 +190,9 @@ export function TvChase({ room, roster, onOver }: Props) {
     })
   }, [sim, room.slots])
 
+  // Thème de l'arène mis en cache pendant le chargement
+  useEffect(() => music.preload(chaseTrack(sim.arenaId)), [sim])
+
   // Événements : bannières, vibrations des manettes, sons
   useEffect(() => {
     let bannerTimer = 0
@@ -201,7 +205,7 @@ export function TvChase({ room, roster, onOver }: Props) {
       const p = sim.players[i]
       if (p && !p.bot) send({ t: 'event', p: p.slot, kind })
     }
-    music.play('fight')
+    music.play(chaseTrack(sim.arenaId))
     const off = sim.on((e) => {
       switch (e.type) {
         case 'phase':
@@ -209,7 +213,7 @@ export function TvChase({ room, roster, onOver }: Props) {
             music.play('select')
             sfx.swell()
           } else if (e.phase === 'intro') {
-            music.play('fight')
+            music.play(chaseTrack(sim.arenaId))
             if (e.round > 1) showBanner({ title: 'INVERSION DES RÔLES', sub: `Manche ${e.round}`, tone: 'go' }, 1100)
             else {
               const arena = chaseArenaOf(sim.arenaId)

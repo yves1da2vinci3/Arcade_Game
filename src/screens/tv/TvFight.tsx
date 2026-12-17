@@ -12,6 +12,7 @@ import { CHARACTERS } from '../../game/characters'
 import { ScaledStage } from '../../components/ScaledStage'
 import { SoundToggle } from '../../components/SoundToggle'
 import { music } from '../../audio/music'
+import { boxeTrack } from '../../audio/tracks'
 import { setCrowd, sfx, stopCrowd } from '../../audio/sfx'
 import { preloadVoice, speak, speakKiai, speakSweep } from '../../audio/voices'
 import { EntranceOverlay } from './EntranceOverlay'
@@ -156,10 +157,11 @@ export function TvFight({ room, roster, entrance, onOver, training = false }: Pr
   const arena = useMemo(() => pickBoxeArena(room.boxe?.arena, room.code, room.game), [room.game]) // eslint-disable-line react-hooks/exhaustive-deps
   const onOverRef = useRef(onOver)
   onOverRef.current = onOver
-  // Précharge les répliques des boxeurs de cette partie
+  // Précharge les répliques des boxeurs de cette partie, et le thème de l'arène
   useEffect(() => {
     for (const f of sim.fighters) preloadVoice(f.char)
-  }, [sim])
+    music.preload(boxeTrack(arena))
+  }, [sim, arena])
   const [snap, setSnap] = useState<StateSnapshot>(() => sim.snapshot())
   /** Arène prête (shaders compilés) : le rideau s'ouvre, la simulation avance. */
   const [ready, setReady] = useState(false)
@@ -316,7 +318,7 @@ export function TvFight({ room, roster, entrance, onOver, training = false }: Pr
     let hype = 0.3
     /** Spéciale lancée dont le son signature n'a pas encore joué (une fois, à la première touche). */
     let superSound = false
-    music.play('fight')
+    music.play(boxeTrack(arena))
     const off = sim.on((e) => {
       switch (e.type) {
         case 'swing':
@@ -377,7 +379,7 @@ export function TvFight({ room, roster, entrance, onOver, training = false }: Pr
           sfx.bonusPick()
           break
         case 'phase':
-          if (e.phase === 'intro') music.play('fight')
+          if (e.phase === 'intro') music.play(boxeTrack(arena))
           if (e.phase === 'fight') {
             sfx.bell(1)
             sfx.fight()
@@ -405,7 +407,7 @@ export function TvFight({ room, roster, entrance, onOver, training = false }: Pr
       stopCrowd()
       music.setIntensity(0)
     }
-  }, [sim])
+  }, [sim, arena])
 
   const urgent = !training && snap.phase === 'fight' && snap.time <= 10
   const train = snap.train

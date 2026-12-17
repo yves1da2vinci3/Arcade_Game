@@ -13,6 +13,7 @@ import { DodgeArena, type DodgeFx } from '../../../three/dodge/DodgeArena'
 import { ScaledStage } from '../../../components/ScaledStage'
 import { SoundToggle } from '../../../components/SoundToggle'
 import { music } from '../../../audio/music'
+import { dodgeTrack } from '../../../audio/tracks'
 import { setCrowd, sfx, stopCrowd } from '../../../audio/sfx'
 import styles from './TvDodge.module.css'
 
@@ -179,6 +180,9 @@ export function TvDodge({ room, roster, onOver }: Props) {
     })
   }, [sim, room.slots])
 
+  // Thème de l'arène mis en cache pendant le chargement
+  useEffect(() => music.preload(dodgeTrack(sim.arenaId)), [sim])
+
   // Événements : bannières, toasts, vibrations des manettes, sons
   useEffect(() => {
     let bannerTimer = 0
@@ -197,12 +201,12 @@ export function TvDodge({ room, roster, onOver }: Props) {
       const p = sim.players[i]
       if (p && !p.bot) send({ t: 'event', p: p.slot, kind })
     }
-    music.play('fight')
+    music.play(dodgeTrack(sim.arenaId))
     const off = sim.on((e) => {
       switch (e.type) {
         case 'phase':
           if (e.phase === 'intro') {
-            music.play('fight')
+            music.play(dodgeTrack(sim.arenaId))
             showBanner({ title: `Manche ${e.round}`, sub: 'Prêts ?', tone: 'intro' }, 1900)
           } else if (e.phase === 'play') {
             sfx.bell(1)

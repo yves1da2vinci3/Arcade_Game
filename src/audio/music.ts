@@ -1,10 +1,15 @@
 /**
- * Musique synthétisée en temps réel (séquenceur au 1/16e, planification anticipée).
- * Boxe : « select », « fight », « victory ».
- * Quiz : quatre lits (studio / nuit / pixel / pulse) dont le mood suit l'étape.
+ * Musique.
+ * - Morceaux enregistrés (src/audio/tracks.ts, public/music/) : un thème par arène de Boxe, Dodgeball et
+ *   Chat & Souris, la sélection et la victoire. Lus en flux (élément audio branché sur le bus musique), en boucle.
+ *   Dans les 10 dernières secondes d'une manche (`setIntensity(1)`), le morceau accélère de 6 % sans changer de hauteur.
+ * - Pistes synthétisées en temps réel (séquenceur au 1/16e, planification anticipée) : « select », « fight »,
+ *   « victory », en repli si un fichier manque ou ne se lit pas.
+ * - Quiz : quatre lits synthétisés (studio / nuit / pixel / pulse) dont le mood suit l'étape.
  */
 import { audio, midi, noise, tone, type Out } from './engine'
 import type { QuizBed } from '../game/quiz/types'
+import { ONE_SHOT, trackUrl, type ArenaTrack, type FileTrack } from './tracks'
 
 export type TrackName = 'select' | 'fight' | 'victory'
 export type QuizMood = 'salon' | 'question' | 'rush' | 'reveal' | 'podium'
@@ -328,25 +333,62 @@ function resolveTrack(name: PlayName): Track {
 
 // ───────────────────────── Lecteur ─────────────────────────
 
+/** Accélération du morceau enregistré quand le temps presse (`intensity` à 1). */
+const URGENT_RATE = 1.06
+/** Fondu d'entrée et de sortie d'un morceau enregistré (s). */
+const FILE_FADE = 0.6
+
+/** Morceau enregistré en cours. */
+interface FileVoice {
+  name: FileTrack
+  el: HTMLAudioElement
+  gain: GainNode
+  dying: boolean
+}
+
+/** Piste synthétisée jouée si le morceau enregistré manque. */
+const fallback = (t: FileTrack): TrackName => (t === 'select' || t === 'victory' ? t : 'fight')
+const isFile = (n: string): n is FileTrack => n === 'select' || n === 'victory' || n.includes('/')
+/** Morceaux introuvables : on ne les redemande plus pendant la session. */
+const missing = new Set<FileTrack>()
+
 class MusicPlayer {
   intensity = 0
   quizMood: QuizMood = 'salon'
   quizTempo = 1
   private voices: Voice[] = []
-  private desired: PlayName | null = null
+  private files: FileVoice[] = []
+  private desired: PlayName | FileTrack | null = null
   private timer: number | null = null
 
   constructor() {
     audio.subscribe(() => {
-      if (audio.running && this.desired && !this.voices.some((v) => v.name === this.desired && !v.dying)) this.start(this.desired)
+      if (audio.running && this.desired && !this.playing(this.desired)) this.begin(this.desired)
     })
   }
 
-  play(name: TrackName) {
+  /** Morceau de la sélection, de la victoire ou d'une arène ; piste synthétisée en repli. */
+  play(name: TrackName | ArenaTrack) {
     this.desired = name
     this.quizTempo = 1
-    if (this.voices.some((v) => v.name === name && !v.dying)) return
-    this.start(name)
+    if (this.playing(name)) return
+    this.begin(name)
+  }
+
+  /** Met le morceau dans le cache HTTP (chargement de l'arène), pour qu'il démarre sans attendre. */
+  preload(name: FileTrack) {
+    if (!missing.has(name)) fetch(trackUrl(name)).catch(() => undefined)
+  }
+
+  private playing(name: PlayName | FileTrack) {
+    return this.voices.some((v) => v.name === name && !v.dying) || this.files.some((f) => f.name === name && !f.dying)
+  }
+
+  private begin(name: PlayName | FileTrack) {
+    if (isFile(name)) {
+      if (missing.has(name)) this.start(fallback(name))
+      else this.startFile(name)
+    } else this.start(name)
   }
 
   /** Lit quiz + mood d'étape. Change de lit seulement si besoin ; le mood s'applique tout de suite. */
@@ -366,6 +408,8 @@ class MusicPlayer {
 
   setIntensity(v: number) {
     this.intensity = Math.max(0, Math.min(1, v))
+    const rate = this.intensity >= 0.99 ? URGENT_RATE : 1
+    for (const f of this.files) if (!f.dying && f.el.playbackRate !== rate) f.el.playbackRate = rate
   }
 
   private fadeAll() {
@@ -376,6 +420,57 @@ class MusicPlayer {
       v.dying = true
       v.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.35)
     }
+    for (const f of this.files) this.fadeFile(f)
+  }
+
+  private fadeFile(f: FileVoice) {
+    const ctx = audio.ctx
+    if (!ctx || f.dying) return
+    f.dying = true
+    f.gain.gain.setTargetAtTime(0, ctx.currentTime, FILE_FADE / 3)
+    window.setTimeout(() => {
+      f.el.pause()
+      f.el.removeAttribute('src')
+      f.el.load()
+      f.gain.disconnect()
+      this.files = this.files.filter((x) => x !== f)
+    }, FILE_FADE * 1000 + 400)
+  }
+
+  private startFile(name: FileTrack) {
+    const ctx = audio.ensure()
+    if (!ctx || ctx.state !== 'running') return
+    this.fadeAll()
+    const el = new Audio()
+    el.preload = 'auto'
+    el.loop = !ONE_SHOT.has(name)
+    el.preservesPitch = true
+    el.src = trackUrl(name)
+    const gain = ctx.createGain()
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime)
+    gain.connect(audio.music)
+    ctx.createMediaElementSource(el).connect(gain)
+    const f: FileVoice = { name, el, gain, dying: false }
+    this.files.push(f)
+    // Fichier absent ou illisible : piste synthétisée à la place, si ce morceau est toujours voulu
+    // (lecture refusée par le navigateur : le fichier n'est pas en cause, il sera redemandé)
+    const fail = (gone = true) => {
+      if (f.dying) return
+      if (gone) missing.add(name)
+      this.fadeFile(f)
+      if (this.desired === name) this.start(fallback(name))
+    }
+    el.addEventListener('error', () => fail(), { once: true })
+    el.addEventListener(
+      'playing',
+      () => {
+        if (!f.dying) gain.gain.linearRampToValueAtTime(1, ctx.currentTime + FILE_FADE)
+      },
+      { once: true },
+    )
+    el.addEventListener('ended', () => this.fadeFile(f), { once: true })
+    this.setIntensity(this.intensity)
+    el.play().catch((e: unknown) => fail((e as Error)?.name !== 'NotAllowedError'))
   }
 
   private start(name: PlayName) {
