@@ -90,6 +90,11 @@ export interface MocapLook {
   /** Geste d'entrée sur le ring, après la marche, étiré sur la durée du geste. Absent : pose procédurale. */
   entrance?: MocapClip
   /**
+   * Part du geste d'entrée (après la marche, 0..1) à partir de laquelle la garde capturée (`idle`) prend le relais de la
+   * pose procédurale (Nova : après son salut), pour enchaîner sur le combat sans changer de pose.
+   */
+  entranceIdle?: number
+  /**
    * Esquive capturée (Jin-Soo : roulade), jouée une fois sur `dur` secondes depuis le début du dash (plus long
    * que le dash lui-même : la réception), le boxeur tourné vers sa direction d'esquive. Absent : esquive procédurale.
    */
@@ -215,6 +220,7 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       moveClips: ['novaJab', 'novaCross', 'novaSide', 'novaRound', 'novaJump', 'novaFlying', 'novaHurricane', 'novaDouble'],
       mocap: {
         idle: 'idle',
+        entranceIdle: 0.51,
         back: { clip: 'back', dur: 0.8, speed: 0.78 },
         left: { clip: 'left', dur: 0.667, speed: 3.6 },
         right: { clip: 'right', dur: 0.667, speed: 3.6 },

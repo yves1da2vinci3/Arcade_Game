@@ -15,7 +15,7 @@ import { RULES, type BonusType } from '../../game/config'
 import { KITS, type MoveDef } from '../../game/kits'
 import { BoxerModel, animateRig, createBoxerMats, useBoxerRig } from '../../three/boxer/BoxerModel'
 import { BonusMesh } from '../../three/bonusModels'
-import { dancePeriod, evalDance, evalEntrance } from '../../three/boxer/showClips'
+import { dancePeriod, ENTRANCE_WALK, evalDance, evalEntrance } from '../../three/boxer/showClips'
 import { ENTRANCE_TIME } from '../../game/sim'
 
 const BONUS_TYPES: BonusType[] = ['gold', 'drink', 'boots']
@@ -101,10 +101,12 @@ function Posed({ charId, pose, x, yaw, bind, phase, measure }: { charId: keyof t
     let stateT = pose.at ?? pose.t
     // ?show=dance|entrance : danse de victoire en boucle, ou entrée (boucle avec 0,6 s de pause) ; &p=0..1 fige
     let show = null
+    let entrance: number | undefined
     if (pose.show === 'dance') show = evalDance(charId, phase !== null && phase !== 'hit' ? phase * dancePeriod(charId) : clock.elapsedTime)
     else if (pose.show === 'entrance') {
       const k = phase !== null && phase !== 'hit' ? phase : Math.min(1, (clock.elapsedTime % (ENTRANCE_TIME + 0.6)) / ENTRANCE_TIME)
       show = evalEntrance(charId, k)
+      if (k >= ENTRANCE_WALK) entrance = (k - ENTRANCE_WALK) / (1 - ENTRANCE_WALK)
     }
     let move = pose.move
     if (pose.combo) {
@@ -143,6 +145,7 @@ function Posed({ charId, pose, x, yaw, bind, phase, measure }: { charId: keyof t
         char: charId,
         move: state === 'move' && move ? { clip: move.clip, p: stateT / move.duration } : null,
         show,
+        entrance,
         stunFor: 0.5,
         hitZone: pose.zone,
         hitSide: pose.side,
@@ -220,8 +223,10 @@ export function DevModel() {
   /** ?all=i : la pose n° i de la liste pour chaque perso (comparer les gardes de style). */
   const all = params.get('all')
   const lineup = !!showKind || all !== null || params.get('combo') !== null
+  // &chars=titan,nova : seulement ces persos dans la rangée (gros plans)
+  const chars = params.get('chars')?.split(',') ?? CHARACTER_IDS
   let poses: Pose[] = showKind
-    ? CHARACTER_IDS.map((id) => ({ label: id, state: 'idle' as FighterState, t: 0, show: showKind }))
+    ? CHARACTER_IDS.filter((id) => chars.includes(id)).map((id) => ({ label: id, state: 'idle' as FighterState, t: 0, show: showKind }))
     : all !== null
       ? CHARACTER_IDS.map((id) => ({ ...listOf(id)[Number(all)], label: id }))
       : comboIdx !== null

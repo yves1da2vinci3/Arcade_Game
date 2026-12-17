@@ -217,6 +217,8 @@ const MOVE_CLIP_FADE_IN = 0.08
 const MOVE_CLIP_FADE_OUT = 0.2
 /** Animations d'état (`look.mocap`) : fondu court d'un état à l'autre. */
 const STATE_CLIP_FADE = 0.12
+/** Fin d'entrée (`look.mocap.entranceIdle`) : fondu long de la pose procédurale vers la garde, le temps d'un pas. */
+const ENTRANCE_IDLE_FADE = 0.45
 /**
  * K.O. capturés, présents dans tous les modèles de boxeurs (cuits sur Lotus, partagés par
  * scripts/build-knockouts.mjs) : une chute tirée au hasard à chaque K.O., jouée une fois puis figée au sol.
@@ -305,6 +307,7 @@ const mixLeg = (a: LegPose, b: LegPose, t: number): LegPose => ({
   knee: a.knee + (b.knee - a.knee) * t,
   ank: (a.ank ?? 0) + ((b.ank ?? 0) - (a.ank ?? 0)) * t,
   plant: (a.plant ?? 0) + ((b.plant ?? 0) - (a.plant ?? 0)) * t,
+  hy: (a.hy ?? 0) + ((b.hy ?? 0) - (a.hy ?? 0)) * t,
 })
 
 function applyArm(r: ArmRefs, side: Side, p: ArmPose, dt: number, lambda: number) {
@@ -738,6 +741,7 @@ function stateClip(f: RigInput, look: CharacterLook, mem: BoxerRig['koMem']['cur
     const from = entrance.from ?? 0
     return { key: 'entrance', name: entrance.clip, rate: 1, p: () => clamp01(((f.entrance ?? 1) - from) / (1 - from)) }
   }
+  if (m?.entranceIdle !== undefined && f.entrance !== undefined && f.entrance >= m.entranceIdle) return { key: 'idle', name: m.idle, rate: 1, fade: ENTRANCE_IDLE_FADE }
   // Esquive capturée (roulade de Jin-Soo) : jouée une fois depuis le début du dash, réception comprise
   if (m?.dash && mem.roll !== null && !f.show) {
     const d = m.dash
@@ -1176,11 +1180,11 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
   const legPose = (side: Side) => {
     const out = side === 'L' ? 1 : -1
     const lp = legs?.[side]
-    if (lp) return { hx: lp.hx, hz: lp.hz * out, knee: lp.knee, ank: (lp.ank ?? 0) + toe[side], plant: feet ? 1 : (lp.plant ?? 0) }
-    if (ko) return { hx: side === 'L' ? 0.2 : -0.2, hz: 0, knee: 0.1, ank: 0, plant: 0 }
+    if (lp) return { hx: lp.hx, hz: lp.hz * out, knee: lp.knee, ank: (lp.ank ?? 0) + toe[side], plant: feet ? 1 : (lp.plant ?? 0), hy: (lp.hy ?? 0) * out }
+    if (ko) return { hx: side === 'L' ? 0.2 : -0.2, hz: 0, knee: 0.1, ank: 0, plant: 0, hy: 0 }
     // Jambes relâchées (étourdi) : appuis de la garde à moitié
     const base = side === 'L' ? st.legLead : st.legRear
-    return { hx: base.hx * 0.5, hz: base.hz * out, knee: base.knee * 0.6, ank: 0, plant: 0 }
+    return { hx: base.hx * 0.5, hz: base.hz * out, knee: base.knee * 0.6, ank: 0, plant: 0, hy: 0 }
   }
   const targets = { L: legPose('L'), R: legPose('R') }
 
@@ -1236,6 +1240,8 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
     // alors de 2π ; sans ce raccord la jambe ferait un tour complet en quelques images
     follow(hip.rotation, 'x', hip.rotation.x + short(hx - hip.rotation.x), lam, dt)
     follow(hip.rotation, 'z', hz, lam, dt)
+    // Cuisse tournée sur son axe (pied levé ramené dans l'axe), seulement quand la pose le demande
+    follow(hip.rotation, 'y', g.hy, lam, dt)
     if (kneeRef.current) follow(kneeRef.current.rotation, 'x', knee, lam, dt)
     // Cheville : pied à plat quand il est ancré, plus la pointe (talon levé) de la pose
     const foot = footRef.current

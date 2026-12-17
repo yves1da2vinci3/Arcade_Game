@@ -538,10 +538,26 @@ const JAB: ArmPose = { sx: -1.62, inw: 0.14, ex: -0.06 }
 const HOOK: ArmPose = { sx: -1.5, sy: 1.25, inw: 0.55, ex: -1.65 }
 const UPPER: ArmPose = { sx: -2.4, inw: 0.3, ex: -1.0 }
 const APART: ArmPose = { sx: -1.3, inw: -0.55, ex: -1.4 }
-const POUND: ArmPose = { sx: -1.35, inw: 0.62, ex: -1.3 }
+// Gants de Titan joints devant la poitrine (pas devant le visage : avant-bras croisés dans le buste sinon)
+const POUND: ArmPose = { sx: -0.95, inw: 0.4, ex: -1.45 }
 const PRAY: ArmPose = { sx: -0.85, inw: 0.95, ex: -1.95 }
 
 const k = (at: number, p: P): Key => ({ at, pose: pose(p) })
+
+/**
+ * Gardes d'entrée de Nova et Flash : la garde commune (ARM_GUARD) croise leurs avant-bras dans la poitrine et cache le
+ * visage pendant la réplique. Coudes un peu écartés, gants ou poings à hauteur du menton.
+ */
+const NOVA_ARM: ArmPose = { sx: -0.72, inw: 0.24, ex: -1.6 }
+const FLASH_ARM: ArmPose = { sx: -0.82, inw: 0.3, ex: -1.85 }
+const NOVA_GUARD: P = { ...GUARD, armA: NOVA_ARM, armB: NOVA_ARM }
+const FLASH_GUARD: P = { ...GUARD, armA: FLASH_ARM, armB: FLASH_ARM }
+/** Nova, fin d'entrée : de profil, pied gauche devant, proche de sa garde capturée qui se fond par-dessus. */
+const NOVA_STANCE: P = { y: -0.05, yaw: -0.7, hy: 0.7, legA: F(0.16, 0.3, 0.16), legB: F(-0.18, 0.3, 0.16), armA: { sx: -0.85, inw: 0.2, ex: -2.0 }, armB: { sx: -0.95, inw: -0.25, ex: -1.2 } }
+/** Nova au garde-à-vous : bras le long du corps, un peu devant et écartés (sans quoi les mains passent derrière les hanches). */
+const NOVA_SIDE: ArmPose = { sx: -0.12, inw: -0.32, ex: -0.25 }
+/** Titan, rugissement : bras en double biceps sur les côtés, pas tirés en arrière (le buste s'étirait). */
+const ROAR: ArmPose = { sx: -0.8, inw: -0.78, ex: -1.75 }
 
 /** Koffi : avant-bras ouverts sur les côtés, mains vers l'extérieur, puis croisés devant la poitrine (pattes de mante). */
 const KNIFE_OPEN: ArmPose = { sx: -1.2, inw: -0.6, ex: -0.9, wx: 0.4 }
@@ -567,7 +583,7 @@ export const CAPOEIRA_ENTRANCE: Key[] = [
 ]
 
 const ENTRANCES: Record<CharacterId, Key[]> = {
-  // Titan : frappe ses gants trois fois (le dernier plus fort), puis rugit, bras écartés, poitrine en avant.
+  // Titan : frappe ses gants trois fois (le dernier plus fort), puis rugit, bras en double biceps, tête levée.
   titan: [
     k(0, GUARD),
     k(0.08, { ...STAND, armA: APART, armB: APART }),
@@ -576,41 +592,40 @@ const ENTRANCES: Record<CharacterId, Key[]> = {
     k(0.29, { ...STAND, y: -0.04, cx: 0.14, armA: POUND, armB: POUND }),
     k(0.37, { ...STAND, armA: { ...APART, inw: -0.75 }, armB: { ...APART, inw: -0.75 } }),
     k(0.44, { ...STAND, y: -0.08, cx: 0.22, tx: 0.2, armA: POUND, armB: POUND }),
-    k(0.56, { y: -0.15, tx: -0.26, cx: -0.22, hx: -0.5, legA: F(0, 0.5, 0.26), legB: F(0, 0.5, 0.26), armA: { sx: -0.45, inw: -1.05, ex: -1.6 }, armB: { sx: -0.45, inw: -1.05, ex: -1.6 } }),
-    k(0.88, { y: -0.16, tx: -0.3, cx: -0.26, hx: -0.55, legA: F(0, 0.52, 0.26), legB: F(0, 0.52, 0.26), armA: { sx: -0.5, inw: -1.12, ex: -1.7 }, armB: { sx: -0.5, inw: -1.12, ex: -1.7 } }),
+    k(0.56, { y: -0.15, tx: -0.1, cx: -0.08, hx: -0.22, legA: F(0, 0.5, 0.26), legB: F(0, 0.5, 0.26), armA: ROAR, armB: ROAR }),
+    k(0.88, { y: -0.16, tx: -0.12, cx: -0.1, hx: -0.25, legA: F(0, 0.52, 0.26), legB: F(0, 0.52, 0.26), armA: { ...ROAR, sx: -0.85 }, armB: { ...ROAR, sx: -0.85 } }),
     k(1, GUARD),
   ],
-  // Nova : salut taekwondo (charyeot, garde-à-vous ; kyungye, salut incliné), puis high kick vers la caméra.
+  // Nova : salut taekwondo (charyeot, garde-à-vous ; kyungye, salut incliné), puis elle se redresse, recule le pied droit
+  // d'un pas et monte les mains. Sa garde capturée prend le relais pendant ce pas (`look.mocap.entranceIdle`).
   nova: [
-    k(0, GUARD),
-    k(0.07, { y: 0, tx: 0, legA: F(0, 0.03, 0.02), legB: F(0, 0.03, 0.02), armA: { sx: 0.05, inw: 0.05, ex: -0.25 }, armB: { sx: 0.05, inw: 0.05, ex: -0.25 } }),
-    k(0.17, { y: 0, tx: 0, legA: F(0, 0.03, 0.02), legB: F(0, 0.03, 0.02), armA: { sx: 0.05, inw: 0.05, ex: -0.25 }, armB: { sx: 0.05, inw: 0.05, ex: -0.25 } }),
-    k(0.27, { y: 0, tx: 0.55, cx: 0.15, hx: 0.3, legA: F(0, 0.03, 0.02), legB: F(0, 0.03, 0.02), armA: { sx: 0.1, inw: 0.05, ex: -0.2 }, armB: { sx: 0.1, inw: 0.05, ex: -0.2 } }),
-    k(0.36, { y: 0, tx: 0.55, cx: 0.15, hx: 0.3, legA: F(0, 0.03, 0.02), legB: F(0, 0.03, 0.02), armA: { sx: 0.1, inw: 0.05, ex: -0.2 }, armB: { sx: 0.1, inw: 0.05, ex: -0.2 } }),
-    k(0.45, { y: -0.02, tx: 0, legA: F(0.12, 0.2), legB: F(-0.14, 0.2), armA: ARM_GUARD, armB: ARM_GUARD }),
-    // Genou armé, puis jambe tendue vers la caméra, buste en arrière, bras droit lancé en contrepoids
-    k(0.53, { y: 0, tx: -0.12, legA: UP(-1.45, 2.05), legB: F(0.04, 0.3), armA: { sx: -0.6, inw: 0.3, ex: -2.0 }, armB: ARM_GUARD }),
-    k(0.62, { y: 0.02, tx: -0.42, cx: -0.1, hx: 0.12, legA: UP(-2.15, 0.06, 0.04, 0.5), legB: F(0.05, 0.12, 0.06), armA: { sx: 0.4, inw: -0.3, ex: -1.0 }, armB: ARM_GUARD }),
-    k(0.88, { y: 0.02, tx: -0.45, cx: -0.1, hx: 0.12, legA: UP(-2.2, 0.04, 0.04, 0.5), legB: F(0.05, 0.12, 0.06), armA: { sx: 0.42, inw: -0.32, ex: -1.0 }, armB: ARM_GUARD }),
-    k(0.95, { y: 0, tx: -0.1, legA: UP(-1.2, 1.8), legB: F(0.04, 0.3), armA: ARM_GUARD, armB: ARM_GUARD }),
-    k(1, GUARD),
+    k(0, NOVA_GUARD),
+    k(0.07, { y: 0, tx: 0, legA: F(0, 0.03, 0.02), legB: F(0, 0.03, 0.02), armA: NOVA_SIDE, armB: NOVA_SIDE }),
+    k(0.17, { y: 0, tx: 0, legA: F(0, 0.03, 0.02), legB: F(0, 0.03, 0.02), armA: NOVA_SIDE, armB: NOVA_SIDE }),
+    k(0.27, { y: 0, tx: 0.3, cx: 0.06, hx: 0.04, legA: F(0, 0.03, 0.02), legB: F(0, 0.03, 0.02), armA: NOVA_SIDE, armB: NOVA_SIDE }),
+    k(0.36, { y: 0, tx: 0.3, cx: 0.06, hx: 0.04, legA: F(0, 0.03, 0.02), legB: F(0, 0.03, 0.02), armA: NOVA_SIDE, armB: NOVA_SIDE }),
+    k(0.45, { y: 0, tx: 0, legA: F(0, 0.03, 0.02), legB: F(0, 0.03, 0.02), armA: NOVA_SIDE, armB: NOVA_SIDE }),
+    k(0.485, { y: 0, tx: 0, legA: F(0, 0.05, 0.02), legB: F(0, 0.05, 0.02), armA: NOVA_SIDE, armB: NOVA_SIDE }),
+    k(0.54, { y: -0.03, yaw: -0.35, hy: 0.35, legA: UP(0.05, 0.75, 0.08), legB: F(-0.06, 0.2, 0.08), armA: { sx: -0.5, inw: 0, ex: -1.3 }, armB: { sx: -0.5, inw: -0.15, ex: -1.0 } }),
+    k(0.59, NOVA_STANCE),
+    k(1, NOVA_STANCE),
   ],
   // Flash : enchaînement de shadow-boxing en sautillant (jab, jab, direct, crochet, uppercut), puis pointe la caméra du gant.
   flash: [
-    k(0, GUARD),
-    k(0.05, { ...GUARD, y: 0.02, yaw: -0.2, armB: JAB }),
-    k(0.09, { ...GUARD, y: -0.02 }),
-    k(0.13, { ...GUARD, y: 0.02, yaw: -0.2, armB: JAB }),
-    k(0.17, { ...GUARD, y: -0.02 }),
-    k(0.23, { ...GUARD, y: 0.01, yaw: 0.35, tx: 0.18, armA: JAB }),
-    k(0.28, { ...GUARD, y: -0.02 }),
-    k(0.35, { ...GUARD, y: -0.04, yaw: -0.3, ty: -0.45, armB: HOOK }),
-    k(0.41, { ...GUARD, y: -0.02 }),
-    k(0.47, { ...GUARD, y: 0.03, yaw: 0.3, ty: 0.35, tx: -0.15, armA: UPPER }),
-    k(0.53, { ...GUARD, y: -0.02 }),
-    k(0.6, { ...GUARD, yaw: 0.25, hx: -0.12, tz: 0.08, armA: { sx: -1.6, inw: 0.08, ex: -0.05, wx: 0.3 } }),
-    k(0.9, { ...GUARD, yaw: 0.25, hx: -0.14, tz: 0.1, armA: { sx: -1.62, inw: 0.1, ex: -0.05, wx: 0.3 } }),
-    k(1, GUARD),
+    k(0, FLASH_GUARD),
+    k(0.05, { ...FLASH_GUARD, y: 0.02, yaw: -0.2, armB: JAB }),
+    k(0.09, { ...FLASH_GUARD, y: -0.02 }),
+    k(0.13, { ...FLASH_GUARD, y: 0.02, yaw: -0.2, armB: JAB }),
+    k(0.17, { ...FLASH_GUARD, y: -0.02 }),
+    k(0.23, { ...FLASH_GUARD, y: 0.01, yaw: 0.35, tx: 0.18, armA: JAB }),
+    k(0.28, { ...FLASH_GUARD, y: -0.02 }),
+    k(0.35, { ...FLASH_GUARD, y: -0.04, yaw: -0.3, ty: -0.45, armB: HOOK }),
+    k(0.41, { ...FLASH_GUARD, y: -0.02 }),
+    k(0.47, { ...FLASH_GUARD, y: 0.03, yaw: 0.3, ty: 0.35, tx: -0.15, armA: UPPER }),
+    k(0.53, { ...FLASH_GUARD, y: -0.02 }),
+    k(0.6, { ...FLASH_GUARD, yaw: 0.25, hx: -0.12, tz: 0.08, armA: { sx: -1.6, inw: 0.08, ex: -0.05, wx: 0.3 } }),
+    k(0.9, { ...FLASH_GUARD, yaw: 0.25, hx: -0.14, tz: 0.1, armA: { sx: -1.62, inw: 0.1, ex: -0.05, wx: 0.3 } }),
+    k(1, FLASH_GUARD),
   ],
   // Kobra : Wai Kru abrégé (à genoux, trois saluts mains jointes), se relève en posture de ram muay, genou levé.
   kobra: [

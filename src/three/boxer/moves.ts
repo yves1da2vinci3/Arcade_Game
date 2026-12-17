@@ -45,6 +45,8 @@ export interface LegPose {
   knee: number
   ank?: number
   plant?: number
+  /** Rotation de la cuisse sur son axe (positif = pointe du pied vers l'intérieur) : jambe levée dont le pied s'ouvrait. */
+  hy?: number
   /** Coups : poids de l'appui de la garde du style (1 = jambe laissée en garde). */
   g?: number
   /** Visée de la cheville : poids et cible (cf. en-tête). */
@@ -153,7 +155,7 @@ function hermite(p1: number, p2: number, m1: number, m2: number, u: number) {
 }
 
 /** Aplatit une pose en tableau de canaux (ordre fixe) et inversement. */
-const LEG = ['hx', 'hz', 'knee', 'ank', 'plant', 'g', 'aim', 'ax', 'ay', 'az'] as const
+const LEG = ['hx', 'hz', 'knee', 'ank', 'plant', 'g', 'aim', 'ax', 'ay', 'az', 'hy'] as const
 const ARM = ['sx', 'sy', 'inw', 'ex', 'wx', 'wz', 'g', 'aim', 'ax', 'ay', 'az', 'ap'] as const
 const ROOT = ['y', 'yaw', 'roll', 'tx', 'ty', 'tz', 'hx', 'hy', 'bx', 'bz', 'cx', 'cy', 'cz'] as const
 
