@@ -31,6 +31,12 @@ export interface CharacterLook {
    */
   danceClip?: string
   /**
+   * Danse jouée une seule fois (à la cadence `rate`), puis tenue : sa fin, à partir de la fraction `from` (0..1), va
+   * et vient lentement au lieu de reboucler sur le début (Kobra : elle reste à genoux, bras au ciel).
+   * Absent : la danse tourne en boucle.
+   */
+  danceHold?: { from: number; rate: number }
+  /**
    * Coups joués par l'animation du modèle glTF du même nom (mocap de Jin-Soo), calée sur l'avancement du coup,
    * par-dessus la pose du rig (clips de poses en repli). Cuites par scripts/models/rigged.mjs (`bakeClip`).
    */
@@ -264,18 +270,22 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       boots: '#151515',
       model: `${import.meta.env.BASE_URL}models/kobra.glb`,
       danceClip: 'dance',
-      // Reciblée dans le Studio 3D (projet kobra) depuis la capture muay-thaï : garde vivante sur des jambes fléchies,
-      // pas générés sur la garde (option `gait`, cadence calée sur `speed`), genou levé en blocage, wai kru à genoux en
-      // entrée, salut à genoux en victoire (`dance`). Le low kick reste fait main
-      moveClips: ['kobraJab', 'kobraCross', 'kobraTeep', 'kobraKnee', 'kobraElbow', 'kobraElbowUp', 'kobraSpin', 'kobraClinch', 'kobraFlyKnee', 'kobraSpecial'],
+      // Wai kru de victoire : descente à genoux, prière, puis bras levés au ciel, tenus (atteints avant la fin du match, 4,5 s)
+      danceHold: { from: 0.93, rate: 1.35 },
+      // Reciblée dans le Studio 3D (projet kobra), tout depuis une seule vidéo de muay-thaï : garde de trois quarts
+      // mains ouvertes, pas de la vidéo (côtés : même pas en miroir, garde inchangée), genou levé en blocage,
+      // grand pas arrière en esquive, wai kru à genoux en entrée et en victoire (`dance`).
+      // `speed` : allure où le pied posé ne glisse pas (allure du clip × échelle du perso)
+      moveClips: ['kobraElbowUp', 'kobraElbow', 'kobraKnee', 'kobraClinch', 'kobraFlyKnee', 'kobraSpin', 'kobraKick', 'kobraSpecial'],
       mocap: {
-        idle: 'guardIdle',
-        walk: { clip: 'walk', dur: 0.5, speed: 1.0 },
-        left: { clip: 'left', dur: 0.5, speed: 0.9 },
-        right: { clip: 'right', dur: 0.5, speed: 0.9 },
+        idle: 'idle',
+        fwd: { clip: 'walk', dur: 0.5, speed: 1.53 },
+        back: { clip: 'back', dur: 0.5, speed: 1.53 },
+        left: { clip: 'left', dur: 0.5, speed: 1.43 },
+        right: { clip: 'right', dur: 0.5, speed: 1.43 },
         guard: { clip: 'guard', dur: 0.35 },
         dash: { clip: 'dash', dur: 0.7, facing: true },
-        entrance: { clip: 'entrance', dur: 2.87 },
+        entrance: { clip: 'entrance', dur: 5.43 },
       },
     },
   },

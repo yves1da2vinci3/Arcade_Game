@@ -179,10 +179,10 @@ function CameraRig({ fx, wide }: { fx: ArenaFx; wide: ArenaScene['wide'] }) {
           // Pose signature en pied, légère contre-plongée, lente poussée ; le boxeur dans le tiers droit
           const q = (p - ENTRANCE_CLOSE_END) / (1 - ENTRANCE_CLOSE_END)
           const a = base + 0.12
-          // À genoux : visée au milieu du corps plus bas, caméra plus près pour qu'il remplisse le plan
-          const r = 4.4 - q * 0.5 - d * 0.8
+          // À genoux : visée au milieu du corps plus bas (genoux au sol dans le cadre), caméra un peu plus près
+          const r = 4.4 - q * 0.5 - d * 0.4
           wantPos = st.want.set(T.x + Math.sin(a) * r, Math.max(0.6, 1.2 - d * 0.4), T.z + Math.cos(a) * r)
-          wantLook = st.wantLook.set(T.x - Math.cos(a) * 0.95, 1.45 - d * 0.5, T.z + Math.sin(a) * 0.95)
+          wantLook = st.wantLook.set(T.x - Math.cos(a) * 0.95, 1.45 - d, T.z + Math.sin(a) * 0.95)
           shotFov = 38
         }
         lam = 20

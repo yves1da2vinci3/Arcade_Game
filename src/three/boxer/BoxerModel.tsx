@@ -195,6 +195,8 @@ export interface ModelClip {
   t: number
   w: number
   p?: number
+  /** Danse jouée une fois puis tenue (`look.danceHold`) : fraction où commence le va-et-vient de la fin. */
+  hold?: number
   prev?: { name: string; t: number; w: number; p?: number; full?: boolean }
   /** Identité de l'état joué (animations d'état `look.mocap` : « fwd » et « back » partagent un clip). */
   key?: string
@@ -884,9 +886,9 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
   }
   if (danceClip && !ko && f.winner) {
     if (clip && clip.name === danceClip) {
-      clip.t += dt
+      clip.t += dt * (look.danceHold?.rate ?? 1)
       clip.w = Math.min(1, clip.w + dt / CLIP_FADE_IN)
-    } else rig.clip.current = { name: danceClip, t: 0, w: 0 }
+    } else rig.clip.current = { name: danceClip, t: 0, w: 0, hold: look.danceHold?.from }
   } else if (capt) {
     const p = clamp01(capt.p)
     if (clip && clip.name === capt.clip && clip.p !== undefined && p >= clip.p) {

@@ -80,23 +80,17 @@ export const CLIP_AT = {
   kenPush: [0.524],
   // Fin de l'appel (pied G), puis pied D, G, D du pédalage en l'air (Flying Bicycle Kick)
   kenSpecial: [0.154, 0.324, 0.462, 0.61],
-  // Kobra (muay-thaï) : clips reciblés dans le Studio 3D (projet kobra, capture muay-thaï), impacts mesurés sur le
-  // perso (poing le plus en avant, genou ou coude le plus haut). Jab, direct et coudes joués sur les jambes de la
-  // garde (option `base`). Le low kick reste le clip fait main `lowKick` : aucune capture ne frappe aussi bas
-  kobraJab: [0.41],
-  kobraCross: [0.41],
-  kobraTeep: [0.47],
-  // Genou montant du gauche, tenu ; coude horizontal : balayage du gauche ; coude montant : sous le menton
-  kobraKnee: [0.33],
-  kobraElbow: [0.72],
-  kobraElbowUp: [0.5],
-  // Coup de pied retourné : pied D au plus loin au premier quart du tour
-  kobraSpin: [0.25],
-  // Clinch : pas en avant, genou du gauche au corps ; genou volant (khao loi), bras levé
-  kobraClinch: [0.63],
+  // Kobra (muay-thaï) : clips reciblés dans le Studio 3D (projet kobra), tous tirés de la même vidéo, de garde à
+  // garde. Impacts mesurés sur le perso (coude, genou ou pied le plus avancé vers l'adversaire)
+  kobraElbowUp: [0.47],
+  kobraElbow: [0.52],
+  kobraKnee: [0.28],
+  kobraClinch: [0.4],
   kobraFlyKnee: [0.5],
-  // Fureur du Cobra : genou, second genou tenu, puis coude montant
-  kobraSpecial: [0.25, 0.48, 0.85],
+  kobraSpin: [0.4],
+  kobraKick: [0.49],
+  // Fureur du Cobra : coude, saisie en fente, genou
+  kobraSpecial: [0.305, 0.49, 0.62],
   // Boxe de la mante (Koffi, id `mantis`) : clips reciblés dans le Studio 3D (projet koffi, look.moveClips),
   // impacts mesurés sur le perso (poignet ou cheville le plus en avant du bassin). Les quatre coups de main sont
   // joués sur les jambes de la garde basse (option `base`), impact recalé à mi-clip :
@@ -492,17 +486,14 @@ export const KITS: Record<CharacterId, Kit> = {
     },
   ),
 
-  // Muay-thaï (« les 8 membres ») : contre-attaquante à la garde hermétique. Elle tient la distance au teep,
-  // casse les appuis au low kick, puis finit de près aux coudes et aux genoux.
+  // Muay-thaï (« les 8 membres ») : contre-attaquante à la garde hermétique. Uniquement les coups de la vidéo de
+  // référence : coudes et genoux de près, pieds pour finir. `kobraKick` est réservé à T2, `kobraSpecial` à la spéciale.
   kobra: kit(
     [
-      move('jab', 'Jab', 'kobraJab', 'L', 'punch', { dur: 0.24, dmg: 6, range: 1.55, kb: 1, lunge: 0.1, sta: 2.5, cd: 0.25 }),
-      move('teep', 'Teep', 'kobraTeep', 'L', 'kick', { dur: 0.58, dmg: 8, range: 1.9, kb: 3.2, lunge: 0.15, sta: 5, cd: 0.4, h: 1.05 }),
-      move('direct', 'Direct', 'kobraCross', 'R', 'punch', { dur: 0.32, dmg: 10, range: 1.6, kb: 1.6, lunge: 0.2, sta: 4, cd: 0.32 }),
-      move('low', 'Low kick', 'lowKick', 'R', 'kick', { dur: 0.43, dmg: 10, range: 1.75, kb: 1.2, lunge: 0.15, sta: 5, cd: 0.38, h: 0.45, slow: 1.2, label: ['LOW', 'KICK'] }),
-      move('kaoTrong', 'Genou montant', 'kobraKnee', 'L', 'knee', { dur: 0.5, dmg: 12, range: 1.35, kb: 2, lunge: 0.3, sta: 6, cd: 0.4, h: 1.05, drain: 6, label: ['GENOU', 'MONTANT'] }),
-      move('sokTat', 'Coude horizontal', 'kobraElbow', 'L', 'elbow', { dur: 0.42, dmg: 12, range: 1.3, kb: 2.2, lunge: 0.28, sta: 6, cd: 0.4, label: ['COUDE', 'HORIZONTAL'] }),
-      move('sokNgat', 'Coude montant', 'kobraElbowUp', 'L', 'elbow', { dur: 0.38, dmg: 13, range: 1.3, kb: 2.6, lunge: 0.3, sta: 6, cd: 0.4, h: 1.5, label: ['COUDE', 'MONTANT'] }),
+      move('sokNgat', 'Coude montant', 'kobraElbowUp', 'L', 'elbow', { dur: 0.46, dmg: 6, range: 1.55, kb: 1, lunge: 0.25, sta: 2.5, cd: 0.25, h: 1.45, label: ['COUDE', 'MONTANT'] }),
+      move('sokTat', 'Coude horizontal', 'kobraElbow', 'R', 'elbow', { dur: 0.55, dmg: 8, range: 1.9, kb: 3.2, lunge: 0.4, sta: 5, cd: 0.4, label: ['COUDE', 'HORIZONTAL'] }),
+      move('kaoTrong', 'Genou montant', 'kobraKnee', 'L', 'knee', { dur: 0.65, dmg: 12, range: 1.35, kb: 2, lunge: 0.3, sta: 6, cd: 0.4, h: 1.05, drain: 6, label: ['GENOU', 'MONTANT'] }),
+      move('khaoLoi', 'Genou volant', 'kobraFlyKnee', 'R', 'knee', { dur: 0.83, dmg: 13, range: 1.6, kb: 2.6, lunge: 0.5, sta: 6, cd: 0.4, h: 1.2, label: ['GENOU', 'VOLANT'] }),
       move('retourne', 'Pied retourné', 'kobraSpin', 'R', 'kick', { dur: 0.8, dmg: 16, range: 1.95, kb: 4, lunge: 0.25, sta: 9, cd: 0.5, heavy: true, h: 1.2, label: ['PIED', 'RETOURNÉ'] }),
       move('clinch', 'Clinch du Cobra', 'kobraClinch', 'L', 'knee', {
         dur: 0.8,
@@ -519,8 +510,22 @@ export const KITS: Record<CharacterId, Kit> = {
         color: T1,
         label: ['CLINCH', 'DU COBRA'],
       }),
-      move('khaoLoi', 'Genou volant', 'kobraFlyKnee', 'R', 'knee', { dur: 0.75, dmg: 18, range: 1.8, kb: 4.5, lunge: 0.8, sta: 12, cd: 3.2, heavy: true, h: 1.3, word: 'KHAO LOI !', color: T2, label: ['GENOU', 'VOLANT'] }),
-      // Genou, second genou tenu, puis coude montant : trois touches, même total de dégâts qu'avant (34)
+      // Course d'élan, puis pied droit de face à hauteur de buste
+      move('grandPied', 'Grand coup de pied du Cobra', 'kobraKick', 'R', 'kick', {
+        dur: 0.9,
+        dmg: 18,
+        range: 1.8,
+        kb: 4.5,
+        lunge: 0.8,
+        sta: 12,
+        cd: 3.2,
+        heavy: true,
+        h: 1.3,
+        word: 'CHOK DEE !',
+        color: T2,
+        label: ['GRAND', 'COUP DE PIED'],
+      }),
+      // Coude, saisie en fente, genou : trois touches, même total de dégâts qu'avant (34)
       move('fureur', 'Fureur du Cobra', 'kobraSpecial', 'L', 'knee', {
         dur: 2.0,
         dmg: [9, 10, 15],
@@ -537,14 +542,14 @@ export const KITS: Record<CharacterId, Kit> = {
       }),
     ],
     {
-      L: 'jab',
-      R: 'teep',
-      tech: ['clinch', 'khaoLoi'],
+      L: 'sokNgat',
+      R: 'sokTat',
+      tech: ['clinch', 'grandPied'],
       special: 'fureur',
       combos: [
-        { name: 'La Morsure Rapide', seq: ['L', 'L', 'R'], moves: ['jab', 'direct', 'low'] },
-        { name: 'Tempête de Coudes', seq: ['L', 'R', 'L'], moves: ['jab', 'sokTat', 'sokNgat'] },
-        { name: 'Brise-Côtes', seq: ['R', 'L', 'R'], moves: ['teep', 'kaoTrong', 'retourne'] },
+        { name: 'La Morsure Rapide', seq: ['L', 'L', 'R'], moves: ['sokNgat', 'khaoLoi', 'retourne'] },
+        { name: 'Tempête de Coudes', seq: ['L', 'R', 'L'], moves: ['sokNgat', 'sokTat', 'kaoTrong'] },
+        { name: 'Brise-Côtes', seq: ['R', 'L', 'R'], moves: ['sokTat', 'kaoTrong', 'retourne'] },
       ],
     },
   ),

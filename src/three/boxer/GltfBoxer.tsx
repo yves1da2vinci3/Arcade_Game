@@ -56,10 +56,16 @@ function modelClips(animations: THREE.AnimationClip[], bones: Record<string, THR
  * Applique l'animation `c` sur les os, avec son poids. `p` défini (coup capturé) : instant p × durée, joué
  * une fois ; sinon l'animation boucle sur `t`.
  */
-function applyClip(clips: ReturnType<typeof modelClips>, c: { name: string; t: number; w: number; p?: number }) {
+/** Durée (s, temps du clip) d'un va-et-vient de la pose tenue en fin de danse. */
+const HOLD_PERIOD = 5
+
+function applyClip(clips: ReturnType<typeof modelClips>, c: { name: string; t: number; w: number; p?: number; hold?: number }) {
   const clip = clips.get(c.name)
   if (!clip || clip.duration <= 0) return
-  const time = c.p !== undefined ? Math.min(1, Math.max(0, c.p)) * clip.duration : c.t % clip.duration
+  const end = clip.duration
+  let time = c.p !== undefined ? Math.min(1, Math.max(0, c.p)) * end : c.t % end
+  // Danse tenue : jouée une fois, puis sa fin va et vient lentement (la pose respire, sans reprendre au début)
+  if (c.hold !== undefined) time = c.t < end ? c.t : end - ((1 - c.hold) * end * (1 - Math.cos(((c.t - end) * 2 * Math.PI) / HOLD_PERIOD))) / 2
   const w = Math.min(1, Math.max(0, c.w))
   if (w <= 0) return
   for (const tr of clip.tracks) {

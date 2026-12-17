@@ -13,6 +13,20 @@ import { BoxerModel, animateRig, createBoxerMats, updateBoxerMats, useBoxerRig }
 import { STYLES } from './boxer/styles'
 import { evalRest } from './boxer/showClips'
 
+/** Ombre douce posée sous les pieds (ou les genoux) : sans elle, un perso vu en pied semble flotter. */
+function makeShadow() {
+  const c = document.createElement('canvas')
+  c.width = c.height = 128
+  const ctx = c.getContext('2d')!
+  const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 64)
+  g.addColorStop(0, 'rgba(6,2,14,0.85)')
+  g.addColorStop(0.5, 'rgba(6,2,14,0.45)')
+  g.addColorStop(1, 'rgba(6,2,14,0)')
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, 128, 128)
+  return new THREE.CanvasTexture(c)
+}
+
 function makeBackdrop(accent: string) {
   const c = document.createElement('canvas')
   c.width = 512
@@ -86,6 +100,7 @@ export function PortraitScene({
   const rig = useBoxerRig()
   const mats = useMemo(() => createBoxerMats(character.look), [character])
   const backdrop = useMemo(() => makeBackdrop(character.accent), [character])
+  const shadow = useMemo(makeShadow, [])
   const model = useRef<THREE.Group>(null)
   const cam = useRef<THREE.PerspectiveCamera>(null)
   const f = FRAMING[framing]
@@ -101,6 +116,8 @@ export function PortraitScene({
     swap: 0,
     /** Rotation d'appoint du modèle : en garde, il se tourne pour qu'on voie sa garde de trois-quarts. */
     turn: 0,
+    /** Descente lissée de la tête (salut à genoux) : le cadre descend et se rapproche avec elle. */
+    drop: 0,
   })
 
   // Changement de perso : petit « pop » d'entrée
@@ -120,8 +137,13 @@ export function PortraitScene({
     const c = cam.current
     if (c) {
       const k = Math.min(1.6, Math.max(1, 0.8 / c.aspect))
-      c.position.set(f.pos[0] * k, f.look + (f.pos[1] - f.look) * k, f.pos[2] * k)
-      c.lookAt(0, f.look, 0)
+      // Une garde fléchie (≤ 15 cm) ne bouge pas le cadre ; un perso à genoux le fait descendre (de moitié en pied)
+      s.drop = THREE.MathUtils.damp(s.drop, Math.max(0, rig.headDrop.current - 0.15), 5, dt)
+      const whole = framing === 'full' || framing === 'wide'
+      const low = whole ? s.drop * 0.5 : s.drop
+      const near = whole ? Math.max(0.7, 1 - s.drop * 0.3) : 1
+      c.position.set(f.pos[0] * k * near, f.look - low + (f.pos[1] - f.look) * k, f.pos[2] * k * near)
+      c.lookAt(0, f.look - low, 0)
     }
     s.stateT += dt
     s.cheer = Math.max(0, s.cheer - dt)
@@ -188,6 +210,10 @@ export function PortraitScene({
       <directionalLight position={[1.5, 3, 3]} intensity={2.6} color="#fff3e8" />
       <pointLight position={[-1.6, 1.8, -0.6]} intensity={14} distance={6} color={character.accent} />
       <pointLight position={[1.6, 1.2, -0.8]} intensity={10} distance={6} color="#ff4fd8" />
+      <mesh position={[0, 0.005, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[1.9, 1.5]} />
+        <meshBasicMaterial map={shadow} transparent depthWrite={false} toneMapped={false} />
+      </mesh>
       <group ref={model}>
         <BoxerModel look={character.look} rig={rig} mats={mats} />
       </group>
