@@ -704,21 +704,47 @@ const ENTRANCES: Record<CharacterId, Key[]> = {
 }
 
 
-// ───────────────────────── Repos (podium) ─────────────────────────
+// ───────────────────────── Défaite (podium) ─────────────────────────
 
-/** Debout, détendu : gants devant la ceinture, épaules relâchées, respiration lente (podium, hors vainqueur). */
-export function evalRest(t: number): MovePose {
-  const b = Math.sin(t * 1.7)
+/**
+ * Bras le long du corps, réglés perso par perso (carrure, gants) : `out` écarte le bras du flanc, `ex` plie à peine le
+ * coude. Un réglage commun faisait entrer les avant-bras des plus larges dans leur ventre.
+ */
+const DEFEAT_ARMS: Record<CharacterId, { out: number; ex: number }> = {
+  titan: { out: 0.4, ex: -0.3 },
+  nova: { out: 0.36, ex: -0.25 },
+  flash: { out: 0.3, ex: -0.25 },
+  kobra: { out: 0.33, ex: -0.25 },
+  ken: { out: 0.25, ex: -0.25 },
+  mantis: { out: 0.34, ex: -0.25 },
+  lotus: { out: 0.29, ex: -0.25 },
+  jinsoo: { out: 0.38, ex: -0.25 },
+  zumbi: { out: 0.27, ex: -0.25 },
+}
+/** Un « non » de la tête toutes les `NO_EVERY` secondes, pendant `NO_FOR` secondes. */
+const NO_EVERY = 7
+const NO_FOR = 1.6
+
+/** Perdant au podium : tête basse, épaules tombantes, dos voûté, poids sur une jambe, souffle lent. */
+export function evalDefeat(char: CharacterId, t: number): MovePose {
+  const { out, ex } = DEFEAT_ARMS[char]
+  const b = Math.sin(t * 1.5)
+  const u = (((t % NO_EVERY) + NO_EVERY) % NO_EVERY) / NO_FOR
+  const no = u < 1 ? Math.sin(u * Math.PI * 4) * Math.sin(u * Math.PI) : 0
+  const arm = { sx: -0.06 + 0.02 * b, inw: -out - 0.015 * b, ex: ex - 0.02 * b }
   return pose({
-    y: 0.005 * b,
-    tx: 0.03,
-    cx: -0.02 + 0.025 * b,
-    hx: 0.06 - 0.02 * b,
-    hy: Math.sin(t * 0.35) * 0.18,
-    legA: F(0.02, 0.1, 0.1),
-    legB: F(-0.02, 0.12, 0.1),
-    armA: { sx: -0.3, inw: 0.42, ex: -0.95 - 0.04 * b },
-    armB: { sx: -0.28, inw: 0.42, ex: -1.0 - 0.04 * b },
+    bx: 0.04,
+    y: -0.02 + 0.004 * b,
+    roll: -0.04,
+    tx: 0.08,
+    cx: 0.2 - 0.04 * b,
+    cz: 0.03,
+    hx: 0.36 - 0.02 * b,
+    hy: 0.12 + 0.2 * no,
+    legA: F(0.02, 0.28, 0.03),
+    legB: F(0, 0.08, 0.02),
+    armA: arm,
+    armB: arm,
   })
 }
 

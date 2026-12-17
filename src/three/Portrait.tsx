@@ -11,7 +11,7 @@ import { KITS, type MoveDef } from '../game/kits'
 import type { FighterState, Side } from '../game/sim'
 import { BoxerModel, animateRig, createBoxerMats, updateBoxerMats, useBoxerRig } from './boxer/BoxerModel'
 import { STYLES } from './boxer/styles'
-import { evalRest } from './boxer/showClips'
+import { evalDefeat } from './boxer/showClips'
 
 /** Ombre douce posée sous les pieds (ou les genoux) : sans elle, un perso vu en pied semble flotter. */
 function makeShadow() {
@@ -71,8 +71,8 @@ function makeBackdrop(accent: string) {
 
 export type PortraitFraming = 'bust' | 'head' | 'wide' | 'full'
 
-/** fight : garde du style et ses enchaînements ; win : danse de victoire en boucle ; rest : debout, détendu. */
-export type PortraitMood = 'fight' | 'win' | 'rest'
+/** fight : garde du style et ses enchaînements ; win : danse de victoire en boucle ; defeat : tête basse, bras ballants (perdants du podium). */
+export type PortraitMood = 'fight' | 'win' | 'defeat'
 
 const FRAMING: Record<PortraitFraming, { pos: [number, number, number]; look: number; fov: number }> = {
   bust: { pos: [0.25, 1.95, 3.2], look: 1.45, fov: 25 },
@@ -169,7 +169,7 @@ export function PortraitScene({
       s.stateT = 0
     }
     const winner = mood === 'win' || s.cheer > 0
-    const show = mood === 'rest' && !winner ? evalRest(t) : null
+    const show = mood === 'defeat' && !winner ? evalDefeat(charId, t) : null
     animateRig(
       rig,
       {

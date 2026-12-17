@@ -90,7 +90,7 @@ Chaque boxeur a son propre kit de coups (`src/game/kits.ts`), selon son art mart
 | Titan | Jab | Direct | Crochet au corps (vide l'endurance) | Uppercut | Le Marteau G G D · Un-Deux-Trois G D G · Démolisseur D G D |
 | Nova | Jab | Direct | Latéral (repousse loin) | Coup de pied volant (élan de 1,6 m, brise la garde, fait tomber) | Éventail G G D (fin : circulaire) · La Toupie G D D (fin : coup de pied sauté) · Expulsion D G D (fin : double coup de pied, deux touches, repousse loin) |
 | Flash | Jab | Low kick (ralentit) | Crochet | Superman punch | Un-Deux-Low G G D · La Feinte G D G · Coup de Foudre D G D |
-| Kobra | Jab | Teep | Clinch du Cobra (2 genoux, brise-garde, vide l'endurance) | Coude retourné | La Morsure Rapide G G D · Tempête de Coudes G D G · Brise-Côtes D G D |
+| Kobra | Coude montant | Coude horizontal (repousse) | Clinch du Cobra (genou, brise-garde, vide l'endurance) | Grand coup de pied du Cobra (course d'élan, repousse loin) | La Morsure Rapide G G D (teep, puis pied retourné) · Tempête de Coudes G D G (coude plongeant, puis genou volant) · Brise-Côtes D G D (genou montant, puis middle kick) |
 | Ken | Seiken-zuki (jab au corps) | Gyaku-zuki | Kakato-otoshi (talon en hache : brise-garde) | Ushiro-mawashi-geri (tournant à la tête, repousse loin) | Sanbon G D D (fin : ushiro-geri, coup de pied arrière, repousse loin) · Kumite D G D (fin : crochet plongeant) · Osu G G D (kagi-zuki, puis mae-geri : pied poussé, vide l'endurance) |
 | Mantis | Griffe | Taille | Crochet de mante (accroche la garde : brise-garde) | Envol de la mante | La Prière G G D · Coupe-Vent G D G · Fauchage D G D |
 | Lotus | Poing en chaîne | Croissant intérieur (coup de pied haut, long) | Posture du Lotus (contre : coup reçu = projection) | Fauchage du Lotus (balayage : fait tomber) | Lien Wan Kuen G G G · Porte ouverte G D G · Fleur de Lotus D G D |
@@ -322,12 +322,9 @@ Aucun outil de conversion n'est installé (ni Blender, ni assimp, ni FBX2glTF). 
 
 **Flash** (`scripts/build-flash.mjs`). Source : `FLash/base_basic_pbr.glb`, texturé en PBR et déjà riggé (squelette de type Mixamo à 52 os). Le script le simplifie (52 k triangles) et réduit ses textures (~1,2 Mo). Il reprend les poids d'origine, regroupés sur les articulations du jeu : ses gants touchent la veste, donc un découpage géométrique des bras ne marcherait pas. Sa danse de victoire, un shuffle en garde (`human_000063`, boucle de 2,8 s), est reciblée et écrite sous le nom `dance`.
 
-**Kobra** (`scripts/build-kobra.mjs`). Sources dans `Kobra/` :
-- `Kobra_fiighnting_idle.fbx` : Kobra riggée sur Mixamo (4 maillages, sans texture) et sa garde au repos. Le maillage vient de l'ancien kobra.glb (exporté en OBJ, puis riggé sur Mixamo) : mêmes triangles, mêmes UV. Comme pour Ken, l'ancien modèle est gardé en `Kobra/ancien_kobra.glb` : on y reprend les trois textures PBR et la danse (`dance`) ;
-- `Animations/` : genoux Mixamo (Knee Jab pour le clinch, Knee Jabs To Uppercut pour la spéciale) et captures MotionSmith sur le squelette UE5 « Manny » (coude descendant, coude retourné en haymaker, middle kick, pas de côté en esquive). Illegal Knee, Knee Kick Lead et knee strike ne servent pas ;
-- repris d'autres dossiers : Lead Jab et Jab Cross (`Ken_character/`), Illegal Elbow Punch (`Lotus/`, coude horizontal), push kick (`Kick/`, teep en miroir), blocage des deux bras (`Ken_character/`), Step Backward et Left Strafe (`Nova/`).
-
-Les FBX MotionSmith n'ont que le squelette : `fbxDocument` fabrique alors un maillage de substitution (`proxyMesh`, une boîte par segment d'os) pour les cuire avec `mannequinClips`, comme les captures du mannequin Unreal. Tous les coups sont capturés sauf le low kick, qui reste le clip fait main `lowKick` : aucune capture ne frappe aussi bas. La Fureur du Cobra a quatre touches (trois genoux, puis l'uppercut), pour le même total de dégâts. ~1,3 Mo.
+**Kobra** : construite dans le Studio 3D (`../studio3d`, projet `kobra`), livrée par `scripts/build-studio.mjs`. Ne plus lancer `npm run build:kobra` (`scripts/build-kobra.mjs`) : il écraserait cette version par l'ancienne.
+- Maillage : `Kobra/kobra_clean.glb`, tiré de `kobra_src.glb` par `studio3d/data/projects/kobra/clean_mesh.py` (pompons des brassards enlevés). Mains à « 2 doigts » : quatre doigts en un bloc, plus le pouce.
+- Clips : garde, pas, coups, entrée et victoire viennent d'une seule vidéo de muay-thaï (`video-to-motion/output/muay_thai_v2/mkrecipe.py`). Trois coups de combo viennent de captures MotionSmith : teep, coude plongeant et middle kick. Réglages de reciblage : `studio3d/data/projects/kobra/clips.py`.
 
 **Ken** (`scripts/build-ken.mjs`). Sources dans `Ken_character/` :
 - `Ken_Fighting Idle.fbx` : Ken riggé sur Mixamo, avec sa garde basse. Il a été fait à partir de l'ancien `ken.glb` (exporté en OBJ), donc mêmes sommets et mêmes UV ;

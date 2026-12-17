@@ -17,7 +17,7 @@ function Step({ e }: { e: ResultEntry }) {
   return (
     <div className={`${styles.step} ${styles[`step${e.rank}`]}`} style={{ ['--c' as string]: e.color, ['--a' as string]: c.accent }}>
       <div className={styles.portraitWrap}>
-        <Portrait className={styles.portrait} charId={e.char} framing="full" seed={e.slot} mood={e.rank === 1 ? 'win' : 'rest'} />
+        <Portrait className={styles.portrait} charId={e.char} framing="full" seed={e.slot} mood={e.rank === 1 ? 'win' : 'defeat'} />
         {e.rank === 1 && <Crown className={styles.crown} size={64} fill="currentColor" />}
       </div>
       <div className={styles.who}>

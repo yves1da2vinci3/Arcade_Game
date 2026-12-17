@@ -7,7 +7,7 @@ import type { Key } from '../moves'
 import { MUAY } from './muay'
 import { hitAt, retime } from './util'
 
-type KobraClip = 'kobraElbowUp' | 'kobraElbow' | 'kobraKnee' | 'kobraClinch' | 'kobraFlyKnee' | 'kobraSpin' | 'kobraKick' | 'kobraSpecial'
+type KobraClip = 'kobraElbowUp' | 'kobraElbow' | 'kobraKnee' | 'kobraClinch' | 'kobraFlyKnee' | 'kobraSpin' | 'kobraKick' | 'kobraTeep' | 'kobraElbowDown' | 'kobraMiddle' | 'kobraSpecial'
 
 export const KOBRA: Record<KobraClip, Key[]> = {
   kobraKnee: retime(MUAY.knee, hitAt('knee'), hitAt('kobraKnee')),
@@ -15,6 +15,9 @@ export const KOBRA: Record<KobraClip, Key[]> = {
   kobraElbowUp: retime(MUAY.downElbow, hitAt('downElbow'), hitAt('kobraElbowUp')),
   kobraSpin: retime(MUAY.midKick, hitAt('midKick'), hitAt('kobraSpin')),
   kobraKick: retime(MUAY.teep, hitAt('teep'), hitAt('kobraKick')),
+  kobraTeep: retime(MUAY.teep, hitAt('teep'), hitAt('kobraTeep')),
+  kobraElbowDown: retime(MUAY.downElbow, hitAt('downElbow'), hitAt('kobraElbowDown')),
+  kobraMiddle: retime(MUAY.midKick, hitAt('midKick'), hitAt('kobraMiddle')),
   kobraClinch: retime(MUAY.clinchKnee, hitAt('clinchKnee', 1), hitAt('kobraClinch')),
   kobraFlyKnee: retime(MUAY.flyKnee, hitAt('flyKnee'), hitAt('kobraFlyKnee')),
   // Ancienne Fureur du Cobra : son coup final calé sur le genou

@@ -276,7 +276,7 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       // mains ouvertes, pas de la vidéo (côtés : même pas en miroir, garde inchangée), genou levé en blocage,
       // grand pas arrière en esquive, wai kru à genoux en entrée et en victoire (`dance`).
       // `speed` : allure où le pied posé ne glisse pas (allure du clip × échelle du perso)
-      moveClips: ['kobraElbowUp', 'kobraElbow', 'kobraKnee', 'kobraClinch', 'kobraFlyKnee', 'kobraSpin', 'kobraKick', 'kobraSpecial'],
+      moveClips: ['kobraElbowUp', 'kobraElbow', 'kobraKnee', 'kobraClinch', 'kobraFlyKnee', 'kobraSpin', 'kobraKick', 'kobraTeep', 'kobraElbowDown', 'kobraMiddle', 'kobraSpecial'],
       mocap: {
         idle: 'idle',
         fwd: { clip: 'walk', dur: 0.5, speed: 1.53 },

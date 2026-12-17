@@ -80,15 +80,18 @@ export const CLIP_AT = {
   kenPush: [0.524],
   // Fin de l'appel (pied G), puis pied D, G, D du pédalage en l'air (Flying Bicycle Kick)
   kenSpecial: [0.154, 0.324, 0.462, 0.61],
-  // Kobra (muay-thaï) : clips reciblés dans le Studio 3D (projet kobra), tous tirés de la même vidéo, de garde à
-  // garde. Impacts mesurés sur le perso (coude, genou ou pied le plus avancé vers l'adversaire)
+  // Kobra (muay-thaï) : clips reciblés dans le Studio 3D (projet kobra), de garde à garde. Tous viennent de la même
+  // vidéo, sauf trois coups des combos : teep, coude plongeant, middle kick. Impacts mesurés sur le perso (coude, genou ou pied le plus avancé vers l'adversaire)
   kobraElbowUp: [0.47],
   kobraElbow: [0.52],
   kobraKnee: [0.28],
   kobraClinch: [0.4],
   kobraFlyKnee: [0.5],
-  kobraSpin: [0.4],
-  kobraKick: [0.49],
+  kobraSpin: [0.44],
+  kobraKick: [0.5],
+  kobraTeep: [0.55],
+  kobraElbowDown: [0.6],
+  kobraMiddle: [0.46],
   // Fureur du Cobra : coude, saisie en fente, genou
   kobraSpecial: [0.305, 0.49, 0.62],
   // Boxe de la mante (Koffi, id `mantis`) : clips reciblés dans le Studio 3D (projet koffi, look.moveClips),
@@ -301,7 +304,7 @@ const CIRCULAR = new Set<ClipId>([
   ...(['lotusCrescent', 'lotusSweep', 'dragonWhirl', 'zumbiMartelo', 'zumbiRasteira', 'zumbiCompasso', 'zumbiRoda', 'zumbiArmada'] as const),
   ...(['zumbiMartelo3', 'zumbiChao', 'zumbiRasteira2', 'jinsooKick', 'jinsooCoupe', 'jinsooHook', 'jinsooSweep', 'jinsooCartwheel', 'gvKick', 'gvStrike1'] as const),
   ...(['jinsooClub', 'jinsooImmortals', 'meiaLua', 'martelo', 'queixada', 'armada', 'rasteira', 'compasso'] as const),
-  ...(['kenHook', 'kenMma', 'kenAxe', 'kobraElbow', 'kobraSpin'] as const),
+  ...(['kenHook', 'kenMma', 'kenAxe', 'kobraElbow', 'kobraSpin', 'kobraMiddle'] as const),
 ])
 
 const DEFAULT_HEIGHT: Record<MoveKind, number> = { punch: 1.4, kick: 1.2, elbow: 1.45, knee: 1.1, sweep: 0.25, slash: 1.35 }
@@ -486,8 +489,9 @@ export const KITS: Record<CharacterId, Kit> = {
     },
   ),
 
-  // Muay-thaï (« les 8 membres ») : contre-attaquante à la garde hermétique. Uniquement les coups de la vidéo de
-  // référence : coudes et genoux de près, pieds pour finir. `kobraKick` est réservé à T2, `kobraSpecial` à la spéciale.
+  // Muay-thaï (« les 8 membres ») : contre-attaquante à la garde hermétique. Coups de la vidéo de
+  // référence, plus trois coups thaï captés ailleurs (teep, coude plongeant, middle). Hors L et R, aucun coup
+  // n'est dans deux combos : pieds à longue distance, coudes puis saut, genou puis jambe circulaire. `kobraKick` est réservé à T2, `kobraSpecial` à la spéciale.
   kobra: kit(
     [
       move('sokNgat', 'Coude montant', 'kobraElbowUp', 'L', 'elbow', { dur: 0.46, dmg: 6, range: 1.55, kb: 1, lunge: 0.25, sta: 2.5, cd: 0.25, h: 1.45, label: ['COUDE', 'MONTANT'] }),
@@ -495,6 +499,9 @@ export const KITS: Record<CharacterId, Kit> = {
       move('kaoTrong', 'Genou montant', 'kobraKnee', 'L', 'knee', { dur: 0.65, dmg: 12, range: 1.35, kb: 2, lunge: 0.3, sta: 6, cd: 0.4, h: 1.05, drain: 6, label: ['GENOU', 'MONTANT'] }),
       move('khaoLoi', 'Genou volant', 'kobraFlyKnee', 'R', 'knee', { dur: 0.83, dmg: 13, range: 1.6, kb: 2.6, lunge: 0.5, sta: 6, cd: 0.4, h: 1.2, label: ['GENOU', 'VOLANT'] }),
       move('retourne', 'Pied retourné', 'kobraSpin', 'R', 'kick', { dur: 0.8, dmg: 16, range: 1.95, kb: 4, lunge: 0.25, sta: 9, cd: 0.5, heavy: true, h: 1.2, label: ['PIED', 'RETOURNÉ'] }),
+      move('teep', 'Teep', 'kobraTeep', 'L', 'kick', { dur: 0.7, dmg: 12, range: 1.9, kb: 1.6, lunge: 0, sta: 6, cd: 0.4, h: 1.15, label: ['TEEP'] }),
+      move('sokSap', 'Coude plongeant', 'kobraElbowDown', 'R', 'elbow', { dur: 0.62, dmg: 12, range: 1.6, kb: 1.4, lunge: 0.45, sta: 6, cd: 0.4, h: 1.5, label: ['COUDE', 'PLONGEANT'] }),
+      move('teTat', 'Middle kick', 'kobraMiddle', 'R', 'kick', { dur: 0.75, dmg: 15, range: 1.9, kb: 4, lunge: 0, sta: 8, cd: 0.5, heavy: true, h: 1.15, label: ['MIDDLE', 'KICK'] }),
       move('clinch', 'Clinch du Cobra', 'kobraClinch', 'L', 'knee', {
         dur: 0.8,
         dmg: 16,
@@ -547,9 +554,9 @@ export const KITS: Record<CharacterId, Kit> = {
       tech: ['clinch', 'grandPied'],
       special: 'fureur',
       combos: [
-        { name: 'La Morsure Rapide', seq: ['L', 'L', 'R'], moves: ['sokNgat', 'khaoLoi', 'retourne'] },
-        { name: 'Tempête de Coudes', seq: ['L', 'R', 'L'], moves: ['sokNgat', 'sokTat', 'kaoTrong'] },
-        { name: 'Brise-Côtes', seq: ['R', 'L', 'R'], moves: ['sokTat', 'kaoTrong', 'retourne'] },
+        { name: 'La Morsure Rapide', seq: ['L', 'L', 'R'], moves: ['sokNgat', 'teep', 'retourne'] },
+        { name: 'Tempête de Coudes', seq: ['L', 'R', 'L'], moves: ['sokNgat', 'sokSap', 'khaoLoi'] },
+        { name: 'Brise-Côtes', seq: ['R', 'L', 'R'], moves: ['sokTat', 'kaoTrong', 'teTat'] },
       ],
     },
   ),
