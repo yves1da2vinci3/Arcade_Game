@@ -264,18 +264,18 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       boots: '#151515',
       model: `${import.meta.env.BASE_URL}models/kobra.glb`,
       danceClip: 'dance',
-      // Rig Mixamo : coups capturés (Mixamo, mannequin Unreal, MotionSmith), garde, blocage des deux bras, pas de
-      // côté en esquive ; pas repris de Nova ; danse en entrée et en victoire (scripts/build-kobra.mjs). Le low kick
-      // reste fait main
-      moveClips: ['kobraJab', 'kobraCross', 'kobraTeep', 'kobraMiddle', 'kobraElbowDown', 'kobraElbow', 'kobraSpin', 'kobraClinch', 'kobraSpecial'],
+      // Reciblée dans le Studio 3D (projet kobra) depuis la capture muay-thaï : garde vivante sur des jambes fléchies,
+      // pas générés sur la garde (option `gait`, cadence calée sur `speed`), genou levé en blocage, wai kru à genoux en
+      // entrée, salut à genoux en victoire (`dance`). Le low kick reste fait main
+      moveClips: ['kobraJab', 'kobraCross', 'kobraTeep', 'kobraKnee', 'kobraElbow', 'kobraElbowUp', 'kobraSpin', 'kobraClinch', 'kobraFlyKnee', 'kobraSpecial'],
       mocap: {
-        idle: 'idle',
-        back: { clip: 'back', dur: 0.8, speed: 0.78 },
-        left: { clip: 'left', dur: 0.667, speed: 3.6 },
-        right: { clip: 'right', dur: 0.667, speed: 3.6 },
+        idle: 'guardIdle',
+        walk: { clip: 'walk', dur: 0.5, speed: 1.0 },
+        left: { clip: 'left', dur: 0.5, speed: 0.9 },
+        right: { clip: 'right', dur: 0.5, speed: 0.9 },
         guard: { clip: 'guard', dur: 0.35 },
         dash: { clip: 'dash', dur: 0.7, facing: true },
-        entrance: { clip: 'dance', dur: 2.8 },
+        entrance: { clip: 'entrance', dur: 2.87 },
       },
     },
   },
@@ -355,9 +355,12 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       danceClip: 'dance',
       moveClips: ['mantisGriffe', 'mantisRevers', 'mantisTaille', 'mantisPatte', 'mantisCroix', 'mantisFauche', 'mantisEnvol', 'mantisCiseaux'],
       mocap: {
-        // Garde basse du moine, main avant en crochet ; debout dès qu'il se déplace (sinon il glisserait en fente)
+        // Garde basse du moine, main avant en crochet. Déplacements en pas chassés dans la fente, générés dans le
+        // studio (option `gait`) : cadence calée sur la vitesse (`speed`, m/s du modèle), pieds posés sans glisse
         idle: 'idle',
-        walk: { clip: 'walk', dur: 1.9 },
+        walk: { clip: 'walk', dur: 0.55, speed: 1.0 },
+        left: { clip: 'left', dur: 0.55, speed: 0.818 },
+        right: { clip: 'right', dur: 0.55, speed: 0.818 },
         guard: { clip: 'guard', dur: 0.5 },
         entrance: { clip: 'entrance', dur: 1.4 },
         dash: { clip: 'dash', dur: 1.57 },

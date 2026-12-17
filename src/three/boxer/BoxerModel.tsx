@@ -178,6 +178,11 @@ export interface BoxerRig {
    * arrière (`lean`, rad, négatif en arrière) et roulis (`roll`). Nuls hors de l'ivresse.
    */
   sway: { current: { lean: number; roll: number } }
+  /**
+   * Descente de la tête sous sa hauteur au repos (m, monde), mesurée par le modèle chargé (GltfBoxer) : grande
+   * quand le perso s'agenouille (wai kru, salut de victoire). 0 tant qu'il n'y a pas de modèle.
+   */
+  headDrop: { current: number }
 }
 
 /**
@@ -242,6 +247,7 @@ export function useBoxerRig(): BoxerRig {
     clip: useRef(null),
     koMem: useRef({ state: null, from: null, pick: 0, up: null, upLen: 1, roll: null }),
     sway: useRef({ lean: 0, roll: 0 }),
+    headDrop: useRef(0),
   }
 }
 

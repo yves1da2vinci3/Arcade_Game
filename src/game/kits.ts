@@ -80,29 +80,32 @@ export const CLIP_AT = {
   kenPush: [0.524],
   // Fin de l'appel (pied G), puis pied D, G, D du pédalage en l'air (Flying Bicycle Kick)
   kenSpecial: [0.154, 0.324, 0.462, 0.61],
-  // Kobra (muay-thaï), riggée sur Mixamo : ses coups sont des animations capturées du modèle (look.moveClips),
-  // impacts relevés par scripts/build-kobra.mjs (poing, coude, genou ou cheville au plus loin). Le low kick reste
-  // le clip fait main `lowKick` : aucune capture ne frappe aussi bas
-  kobraJab: [0.42],
-  kobraCross: [0.4],
-  kobraTeep: [0.68],
-  kobraMiddle: [0.43],
-  // Coude descendant : armé au-dessus de la tête, abattu en avant ; coude horizontal : balayage à hauteur de tête
-  kobraElbowDown: [0.5],
-  kobraElbow: [0.36],
-  // Coude retourné : gros swing tournant du droit (haymaker MotionSmith)
-  kobraSpin: [0.33],
-  // Clinch : mains sur la nuque, deux genoux du droit
-  kobraClinch: [0.27, 0.78],
-  // Fureur du Cobra : saisie, trois genoux du droit, puis uppercut (Knee Jabs To Uppercut)
-  kobraSpecial: [0.17, 0.34, 0.49, 0.74],
+  // Kobra (muay-thaï) : clips reciblés dans le Studio 3D (projet kobra, capture muay-thaï), impacts mesurés sur le
+  // perso (poing le plus en avant, genou ou coude le plus haut). Jab, direct et coudes joués sur les jambes de la
+  // garde (option `base`). Le low kick reste le clip fait main `lowKick` : aucune capture ne frappe aussi bas
+  kobraJab: [0.41],
+  kobraCross: [0.41],
+  kobraTeep: [0.47],
+  // Genou montant du gauche, tenu ; coude horizontal : balayage du gauche ; coude montant : sous le menton
+  kobraKnee: [0.33],
+  kobraElbow: [0.72],
+  kobraElbowUp: [0.5],
+  // Coup de pied retourné : pied D au plus loin au premier quart du tour
+  kobraSpin: [0.25],
+  // Clinch : pas en avant, genou du gauche au corps ; genou volant (khao loi), bras levé
+  kobraClinch: [0.63],
+  kobraFlyKnee: [0.5],
+  // Fureur du Cobra : genou, second genou tenu, puis coude montant
+  kobraSpecial: [0.25, 0.48, 0.85],
   // Boxe de la mante (Koffi, id `mantis`) : clips reciblés dans le Studio 3D (projet koffi, look.moveClips),
-  // impacts mesurés sur le perso (poignet ou cheville le plus en avant du bassin)
-  mantisGriffe: [0.68],
-  mantisRevers: [0.54],
-  mantisTaille: [0.44],
+  // impacts mesurés sur le perso (poignet ou cheville le plus en avant du bassin). Les quatre coups de main sont
+  // joués sur les jambes de la garde basse (option `base`), impact recalé à mi-clip :
+  // griffe du gauche tendue au visage, paume droite après une large armée, taille en arc par-dessus, double paume
+  mantisGriffe: [0.5],
+  mantisRevers: [0.5],
+  mantisTaille: [0.5],
   mantisPatte: [0.5],
-  mantisCroix: [0.52],
+  mantisCroix: [0.5],
   // Plongeon au ras du sol, puis le pied droit crochète devant lui
   mantisFauche: [0.7],
   // Moulinet, pas, main gauche plantée à 0,83 m devant le bassin
@@ -300,11 +303,11 @@ interface Opts {
 /** Clips des coups circulaires (crochets, coups tournants, balayages). Les autres sont droits. */
 const CIRCULAR = new Set<ClipId>([
   ...(['hook', 'bodyHook', 'lowKick', 'roundKick', 'highKick', 'axeKick', 'tornado', 'novaRound', 'novaHurricane'] as const),
-  ...(['elbow', 'spinElbow', 'midKick', 'ashiBarai', 'ushiroMawashi', 'mantisGriffe', 'mantisRevers', 'mantisFauche', 'mantisCiseaux'] as const),
+  ...(['elbow', 'spinElbow', 'midKick', 'ashiBarai', 'ushiroMawashi', 'mantisRevers', 'mantisTaille', 'mantisFauche', 'mantisCiseaux'] as const),
   ...(['lotusCrescent', 'lotusSweep', 'dragonWhirl', 'zumbiMartelo', 'zumbiRasteira', 'zumbiCompasso', 'zumbiRoda', 'zumbiArmada'] as const),
   ...(['zumbiMartelo3', 'zumbiChao', 'zumbiRasteira2', 'jinsooKick', 'jinsooCoupe', 'jinsooHook', 'jinsooSweep', 'jinsooCartwheel', 'gvKick', 'gvStrike1'] as const),
   ...(['jinsooClub', 'jinsooImmortals', 'meiaLua', 'martelo', 'queixada', 'armada', 'rasteira', 'compasso'] as const),
-  ...(['kenHook', 'kenMma', 'kenAxe'] as const),
+  ...(['kenHook', 'kenMma', 'kenAxe', 'kobraElbow', 'kobraSpin'] as const),
 ])
 
 const DEFAULT_HEIGHT: Record<MoveKind, number> = { punch: 1.4, kick: 1.2, elbow: 1.45, knee: 1.1, sweep: 0.25, slash: 1.35 }
@@ -497,30 +500,32 @@ export const KITS: Record<CharacterId, Kit> = {
       move('teep', 'Teep', 'kobraTeep', 'L', 'kick', { dur: 0.58, dmg: 8, range: 1.9, kb: 3.2, lunge: 0.15, sta: 5, cd: 0.4, h: 1.05 }),
       move('direct', 'Direct', 'kobraCross', 'R', 'punch', { dur: 0.32, dmg: 10, range: 1.6, kb: 1.6, lunge: 0.2, sta: 4, cd: 0.32 }),
       move('low', 'Low kick', 'lowKick', 'R', 'kick', { dur: 0.43, dmg: 10, range: 1.75, kb: 1.2, lunge: 0.15, sta: 5, cd: 0.38, h: 0.45, slow: 1.2, label: ['LOW', 'KICK'] }),
-      move('middle', 'Middle kick', 'kobraMiddle', 'R', 'kick', { dur: 0.58, dmg: 15, range: 1.95, kb: 3.5, lunge: 0.2, sta: 8, cd: 0.45, heavy: true, h: 1.15, drain: 10, label: ['MIDDLE', 'KICK'] }),
-      move('sokSab', 'Coude descendant', 'kobraElbowDown', 'R', 'elbow', { dur: 0.36, dmg: 11, range: 1.3, kb: 1.4, lunge: 0.3, sta: 5, cd: 0.35, label: ['COUDE', 'DESCENDANT'] }),
-      move('sokTat', 'Coude horizontal', 'kobraElbow', 'L', 'elbow', { dur: 0.3, dmg: 13, range: 1.3, kb: 2.5, lunge: 0.28, sta: 6, cd: 0.4, label: ['COUDE', 'HORIZONTAL'] }),
-      move('clinch', 'Clinch du Cobra', 'kobraClinch', 'R', 'knee', {
-        dur: 0.9,
-        dmg: [8, 10],
-        range: 1.35,
-        kb: [0.4, 2],
-        lunge: 0.4,
+      move('kaoTrong', 'Genou montant', 'kobraKnee', 'L', 'knee', { dur: 0.5, dmg: 12, range: 1.35, kb: 2, lunge: 0.3, sta: 6, cd: 0.4, h: 1.05, drain: 6, label: ['GENOU', 'MONTANT'] }),
+      move('sokTat', 'Coude horizontal', 'kobraElbow', 'L', 'elbow', { dur: 0.42, dmg: 12, range: 1.3, kb: 2.2, lunge: 0.28, sta: 6, cd: 0.4, label: ['COUDE', 'HORIZONTAL'] }),
+      move('sokNgat', 'Coude montant', 'kobraElbowUp', 'L', 'elbow', { dur: 0.38, dmg: 13, range: 1.3, kb: 2.6, lunge: 0.3, sta: 6, cd: 0.4, h: 1.5, label: ['COUDE', 'MONTANT'] }),
+      move('retourne', 'Pied retourné', 'kobraSpin', 'R', 'kick', { dur: 0.8, dmg: 16, range: 1.95, kb: 4, lunge: 0.25, sta: 9, cd: 0.5, heavy: true, h: 1.2, label: ['PIED', 'RETOURNÉ'] }),
+      move('clinch', 'Clinch du Cobra', 'kobraClinch', 'L', 'knee', {
+        dur: 0.8,
+        dmg: 16,
+        range: 1.4,
+        kb: 2.5,
+        lunge: 0.45,
         sta: 12,
         cd: 2.8,
         guardBreak: true,
         drain: 8,
+        h: 1.05,
         word: 'CLINCH !',
         color: T1,
         label: ['CLINCH', 'DU COBRA'],
       }),
-      move('retourne', 'Coude retourné', 'kobraSpin', 'R', 'elbow', { dur: 0.52, dmg: 18, range: 1.4, kb: 4, lunge: 0.4, sta: 12, cd: 3.2, heavy: true, word: 'SOK KLAP !', color: T2, label: ['COUDE', 'RETOURNÉ'] }),
-      // Trois genoux puis l'uppercut de la capture : quatre touches, même total de dégâts qu'avant (34)
-      move('fureur', 'Fureur du Cobra', 'kobraSpecial', 'R', 'knee', {
-        dur: 1.9,
-        dmg: [6, 6, 8, 14],
+      move('khaoLoi', 'Genou volant', 'kobraFlyKnee', 'R', 'knee', { dur: 0.75, dmg: 18, range: 1.8, kb: 4.5, lunge: 0.8, sta: 12, cd: 3.2, heavy: true, h: 1.3, word: 'KHAO LOI !', color: T2, label: ['GENOU', 'VOLANT'] }),
+      // Genou, second genou tenu, puis coude montant : trois touches, même total de dégâts qu'avant (34)
+      move('fureur', 'Fureur du Cobra', 'kobraSpecial', 'L', 'knee', {
+        dur: 2.0,
+        dmg: [9, 10, 15],
         range: 1.9,
-        kb: [0.4, 0.4, 1.5, 8],
+        kb: [0.5, 0.8, 8],
         lunge: 0.6,
         sta: 26,
         cd: SPECIAL_COOLDOWN,
@@ -534,12 +539,12 @@ export const KITS: Record<CharacterId, Kit> = {
     {
       L: 'jab',
       R: 'teep',
-      tech: ['clinch', 'retourne'],
+      tech: ['clinch', 'khaoLoi'],
       special: 'fureur',
       combos: [
         { name: 'La Morsure Rapide', seq: ['L', 'L', 'R'], moves: ['jab', 'direct', 'low'] },
-        { name: 'Tempête de Coudes', seq: ['L', 'R', 'L'], moves: ['jab', 'sokSab', 'sokTat'] },
-        { name: 'Brise-Côtes', seq: ['R', 'L', 'R'], moves: ['teep', 'direct', 'middle'] },
+        { name: 'Tempête de Coudes', seq: ['L', 'R', 'L'], moves: ['jab', 'sokTat', 'sokNgat'] },
+        { name: 'Brise-Côtes', seq: ['R', 'L', 'R'], moves: ['teep', 'kaoTrong', 'retourne'] },
       ],
     },
   ),

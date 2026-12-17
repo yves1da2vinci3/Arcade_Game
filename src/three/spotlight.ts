@@ -19,6 +19,12 @@ export function spotlightOf(sim: BoxingSim): { idx: number; kind: 'entrance' | '
   return null
 }
 
+/**
+ * Descente de la tête de chaque boxeur sous sa hauteur au repos (m, monde), publiée à chaque image (Boxer) : la
+ * caméra de l'entrée et de la victoire suit un perso qui s'agenouille. 0 (ou absent) : debout ou sans modèle.
+ */
+export const headDrops: number[] = []
+
 /** Distance parcourue pendant la marche d'entrée (depuis l'extérieur du ring, en mètres). */
 const WALK_IN = 2.6
 

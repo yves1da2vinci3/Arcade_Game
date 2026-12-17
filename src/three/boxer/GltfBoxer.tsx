@@ -27,6 +27,8 @@ const DOWN = new THREE.Vector3(0, -1, 0)
 const q = new THREE.Quaternion()
 const v = new THREE.Vector3()
 const e = new THREE.Euler()
+const hv = new THREE.Vector3()
+const hs = new THREE.Vector3()
 
 /** Piste d'une animation du modèle : os visé, rotation ou position, interpolant (échantillonnage à la demande). */
 interface ClipTrack {
@@ -171,8 +173,12 @@ export function GltfBoxer({ look, rig, mats }: { look: CharacterLook; rig: Boxer
       mesh.material = target
     })
     const clips = modelClips(gltf.animations, bones)
+    // Hauteur de la tête au repos, dans le repère du modèle (racine encore seule, sans parent)
+    root.updateMatrixWorld(true)
+    const headRestY = bones.head.getWorldPosition(new THREE.Vector3()).y
     return {
       root,
+      headRestY,
       digits: digitRest(clips, bones),
       // Racine du squelette : seules les animations du modèle la déplacent (rendue à son repos chaque image)
       body: bones.body as THREE.Bone | undefined,
@@ -202,6 +208,11 @@ export function GltfBoxer({ look, rig, mats }: { look: CharacterLook; rig: Boxer
   }, [model, rig])
 
   useFrame(() => {
+    // Descente de la tête (pose de l'image précédente, assez pour la caméra qui la lisse) : repère du modèle,
+    // ramenée à l'échelle du monde
+    model.head.getWorldPosition(hv)
+    model.root.worldToLocal(hv)
+    rig.headDrop.current = Math.max(0, model.headRestY - hv.y) * model.root.getWorldScale(hs).y
     if (model.body && model.bodyRest) {
       model.body.position.copy(model.bodyRest.p)
       model.body.quaternion.copy(model.bodyRest.q)

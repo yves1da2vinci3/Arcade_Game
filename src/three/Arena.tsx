@@ -14,7 +14,7 @@ import { PowerUp } from './PowerUp'
 import { HitFx } from './HitFx'
 import { SCENES } from './boxe/scenes'
 import type { ArenaFx, ArenaScene } from './boxe/theme'
-import { ENTRANCE_CLOSE_END, entrancePos, entranceShot, ringToWorld, spotlightOf } from './spotlight'
+import { ENTRANCE_CLOSE_END, entrancePos, entranceShot, headDrops, ringToWorld, spotlightOf } from './spotlight'
 import { ENTRANCE_WALK } from './boxer/showClips'
 
 const CAM_POS = new THREE.Vector3(0, 10.2, 12.4)
@@ -107,6 +107,8 @@ function CameraRig({ fx, wide }: { fx: ArenaFx; wide: ArenaScene['wide'] }) {
       /** Plan en cours (entrée : boxeur × plan) : un changement de plan coupe net, sans glissement. */
       shot: '',
       fov: 40,
+      /** Descente lissée de la tête du boxeur mis en avant (perso à genoux) : les plans d'entrée et de victoire la suivent. */
+      drop: 0,
     }),
     [],
   )
@@ -125,6 +127,9 @@ function CameraRig({ fx, wide }: { fx: ArenaFx; wide: ArenaScene['wide'] }) {
     let shot = ''
     frameFight(sim, camera.aspect, t, st.want, st.wantLook, st.tmp)
     const spot = spotlightOf(sim)
+    // Tête du boxeur mis en avant : une garde basse (≤ 15 cm) ne bouge pas la caméra, un genou au sol la descend
+    st.drop = THREE.MathUtils.damp(st.drop, spot ? Math.max(0, (headDrops[spot.idx] ?? 0) - 0.15) : 0, 6, dt)
+    const d = st.drop
     // Lancement d'une spéciale : la caméra fond sur le lanceur, puis revient d'elle-même au plan de combat
     const casting = sim.superT > 0 && sim.phase === 'fight' ? sim.fighters[sim.superWho] : null
     fx.dim = THREE.MathUtils.damp(fx.dim, casting ? 1 : 0, casting ? 22 : 6, dt)
@@ -151,8 +156,8 @@ function CameraRig({ fx, wide }: { fx: ArenaFx; wide: ArenaScene['wide'] }) {
         const len = Math.hypot(f.x, f.z) || 1
         const ix = -f.x / len
         const iz = -f.z / len
-        const d = 2.9 - q * 0.5
-        ringToWorld(at.x + ix * d - iz * 1.1, 0.42, at.z + iz * d + ix * 1.1, st.want)
+        const dist = 2.9 - q * 0.5
+        ringToWorld(at.x + ix * dist - iz * 1.1, 0.42, at.z + iz * dist + ix * 1.1, st.want)
         wantPos = st.want
         wantLook = st.wantLook.set(T.x, 1.95, T.z)
         lam = 8
@@ -167,16 +172,17 @@ function CameraRig({ fx, wide }: { fx: ArenaFx; wide: ArenaScene['wide'] }) {
           const q = (p - ENTRANCE_WALK) / (ENTRANCE_CLOSE_END - ENTRANCE_WALK)
           const a = base - 0.42 + q * 0.5
           const r = 2.5 - q * 0.25
-          wantPos = st.want.set(T.x + Math.sin(a) * r, 2.15, T.z + Math.cos(a) * r)
-          wantLook = st.wantLook.set(T.x - Math.cos(a) * 0.42, 2.0, T.z + Math.sin(a) * 0.42)
+          wantPos = st.want.set(T.x + Math.sin(a) * r, 2.15 - d, T.z + Math.cos(a) * r)
+          wantLook = st.wantLook.set(T.x - Math.cos(a) * 0.42, 2.0 - d, T.z + Math.sin(a) * 0.42)
           shotFov = 30
         } else {
           // Pose signature en pied, légère contre-plongée, lente poussée ; le boxeur dans le tiers droit
           const q = (p - ENTRANCE_CLOSE_END) / (1 - ENTRANCE_CLOSE_END)
           const a = base + 0.12
-          const r = 4.4 - q * 0.5
-          wantPos = st.want.set(T.x + Math.sin(a) * r, 1.2, T.z + Math.cos(a) * r)
-          wantLook = st.wantLook.set(T.x - Math.cos(a) * 0.95, 1.45, T.z + Math.sin(a) * 0.95)
+          // À genoux : visée au milieu du corps plus bas, caméra plus près pour qu'il remplisse le plan
+          const r = 4.4 - q * 0.5 - d * 0.8
+          wantPos = st.want.set(T.x + Math.sin(a) * r, Math.max(0.6, 1.2 - d * 0.4), T.z + Math.cos(a) * r)
+          wantLook = st.wantLook.set(T.x - Math.cos(a) * 0.95, 1.45 - d * 0.5, T.z + Math.sin(a) * 0.95)
           shotFov = 38
         }
         lam = 20
@@ -189,9 +195,10 @@ function CameraRig({ fx, wide }: { fx: ArenaFx; wide: ArenaScene['wide'] }) {
       const total = sim.phase === 'matchEnd' ? MATCH_END_TIME : ROUND_END_TIME
       const e = total - sim.phaseT
       const a = e < 1.6 ? -0.15 : -0.15 + (e - 1.6) * 0.35
-      const r = e < 0.9 ? 6.6 : 4.1
-      wantPos = st.want.set(T.x + Math.sin(a) * r - 0.6, e < 0.9 ? 3.2 : 2.3, T.z + Math.cos(a) * r)
-      wantLook = st.wantLook.set(T.x - Math.cos(a) * (e < 0.9 ? 1.3 : 0.9), e < 0.9 ? 1.5 : 1.55, T.z + Math.sin(a) * 0.9)
+      // À genoux (salut de victoire) : caméra plus basse et plus près, visée au corps descendu
+      const r = (e < 0.9 ? 6.6 : 4.1) - d * 0.8
+      wantPos = st.want.set(T.x + Math.sin(a) * r - 0.6, (e < 0.9 ? 3.2 : 2.3) - d * 0.6, T.z + Math.cos(a) * r)
+      wantLook = st.wantLook.set(T.x - Math.cos(a) * (e < 0.9 ? 1.3 : 0.9), (e < 0.9 ? 1.5 : 1.55) - d * 0.6, T.z + Math.sin(a) * 0.9)
       lam = 3.2
     }
     // Ouverture de manche : toute l'arène, en légère poussée, puis descente vers le ring avant le gong
