@@ -473,6 +473,8 @@ export interface RigInput {
   hitSeq?: number
   /** Temps écoulé depuis le dernier coup bloqué (s) : recul de la garde. */
   blockT?: number
+  /** Temps écoulé depuis la dernière parade réussie (s) : geste `look.mocap.parry`. */
+  parryT?: number
   /** État `grab` : adversaire tenu (la projection se joue) ou non (bras tendus, saisie ratée). */
   grabbing?: boolean
   /** État `held` : horloge du lanceur (s depuis la prise), pour que les deux corps restent synchrones. */
@@ -711,6 +713,8 @@ const HIT_CLIPS: Record<HitZone, string> = { tete: 'hitHead', corps: 'hitBody', 
 const HIT_FADE = 0.05
 /** Avancement au moment du choc : le corps plie déjà pendant l'arrêt sur image. */
 const HIT_START = 0.12
+/** Avancement du geste de parade au moment du contact. */
+const PARRY_START = 0.3
 /** Recul de la garde après un coup bloqué : durée (s) et angle (rad). */
 const BLOCK_RECOIL = { time: 0.3, lean: 0.2 }
 /**
@@ -792,6 +796,9 @@ function stateClip(f: RigInput, look: CharacterLook, mem: BoxerRig['koMem']['cur
       return { key: 'hit', name: m.hit.clip, rate: 1, p: () => clamp01(f.stateT / len) }
     }
     case 'idle': {
+      // Coup dévié : la paume part déjà levée, le coup vient d'arriver
+      const pa = m.parry
+      if (pa && f.parryT !== undefined && f.parryT < pa.dur) return { key: 'parry', name: pa.clip, rate: 1, fade: HIT_FADE, p: () => PARRY_START + (1 - PARRY_START) * clamp01((f.parryT ?? 0) / pa.dur) }
       // Blocage : le geste monte puis reste tenu (ou boucle : garde haute qui respire)
       const g = m.guard
       if (f.guard) return { key: 'guard', name: g.clip, rate: 1, p: g.loop ? undefined : (t) => clamp01(t / g.dur) }

@@ -94,20 +94,25 @@ export const CLIP_AT = {
   kobraMiddle: [0.46],
   // Fureur du Cobra : coude, saisie en fente, genou
   kobraSpecial: [0.305, 0.49, 0.62],
-  // Boxe de la mante (Koffi, id `mantis`) : clips reciblés dans le Studio 3D (projet koffi, look.moveClips),
-  // impacts mesurés sur le perso (poignet ou cheville le plus en avant du bassin). Les quatre coups de main sont
-  // joués sur les jambes de la garde basse (option `base`), impact recalé à mi-clip :
-  // griffe du gauche tendue au visage, paume droite après une large armée, taille en arc par-dessus, double paume
-  mantisGriffe: [0.5],
-  mantisRevers: [0.5],
-  mantisTaille: [0.5],
-  mantisPatte: [0.5],
-  mantisCroix: [0.5],
-  // Plongeon au ras du sol, puis le pied droit crochète devant lui
-  mantisFauche: [0.7],
-  // Moulinet, pas, main gauche plantée à 0,83 m devant le bassin
-  mantisEnvol: [0.62],
-  // Saut tournant (quatre griffes), puis coup de pied direct du gauche, pied à 0,92 m devant à hauteur de tête
+  // Boxe de la mante (Koffi, id `mantis`) : clips du Studio 3D (projet koffi_v2, look.moveClips), une pose dessinée
+  // par coup (catalogue des 14 coups), tenue à l'instant d'impact
+  mantisPique: [0.44],
+  // Main levée derrière la tête, puis crochet qui passe devant
+  mantisCrochet: [0.52],
+  // Deux extensions du même bras, avec un vrai retrait entre les deux
+  mantisDouble: [0.24, 0.57],
+  mantisUppercut: [0.5],
+  // Pied droit à mi-hauteur ; pied gauche à hauteur de tête, buste couché en arrière
+  mantisLow: [0.44],
+  mantisLateral: [0.42],
+  mantisCoude: [0.46],
+  // Bras ouverts, puis avant-bras croisés en X
+  mantisX: [0.43],
+  // Descente au ras du sol, puis la jambe gauche tendue balaie en arc
+  mantisFauche: [0.62],
+  // Bond, puis poing marteau qui s’abat encore en l’air
+  mantisDescendant: [0.47],
+  // Saut tournant (quatre crochets), puis coup de pied direct du gauche, pied à 0,92 m devant à hauteur de tête
   mantisCiseaux: [0.19, 0.26, 0.42, 0.57, 0.8],
   // Wing Chun & Aïkido (Lotus)
   chainPunch: [0.36],
@@ -331,7 +336,7 @@ interface Opts {
 /** Clips des coups circulaires (crochets, coups tournants, balayages). Les autres sont droits. */
 const CIRCULAR = new Set<ClipId>([
   ...(['hook', 'bodyHook', 'lowKick', 'roundKick', 'highKick', 'axeKick', 'tornado', 'novaRound', 'novaHurricane'] as const),
-  ...(['elbow', 'spinElbow', 'midKick', 'ashiBarai', 'ushiroMawashi', 'mantisRevers', 'mantisTaille', 'mantisFauche', 'mantisCiseaux'] as const),
+  ...(['elbow', 'spinElbow', 'midKick', 'ashiBarai', 'ushiroMawashi', 'mantisCrochet', 'mantisCoude', 'mantisFauche', 'mantisCiseaux'] as const),
   ...(['lotusCrescent', 'lotusSweep', 'dragonWhirl', 'zumbiMartelo', 'zumbiRasteira', 'zumbiCompasso', 'zumbiRoda', 'zumbiArmada'] as const),
   ...(['zumbiMartelo3', 'zumbiChao', 'zumbiRasteira2', 'jinsooKick', 'jinsooCoupe', 'jinsooHook', 'jinsooSweep', 'jinsooCartwheel', 'gvKick', 'gvStrike1'] as const),
   ...(['jinsooClub', 'jinsooImmortals', 'meiaLua', 'martelo', 'queixada', 'armada', 'rasteira', 'compasso'] as const),
@@ -732,17 +737,20 @@ export const KITS: Record<CharacterId, Kit> = {
     },
   ),
 
-  // Boxe de la mante religieuse (Koffi, id `mantis`), mains nues : griffes, double paume, coup de pied direct.
-  // T1 : fauchage, plongeon puis crochet du pied, passe sous la garde et met au tapis ; T2 : fente, moulinet puis
-  // main plantée après un grand pas. Clips du Studio 3D.
+  // Boxe de la mante religieuse (Koffi, id `mantis`), mains nues : catalogue de 14 coups dessinés. Garde en crochets,
+  // frappes poing fermé. T1 : balayage tournant au ras du sol, passe sous la garde et met au tapis ; T2 : crochet
+  // descendant sauté. Sa garde dévie au bon moment (mods.parry). Clips du Studio 3D.
   mantis: kit(
     [
-      move('griffe', 'Griffe de mante', 'mantisGriffe', 'L', 'punch', { f: [8, 9, 4, -1], dmg: 7, range: 1.55, kb: 0.9, lunge: 0.12, sta: 2.5, cd: 0.26, h: 1.45 }),
-      move('revers', 'Paume griffue', 'mantisRevers', 'R', 'punch', { f: [9, 11, 4, -2], dmg: 8, range: 1.55, kb: 1.2, lunge: 0.15, sta: 3.5, cd: 0.3, h: 1.35 }),
-      move('taille', 'Frappe croisée', 'mantisTaille', 'R', 'punch', { f: [10, 12, 4, -2], dmg: 11, range: 1.6, kb: 1.6, lunge: 0.2, sta: 4.5, cd: 0.34, h: 1.4 }),
-      move('patte', 'Pied de mante', 'mantisPatte', 'L', 'kick', { f: [12, 13, 4, -4], dmg: 11, range: 1.8, kb: 1.4, lunge: 0.15, sta: 5, cd: 0.36, h: 1.0, label: ['PIED', 'DE MANTE'] }),
-      move('croix', 'Double paume', 'mantisCroix', 'R', 'punch', { f: [14, 16, 5, -5], dmg: 15, range: 1.6, kb: 3, lunge: 0.25, sta: 7, cd: 0.42, h: 1.35, label: ['DOUBLE', 'PAUME'] }),
-      move('fauche', 'Fauchage de la mante', 'mantisFauche', 'R', 'sweep', {
+      move('pique', 'Pique rapide', 'mantisPique', 'L', 'punch', { f: [8, 9, 4, -1], dmg: 7, range: 1.6, kb: 0.9, lunge: 0.12, sta: 2.5, cd: 0.26, h: 1.4 }),
+      move('crochet', 'Crochet poignet', 'mantisCrochet', 'R', 'punch', { f: [10, 12, 4, -2], dmg: 11, range: 1.55, kb: 1.6, lunge: 0.2, sta: 4.5, cd: 0.34, h: 1.45 }),
+      move('double', 'Double pique', 'mantisDouble', 'L', 'punch', { f: [8, 11, 4, -2], span: 9, dmg: [3, 5], range: 1.6, kb: [0.3, 1.2], lunge: 0.15, sta: 3.5, cd: 0.3, h: 1.4 }),
+      move('uppercut', 'Uppercut foie', 'mantisUppercut', 'L', 'punch', { f: [14, 16, 5, -5], dmg: 15, range: 1.5, kb: 3, lunge: 0.3, sta: 7, cd: 0.42, h: 1.2, label: ['UPPERCUT', 'FOIE'] }),
+      move('low', 'Low check kick', 'mantisLow', 'R', 'kick', { f: [11, 13, 4, -3], dmg: 10, range: 1.8, kb: 1.2, lunge: 0.12, sta: 4.5, cd: 0.34, h: 0.8, label: ['LOW', 'CHECK KICK'] }),
+      move('lateral', 'Coup de pied latéral', 'mantisLateral', 'L', 'kick', { f: [14, 16, 5, -5], dmg: 14, range: 1.85, kb: 3, lunge: 0.15, sta: 7, cd: 0.42, h: 1.45, label: ['PIED', 'LATÉRAL'] }),
+      move('coude', 'Coude court', 'mantisCoude', 'L', 'punch', { f: [9, 12, 4, -3], dmg: 10, range: 1.35, kb: 1.2, lunge: 0.25, sta: 4, cd: 0.32, h: 1.4, label: ['COUDE', 'COURT'] }),
+      move('croise', 'Frappe ciseaux', 'mantisX', 'R', 'punch', { f: [14, 16, 5, -5], dmg: 15, range: 1.45, kb: 3, lunge: 0.35, sta: 7, cd: 0.42, h: 1.35, label: ['FRAPPE', 'CISEAUX'] }),
+      move('fauche', 'Balayage tournant', 'mantisFauche', 'L', 'sweep', {
         f: [34, 22, 0, -10],
         dmg: 12,
         range: 1.7,
@@ -755,9 +763,9 @@ export const KITS: Record<CharacterId, Kit> = {
         h: 0.3,
         word: 'FAUCHÉ !',
         color: T1,
-        label: ['FAUCHAGE', 'DE LA MANTE'],
+        label: ['BALAYAGE', 'TOURNANT'],
       }),
-      move('envol', 'Fente de la mante', 'mantisEnvol', 'L', 'punch', { f: [28, 22, 5, -10], dmg: 19, range: 2, kb: 5, lunge: 0.9, sta: 15, cd: 3.6, heavy: true, h: 1.1, word: 'FENTE !', color: T2, label: ['FENTE', 'DE LA MANTE'] }),
+      move('descendant', 'Crochet descendant', 'mantisDescendant', 'R', 'punch', { f: [28, 22, 5, -10], dmg: 19, range: 1.8, kb: 5, lunge: 0.9, sta: 15, cd: 3.6, heavy: true, h: 1.3, word: 'MARTEAU !', color: T2, label: ['CROCHET', 'DESCENDANT'] }),
       move('ciseaux', 'Rafale de la mante', 'mantisCiseaux', 'R', 'punch', {
         f: [21, 24, 8, -18], span: 66,
         dmg: [4, 4, 4, 6, 14],
@@ -774,14 +782,14 @@ export const KITS: Record<CharacterId, Kit> = {
       }),
     ],
     {
-      L: 'griffe',
-      R: 'taille',
-      tech: ['fauche', 'envol'],
+      L: 'pique',
+      R: 'crochet',
+      tech: ['fauche', 'descendant'],
       special: 'ciseaux',
       combos: [
-        { name: 'Griffes', seq: ['L', 'L', 'R'], moves: ['griffe', 'revers', 'taille'] },
-        { name: 'Patte de mante', seq: ['L', 'R', 'L'], moves: ['griffe', 'taille', 'patte'] },
-        { name: 'Paumes', seq: ['R', 'L', 'R'], moves: ['taille', 'patte', 'croix'] },
+        { name: 'Piques', seq: ['L', 'L', 'R'], moves: ['pique', 'double', 'uppercut'] },
+        { name: 'Jambes', seq: ['L', 'R', 'L'], moves: ['pique', 'low', 'lateral'] },
+        { name: 'Ciseaux', seq: ['R', 'L', 'R'], moves: ['crochet', 'coude', 'croise'] },
       ],
     },
   ),

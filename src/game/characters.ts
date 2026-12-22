@@ -83,6 +83,8 @@ export interface MocapLook {
   fwd?: MocapClip
   /** Blocage : le geste monte puis reste tenu sur sa dernière image (ou boucle, `loop`). */
   guard: MocapClip
+  /** Coup dévié (`mods.parry`), joué une fois. Absent : la garde reste tenue. */
+  parry?: MocapClip
   /** Coup encaissé, joué une fois. Absent : rig procédural. */
   hit?: MocapClip
   /** K.O. : chute jouée une fois, puis figée au sol. Absent : rig procédural (la racine fait la chute). */
@@ -348,15 +350,15 @@ export const CHARACTERS: Record<CharacterId, Character> = {
     id: 'mantis',
     name: 'Koffi',
     className: 'Mante religieuse',
-    tagline: 'Boxe de la mante • Griffes, fauchage et fentes basses',
+    tagline: 'Boxe de la mante • Piques, crochets et parade',
     quote: 'La mante ne court pas. Elle attend, puis elle frappe.',
     special: 'Rafale de la mante',
     accent: '#8fe05a',
     stats: { force: 75, vitesse: 98 },
-    // La mante esquive et frappe dans le même souffle
-    perk: 'Riposte : +35 % juste après une esquive',
-    mods: { ...BASE_MODS, dmg: dmgFromForce(75), speed: speedFromVitesse(98), counterBonus: 0.35, dashCounter: true },
-    // Repli procédural pendant le chargement : capuche et sweat verts, pantalon cargo noir, mitaines, baskets vertes
+    // La mante esquive ou dévie, et frappe dans le même souffle
+    perk: 'Parade : garde au bon moment ; riposte +35 % après une esquive ou une parade',
+    mods: { ...BASE_MODS, dmg: dmgFromForce(75), speed: speedFromVitesse(98), counterBonus: 0.35, dashCounter: true, parry: true },
+    // Repli procédural pendant le chargement : tête nue, haut moulant vert, pantalon cargo noir, mitaines, baskets vertes
     look: {
       skin: '#5a3620',
       scale: 1.0,
@@ -364,27 +366,30 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       chest: 0.96,
       hair: 'curly',
       hairColor: '#140c08',
-      headwear: { kind: 'hood', color: '#2f7a45' },
-      top: { kind: 'jacket', color: '#2f7a45', trim: '#8fe05a', inner: '#16161a' },
+      headwear: { kind: 'none', color: '#000000' },
+      top: { kind: 'tank', color: '#2f7a45', trim: '#16161a' },
       gloves: { L: '#1c1c20', R: '#1c1c20' },
       bottoms: { kind: 'pants', color: '#1b1b1e', trim: '#2a2a2e' },
       boots: '#2f7a45',
       model: `${import.meta.env.BASE_URL}models/mantis.glb`,
-      // Koffi, boxe de la mante à mains nues, livré par le Studio 3D (projet koffi, Mantis/studio/mantis.json) :
-      // clips de video-to-motion (mantis_clean, monk_gvhmr) reciblés et posés au sol dans Blender. Entrée :
-      // relevé de fente basse et salut ; victoire (`dance`) : posture de la grue, main en crochet levée.
+      // Koffi, corps moulant, livré par le Studio 3D (projet koffi_v2, Mantis/studio/mantis.json) : captures reciblées,
+      // amenées sur les dessins du catalogue (options `aim` et `turn`). Entrée : relevé de fente basse et salut ;
+      // victoire (`dance`) : sur une jambe, crochets levés.
       danceClip: 'dance',
-      moveClips: ['mantisGriffe', 'mantisRevers', 'mantisTaille', 'mantisPatte', 'mantisCroix', 'mantisFauche', 'mantisEnvol', 'mantisCiseaux'],
+      moveClips: ['mantisPique', 'mantisCrochet', 'mantisDouble', 'mantisUppercut', 'mantisLow', 'mantisLateral', 'mantisCoude', 'mantisX', 'mantisFauche', 'mantisDescendant', 'mantisCiseaux'],
       mocap: {
-        // Garde basse du moine, main avant en crochet. Déplacements en pas chassés dans la fente, générés dans le
+        // Garde mante, deux mains en crochet. Déplacements en pas chassés dans la garde, générés dans le
         // studio (option `gait`) : cadence calée sur la vitesse (`speed`, m/s du modèle), pieds posés sans glisse
         idle: 'idle',
         walk: { clip: 'walk', dur: 0.55, speed: 1.0 },
         left: { clip: 'left', dur: 0.55, speed: 0.818 },
         right: { clip: 'right', dur: 0.55, speed: 0.818 },
-        guard: { clip: 'guard', dur: 0.5 },
+        guard: { clip: 'guard', dur: 0.47 },
+        // Paume avant dressée qui chasse le coup
+        parry: { clip: 'parry', dur: 0.45 },
         entrance: { clip: 'entrance', dur: 1.4 },
-        dash: { clip: 'dash', dur: 1.57 },
+        // Accroupi au plus bas à la moitié du clip : à la fin de l'invulnérabilité
+        dash: { clip: 'dash', dur: 0.55, facing: true },
       },
     },
   },
@@ -472,7 +477,7 @@ export const CHARACTERS: Record<CharacterId, Character> = {
         idle: 'gvIdle',
         walk: { clip: 'gvWalk', dur: 2.3, speed: 0.9 },
         guard: { clip: 'guard', dur: 0.3 },
-        dash: { clip: 'dash', dur: 0.75 },
+        dash: { clip: 'dash', dur: 0.75, facing: true },
         hit: { clip: 'hit', dur: 1 },
         // Gorgée dans le plan large : le gros plan de la réplique garde le visage dégagé
         entrance: { clip: 'jinsooSwig', dur: 1.65, from: 0.47 },

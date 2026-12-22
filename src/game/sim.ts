@@ -111,6 +111,8 @@ export interface Fighter {
   hitSeq: number
   /** Temps depuis le dernier coup bloqué (recul de la garde, lu par le rendu). */
   blockT: number
+  /** Temps depuis la dernière parade réussie (`mods.parry`, geste lu par le rendu). */
+  parryT: number
   /** Saisie : victime tenue (-1 : démarrage ou prise ratée), direction de la projection, recharge. */
   grabbed: number
   grabDir: number
@@ -493,6 +495,7 @@ export class BoxingSim {
       hitSide: 'R',
       hitSeq: 0,
       blockT: 9,
+      parryT: 9,
       grabbed: -1,
       grabDir: 0,
       grabCd: 0,
@@ -1403,6 +1406,7 @@ export class BoxingSim {
     this.stepDt = dt
     const human = !f.bot && !f.dummy
     f.blockT += dt
+    f.parryT += dt
     if (f.freeze > 0) {
       // Arrêt à l'impact : tout est suspendu, sauf la lecture de la garde
       f.freeze -= dt
@@ -1963,7 +1967,7 @@ export class BoxingSim {
   }
 
   /**
-   * Mains collantes (Lotus, `mods.parry`) : le coup de `att` est dévié d'un geste circulaire. Aucun dégât,
+   * Parade (Lotus et Koffi, `mods.parry`) : le coup de `att` est dévié d'un geste circulaire. Aucun dégât,
    * l'attaquant est sonné et sa suite coupée, la riposte de `t` s'ouvre. Un coup lourd (hors spéciale)
    * est retourné en projection d'élan : l'attaquant part au tapis. `throwAll` (posture du Lotus) : tout coup
    * (hors spéciale) est retourné en projection.
@@ -1975,6 +1979,7 @@ export class BoxingSim {
     t.stamina = Math.max(1, t.stamina - 3)
     t.stats.blocked += 1
     t.counterT = 0.5
+    t.parryT = 0
     t.guardHeld = PARRY_WINDOW + 0.01 // une seule déviation par levée de garde
     att.chain = []
     att.chainT = 0

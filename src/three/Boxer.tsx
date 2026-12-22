@@ -226,6 +226,7 @@ export function Boxer({ idx }: { idx: number }) {
         hitSide: f.hitSide,
         hitSeq: f.hitSeq,
         blockT: f.blockT,
+        parryT: f.parryT,
         grabbing: f.grabbed >= 0,
         heldT: f.heldBy >= 0 ? sim.fighters[f.heldBy].stateT : undefined,
         entrance: entering && !walking ? (p - ENTRANCE_WALK) / (1 - ENTRANCE_WALK) : undefined,

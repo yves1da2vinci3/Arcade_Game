@@ -75,7 +75,7 @@ npm run check:motion # fluidité des coups de pied et des combos (vrais modèles
 | Flash | Kickboxing | 65 / 96 | Rafale Éclair | endurance régénérée ×1,35 |
 | Kobra | Muay-thaï | 82 / 78 | Fureur du Cobra | garde 88 % + riposte +30 % juste après un blocage ou une esquive |
 | Ken (Kai) | Karaté full contact (Kyokushin) | 82 / 80 | Ichigeki | garde de fer : bloque 85 % des dégâts |
-| Mantis (Kofi) | Mante religieuse (Tang Lang Quan) | 75 / 98 | Ciseaux de la Mante | riposte : +35 % au coup qui suit une esquive |
+| Koffi (`mantis`) | Mante religieuse (Tang Lang Quan) | 75 / 98 | Rafale de la mante | parade au bon moment ; riposte : +35 % au coup qui suit une esquive ou une parade |
 | Lotus (Mei-Lin) | Kung-fu & Aïkido | 70 / 90 | Rafale du Dragon Blanc | mains collantes : garde levée au bon moment = coup dévié + riposte, coup lourd = projection |
 | Jin-Soo | Zui Quan (boxe de l'homme ivre) | 76 / 88 | Les Huit Immortels | ivresse : penché en arrière, esquive les coups hauts ; contre et riposte +20 % |
 | Zumbi | Capoeira | 72 / 88 | Roda de Fogo | esquiva : en garde, accroupi très bas, les coups hauts passent au-dessus ; riposte +15 % |
@@ -99,12 +99,12 @@ Chaque boxeur a son propre kit de coups (`src/game/kits.ts`), selon son art mart
 | Flash | Jab | Low kick (ralentit) | Crochet | Superman punch | Un-Deux-Low G G D · La Feinte G D G · Coup de Foudre D G D |
 | Kobra | Coude montant | Coude horizontal (repousse) | Clinch du Cobra (genou, brise-garde, vide l'endurance) | Grand coup de pied du Cobra (course d'élan, repousse loin) | La Morsure Rapide G G D (teep, puis pied retourné) · Tempête de Coudes G D G (coude plongeant, puis genou volant) · Brise-Côtes D G D (genou montant, puis middle kick) |
 | Ken | Seiken-zuki (jab au corps) | Gyaku-zuki | Kakato-otoshi (talon en hache : brise-garde) | Ushiro-mawashi-geri (tournant à la tête, repousse loin) | Sanbon G D D (fin : ushiro-geri, coup de pied arrière, repousse loin) · Kumite D G D (fin : crochet plongeant) · Osu G G D (kagi-zuki, puis mae-geri : pied poussé, vide l'endurance) |
-| Mantis | Griffe | Taille | Crochet de mante (accroche la garde : brise-garde) | Envol de la mante | La Prière G G D · Coupe-Vent G D G · Fauchage D G D |
+| Koffi (`mantis`) | Pique rapide | Crochet poignet | Balayage tournant (jambe tendue au ras du sol : fait tomber) | Crochet descendant (bond, puis poing marteau) | Piques G G D (fin : uppercut foie) · Jambes G D G (fin : coup de pied latéral) · Ciseaux D G D (fin : avant-bras croisés, repousse) |
 | Lotus | Poing en chaîne | Croissant intérieur (coup de pied haut, long) | Posture du Lotus (contre : coup reçu = projection) | Fauchage du Lotus (balayage : fait tomber) | Lien Wan Kuen G G G · Porte ouverte G D G · Fleur de Lotus D G D |
 | Jin-Soo | Coup de pied ivre | Coupe de vin (crochet puis backfist, deux touches) | Roulade ivre (balayage : fait tomber) | Roue de l'ivrogne (roue, deux touches, fait tomber) | La Gourde qui roule G G G (fin : chute de l'ivrogne) · Sourire de l'ivrogne G G D (fin : coup de pied plongé) · Retour de bâton D G D (fin : gourde en massue) |
 | Zumbi | Martelo (fouetté rapide) | Bênção (pied poussé, repousse) | Rasteira (balayage : fait tomber) | Meia-lua de compasso (main au sol, lourd, brise la garde) | La Roda G D D (fin : armada) · Malandro D G D (fin : martelo do chão, brise la garde) · Au Tapis G G D (fin : rasteira, fait tomber) |
 
-Mantis frappe avec les lames fixées sur ses avant-bras : ses coups forment la famille `slash` (son d'impact métallique). Ses clips sont dans `clips/mantis.ts`.
+Koffi (`mantis`) pratique la boxe de la mante à mains nues : garde en crochets, frappes poing fermé, chacune calée sur un dessin de son catalogue de 14 coups. Son modèle (corps moulant, tête nue) et ses clips viennent du Studio 3D (projet `koffi_v2`, `Mantis/studio/mantis.json`) ; l'ancien Koffi à capuche reste dans le projet `koffi`. `clips/mantis.ts` ne sert que de repli quand un clip manque au modèle. Sa parade suit les règles de `mods.parry` ci-dessous ; son geste est `look.mocap.parry`, déclenché par `parryT`. Ne plus lancer `build:mantis` ni `build:mantis-style` : ils remettraient un ancien Koffi.
 
 Tous les coups de Lotus sont joués par la mocap Mixamo de son modèle (`look.moveClips`, voir plus bas). Les clips de poses de `clips/lotus.ts` (repris d'autres styles, recalés sur les impacts de la mocap par `retime`) ne servent que pendant le chargement ; ses anciens clips de `clips/wingchun.ts` restent en réserve. Le poing en chaîne (GAUCHE) est rapide et haut. Le croissant intérieur (DROITE) balaie à hauteur de tête, de loin. Ses trois combos finissent chacun autrement :
 - Lien Wan Kuen (G G G) : la paume du dragon (poussée à deux mains) repousse très loin ;
@@ -113,7 +113,7 @@ Tous les coups de Lotus sont joués par la mocap Mixamo de son modèle (`look.mo
 
 Posture du Lotus (T1, mocap Jab Cross : garde fermée tenue, puis riposte jab + direct, `MoveDef.counter`) : pendant les premiers 55 % de la posture, un coup reçu (hors balayage et spéciale) est dévié puis retourné en projection, même léger. L'attaquant tombe et prend 8 dégâts. Lotus enchaîne alors aussitôt la riposte de son clip. Sans attaque, la posture finit par cette riposte (le direct compte).
 
-Les mains collantes (`mods.parry`, `parry()` dans `sim.ts`) :
+La parade (mains collantes de Lotus, paume de Koffi ; `mods.parry`, `parry()` dans `sim.ts`) :
 - un coup reçu dans les 0,4 s qui suivent la levée de la garde est dévié : aucun dégât, l'attaquant est sonné 0,35 s et la fenêtre de riposte de Lotus s'ouvre ;
 - si ce coup est lourd (hors spéciale), l'attaquant est projeté au sol et prend 8 dégâts ;
 - un balayage passe toujours ; une garde tenue plus longtemps bloque normalement (85 %).
@@ -367,7 +367,7 @@ Il emprunte aussi :
 
 La spéciale (`kenSpecial`, 2,5 s) est montée par `concatClips` (`scripts/models/keyed.mjs`) : appel du Flying Kick, deux cycles du Flying Bicycle Kick relevés de 43 cm (la capture pédale à hauteur de hanche), puis réception. Les animations du mannequin passent par `mannequinClips` (`scripts/models/mannequin.mjs`), commun avec Nova. Les impacts des coups sont dans le log du build (`--trace` pour la course des chevilles et poignets). Il a les mains nues : les primitives `gloveL` / `gloveR` portent ses mains (`look.gloves.bare` retire le vernis des gants). ~1,3 Mo.
 
-**Mantis** (`scripts/build-mantis.mjs`). Source : `Mantis_Koffi/base_basic_pbr.glb`, déjà riggé comme Flash (squelette de type Mixamo à 55 os), ~1 Mo. Les lames `L_MantisBlade` / `R_MantisBlade` suivent l'avant-bras. Le fichier contient aussi un flare de breakdance (`human_000017`, boucle de 1 s). Le script le recible sur le squelette du jeu et l'écrit dans `mantis.glb` sous le nom `dance` (`bakeClip` dans `rigged.mjs`). Il relève le clip si une main ou un pied passe sous le sol.
+**Mantis** (`scripts/build-mantis.mjs`, ancien modèle à lames, remplacé par la livraison du Studio 3D). Source : `Mantis_Koffi/base_basic_pbr.glb`, déjà riggé comme Flash (squelette de type Mixamo à 55 os), ~1 Mo. Les lames `L_MantisBlade` / `R_MantisBlade` suivent l'avant-bras. Le fichier contient aussi un flare de breakdance (`human_000017`, boucle de 1 s). Le script le recible sur le squelette du jeu et l'écrit dans `mantis.glb` sous le nom `dance` (`bakeClip` dans `rigged.mjs`). Il relève le clip si une main ou un pied passe sous le sol.
 
 **Lotus** (`scripts/build-lotus.mjs`). Source : le dossier `Lotus/`, riggé sur Mixamo, même chaîne que Nova (`fbx.mjs` puis `buildRigged`) :
 - `Lotus_fighting_Idle.fbx` : l'ancien `lotus.glb` repassé par Mixamo. Ses 4 maillages (corps, gants, bottes) ont chacun un squelette partiel ; `fbxDocument` les fusionne sur un squelette unique (par nom d'os). Dans ce fichier, les pieds sont à y = −1, alors que les animations Mixamo mettent le sol à 0 : la pose de liaison est remontée au sol. Déjà à ~52 k triangles, il n'est pas simplifié.

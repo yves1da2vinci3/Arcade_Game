@@ -1,15 +1,7 @@
 /**
  * Boxe de la mante religieuse à mains nues (Koffi, id `mantis`). Tous ses coups sont joués par les clips de son
- * modèle (look.moveClips, livrés par le Studio 3D, projet koffi) ; les poses ci-dessous ne servent que pendant le
- * chargement du modèle et dans les portraits. Elles viennent de son ancien style (Wing Chun aux couteaux) : un bras
- * tendu y est désormais une griffe ou une paume.
- * - griffe (`mantisGriffe`) : la main part du sternum, droit sur la ligne centrale, à hauteur de gorge ;
- * - paume griffue (`mantisRevers`) : la main arrière, armée contre l'épaule opposée, balaie vers l'extérieur ;
- * - frappe croisée (`mantisTaille`) : la main monte au-dessus de la tête et s'abat en diagonale jusqu'à la hanche ;
- * - double paume (`mantisCroix`) : les deux mains s'ouvrent, puis se referment devant lui, bras tendus ;
- * - fauchage de la mante (`mantisFauche`) : plongeon au ras du sol, puis le pied crochète la jambe adverse ;
- * - rafale de la mante (`mantisCiseaux`, spéciale) : griffes en saut tournant, finies par un coup de pied (clip) ;
- * - pied de mante (`mantisPatte`) et fente de la mante (`mantisEnvol`).
+ * modèle (look.moveClips, livrés par le Studio 3D, projet koffi_v2) ; les poses ci-dessous ne servent que pendant le
+ * chargement du modèle et dans les portraits.
  */
 import type { ArmPose, Key, LegPose } from '../moves'
 import { END, START, aim, hitAt, k } from './util'
@@ -20,8 +12,8 @@ const CHAMBER: ArmPose = { sx: -0.95, inw: 0.38, ex: -1.85, wx: 0.1 }
 const THRUST: ArmPose = { sx: -1.55, inw: 0.3, ex: -0.05, wx: 0.1 }
 /** Main de garde (wu sao) : avant-bras dressé devant la gorge, à mi-bras. */
 const WU: ArmPose = { sx: -1.4, inw: 0.3, ex: -1.25, wx: 0.1 }
-/** Main armée contre l'épaule opposée, avant-bras à plat (départ du revers). */
-const CROSSED: ArmPose = { sx: -1.35, sy: 1.0, inw: 1.0, ex: -1.6, wx: 0.1 }
+/** Avant-bras à plat en travers, coude devant (coude court). */
+const ELBOW: ArmPose = { sx: -1.5, sy: 0.8, inw: 0.5, ex: -2.2, wx: 0 }
 /** Main levée au-dessus de la tête, coude devant (départ de la taille). */
 const HIGH: ArmPose = { sx: -2.7, inw: 0.25, ex: -1.3, wx: 0.1 }
 /** Mains ouvertes sur les côtés, à hauteur de poitrine (départ de la croix). */
@@ -29,7 +21,7 @@ const OPEN: ArmPose = { sx: -1.25, inw: -0.65, ex: -0.8, wx: 0.1 }
 /** Mains croisées devant lui, bras tendus (ciseaux). */
 const SHUT: ArmPose = { sx: -1.5, sy: 0.3, inw: 0.8, ex: -0.1, wx: 0.1 }
 
-/** Poses de chargement de `mantisPatte` et `mantisEnvol` (les clips extraits les remplacent). */
+/** Poses de chargement des coups de pied et du crochet descendant (les clips extraits les remplacent). */
 const RECOIL: ArmPose = { sx: -1.2, inw: 0.35, ex: -1.6, wx: 0.4 }
 const PULL: ArmPose = { sx: -0.75, inw: 0.3, ex: -1.75, wx: 0.4 }
 const WING: ArmPose = { sx: -1.5, sy: 1.1, inw: -1.0, ex: -0.35, wx: 0.3 }
@@ -48,60 +40,82 @@ const stab = (at: number, a: boolean, bz: number): Key =>
     armB: a ? CHAMBER : { ...THRUST, ...aim(1.45) },
   })
 
-type MantisClip = 'mantisGriffe' | 'mantisRevers' | 'mantisTaille' | 'mantisPatte' | 'mantisCroix' | 'mantisFauche' | 'mantisEnvol' | 'mantisCiseaux'
+type MantisClip =
+  | 'mantisPique'
+  | 'mantisCrochet'
+  | 'mantisDouble'
+  | 'mantisUppercut'
+  | 'mantisLow'
+  | 'mantisLateral'
+  | 'mantisCoude'
+  | 'mantisX'
+  | 'mantisFauche'
+  | 'mantisDescendant'
+  | 'mantisCiseaux'
 
 export const MANTIS: Record<MantisClip, Key[]> = {
-  // Estoc : la main part du sternum et file droit sur la ligne centrale, l'épaule suit, l'autre main reste en garde.
-  mantisGriffe: [
+  // Pique : la main file droit sur la ligne centrale, l'épaule suit, l'autre main reste en garde.
+  mantisPique: [
     START,
     k(0.16, { yaw: -0.06, ty: -0.08, y: -0.01, armA: CHAMBER, armB: WU }),
-    k(hitAt('mantisGriffe'), { yaw: 0.18, ty: 0.22, tx: 0.12, y: -0.03, bz: 0.05, armA: { ...THRUST, ...aim(1.45) }, armB: WU }),
+    k(hitAt('mantisPique'), { yaw: 0.18, ty: 0.22, tx: 0.12, y: -0.03, bz: 0.05, armA: { ...THRUST, ...aim(1.45) }, armB: WU }),
     // Bras encore tendu un instant, puis la main revient au sternum
     k(0.6, { yaw: 0.14, ty: 0.18, tx: 0.11, y: -0.03, bz: 0.05, armA: { ...THRUST, ex: -0.2, ...aim(1.45, 1.15, 0, 0.6) }, armB: WU }),
     k(0.82, { yaw: 0.04, ty: 0.05, armA: CHAMBER, armB: WU }),
     END,
   ],
 
-  // Revers : la main arrière s'arme contre l'épaule opposée, puis taille à plat vers l'extérieur, à hauteur de cou.
-  mantisRevers: [
-    START,
-    k(0.18, { yaw: -0.2, ty: -0.28, y: -0.01, armA: CROSSED, armB: { ...WU, ex: -1.0 } }),
-    k(hitAt('mantisRevers'), {
-      yaw: 0.1,
-      ty: 0.15,
-      tx: 0.11,
-      y: -0.03,
-      bz: 0.04,
-      armA: { sx: -1.5, sy: 0.9, inw: -0.15, ex: -0.12, wx: 0.1, ...aim(1.45, 1.2, -0.1), ap: 0.6 },
-      armB: WU,
-    }),
-    // La main poursuit vers l'extérieur
-    k(0.6, { yaw: 0.16, ty: 0.24, tx: 0.1, y: -0.03, bz: 0.04, armA: { sx: -1.45, sy: 0.9, inw: -0.65, ex: -0.3, wx: 0.1 }, armB: WU }),
-    k(0.82, { yaw: 0.05, ty: 0.06, armA: CHAMBER, armB: WU }),
-    END,
-  ],
-
-  // Taille : la main monte au-dessus de la tête, puis s'abat en diagonale, bras tendu à l'impact, jusqu'à la hanche.
-  mantisTaille: [
+  // Crochet : la main monte au-dessus de la tête, puis s'abat en travers.
+  mantisCrochet: [
     START,
     k(0.2, { yaw: -0.1, ty: -0.18, tx: 0.02, armA: HIGH, armB: WU }),
     k(0.33, { yaw: -0.02, ty: -0.05, tx: 0.06, armA: { sx: -2.2, inw: 0.3, ex: -0.6, wx: 0.1 }, armB: WU }),
-    k(hitAt('mantisTaille'), { yaw: 0.15, ty: 0.2, tx: 0.16, y: -0.04, bz: 0.05, armA: { ...THRUST, sx: -1.35, ...aim(1.3, 1.2, 0.05) }, armB: WU }),
+    k(hitAt('mantisCrochet'), { yaw: 0.15, ty: 0.2, tx: 0.16, y: -0.04, bz: 0.05, armA: { ...THRUST, sx: -1.35, ...aim(1.3, 1.2, 0.05) }, armB: WU }),
     // La main traverse et finit basse, devant la hanche
     k(0.62, { yaw: 0.12, ty: 0.18, tx: 0.18, y: -0.05, bz: 0.05, armA: { sx: -0.75, inw: 0.35, ex: -0.2, wx: 0.1 }, armB: WU }),
     k(0.82, { yaw: 0.04, ty: 0.05, armA: CHAMBER, armB: WU }),
     END,
   ],
 
-  // Patte de mante : le poids passe sur la jambe arrière, le genou avant monte, le pied fouette de face ;
-  // les deux crochets se dressent au-dessus de la tête, comme la mante qui se cabre.
-  mantisPatte: [
+  // Double pique : deux extensions du même bras.
+  mantisDouble: [
+    START,
+    k(0.12, { ty: -0.08, armA: CHAMBER, armB: WU }),
+    stab(hitAt('mantisDouble', 0), true, 0.04),
+    k(0.4, { ty: -0.06, tx: 0.1, bz: 0.05, armA: CHAMBER, armB: WU }),
+    stab(hitAt('mantisDouble', 1), true, 0.08),
+    k(0.84, { ty: 0.04, armA: CHAMBER, armB: WU }),
+    END,
+  ],
+
+  // Uppercut : il s'abaisse, puis le poing monte à la verticale.
+  mantisUppercut: [
+    START,
+    k(0.24, { yaw: -0.2, ty: -0.25, tx: 0.14, y: -0.14, armA: { sx: -0.2, inw: 0.1, ex: -1.0, wx: 0.1 }, armB: WU }),
+    k(hitAt('mantisUppercut'), { yaw: 0.2, ty: 0.3, tx: 0, y: 0.03, bz: 0.08, armA: { sx: -2.2, inw: 0.25, ex: -0.9, wx: 0 }, armB: WU }),
+    k(0.64, { yaw: 0.2, ty: 0.3, y: 0.02, bz: 0.08, armA: { sx: -2.3, inw: 0.25, ex: -0.9, wx: 0 }, armB: WU }),
+    k(0.84, { ty: 0.05, armA: CHAMBER, armB: WU }),
+    END,
+  ],
+
+  // Low kick : genou levé, jambe arrière tendue à mi-hauteur.
+  mantisLow: [
+    START,
+    k(0.24, { y: 0.06, bz: -0.08, tx: -0.06, legA: { hx: -1.1, hz: 0.06, knee: 1.5, ank: 0.3 }, legB: REAR_LOADED, armA: PULL, armB: WU }),
+    k(hitAt('mantisLow'), { y: 0.06, bz: -0.04, tx: -0.12, legA: { hx: -1.0, hz: 0.04, knee: 0.1, ank: -0.2, ...aim(0.35, 1.05) }, legB: REAR_LOADED, armA: PULL, armB: WU }),
+    k(0.58, { y: 0.06, bz: -0.05, tx: -0.1, legA: { hx: -1.0, hz: 0.04, knee: 0.25, ank: -0.1 }, legB: REAR_LOADED, armA: PULL, armB: WU }),
+    k(0.82, { y: 0.02, legA: { hx: -0.6, hz: 0.1, knee: 0.6, g: 0.5 }, legB: { ...REAR_LOADED, g: 0.5 }, armA: CHAMBER, armB: WU }),
+    END,
+  ],
+
+  // Pied latéral : genou haut, jambe avant tendue à hauteur de tête.
+  mantisLateral: [
     START,
     k(0.1, { y: 0.06, bz: -0.08, tx: 0, legA: { hx: -0.5, hz: 0.1, knee: 0.7, ank: 0.4 }, legB: REAR_LOADED, armA: RECOIL, armB: RECOIL }),
     // Armé tenu : genou haut
     k(0.26, { y: 0.14, bz: -0.14, tx: -0.12, cx: -0.04, legA: { hx: -1.45, hz: 0.06, knee: 1.9, ank: 0.3 }, legB: REAR_LOADED, armA: RAISED, armB: { ...RAISED, sx: -2.3 } }),
     k(0.34, { y: 0.15, bz: -0.14, tx: -0.16, cx: -0.05, legA: { hx: -1.5, hz: 0.06, knee: 1.7, ank: 0.2, ...aim(0.5, 1.0, 0, 0.3) }, legB: REAR_LOADED, armA: RAISED, armB: { ...RAISED, sx: -2.3 } }),
-    k(hitAt('mantisPatte'), {
+    k(hitAt('mantisLateral'), {
       y: 0.14,
       bz: -0.06,
       tx: -0.26,
@@ -119,12 +133,22 @@ export const MANTIS: Record<MantisClip, Key[]> = {
     END,
   ],
 
-  // Croix : les deux mains s'ouvrent sur les côtés, puis se referment en ciseaux devant lui, bras tendus.
-  mantisCroix: [
+  // Coude : l'avant-bras passe à plat devant lui.
+  mantisCoude: [
+    START,
+    k(0.2, { yaw: -0.2, ty: -0.2, armA: { sx: -1.1, inw: -0.5, ex: -1.9, wx: 0.1 }, armB: WU }),
+    k(hitAt('mantisCoude'), { yaw: 0.3, ty: 0.35, tx: 0.12, bz: 0.08, armA: ELBOW, armB: WU }),
+    k(0.6, { yaw: 0.3, ty: 0.35, tx: 0.12, bz: 0.08, armA: ELBOW, armB: WU }),
+    k(0.82, { yaw: 0.06, armA: CHAMBER, armB: WU }),
+    END,
+  ],
+
+  // Ciseaux : les bras s'ouvrent, puis se croisent devant lui.
+  mantisX: [
     START,
     k(0.2, { y: -0.01, ty: -0.08, armA: OPEN, armB: OPEN }),
     k(0.34, { y: -0.03, tx: 0.08, bz: 0.03, armA: { sx: -1.4, inw: -0.25, ex: -0.4, wx: 0.1 }, armB: { sx: -1.4, inw: -0.25, ex: -0.4, wx: 0.1 } }),
-    k(hitAt('mantisCroix'), {
+    k(hitAt('mantisX'), {
       yaw: 0.06,
       ty: 0.08,
       tx: 0.14,
@@ -139,7 +163,7 @@ export const MANTIS: Record<MantisClip, Key[]> = {
     END,
   ],
 
-  // Fauchage : il plonge, bras ouverts, puis se redresse à demi et crochète la jambe adverse du pied avant.
+  // Balayage : il plonge, bras ouverts, puis le pied avant crochète la jambe adverse.
   mantisFauche: [
     START,
     k(0.3, { y: -0.3, tx: 0.5, cx: 0.15, yaw: 0.1, legA: { hx: -0.9, hz: 0.45, knee: 1.5, plant: 1 }, legB: { hx: -0.5, hz: 0.5, knee: 1.1, plant: 1 }, armA: WING, armB: WING }),
@@ -149,8 +173,8 @@ export const MANTIS: Record<MantisClip, Key[]> = {
     END,
   ],
 
-  // Envol : il se ramasse, ailes ouvertes, bondit genoux repliés, et abat les deux mains à la réception.
-  mantisEnvol: [
+  // Crochet descendant : il bondit genoux repliés, et abat la main à la réception.
+  mantisDescendant: [
     START,
     k(0.14, { y: -0.06, tx: 0.2, cx: 0.08, yaw: -0.6, legA: { hx: 0.25, hz: 0.14, knee: 0.9, plant: 1 }, legB: { hx: -0.45, hz: 0.14, knee: 0.9, plant: 1 }, armA: WING, armB: WING }),
     // Sommet du bond : genoux au corps, mains dressées derrière la tête
@@ -175,7 +199,7 @@ export const MANTIS: Record<MantisClip, Key[]> = {
       armB: { sx: -2.5, inw: 0.1, ex: -0.9, wx: 0.9 },
     }),
     // Réception en fente : les deux mains s'abattent sur la cible
-    k(hitAt('mantisEnvol'), {
+    k(hitAt('mantisDescendant'), {
       y: -0.06,
       tx: 0.32,
       cx: 0.16,
@@ -192,7 +216,7 @@ export const MANTIS: Record<MantisClip, Key[]> = {
     END,
   ],
 
-  // Rafale des papillons : trois estocs alternés en avançant, puis les deux mains ouvertes se referment en croix.
+  // Rafale (spéciale) : trois frappes alternées en avançant, puis les deux mains se referment en croix.
   mantisCiseaux: [
     START,
     k(0.1, { y: -0.02, armA: CHAMBER, armB: WU }),
