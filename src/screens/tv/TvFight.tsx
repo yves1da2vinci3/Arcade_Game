@@ -5,7 +5,8 @@ import { hitBubble, type HitBubble } from '../../game/hitWords'
 import { BonusIcon } from '../../components/BonusIcon'
 import { BoxingSim, type FighterSpec } from '../../game/sim'
 import { BONUS_INFO, RULES, TRAIN_DIFFS, screenToRing, type BonusType } from '../../game/config'
-import { listen, send, type MatchResult, type PlayerSnapshot, type RoomView, type StateSnapshot } from '../../net/bus'
+import { LinkDot } from '../LinkDot'
+import { linkAlive, listen, send, type MatchResult, type PlayerSnapshot, type RoomView, type StateSnapshot } from '../../net/bus'
 import { BOXE_ARENAS, pickBoxeArena } from '../../game/arenas'
 import { Arena } from '../../three/Arena'
 import { CHARACTERS } from '../../game/characters'
@@ -96,6 +97,7 @@ function PlayerCard({ p, graceLeft, fxRef, comboRef }: CardProps) {
             {p.name}
             {!p.dummy && <small className={styles.charName}> · {CHARACTERS[p.char].name}</small>}
             {stunned && <em> (Étourdi !)</em>}
+            {!p.bot && !p.dummy && <LinkDot slot={p.slot} size={17} />}
           </span>
           <span className={styles.badges}>
             {p.power > 0 && (
@@ -225,7 +227,7 @@ export function TvFight({ room, roster, entrance, onOver, training = false }: Pr
   useEffect(() => {
     sim.fighters.forEach((f, i) => {
       if (f.bot || f.gone) return
-      sim.setOffline(i, !room.slots[f.slot]?.connected)
+      sim.setOffline(i, !room.slots[f.slot]?.connected && !linkAlive(f.slot))
     })
   }, [sim, room.slots])
 
@@ -512,6 +514,12 @@ export function TvFight({ room, roster, entrance, onOver, training = false }: Pr
                   ) : (
                     <em>frappez le patin</em>
                   )}
+                </span>
+              )}
+              {train.frames && (
+                <span className={styles.trainStat}>
+                  {train.frames.name} : départ <strong>{train.frames.startup}</strong> · retour <strong>{train.frames.recovery}</strong> · {train.frames.blocked ? 'bloqué' : 'porté'}{' '}
+                  <strong>{train.frames.adv > 0 ? `+${train.frames.adv}` : train.frames.adv}</strong>
                 </span>
               )}
               <span className={styles.trainStat}>

@@ -36,6 +36,8 @@ import { generateQuiz } from './quiz-gen.ts'
 export interface Peer {
   id: string
   send(msg: BusMsg): void
+  /** Ferme la connexion (remplacée par une plus récente du même onglet). */
+  drop?(): void
 }
 
 interface Slot {
@@ -54,7 +56,7 @@ interface Room {
   console: Peer | null
   consoleLostAt: number | null
   /** Téléphones connectés à la salle, avec ou sans place. */
-  pads: Map<string, { peer: Peer; token: string }>
+  pads: Map<string, { peer: Peer; token: string; tab?: string }>
   slots: (Slot | null)[]
   stage: Stage
   mode: GameMode
@@ -99,6 +101,8 @@ export class Hub {
       /** Adresse de base pour rejoindre (ex. http://192.168.1.20:5173). */
       baseUrl: () => string
       now?: () => number
+      /** Serveurs STUN proposés pour la liaison directe. */
+      ice?: string[]
     },
   ) {}
 
@@ -111,7 +115,7 @@ export class Hub {
   message(peer: Peer, msg: BusMsg) {
     if (!msg || typeof msg !== 'object') return
     if (msg.t === 'hello-console') return this.helloConsole(peer, msg.token, !!msg.resume)
-    if (msg.t === 'hello-pad') return this.helloPad(peer, msg.room, msg.token)
+    if (msg.t === 'hello-pad') return this.helloPad(peer, msg.room, msg.token, msg.tab)
     const link = this.peers.get(peer.id)
     if (!link) return
     const room = link.room
@@ -178,7 +182,7 @@ export class Hub {
     room.console = peer
     room.consoleLostAt = null
     this.peers.set(peer.id, { room, role: 'console' })
-    peer.send({ t: 'welcome', token: room.consoleToken, code: room.code, slot: null })
+    peer.send({ t: 'welcome', token: room.consoleToken, code: room.code, slot: null, ice: this.opts.ice })
     this.broadcastRoom(room)
   }
 
@@ -222,7 +226,7 @@ export class Hub {
   private fromConsole(room: Room, peer: Peer, msg: BusMsg) {
     if (CONSOLE_BROADCAST.has(msg.t)) {
       for (const { peer } of room.pads.values()) peer.send(msg)
-    } else if (msg.t === 'event') {
+    } else if (msg.t === 'event' || msg.t === 'rtc' || msg.t === 'pong') {
       room.slots[msg.p]?.peer?.send(msg)
     } else if (msg.t === 'result') {
       room.result = msg.r
@@ -251,17 +255,24 @@ export class Hub {
 
   // ───────────────────────── Manettes ─────────────────────────
 
-  private helloPad(peer: Peer, code: string, tok?: string) {
+  private helloPad(peer: Peer, code: string, tok?: string, tab?: string) {
     const room = this.rooms.get(String(code ?? '').trim())
     if (!room) {
       peer.send({ t: 'error', code: 'no-room', msg: 'Aucune salle avec ce code. Vérifiez le code affiché sur la TV.' })
       return
     }
-    // Même navigateur dans les 30 s : il reprend sa place. Jeton déjà utilisé par une connexion vivante
-    // (deuxième onglet du même navigateur) : c'est un nouveau joueur.
-    const live = tok ? [...room.pads.values()].some((p) => p.token === tok && p.peer.id !== peer.id) : false
-    const t = tok && !live ? tok : token()
-    room.pads.set(peer.id, { peer, token: t })
+    // Même navigateur dans les 30 s : il reprend sa place. Jeton déjà utilisé par une connexion que le serveur croit
+    // vivante : même onglet, c'est le téléphone qui revient d'une coupure, il remplace l'ancienne ; autre onglet,
+    // c'est un nouveau joueur.
+    const old = tok ? [...room.pads.values()].find((p) => p.token === tok && p.peer.id !== peer.id) : undefined
+    const back = !!old && !!tab && old.tab === tab
+    if (old && back) {
+      room.pads.delete(old.peer.id)
+      this.peers.delete(old.peer.id)
+      old.peer.drop?.()
+    }
+    const t = tok && (!old || back) ? tok : token()
+    room.pads.set(peer.id, { peer, token: t, tab })
     this.peers.set(peer.id, { room, role: 'pad' })
     const idx = room.slots.findIndex((s) => s?.token === t)
     if (idx >= 0) {
@@ -269,7 +280,7 @@ export class Hub {
       s.peer = peer
       s.lostAt = null
     }
-    peer.send({ t: 'welcome', token: t, code: room.code, slot: idx >= 0 ? idx : null })
+    peer.send({ t: 'welcome', token: t, code: room.code, slot: idx >= 0 ? idx : null, ice: this.opts.ice })
     this.broadcastRoom(room)
   }
 
@@ -279,6 +290,10 @@ export class Hub {
       if (slotIdx < 0 || !room.console) return
       if (!room.roster.some((r) => r.slot === slotIdx && !r.bot)) return
       room.console.send({ ...msg, p: slotIdx } as BusMsg)
+      return
+    }
+    if (msg.t === 'rtc' || msg.t === 'ping') {
+      if (slotIdx >= 0) room.console?.send({ ...msg, p: slotIdx })
       return
     }
     switch (msg.t) {
@@ -380,7 +395,7 @@ export class Hub {
     } else {
       room.slots[slot] = { token: pad.token, name, peer, ready: false, order: room.seq++, lostAt: null }
     }
-    peer.send({ t: 'welcome', token: pad.token, code: room.code, slot })
+    peer.send({ t: 'welcome', token: pad.token, code: room.code, slot, ice: this.opts.ice })
     this.autoBots(room)
     this.broadcastRoom(room)
   }

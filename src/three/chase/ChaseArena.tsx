@@ -8,6 +8,7 @@ import { Environment, Lightformer, PerformanceMonitor } from '@react-three/drei'
 import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
 import * as THREE from 'three'
+import { applyCine } from '../cine'
 import { HALF, SPAWNS } from '../../game/chase/arena'
 import type { ChaseSim } from '../../game/chase/sim'
 import type { ChaseArenaId } from '../../game/chase/types'
@@ -89,6 +90,7 @@ function CameraRig({ sim, fx }: { sim: ChaseSim; fx: ChaseFx }) {
       st.look.z + (flat - sway) * DIAG,
     )
     camera.lookAt(st.look)
+    applyCine(camera)
   })
   return null
 }

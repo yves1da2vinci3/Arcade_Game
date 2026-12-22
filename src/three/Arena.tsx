@@ -1,13 +1,16 @@
 import { Suspense, useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { useGLTF } from '@react-three/drei'
 import { WarmGate, WarmUp, useWarmGate } from './WarmUp'
 import { Bloom, ChromaticAberration, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode, type ChromaticAberrationEffect } from 'postprocessing'
 import * as THREE from 'three'
+import { applyCine } from './cine'
 import type { BoxeArenaId } from '../game/arenas'
 import { SimContext, useSim } from '../game/SimContext'
 import { MATCH_END_TIME, ROUND_END_TIME, type BoxingSim } from '../game/sim'
 import { RING_ROT } from '../game/config'
+import { CHARACTERS, PATIN_LOOK } from '../game/characters'
 import { Ring } from './Ring'
 import { Boxer } from './Boxer'
 import { PowerUp } from './PowerUp'
@@ -256,6 +259,7 @@ function CameraRig({ fx, wide }: { fx: ArenaFx; wide: ArenaScene['wide'] }) {
       camera.fov = fov
       camera.updateProjectionMatrix()
     }
+    applyCine(camera)
   })
   return null
 }
@@ -338,6 +342,15 @@ function Scene({ fx, def }: { fx: ArenaFx; def: ArenaScene }) {
   )
 }
 
+/** Suspend tant que ces modèles ne sont pas chargés. */
+function Cast({ models }: { models: string[] }) {
+  useGLTF(models)
+  return null
+}
+
+/** Modèles des boxeurs du match : la scène attend qu'ils soient tous là, le rideau ne se lève jamais sur un ring vide. */
+const modelsOf = (sim: BoxingSim) => [...new Set(sim.fighters.map((f) => (f.dummy ? PATIN_LOOK : CHARACTERS[f.char].look).model))].filter((m): m is string => !!m)
+
 export function Arena({ sim, arena, onReady }: { sim: BoxingSim; arena: BoxeArenaId; onReady?: () => void }) {
   const fx = useMemo<ArenaFx>(() => ({ shake: 0, aberr: 0, punch: 0, focus: new THREE.Vector3(), dim: 0, wide: 0 }), [])
   const gate = useRef(false)
@@ -351,6 +364,7 @@ export function Arena({ sim, arena, onReady }: { sim: BoxingSim; arena: BoxeAren
       <SimContext.Provider value={sim}>
         <WarmGate.Provider value={gate}>
           <Suspense fallback={null}>
+            <Cast models={modelsOf(sim)} />
             <Scene key={arena} fx={fx} def={SCENES[arena]} />
             <WarmUp onReady={onReady} />
           </Suspense>

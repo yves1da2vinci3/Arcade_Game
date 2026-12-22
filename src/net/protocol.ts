@@ -132,6 +132,8 @@ export interface TrainSnapshot {
   slow: boolean
   /** Derniers coups portés sur le patin (fenêtre de 1,2 s). */
   combo: string[]
+  /** Dernier coup sur le patin, en images : démarrage, récupération, avance sur la cible (négative = punissable). */
+  frames?: { name: string; startup: number; recovery: number; adv: number; blocked: boolean }
   hits: number
   dodges: number
 }
@@ -146,9 +148,13 @@ export interface StateSnapshot {
 
 export type HostCmd = 'lancer' | 'rejouer' | 'salon' | 'entrainement'
 
+/** Cachet d'un ordre de manette : session de la page, numéro d'ordre, heure d'envoi (horloge du téléphone, ms). */
+export type Stamp = [sid: string, n: number, at: number]
+
 export type BusMsg =
   // Manette → serveur
-  | { t: 'hello-pad'; room: string; token?: string }
+  /** `tab` : identité de l'onglet. Même jeton et même onglet : reprise de la place ; autre onglet : nouveau joueur. */
+  | { t: 'hello-pad'; room: string; token?: string; tab?: string }
   | { t: 'join'; name: string; slot: number }
   | { t: 'ready'; ready: boolean }
   | { t: 'bots'; count: number; level: BotLevel }
@@ -214,8 +220,14 @@ export type BusMsg =
   | { t: 'chase:select'; picks: ChasePick[]; timeLeft: number; done: boolean }
   | { t: 'chase:state'; s: ChaseSnapshot }
   | { t: 'event'; p: number; kind: 'hit-dealt' | 'hit-taken' | 'hit-strong' | 'ko' | 'bonus' | 'catch' | 'caught' | 'charged' | 'tackle' | 'tackled' | 'struggle' | 'grabbed' | 'riposte' | 'dodged' | 'dodge-tip' | 'tagged' | 'tag' | 'escaped' | 'stumble' | 'hunt' | 'jammed'; bonus?: BonusType }
+  // Manette ↔ console, relayés par le serveur : mise en relation directe, puis mesure de l'aller-retour
+  | { t: 'rtc'; p: number; id: string; d: { type: 'offer' | 'answer'; sdp: string } }
+  /** `ms` et `direct` : dernière mesure de la manette, pour l'affichage sur la TV. */
+  | { t: 'ping'; p: number; at: number; ms?: number; direct?: boolean }
+  | { t: 'pong'; p: number; at: number }
   // Serveur → clients
-  | { t: 'welcome'; token: string; code: string; slot: number | null }
+  /** `ice` : serveurs STUN de la liaison directe (vide ou absent : même réseau seulement). */
+  | { t: 'welcome'; token: string; code: string; slot: number | null; ice?: string[] }
   | { t: 'room'; v: RoomView }
   | { t: 'gone'; p: number }
   | { t: 'error'; code: 'no-room' | 'slot-taken' | 'bad-name'; msg: string }

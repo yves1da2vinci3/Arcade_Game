@@ -3,6 +3,7 @@
  * Lancer : npm run check:room
  */
 import { Hub, type Peer } from '../server/room'
+import { Inbox, STALE } from '../src/net/inbox'
 import type { BusMsg, RoomView } from '../src/net/protocol'
 import { BoxingSim } from '../src/game/sim'
 import { ACTION_IDS, KITS, buttonMove } from '../src/game/kits'
@@ -233,6 +234,48 @@ assert(tv.view().slots[2]?.host, 'le premier arrivé redevient l’hôte')
 const a3 = new FakePeer('a3')
 a3.say({ t: 'hello-pad', room: code, token: tokenA })
 assert(a3.last('welcome')!.slot === null && a3.last('welcome')!.token !== tokenA, 'jeton déjà utilisé : nouvelle identité')
+
+// Retour rapide : le serveur croit encore l'ancienne connexion vivante. Même onglet : la place est reprise
+{
+  const c = new FakePeer('c1') as FakePeer & Peer
+  let dropped = false
+  c.drop = () => void (dropped = true)
+  c.say({ t: 'hello-pad', room: code, tab: 'onglet-1' })
+  const tok = c.last('welcome')!.token
+  c.say({ t: 'join', name: 'Zoé', slot: 4 })
+  const c2 = new FakePeer('c2')
+  c2.say({ t: 'hello-pad', room: code, token: tok, tab: 'onglet-1' })
+  assert(c2.last('welcome')!.slot === 4 && c2.last('welcome')!.token === tok, 'retour rapide, même onglet : même place')
+  assert(dropped, 'ancienne connexion fermée')
+  hub.disconnect(c)
+  assert(tv.view().slots[4]?.connected, 'la fin tardive de l’ancienne connexion ne touche pas la place')
+  const other = new FakePeer('c3')
+  other.say({ t: 'hello-pad', room: code, token: tok, tab: 'onglet-2' })
+  assert(other.last('welcome')!.slot === null && other.last('welcome')!.token !== tok, 'autre onglet : nouveau joueur')
+  // Mise en relation directe et mesure de l'aller-retour, avec la place réelle
+  c2.say({ t: 'rtc', p: 0, id: 'x', d: { type: 'offer', sdp: 'v=0' } })
+  assert(tv.last('rtc')?.p === 4, 'offre relayée à la console, place vérifiée')
+  tv.say({ t: 'rtc', p: 4, id: 'x', d: { type: 'answer', sdp: 'v=0' } })
+  assert(c2.last('rtc')?.d.type === 'answer' && !b.last('rtc'), 'réponse remise à la bonne manette seulement')
+  c2.say({ t: 'ping', p: 0, at: 12 })
+  tv.say({ t: 'pong', p: tv.last('ping')!.p, at: 12 })
+  assert(c2.last('pong')?.at === 12, 'aller-retour mesurable hors combat')
+  hub.disconnect(c2)
+  hub.disconnect(other)
+}
+
+// Même appui par les deux chemins : joué une fois ; direction en retard ignorée ; coup resté bloqué ignoré
+{
+  const inbox = new Inbox()
+  const at = (t: 'action' | 'input' | 'pick', n: number, sent: number, sid = 's') => ({ t, k: [sid, n, sent] }) as unknown as BusMsg
+  assert(inbox.accept(0, at('action', 1, 0), 1000), 'premier arrivé : joué')
+  assert(!inbox.accept(0, at('action', 1, 0), 1060), 'deuxième chemin : ignoré')
+  assert(inbox.accept(1, at('action', 1, 0), 1060), 'autre manette, même numéro : joué')
+  assert(inbox.accept(0, at('input', 3, 100), 1100) && !inbox.accept(0, at('input', 2, 50), 1110), 'direction plus ancienne ignorée')
+  assert(!inbox.accept(0, at('action', 4, 200), 1200 + STALE + 100), 'coup resté bloqué : ignoré')
+  assert(inbox.accept(0, at('pick', 5, 200), 1200 + STALE + 100), 'un choix en retard compte toujours')
+  assert(inbox.accept(0, at('action', 1, 0, 's2'), 5000), 'page rechargée : la numérotation repart')
+}
 
 // Coupure de plus de 30 s : place libérée, la console est prévenue
 hub.disconnect(b)

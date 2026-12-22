@@ -207,7 +207,15 @@ export interface MoveDef {
   /** Membre qui frappe : les clips sont écrits pour le côté droit et mis en miroir pour le gauche. */
   side: Side
   kind: MoveKind
+  /** Durée du coup quand il porte (s) : démarrage, touches, récupération. Raté ou bloqué, la fin change (sim.ts). */
   duration: number
+  /** Récupération après la dernière touche (s). */
+  recovery: number
+  /** Fenêtre où chaque touche peut encore porter si elle n'a trouvé personne (s). */
+  active: number
+  /** Avance de l'attaquant (s) sur sa cible une fois les deux libres : coup porté, puis coup bloqué (négative = punissable). */
+  onHit: number
+  onBlock: number
   range: number
   hits: MoveHit[]
   /** Distance parcourue avant la première touche. */
@@ -250,6 +258,8 @@ export interface MoveDef {
    * cela, le genou du clip, frappé sur place, partirait dans le vide à la distance de portée.
    */
   close?: number
+  /** Distance minimale entre les corps au moment de la touche (m), quand le buste plonge en avant. Cf. CLIP_GAP. */
+  gap?: number
   /**
    * Avec `track` et `close` : lancé à portée, le coup rattrape sa cible dès le départ, même si elle marche
    * (la roue de Zumbi dure près d'une seconde avant la première touche). L'esquive au dash reste possible.
@@ -284,7 +294,15 @@ export const TECH_COLORS = ['#6fd8a0', '#ff9f6b'] as const
 export const SPECIAL_COOLDOWN = 8
 
 interface Opts {
-  dur: number
+  /**
+   * Images à 60 par seconde : démarrage (jusqu'à la première touche), récupération (après la dernière), avance si le
+   * coup porte, avance s'il est bloqué. C'est ici que se règle l'équilibre d'un perso.
+   */
+  f?: [startup: number, recovery: number, onHit: number, onBlock: number]
+  /** Coup à plusieurs touches : images entre la première et la dernière. */
+  span?: number
+  /** Sans `f` (kit en réserve) : durée totale (s), touches placées aux impacts du clip. */
+  dur?: number
   dmg: number | number[]
   range: number
   kb: number | number[]
@@ -320,12 +338,41 @@ const CIRCULAR = new Set<ClipId>([
   ...(['kenHook', 'kenMma', 'kenAxe', 'kobraElbow', 'kobraSpin', 'kobraMiddle'] as const),
 ])
 
+/**
+ * Coups où le buste ou la tête plongent loin devant les appuis : écart des corps (m, ring) qui évite de traverser
+ * l'adversaire. Mesuré sur les clips (avancée du buste jusqu'à la touche, à l'échelle du ring, plus l'épaisseur des
+ * deux corps) ; en dessous de 1,04 m, la distance normale entre deux boxeurs suffit.
+ */
+const CLIP_GAP: Partial<Record<ClipId, number>> = {
+  kenHook: 1.4,
+  jinsooKnee: 1.26,
+  jinsooDrop: 1.21,
+  jinsooImmortals: 1.22,
+  zumbiArmada: 1.19,
+  zumbiCompasso: 1.19,
+  zumbiChao: 1.17,
+  lotusBlock: 1.12,
+  novaJab: 1.11,
+}
+
 const DEFAULT_HEIGHT: Record<MoveKind, number> = { punch: 1.4, kick: 1.2, elbow: 1.45, knee: 1.1, sweep: 0.25, slash: 1.35 }
+
+/** Une image de jeu (s). */
+export const FRAME = 1 / 60
+/** Marge sous l'image exacte : les pas additionnés de la simulation n'arrivent pas une image trop tard. */
+const EPS = 1e-4
+/** Images pendant lesquelles une touche peut encore porter. */
+const ACTIVE = 3
 
 function move(id: string, name: string, clip: ClipId, side: Side, kind: MoveKind, o: Opts): MoveDef {
   const marks = CLIP_AT[clip]
-  const at = (i: number) => +(marks[Math.min(i, marks.length - 1)] * o.dur).toFixed(3)
   const dmg = Array.isArray(o.dmg) ? o.dmg : [o.dmg]
+  const first = marks[0]
+  const last = marks[Math.min(dmg.length, marks.length) - 1]
+  const dur = o.dur ?? 0.5
+  const [startup, recovery, onHit, onBlock] = o.f ?? [(first * dur) / FRAME, ((1 - last) * dur) / FRAME, 5, o.special ? -18 : o.heavy ? -12 : -4]
+  const span = dmg.length > 1 ? (o.span ?? ((last - first) * dur) / FRAME) : 0
+  const at = (i: number) => +((startup + (last > first ? (span * (marks[Math.min(i, marks.length - 1)] - first)) / (last - first) : 0)) * FRAME - EPS).toFixed(6)
   const kb = Array.isArray(o.kb) ? o.kb : dmg.map(() => o.kb as number)
   return {
     id,
@@ -334,7 +381,11 @@ function move(id: string, name: string, clip: ClipId, side: Side, kind: MoveKind
     clip,
     side,
     kind,
-    duration: o.dur,
+    duration: +((startup + span + recovery) * FRAME - EPS).toFixed(6),
+    recovery: recovery * FRAME,
+    active: ACTIVE * FRAME,
+    onHit: onHit * FRAME,
+    onBlock: onBlock * FRAME,
     range: o.range,
     hits: dmg.map((d, i) => ({ at: at(i), dmg: d, knockback: kb[i] ?? kb[kb.length - 1], ...(o.downLast && i === dmg.length - 1 ? { down: true } : {}) })),
     lunge: o.lunge ?? 0,
@@ -353,8 +404,33 @@ function move(id: string, name: string, clip: ClipId, side: Side, kind: MoveKind
     counter: o.counter,
     track: o.track,
     close: o.close,
+    gap: CLIP_GAP[clip],
     chase: o.chase,
   }
+}
+
+/** Part du geste jouée au départ : l'armé est un peu retenu, puis le membre accélère vers l'impact. */
+const WINDUP = 0.8
+
+/**
+ * Avancement du clip (0 à 1) à l'instant `t` du coup. Les temps de jeu (démarrage, récupération) ne sont pas ceux de
+ * l'animation d'origine : chaque tronçon est étiré à part, pour que l'impact visible tombe sur l'image de la touche.
+ * `recovery` : récupération réelle, plus longue quand le coup est raté.
+ */
+export function clipP(m: MoveDef, t: number, recovery = m.recovery): number {
+  const marks = CLIP_AT[m.clip]
+  const n = m.hits.length
+  if (t <= 0) return 0
+  if (t < m.hits[0].at) {
+    const u = t / m.hits[0].at
+    return marks[0] * u * (WINDUP + (1 - WINDUP) * u)
+  }
+  for (let i = 1; i < n; i++) {
+    const a = m.hits[i - 1].at
+    if (t < m.hits[i].at) return marks[i - 1] + ((marks[i] - marks[i - 1]) * (t - a)) / (m.hits[i].at - a)
+  }
+  const end = marks[Math.min(n, marks.length) - 1]
+  return Math.min(1, end + ((1 - end) * (t - m.hits[n - 1].at)) / Math.max(recovery, FRAME))
 }
 
 const kit = (list: MoveDef[], k: Omit<Kit, 'moves'>): Kit => ({ moves: Object.fromEntries(list.map((m) => [m.id, m])), ...k })
@@ -364,11 +440,11 @@ export const KITS: Record<CharacterId, Kit> = {
   // Boxe anglaise : que des poings, courte portée, gros dégâts. Le corps à corps est son terrain.
   titan: kit(
     [
-      move('jab', 'Jab', 'jab', 'L', 'punch', { dur: 0.26, dmg: 7, range: 1.55, kb: 1, lunge: 0.1, sta: 3, cd: 0.28 }),
-      move('direct', 'Direct', 'cross', 'R', 'punch', { dur: 0.36, dmg: 11, range: 1.65, kb: 1.8, lunge: 0.2, sta: 5, cd: 0.4 }),
-      move('crochet', 'Crochet', 'hook', 'L', 'punch', { dur: 0.4, dmg: 13, range: 1.5, kb: 2.4, lunge: 0.15, sta: 6, cd: 0.4 }),
+      move('jab', 'Jab', 'jab', 'L', 'punch', { f: [7, 10, 5, -2], dmg: 7, range: 1.55, kb: 1, lunge: 0.1, sta: 3, cd: 0.28 }),
+      move('direct', 'Direct', 'cross', 'R', 'punch', { f: [10, 14, 6, -4], dmg: 10, range: 1.65, kb: 1.8, lunge: 0.2, sta: 5, cd: 0.4 }),
+      move('crochet', 'Crochet', 'hook', 'L', 'punch', { f: [11, 14, 6, -5], dmg: 12, range: 1.5, kb: 2.4, lunge: 0.15, sta: 6, cd: 0.4 }),
       move('corps', 'Crochet au corps', 'bodyHook', 'R', 'punch', {
-        dur: 0.42,
+        f: [13, 15, 8, -4],
         dmg: 16,
         range: 1.45,
         kb: 2.2,
@@ -381,9 +457,9 @@ export const KITS: Record<CharacterId, Kit> = {
         color: T1,
         label: ['CROCHET', 'AU CORPS'],
       }),
-      move('uppercut', 'Uppercut', 'uppercut', 'R', 'punch', { dur: 0.5, dmg: 20, range: 1.5, kb: 5.5, lunge: 0.2, sta: 16, cd: 3.5, heavy: true, h: 1.55, word: 'UPPERCUT !', color: T2 }),
+      move('uppercut', 'Uppercut', 'uppercut', 'R', 'punch', { f: [14, 24, 8, -10], dmg: 20, range: 1.5, kb: 5.5, lunge: 0.2, sta: 16, cd: 3.5, heavy: true, h: 1.55, word: 'UPPERCUT !', color: T2 }),
       move('tonnerre', 'Coup de Tonnerre', 'overhand', 'R', 'punch', {
-        dur: 0.75,
+        f: [24, 32, 10, -18],
         dmg: 30,
         range: 2,
         kb: 9,
@@ -415,16 +491,16 @@ export const KITS: Record<CharacterId, Kit> = {
   nova: kit(
     [
       // Poings rapides en entrée, pieds de taekwondo pour finir (animations capturées de son modèle)
-      move('jab', 'Jab', 'novaJab', 'L', 'punch', { dur: 0.34, dmg: 6, range: 1.55, kb: 1, lunge: 0.12, sta: 2.5, cd: 0.24, h: 1.35 }),
-      move('direct', 'Cross', 'novaCross', 'R', 'punch', { dur: 0.4, dmg: 9, range: 1.6, kb: 1.6, lunge: 0.18, sta: 4, cd: 0.34, h: 1.4 }),
-      move('circulaire', 'Circulaire', 'novaRound', 'L', 'kick', { dur: 0.62, dmg: 13, range: 1.95, kb: 3, lunge: 0.35, sta: 7, cd: 0.45, heavy: true, h: 1.2 }),
-      move('bondissant', 'Coup de pied bondissant', 'novaJump', 'R', 'kick', { dur: 0.85, dmg: 15, range: 2.0, kb: 4, lunge: 0.9, sta: 9, cd: 0.5, heavy: true, h: 1.35, label: ['PIED', 'BONDISSANT'] }),
+      move('jab', 'Jab', 'novaJab', 'L', 'punch', { f: [7, 11, 3, -2], dmg: 7, range: 1.55, kb: 1, lunge: 0.12, sta: 2.5, cd: 0.24, h: 1.35 }),
+      move('direct', 'Cross', 'novaCross', 'R', 'punch', { f: [10, 15, 3, -5], dmg: 10, range: 1.6, kb: 1.6, lunge: 0.18, sta: 4, cd: 0.34, h: 1.4 }),
+      move('circulaire', 'Circulaire', 'novaRound', 'L', 'kick', { f: [16, 20, 4, -10], dmg: 15, range: 1.95, kb: 3, lunge: 0.35, sta: 7, cd: 0.45, heavy: true, h: 1.2 }),
+      move('bondissant', 'Coup de pied bondissant', 'novaJump', 'R', 'kick', { f: [26, 22, 4, -11], dmg: 15, range: 2.0, kb: 4, lunge: 0.9, sta: 9, cd: 0.5, heavy: true, h: 1.35, label: ['PIED', 'BONDISSANT'] }),
       // Fin d'« Expulsion » : dubal dangsong, le même pied au corps puis à la tête, le second repousse loin
-      move('double', 'Double coup de pied', 'novaDouble', 'R', 'kick', { dur: 0.9, dmg: [6, 9], range: 2.0, kb: [0.5, 6.5], lunge: 0.3, sta: 8, cd: 0.5, h: 1.3, label: ['DOUBLE', 'COUP DE PIED'] }),
-      move('lateral', 'Latéral', 'novaSide', 'R', 'kick', { dur: 0.75, dmg: 14, range: 2.2, kb: 7.5, lunge: 0.3, sta: 12, cd: 2.5, h: 1.25, word: 'DEHORS !', color: T1, label: ['PIED', 'LATÉRAL'] }),
+      move('double', 'Double coup de pied', 'novaDouble', 'R', 'kick', { f: [16, 22, 4, -8], span: 9, dmg: [6, 9], range: 2.0, kb: [0.5, 6.5], lunge: 0.3, sta: 8, cd: 0.5, h: 1.3, label: ['DOUBLE', 'COUP DE PIED'] }),
+      move('lateral', 'Latéral', 'novaSide', 'R', 'kick', { f: [15, 25, 4, -8], dmg: 16, range: 2.2, kb: 7.5, lunge: 0.3, sta: 12, cd: 2.5, h: 1.25, word: 'DEHORS !', color: T1, label: ['PIED', 'LATÉRAL'] }),
       // Coup de pied volant : traverse la distance, passe la garde à moitié et fait tomber
       move('envol', 'Coup de pied volant', 'novaFlying', 'L', 'kick', {
-        dur: 0.9,
+        f: [20, 34, 0, -14],
         dmg: 16,
         range: 2.1,
         kb: 3,
@@ -441,7 +517,7 @@ export const KITS: Record<CharacterId, Kit> = {
       }),
       // Tourbillon qui avance : une touche à chaque passage du pied, la dernière repousse loin
       move('comete', 'Pas de Comète', 'novaHurricane', 'L', 'kick', {
-        dur: 1.5,
+        f: [22, 30, 8, -20], span: 66,
         dmg: [6, 6, 6, 16],
         range: 2.1,
         kb: [0.5, 0.5, 0.5, 8.5],
@@ -471,15 +547,15 @@ export const KITS: Record<CharacterId, Kit> = {
   // Kickboxing : poings et jambes mêlés, coups rapides et légers, il gagne au volume.
   flash: kit(
     [
-      move('jab', 'Jab', 'jab', 'L', 'punch', { dur: 0.22, dmg: 6, range: 1.5, kb: 0.9, lunge: 0.1, sta: 2.5, cd: 0.22 }),
-      move('low', 'Low kick', 'lowKick', 'R', 'kick', { dur: 0.41, dmg: 9, range: 1.75, kb: 1.2, lunge: 0.15, sta: 5, cd: 0.36, h: 0.45, slow: 1.2, label: ['LOW', 'KICK'] }),
-      move('direct', 'Direct', 'cross', 'R', 'punch', { dur: 0.3, dmg: 9, range: 1.6, kb: 1.5, lunge: 0.2, sta: 4, cd: 0.3 }),
-      move('crochet', 'Crochet', 'hook', 'L', 'punch', { dur: 0.34, dmg: 14, range: 1.5, kb: 2.6, lunge: 0.2, sta: 9, cd: 2.2, word: 'CROCHET !', color: T1 }),
-      move('high', 'High kick', 'highKick', 'R', 'kick', { dur: 0.72, dmg: 14, range: 2.05, kb: 3.5, lunge: 0.25, sta: 8, cd: 0.45, h: 1.7 }),
-      move('superman', 'Superman punch', 'superman', 'R', 'punch', { dur: 0.62, dmg: 20, range: 2.2, kb: 6, lunge: 1.5, sta: 18, cd: 4, heavy: true, h: 1.55, word: 'SUPER !', color: T2, label: ['SUPER', 'MAN'] }),
+      move('jab', 'Jab', 'jab', 'L', 'punch', { f: [5, 8, 2, -1], dmg: 6, range: 1.5, kb: 0.9, lunge: 0.1, sta: 2.5, cd: 0.22 }),
+      move('low', 'Low kick', 'lowKick', 'R', 'kick', { f: [10, 14, 3, -5], dmg: 8, range: 1.75, kb: 1.2, lunge: 0.15, sta: 5, cd: 0.36, h: 0.45, slow: 1.2, label: ['LOW', 'KICK'] }),
+      move('direct', 'Direct', 'cross', 'R', 'punch', { f: [8, 11, 3, -3], dmg: 9, range: 1.6, kb: 1.5, lunge: 0.2, sta: 4, cd: 0.3 }),
+      move('crochet', 'Crochet', 'hook', 'L', 'punch', { f: [9, 14, 5, -3], dmg: 14, range: 1.5, kb: 2.6, lunge: 0.2, sta: 9, cd: 2.2, word: 'CROCHET !', color: T1 }),
+      move('high', 'High kick', 'highKick', 'R', 'kick', { f: [20, 22, 4, -8], dmg: 14, range: 2.05, kb: 3.5, lunge: 0.25, sta: 8, cd: 0.45, h: 1.7 }),
+      move('superman', 'Superman punch', 'superman', 'R', 'punch', { f: [20, 26, 4, -13], dmg: 20, range: 2.2, kb: 6, lunge: 1.5, sta: 18, cd: 4, heavy: true, h: 1.55, word: 'SUPER !', color: T2, label: ['SUPER', 'MAN'] }),
       move('rafale', 'Rafale Éclair', 'flurry', 'R', 'punch', {
-        dur: 0.9,
-        dmg: [4, 4, 4, 4, 11],
+        f: [8, 28, 6, -18], span: 34,
+        dmg: [3, 3, 3, 3, 11],
         range: 1.75,
         kb: [0.3, 0.3, 0.3, 0.3, 7],
         lunge: 0.45,
@@ -509,16 +585,16 @@ export const KITS: Record<CharacterId, Kit> = {
   // n'est dans deux combos : pieds à longue distance, coudes puis saut, genou puis jambe circulaire. `kobraKick` est réservé à T2, `kobraSpecial` à la spéciale.
   kobra: kit(
     [
-      move('sokNgat', 'Coude montant', 'kobraElbowUp', 'L', 'elbow', { dur: 0.46, dmg: 6, range: 1.55, kb: 1, lunge: 0.25, sta: 2.5, cd: 0.25, h: 1.45, label: ['COUDE', 'MONTANT'] }),
-      move('sokTat', 'Coude horizontal', 'kobraElbow', 'R', 'elbow', { dur: 0.55, dmg: 8, range: 1.9, kb: 3.2, lunge: 0.4, sta: 5, cd: 0.4, label: ['COUDE', 'HORIZONTAL'] }),
-      move('kaoTrong', 'Genou montant', 'kobraKnee', 'L', 'knee', { dur: 0.65, dmg: 12, range: 1.35, kb: 2, lunge: 0.3, sta: 6, cd: 0.4, h: 1.05, drain: 6, label: ['GENOU', 'MONTANT'] }),
-      move('khaoLoi', 'Genou volant', 'kobraFlyKnee', 'R', 'knee', { dur: 0.83, dmg: 13, range: 1.6, kb: 2.6, lunge: 0.5, sta: 6, cd: 0.4, h: 1.2, label: ['GENOU', 'VOLANT'] }),
-      move('retourne', 'Pied retourné', 'kobraSpin', 'R', 'kick', { dur: 0.8, dmg: 16, range: 1.95, kb: 4, lunge: 0.25, sta: 9, cd: 0.5, heavy: true, h: 1.2, label: ['PIED', 'RETOURNÉ'] }),
-      move('teep', 'Teep', 'kobraTeep', 'L', 'kick', { dur: 0.7, dmg: 12, range: 1.9, kb: 1.6, lunge: 0, sta: 6, cd: 0.4, h: 1.15, label: ['TEEP'] }),
-      move('sokSap', 'Coude plongeant', 'kobraElbowDown', 'R', 'elbow', { dur: 0.62, dmg: 12, range: 1.6, kb: 1.4, lunge: 0.45, sta: 6, cd: 0.4, h: 1.5, label: ['COUDE', 'PLONGEANT'] }),
-      move('teTat', 'Middle kick', 'kobraMiddle', 'R', 'kick', { dur: 0.75, dmg: 15, range: 1.9, kb: 4, lunge: 0, sta: 8, cd: 0.5, heavy: true, h: 1.15, label: ['MIDDLE', 'KICK'] }),
+      move('sokNgat', 'Coude montant', 'kobraElbowUp', 'L', 'elbow', { f: [9, 13, 4, -2], dmg: 6, range: 1.55, kb: 1, lunge: 0.25, sta: 2.5, cd: 0.25, h: 1.45, label: ['COUDE', 'MONTANT'] }),
+      move('sokTat', 'Coude horizontal', 'kobraElbow', 'R', 'elbow', { f: [12, 16, 5, -5], dmg: 8, range: 1.9, kb: 3.2, lunge: 0.4, sta: 5, cd: 0.4, label: ['COUDE', 'HORIZONTAL'] }),
+      move('kaoTrong', 'Genou montant', 'kobraKnee', 'L', 'knee', { f: [10, 22, 5, -6], dmg: 12, range: 1.35, kb: 2, lunge: 0.3, sta: 6, cd: 0.4, h: 1.05, drain: 6, label: ['GENOU', 'MONTANT'] }),
+      move('khaoLoi', 'Genou volant', 'kobraFlyKnee', 'R', 'knee', { f: [20, 22, 4, -8], dmg: 13, range: 1.6, kb: 2.6, lunge: 0.5, sta: 6, cd: 0.4, h: 1.2, label: ['GENOU', 'VOLANT'] }),
+      move('retourne', 'Pied retourné', 'kobraSpin', 'R', 'kick', { f: [18, 26, 5, -12], dmg: 16, range: 1.95, kb: 4, lunge: 0.25, sta: 9, cd: 0.5, heavy: true, h: 1.2, label: ['PIED', 'RETOURNÉ'] }),
+      move('teep', 'Teep', 'kobraTeep', 'L', 'kick', { f: [17, 18, 3, -4], dmg: 12, range: 1.9, kb: 1.6, lunge: 0, sta: 6, cd: 0.4, h: 1.15, label: ['TEEP'] }),
+      move('sokSap', 'Coude plongeant', 'kobraElbowDown', 'R', 'elbow', { f: [15, 16, 4, -6], dmg: 12, range: 1.6, kb: 1.4, lunge: 0.45, sta: 6, cd: 0.4, h: 1.5, label: ['COUDE', 'PLONGEANT'] }),
+      move('teTat', 'Middle kick', 'kobraMiddle', 'R', 'kick', { f: [18, 24, 5, -10], dmg: 15, range: 1.9, kb: 4, lunge: 0, sta: 8, cd: 0.5, heavy: true, h: 1.15, label: ['MIDDLE', 'KICK'] }),
       move('clinch', 'Clinch du Cobra', 'kobraClinch', 'L', 'knee', {
-        dur: 0.8,
+        f: [20, 26, 14, -10],
         dmg: 16,
         range: 1.4,
         kb: 2.5,
@@ -534,7 +610,7 @@ export const KITS: Record<CharacterId, Kit> = {
       }),
       // Course d'élan, puis pied droit de face à hauteur de buste
       move('grandPied', 'Grand coup de pied du Cobra', 'kobraKick', 'R', 'kick', {
-        dur: 0.9,
+        f: [26, 28, 5, -14],
         dmg: 18,
         range: 1.8,
         kb: 4.5,
@@ -549,7 +625,7 @@ export const KITS: Record<CharacterId, Kit> = {
       }),
       // Coude, saisie en fente, genou : trois touches, même total de dégâts qu'avant (34)
       move('fureur', 'Fureur du Cobra', 'kobraSpecial', 'L', 'knee', {
-        dur: 2.0,
+        f: [37, 44, 8, -20], span: 38,
         dmg: [9, 10, 15],
         range: 1.9,
         // Saisie : les deux premières touches gardent l'adversaire collé, le genou final le projette
@@ -589,16 +665,16 @@ export const KITS: Record<CharacterId, Kit> = {
   // repousser loin (back kick), crochet plongeant, vider l'endurance (push kick).
   ken: kit(
     [
-      move('seiken', 'Seiken-zuki', 'kenJab', 'L', 'punch', { dur: 0.3, dmg: 7, range: 1.55, kb: 1, lunge: 0.12, sta: 3, cd: 0.28, h: 1.1, label: ['SEIKEN', 'ZUKI'] }),
-      move('gyaku', 'Gyaku-zuki', 'kenCross', 'R', 'punch', { dur: 0.38, dmg: 11, range: 1.6, kb: 2, lunge: 0.2, sta: 5, cd: 0.38, h: 1.25, label: ['GYAKU', 'ZUKI'] }),
+      move('seiken', 'Seiken-zuki', 'kenJab', 'L', 'punch', { f: [7, 11, 4, -2], dmg: 7, range: 1.55, kb: 1, lunge: 0.12, sta: 3, cd: 0.28, h: 1.1, label: ['SEIKEN', 'ZUKI'] }),
+      move('gyaku', 'Gyaku-zuki', 'kenCross', 'R', 'punch', { f: [10, 13, 5, -4], dmg: 10, range: 1.6, kb: 2, lunge: 0.2, sta: 5, cd: 0.38, h: 1.25, label: ['GYAKU', 'ZUKI'] }),
       // Crochet plongeant au corps
-      move('kagi', 'Kagi-zuki', 'kenHook', 'R', 'punch', { dur: 0.5, dmg: 13, range: 1.5, kb: 3.2, lunge: 0.35, sta: 6, cd: 0.4, h: 1.05, label: ['KAGI', 'ZUKI'] }),
+      move('kagi', 'Kagi-zuki', 'kenHook', 'R', 'punch', { f: [12, 18, 5, -6], dmg: 13, range: 1.5, kb: 3.2, lunge: 0.35, sta: 6, cd: 0.4, h: 1.05, label: ['KAGI', 'ZUKI'] }),
       // Coup de pied arrière : pivot, talon dans le ventre, repousse loin
-      move('ushiroGeri', 'Ushiro-geri', 'kenBack', 'R', 'kick', { dur: 0.7, dmg: 14, range: 1.95, kb: 5, lunge: 0.25, sta: 7, cd: 0.45, heavy: true, h: 1.3, label: ['USHIRO', 'GERI'] }),
+      move('ushiroGeri', 'Ushiro-geri', 'kenBack', 'R', 'kick', { f: [18, 24, 5, -11], dmg: 14, range: 1.95, kb: 5, lunge: 0.25, sta: 7, cd: 0.45, heavy: true, h: 1.3, label: ['USHIRO', 'GERI'] }),
       // Coup de pied poussé de face (genou armé), au ventre : coupe le souffle
-      move('maegeri', 'Mae-geri', 'kenPush', 'R', 'kick', { dur: 0.6, dmg: 12, range: 1.9, kb: 3, lunge: 0.2, sta: 6, cd: 0.42, h: 0.95, drain: 14, label: ['MAE', 'GERI'] }),
+      move('maegeri', 'Mae-geri', 'kenPush', 'R', 'kick', { f: [16, 17, 4, -5], dmg: 12, range: 1.9, kb: 3, lunge: 0.2, sta: 6, cd: 0.42, h: 0.95, drain: 14, label: ['MAE', 'GERI'] }),
       move('kakato', 'Kakato-otoshi', 'kenAxe', 'R', 'kick', {
-        dur: 0.85,
+        f: [26, 24, 6, -10],
         dmg: 16,
         range: 1.8,
         kb: 2.5,
@@ -613,7 +689,7 @@ export const KITS: Record<CharacterId, Kit> = {
         label: ['KAKATO', 'OTOSHI'],
       }),
       move('ushiro', 'Ushiro-mawashi-geri', 'kenMma', 'R', 'kick', {
-        dur: 0.8,
+        f: [21, 28, 5, -13],
         dmg: 19,
         range: 2.05,
         kb: 5.5,
@@ -628,7 +704,7 @@ export const KITS: Record<CharacterId, Kit> = {
       }),
       // Bond, puis quatre pieds en l'air (pédalage) ; le dernier met au tapis
       move('ichigeki', 'Ichigeki', 'kenSpecial', 'R', 'kick', {
-        dur: 1.6,
+        f: [15, 38, 0, -18], span: 44,
         dmg: [7, 6, 6, 12],
         range: 2.1,
         kb: [0.3, 0.3, 0.3, 8],
@@ -661,13 +737,13 @@ export const KITS: Record<CharacterId, Kit> = {
   // main plantée après un grand pas. Clips du Studio 3D.
   mantis: kit(
     [
-      move('griffe', 'Griffe de mante', 'mantisGriffe', 'L', 'punch', { dur: 0.32, dmg: 6, range: 1.55, kb: 0.9, lunge: 0.12, sta: 2.5, cd: 0.26, h: 1.45 }),
-      move('revers', 'Paume griffue', 'mantisRevers', 'R', 'punch', { dur: 0.36, dmg: 8, range: 1.55, kb: 1.2, lunge: 0.15, sta: 3.5, cd: 0.3, h: 1.35 }),
-      move('taille', 'Frappe croisée', 'mantisTaille', 'R', 'punch', { dur: 0.4, dmg: 10, range: 1.6, kb: 1.6, lunge: 0.2, sta: 4.5, cd: 0.34, h: 1.4 }),
-      move('patte', 'Pied de mante', 'mantisPatte', 'L', 'kick', { dur: 0.42, dmg: 9, range: 1.8, kb: 1.4, lunge: 0.15, sta: 5, cd: 0.36, h: 1.0, label: ['PIED', 'DE MANTE'] }),
-      move('croix', 'Double paume', 'mantisCroix', 'R', 'punch', { dur: 0.5, dmg: 13, range: 1.6, kb: 3, lunge: 0.25, sta: 7, cd: 0.42, h: 1.35, label: ['DOUBLE', 'PAUME'] }),
+      move('griffe', 'Griffe de mante', 'mantisGriffe', 'L', 'punch', { f: [8, 9, 4, -1], dmg: 7, range: 1.55, kb: 0.9, lunge: 0.12, sta: 2.5, cd: 0.26, h: 1.45 }),
+      move('revers', 'Paume griffue', 'mantisRevers', 'R', 'punch', { f: [9, 11, 4, -2], dmg: 8, range: 1.55, kb: 1.2, lunge: 0.15, sta: 3.5, cd: 0.3, h: 1.35 }),
+      move('taille', 'Frappe croisée', 'mantisTaille', 'R', 'punch', { f: [10, 12, 4, -2], dmg: 11, range: 1.6, kb: 1.6, lunge: 0.2, sta: 4.5, cd: 0.34, h: 1.4 }),
+      move('patte', 'Pied de mante', 'mantisPatte', 'L', 'kick', { f: [12, 13, 4, -4], dmg: 11, range: 1.8, kb: 1.4, lunge: 0.15, sta: 5, cd: 0.36, h: 1.0, label: ['PIED', 'DE MANTE'] }),
+      move('croix', 'Double paume', 'mantisCroix', 'R', 'punch', { f: [14, 16, 5, -5], dmg: 15, range: 1.6, kb: 3, lunge: 0.25, sta: 7, cd: 0.42, h: 1.35, label: ['DOUBLE', 'PAUME'] }),
       move('fauche', 'Fauchage de la mante', 'mantisFauche', 'R', 'sweep', {
-        dur: 0.85,
+        f: [34, 22, 0, -10],
         dmg: 12,
         range: 1.7,
         kb: 1,
@@ -681,9 +757,9 @@ export const KITS: Record<CharacterId, Kit> = {
         color: T1,
         label: ['FAUCHAGE', 'DE LA MANTE'],
       }),
-      move('envol', 'Fente de la mante', 'mantisEnvol', 'L', 'punch', { dur: 0.85, dmg: 19, range: 2, kb: 5, lunge: 0.9, sta: 15, cd: 3.6, heavy: true, h: 1.1, word: 'FENTE !', color: T2, label: ['FENTE', 'DE LA MANTE'] }),
+      move('envol', 'Fente de la mante', 'mantisEnvol', 'L', 'punch', { f: [28, 22, 5, -10], dmg: 19, range: 2, kb: 5, lunge: 0.9, sta: 15, cd: 3.6, heavy: true, h: 1.1, word: 'FENTE !', color: T2, label: ['FENTE', 'DE LA MANTE'] }),
       move('ciseaux', 'Rafale de la mante', 'mantisCiseaux', 'R', 'punch', {
-        dur: 1.8,
+        f: [21, 24, 8, -18], span: 66,
         dmg: [4, 4, 4, 6, 14],
         range: 1.9,
         kb: [0.3, 0.3, 0.3, 0.5, 8.5],
@@ -718,18 +794,18 @@ export const KITS: Record<CharacterId, Kit> = {
   // après le coude qui brise la garde), mettre au sol (double coup de pied sauté). Sa garde dévie aussi au bon moment (mods.parry).
   lotus: kit(
     [
-      move('chaine', 'Poing en chaîne', 'lotusPunch', 'L', 'punch', { dur: 0.26, dmg: 6, range: 1.5, kb: 0.8, lunge: 0.12, sta: 2.5, cd: 0.22, h: 1.35, label: ['POING', 'EN CHAÎNE'] }),
+      move('chaine', 'Poing en chaîne', 'lotusPunch', 'L', 'punch', { f: [6, 9, 3, -2], dmg: 6, range: 1.5, kb: 0.8, lunge: 0.12, sta: 2.5, cd: 0.22, h: 1.35, label: ['POING', 'EN CHAÎNE'] }),
       // Croissant intérieur : la jambe droite balaie devant, à hauteur de tête
-      move('croissant', 'Croissant intérieur', 'lotusCrescent', 'R', 'kick', { dur: 0.6, dmg: 9, range: 1.9, kb: 2, lunge: 0.2, sta: 5, cd: 0.4, h: 1.45, label: ['CROISSANT', 'INTÉRIEUR'] }),
+      move('croissant', 'Croissant intérieur', 'lotusCrescent', 'R', 'kick', { f: [14, 24, 3, -8], dmg: 9, range: 1.9, kb: 2, lunge: 0.2, sta: 5, cd: 0.4, h: 1.45, label: ['CROISSANT', 'INTÉRIEUR'] }),
       // Coude plongeant : passe par-dessus la garde
-      move('coude', 'Coude plongeant', 'lotusElbow', 'R', 'punch', { dur: 0.5, dmg: 10, range: 1.35, kb: 1.6, lunge: 0.25, sta: 4, cd: 0.36, h: 1.45, guardBreak: true }),
-      move('corps', 'Direct au corps', 'lotusBody', 'R', 'punch', { dur: 0.45, dmg: 11, range: 1.5, kb: 2, lunge: 0.2, sta: 7, cd: 0.42, h: 1.05, drain: 14 }),
+      move('coude', 'Coude plongeant', 'lotusElbow', 'R', 'punch', { f: [12, 16, 4, -5], dmg: 9, range: 1.35, kb: 1.6, lunge: 0.25, sta: 4, cd: 0.36, h: 1.45, guardBreak: true }),
+      move('corps', 'Direct au corps', 'lotusBody', 'R', 'punch', { f: [10, 18, 4, -6], dmg: 10, range: 1.5, kb: 2, lunge: 0.2, sta: 7, cd: 0.42, h: 1.05, drain: 14 }),
       // Poussée à deux mains après un pas en avant
-      move('paume', 'Paume du dragon', 'lotusPush', 'R', 'punch', { dur: 0.6, dmg: 14, range: 1.6, kb: 5.5, lunge: 0.6, sta: 8, cd: 0.45, heavy: true, h: 1.25 }),
+      move('paume', 'Paume du dragon', 'lotusPush', 'R', 'punch', { f: [20, 18, 5, -10], dmg: 14, range: 1.6, kb: 5.5, lunge: 0.6, sta: 8, cd: 0.45, heavy: true, h: 1.25 }),
       // Double coup de pied sauté : seul le second (pied droit, haut) compte
-      move('double', 'Double coup de pied', 'lotusDouble', 'R', 'kick', { dur: 0.85, dmg: 15, range: 1.95, kb: 2, lunge: 0.9, sta: 9, cd: 0.5, heavy: true, h: 1.6, downLast: true }),
+      move('double', 'Double coup de pied', 'lotusDouble', 'R', 'kick', { f: [27, 26, 0, -13], dmg: 15, range: 1.95, kb: 2, lunge: 0.9, sta: 9, cd: 0.5, heavy: true, h: 1.6, downLast: true }),
       move('posture', 'Posture du Lotus', 'lotusBlock', 'R', 'punch', {
-        dur: 0.9,
+        f: [36, 18, 3, -6],
         dmg: 5,
         range: 1.45,
         kb: 2,
@@ -742,7 +818,7 @@ export const KITS: Record<CharacterId, Kit> = {
         label: ['POSTURE', 'DU LOTUS'],
       }),
       move('fauchage', 'Fauchage du Lotus', 'lotusSweep', 'R', 'sweep', {
-        dur: 0.85,
+        f: [24, 30, 0, -14],
         dmg: 12,
         range: 1.6,
         kb: 1,
@@ -757,8 +833,8 @@ export const KITS: Record<CharacterId, Kit> = {
         label: ['FAUCHAGE', 'DU LOTUS'],
       }),
       move('tourbillon', 'Rafale du Dragon Blanc', 'lotusCombo', 'R', 'punch', {
-        dur: 1.6,
-        dmg: [3, 3, 3, 3, 3, 3, 3, 11],
+        f: [9, 20, 0, -18], span: 79,
+        dmg: [3, 3, 3, 3, 3, 3, 3, 9],
         range: 1.7,
         kb: [0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 7],
         lunge: 0.5,
@@ -795,26 +871,26 @@ export const KITS: Record<CharacterId, Kit> = {
   // Aucun combo ne commence par G D : cette suite est réservée au piège.
   jinsoo: kit(
     [
-      move('pied', 'Coup de pied ivre', 'gvKick', 'L', 'kick', { dur: 0.55, dmg: 7, range: 1.75, kb: 1.2, lunge: 0.15, sta: 3.5, cd: 0.3, h: 1.5, label: ['COUP DE PIED', 'IVRE'] }),
+      move('pied', 'Coup de pied ivre', 'gvKick', 'L', 'kick', { f: [22, 11, 6, -3], dmg: 12, range: 1.75, kb: 1.2, lunge: 0.15, sta: 3.5, cd: 0.3, h: 1.5, label: ['COUP DE PIED', 'IVRE'] }),
       // Coupe de vin : crochet du droit, puis le revers du même poing (backfist)
-      move('coupe', 'Coupe de vin', 'jinsooCoupe', 'R', 'punch', { dur: 0.9, dmg: [5, 6], range: 1.55, kb: [0.4, 1.6], lunge: 0.2, sta: 5, cd: 0.45, h: 1.45, label: ['COUPE', 'DE VIN'] }),
+      move('coupe', 'Coupe de vin', 'jinsooCoupe', 'R', 'punch', { f: [9, 11, 4, -3], span: 32, dmg: [6, 8], range: 1.55, kb: [0.4, 1.6], lunge: 0.2, sta: 5, cd: 0.45, h: 1.45, label: ['COUPE', 'DE VIN'] }),
       // Milieu des suites : le crochet seul (une touche ; la Coupe de vin en ferait quatre en trois appuis)
-      move('crochet', 'Crochet de l’ivrogne', 'gvStrike1', 'R', 'punch', { dur: 0.45, dmg: 9, range: 1.55, kb: 1.6, lunge: 0.2, sta: 4, cd: 0.36, h: 1.45, label: ['CROCHET', 'IVRE'] }),
+      move('crochet', 'Crochet de l’ivrogne', 'gvStrike1', 'R', 'punch', { f: [13, 10, 5, -3], dmg: 12, range: 1.55, kb: 1.6, lunge: 0.2, sta: 4, cd: 0.36, h: 1.45, label: ['CROCHET', 'IVRE'] }),
       // Fins de combo : recharge courte (elle devient celle des coups de base après la suite), sans chute
       // Chute de l'ivrogne (faite main) : il bascule en arrière, main au sol, et le pied part du sol
-      move('chute', 'Chute de l’ivrogne', 'jinsooFall', 'R', 'kick', { dur: 0.85, dmg: 12, range: 1.7, kb: 4.5, lunge: 0.4, sta: 8, cd: 0.5, heavy: true, h: 1.1, label: ['CHUTE DE', 'L’IVROGNE'] }),
-      move('volant', 'Coup de pied plongé', 'jinsooDrop', 'R', 'kick', { dur: 1.2, dmg: 14, range: 1.9, kb: 5, lunge: 1.2, sta: 7, cd: 0.5, heavy: true, h: 1.2, label: ['COUP DE PIED', 'PLONGÉ'] }),
-      move('gourde', 'Gourde fracassée', 'jinsooClub', 'R', 'punch', { dur: 0.5, dmg: 14, range: 1.6, kb: 4.5, lunge: 0.3, sta: 8, cd: 0.5, heavy: true, h: 1.5 }),
+      move('chute', 'Chute de l’ivrogne', 'jinsooFall', 'R', 'kick', { f: [20, 26, 4, -10], dmg: 15, range: 1.7, kb: 4.5, lunge: 0.4, sta: 8, cd: 0.5, heavy: true, h: 1.1, label: ['CHUTE DE', 'L’IVROGNE'] }),
+      move('volant', 'Coup de pied plongé', 'jinsooDrop', 'R', 'kick', { f: [28, 34, 4, -12], dmg: 17, range: 1.9, kb: 5, lunge: 1.2, sta: 7, cd: 0.5, heavy: true, h: 1.2, label: ['COUP DE PIED', 'PLONGÉ'] }),
+      move('gourde', 'Gourde fracassée', 'jinsooClub', 'R', 'punch', { f: [14, 17, 5, -10], dmg: 17, range: 1.6, kb: 4.5, lunge: 0.3, sta: 8, cd: 0.5, heavy: true, h: 1.5 }),
       // Piège : GAUCHE qui a touché, annulé par DROITE vers le genou volant, qui fait tomber
-      move('piege', 'Piège de l’ivrogne', 'jinsooKnee', 'R', 'knee', { dur: 1.1, dmg: 14, range: 1.7, kb: 3, lunge: 0.6, sta: 7, cd: 0.8, heavy: true, h: 1.4, downLast: true, word: 'PIÈGE IVRE !', label: ['PIÈGE', 'IVRE'] }),
-      move('roulade', 'Roulade ivre', 'jinsooSweep', 'R', 'sweep', { dur: 0.75, dmg: 8, range: 1.7, kb: 0.6, lunge: 0.35, sta: 12, cd: 4, sweep: true, word: 'AU SOL !', color: T1, label: ['ROULADE', 'IVRE'] }),
+      move('piege', 'Piège de l’ivrogne', 'jinsooKnee', 'R', 'knee', { f: [16, 40, 0, -12], dmg: 14, range: 1.7, kb: 3, lunge: 0.6, sta: 7, cd: 0.8, heavy: true, h: 1.4, downLast: true, word: 'PIÈGE IVRE !', label: ['PIÈGE', 'IVRE'] }),
+      move('roulade', 'Roulade ivre', 'jinsooSweep', 'R', 'sweep', { f: [25, 18, 0, -8], dmg: 8, range: 1.7, kb: 0.6, lunge: 0.35, sta: 12, cd: 4, sweep: true, word: 'AU SOL !', color: T1, label: ['ROULADE', 'IVRE'] }),
       // Technique : la roue passe les jambes par-dessus, deux touches, la seconde fait tomber
-      move('roue', 'Roue de l’ivrogne', 'jinsooCartwheel', 'R', 'kick', { dur: 1.3, dmg: [7, 11], range: 1.9, kb: [0.5, 3], lunge: 1.2, sta: 12, cd: 3.5, heavy: true, h: 1.3, downLast: true, word: 'ROUE IVRE !', color: T2, label: ['ROUE DE', 'L’IVROGNE'] }),
+      move('roue', 'Roue de l’ivrogne', 'jinsooCartwheel', 'R', 'kick', { f: [44, 20, 0, -10], span: 7, dmg: [7, 11], range: 1.9, kb: [0.5, 3], lunge: 1.2, sta: 12, cd: 3.5, heavy: true, h: 1.3, downLast: true, word: 'ROUE IVRE !', color: T2, label: ['ROUE DE', 'L’IVROGNE'] }),
       // Spéciale : une gorgée à la gourde, quatre coups de gourde en massue, puis le coup de pied plongé qui fait
       // tomber. Suivie : un pas de côté ne la fait pas passer à côté (cf. Roda de Fogo de Zumbi)
       move('immortels', 'Les Huit Immortels', 'jinsooImmortals', 'R', 'punch', {
-        dur: 4,
-        dmg: [5, 5, 5, 6, 14],
+        f: [60, 34, 0, -18], span: 115,
+        dmg: [6, 6, 6, 7, 16],
         range: 1.8,
         kb: [0.3, 0.3, 0.3, 0.3, 7],
         lunge: 0.9,
@@ -850,15 +926,15 @@ export const KITS: Record<CharacterId, Kit> = {
   // Sa garde basse laisse passer les coups hauts au-dessus de lui (mods.lowGuard).
   zumbi: kit(
     [
-      move('martelo', 'Martelo', 'zumbiMartelo', 'L', 'kick', { dur: 0.5, dmg: 7, range: 1.85, kb: 1.3, lunge: 0.12, sta: 3.5, cd: 0.3, h: 1.5 }),
-      move('bencao', 'Bênção', 'zumbiBencao', 'R', 'kick', { dur: 0.58, dmg: 9, range: 1.9, kb: 3, lunge: 0.2, sta: 5, cd: 0.4, h: 1.2 }),
-      move('rodado', 'Martelo rodado', 'zumbiMartelo3', 'L', 'kick', { dur: 0.7, dmg: 9, range: 1.9, kb: 1.6, lunge: 0.35, sta: 5, cd: 0.4, h: 1.4, label: ['MARTELO', 'RODADO'] }),
-      move('armada', 'Armada', 'zumbiArmada', 'R', 'kick', { dur: 0.8, dmg: 14, range: 2, kb: 5.5, lunge: 0.4, sta: 8, cd: 0.5, heavy: true, h: 1.45 }),
-      move('chao', 'Martelo do chão', 'zumbiChao', 'R', 'kick', { dur: 0.9, dmg: 14, range: 1.9, kb: 3.5, lunge: 0.3, sta: 9, cd: 0.5, heavy: true, h: 1.35, guardBreak: true, label: ['MARTELO', 'DO CHÃO'] }),
-      move('tesoura', 'Rasteira de frente', 'zumbiRasteira2', 'R', 'sweep', { dur: 0.65, dmg: 10, range: 1.8, kb: 0.8, lunge: 0.35, sta: 8, cd: 0.5, sweep: true, h: 0.2, label: ['RASTEIRA', 'DE FRENTE'] }),
-      move('rasteira', 'Rasteira', 'zumbiRasteira', 'L', 'sweep', { dur: 0.7, dmg: 8, range: 1.75, kb: 0.6, lunge: 0.3, sta: 12, cd: 4, sweep: true, h: 0.2, word: 'AU TAPIS !', color: T1 }),
+      move('martelo', 'Martelo', 'zumbiMartelo', 'L', 'kick', { f: [10, 16, 3, -4], dmg: 9, range: 1.85, kb: 1.3, lunge: 0.12, sta: 3.5, cd: 0.3, h: 1.5 }),
+      move('bencao', 'Bênção', 'zumbiBencao', 'R', 'kick', { f: [15, 20, 4, -6], dmg: 12, range: 1.9, kb: 3, lunge: 0.2, sta: 5, cd: 0.4, h: 1.2 }),
+      move('rodado', 'Martelo rodado', 'zumbiMartelo3', 'L', 'kick', { f: [15, 22, 3, -7], dmg: 13, range: 1.9, kb: 1.6, lunge: 0.35, sta: 5, cd: 0.4, h: 1.4, label: ['MARTELO', 'RODADO'] }),
+      move('armada', 'Armada', 'zumbiArmada', 'R', 'kick', { f: [30, 20, 4, -12], dmg: 16, range: 2, kb: 5.5, lunge: 0.4, sta: 8, cd: 0.5, heavy: true, h: 1.45 }),
+      move('chao', 'Martelo do chão', 'zumbiChao', 'R', 'kick', { f: [27, 26, 5, -12], dmg: 17, range: 1.9, kb: 3.5, lunge: 0.3, sta: 9, cd: 0.5, heavy: true, h: 1.35, guardBreak: true, label: ['MARTELO', 'DO CHÃO'] }),
+      move('tesoura', 'Rasteira de frente', 'zumbiRasteira2', 'R', 'sweep', { f: [20, 22, 0, -9], dmg: 13, range: 1.8, kb: 0.8, lunge: 0.35, sta: 8, cd: 0.5, sweep: true, h: 0.2, label: ['RASTEIRA', 'DE FRENTE'] }),
+      move('rasteira', 'Rasteira', 'zumbiRasteira', 'L', 'sweep', { f: [16, 30, 0, -10], dmg: 8, range: 1.75, kb: 0.6, lunge: 0.3, sta: 12, cd: 4, sweep: true, h: 0.2, word: 'AU TAPIS !', color: T1 }),
       move('compasso', 'Meia-lua de compasso', 'zumbiCompasso', 'R', 'kick', {
-        dur: 0.85,
+        f: [32, 22, 5, -14],
         dmg: 16,
         range: 2.05,
         kb: 5,
@@ -876,7 +952,7 @@ export const KITS: Record<CharacterId, Kit> = {
       // Clip de 4,5 s joué en 3,2 s. `close` : portée réelle du pied (0,9 m du bassin, à l'échelle du ring) ; l'élan y
       // amène Zumbi, le suivi l'y garde, et l'adversaire n'est presque pas repoussé avant la finale.
       move('roda', 'Roda de Fogo', 'zumbiRoda', 'R', 'kick', {
-        dur: 3.2,
+        f: [52, 24, 0, -20], span: 123,
         dmg: [7, 7, 10, 16],
         range: 1.7,
         close: 1.15,

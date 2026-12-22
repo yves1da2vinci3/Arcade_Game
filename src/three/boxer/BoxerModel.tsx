@@ -202,7 +202,14 @@ export interface ModelClip {
   p?: number
   /** Danse jouée une fois puis tenue (`look.danceHold`) : fraction où commence le va-et-vient de la fin. */
   hold?: number
-  prev?: { name: string; t: number; w: number; p?: number; full?: boolean }
+  /** Animation d'avant, encore visible sous le fondu, elle-même au-dessus de la sienne si elle a été coupée en plein fondu. */
+  prev?: Omit<ModelClip, 'key' | 'fade'>
+  /** Vitesse d'avancement de `p` (1/s), pour prolonger le geste sous le fondu suivant. */
+  v?: number
+  /** Sens de rotation suivi par chaque os pendant le fondu (tenu par `applyPose`). */
+  arcs?: Map<object, Float32Array>
+  /** Fondu d'entrée du coup (s). */
+  fade?: number
   /** Identité de l'état joué (animations d'état `look.mocap` : « fwd » et « back » partagent un clip). */
   key?: string
   /** Animation d'état (`look.mocap`) : elle porte tout le corps, comme un coup capturé. */
@@ -212,8 +219,8 @@ export interface ModelClip {
 /** Durées des fondus d'entrée et de sortie d'une animation glTF (secondes). */
 const CLIP_FADE_IN = 0.35
 const CLIP_FADE_OUT = 0.3
-/** Coup capturé : transition sèche à l'attaque (elle casse l'inertie du titubement), retour plus souple en garde. */
-const MOVE_CLIP_FADE_IN = 0.08
+/** Coup capturé : fondu d'entrée sur l'essentiel du démarrage (pose entière avant l'impact), entre ce minimum et `STATE_CLIP_FADE` ; retour plus souple. */
+const MOVE_CLIP_FADE_MIN = 0.06
 const MOVE_CLIP_FADE_OUT = 0.2
 /** Animations d'état (`look.mocap`) : fondu court d'un état à l'autre. */
 const STATE_CLIP_FADE = 0.12
@@ -456,8 +463,8 @@ export interface RigInput {
   seed: number
   /** Perso : style de combat (garde, appuis, rebond) et danse de victoire. */
   char?: CharacterId
-  /** Coup en cours (état `move`) : clip joué et avancement (0..1). */
-  move?: { clip: ClipId; p: number } | null
+  /** Coup en cours (état `move`) : clip joué, avancement (0..1) et démarrage (s), qui règle le fondu d'entrée. */
+  move?: { clip: ClipId; p: number; startup?: number } | null
   /** État `hit` : durée de l'étourdissement. */
   stunFor?: number
   /** Coup encaissé : zone touchée, côté du coup (celui de l'attaquant) et numéro de la touche (relance la réaction). */
@@ -809,6 +816,29 @@ function stateClip(f: RigInput, look: CharacterLook, mem: BoxerRig['koMem']['cur
   }
 }
 
+/** Geste sous un fondu : il continue sur son élan, en ralentissant, au lieu de se figer d'un coup. */
+function runOn(prev: ModelClip['prev'], dt: number) {
+  if (!prev) return
+  runOn(prev.prev, dt)
+  if (prev.p !== undefined && prev.v) {
+    prev.p = clamp01(prev.p + prev.v * dt)
+    prev.v *= Math.exp(-RUN_ON * dt)
+  } else if (prev.p === undefined) prev.t += dt
+}
+/** Au-delà, les gestes les plus anciens d'une suite de fondus coupés ne se voient plus. */
+const UNDER_MAX = 3
+/** Animation affichée, à garder sous la suivante avec ce qu'elle recouvrait encore : la pose repart exactement d'où elle est. */
+function under(clip: ModelClip | null): ModelClip['prev'] {
+  if (!clip || clip.w <= 0) return undefined
+  const { key: _key, fade: _fade, ...prev } = clip
+  let last: ModelClip['prev'] = prev
+  for (let i = 1; last && i < UNDER_MAX; i++) last = last.prev
+  if (last) last.prev = undefined
+  return prev
+}
+/** Amortissement de cet élan (1/s). */
+const RUN_ON = 10
+
 export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
   const body = rig.body.current
   const torso = rig.torso.current
@@ -905,26 +935,31 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
   } else if (capt) {
     const p = clamp01(capt.p)
     if (clip && clip.name === capt.clip && clip.p !== undefined && p >= clip.p) {
+      if (p > clip.p) clip.v = (p - clip.p) / Math.max(dt, 1e-3)
       clip.p = p
-      clip.w = Math.min(1, clip.w + dt / MOVE_CLIP_FADE_IN)
+      clip.w = Math.min(1, clip.w + dt / clip.fade!)
       if (clip.w >= 1) clip.prev = undefined
+      else runOn(clip.prev, dt)
     } else {
-      // Nouveau coup : l'animation affichée reste figée dessous le temps du fondu
-      const prev = clip && clip.w > 0 ? { name: clip.name, t: clip.t, w: clip.w, p: clip.p, full: clip.full } : undefined
-      rig.clip.current = { name: capt.clip, t: 0, w: 0, p, prev }
+      // Nouveau coup : l'animation affichée continue dessous le temps du fondu
+      const prev = under(clip)
+      rig.clip.current = { name: capt.clip, t: 0, w: 0, p, prev, fade: THREE.MathUtils.clamp((f.move?.startup ?? 0) * 0.8, MOVE_CLIP_FADE_MIN, STATE_CLIP_FADE) }
     }
   } else if ((want = stateClip(f, look, mem, sp, vx, vz))) {
     // Animation d'état capturée (Nova) : même état, on avance ; sinon fondu court depuis l'image affichée
     const w = want
     if (clip && clip.key === w.key) {
       clip.t += dt * w.rate
+      const was = clip.p
       clip.p = w.p?.(clip.t)
-      clip.w = Math.min(1, clip.w + dt / (w.fade ?? STATE_CLIP_FADE))
+      // Boucle qui repart à zéro : on garde la vitesse d'avant
+      if (clip.p !== undefined && was !== undefined && Math.abs(clip.p - was) < 0.5) clip.v = (clip.p - was) / Math.max(dt, 1e-3)
+      clip.w = Math.min(1, clip.w + dt / (clip.fade ?? STATE_CLIP_FADE))
       if (clip.w >= 1) clip.prev = undefined
-      else if (clip.prev && !w.fade) clip.prev.w -= dt / STATE_CLIP_FADE
+      else runOn(clip.prev, dt)
     } else {
-      const prev = clip && clip.w > 0 ? { name: clip.name, t: clip.t, w: clip.w, p: clip.p, full: clip.full } : undefined
-      rig.clip.current = { name: w.name, key: w.key, t: 0, w: 0, p: w.p?.(0), prev, full: true }
+      const prev = under(clip)
+      rig.clip.current = { name: w.name, key: w.key, t: 0, w: 0, p: w.p?.(0), prev, full: true, fade: w.fade ?? (clip && !clip.key ? MOVE_CLIP_FADE_OUT : STATE_CLIP_FADE) }
     }
   } else if (clip) {
     clip.t += dt
@@ -1589,11 +1624,14 @@ function Top({ look, mats }: { look: CharacterLook; mats: BoxerMats }) {
   )
 }
 
-/** Modèle du boxeur : glTF riggé si le perso en a un (modèle procédural pendant le chargement). */
+/**
+ * Modèle du boxeur : glTF riggé si le perso en a un, modèle procédural sinon. Rien pendant le chargement : l'ancien
+ * bonhomme en blocs, habillé un instant avec la texture du vrai modèle, passait pour un bug d'affichage.
+ */
 export function BoxerModel({ look, rig, mats }: { look: CharacterLook; rig: BoxerRig; mats: BoxerMats }) {
   if (!look.model) return <ProceduralModel look={look} rig={rig} mats={mats} />
   return (
-    <Suspense fallback={<ProceduralModel look={look} rig={rig} mats={mats} />}>
+    <Suspense fallback={null}>
       <GltfBoxer look={look} rig={rig} mats={mats} />
     </Suspense>
   )

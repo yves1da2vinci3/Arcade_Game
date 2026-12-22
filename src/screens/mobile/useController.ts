@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { RULES } from '../../game/config'
-import { listen, send, type BusMsg, type ForcedState, type PlayerSnapshot } from '../../net/bus'
+import { listen, send, useRoom, type BusMsg, type ForcedState, type PlayerSnapshot } from '../../net/bus'
 import type { TrainSnapshot } from '../../net/protocol'
 
 /** Puce brève affichée sur la manette (riposte, esquive réussie, saisie à casser, astuce). */
@@ -48,6 +48,17 @@ export function useController({ slot, name, color }: PadPlayer) {
   const [cue, setCue] = useState<PadCue | null>(null)
   const lastState = useRef(0)
   const cueTimer = useRef(0)
+
+  // Coup fait pendant une coupure et abandonné : le joueur doit savoir que ce n'est pas lui
+  const { dropped } = useRoom()
+  const lastDropped = useRef(dropped)
+  useEffect(() => {
+    if (dropped === lastDropped.current) return
+    lastDropped.current = dropped
+    window.clearTimeout(cueTimer.current)
+    setCue({ text: 'Réseau : appui perdu', tone: 'tip', id: performance.now() })
+    cueTimer.current = window.setTimeout(() => setCue(null), 1200)
+  }, [dropped])
 
   useEffect(() => {
     const off = listen((m: BusMsg) => {

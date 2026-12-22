@@ -12,7 +12,7 @@ import { useSearchParams } from 'react-router-dom'
 import { CHARACTERS, CHARACTER_IDS, isCharacterId, type CharacterId } from '../../game/characters'
 import type { FighterState, HitZone, Side } from '../../game/sim'
 import { RULES, type BonusType } from '../../game/config'
-import { KITS, type MoveDef } from '../../game/kits'
+import { KITS, clipP, type MoveDef } from '../../game/kits'
 import { BoxerModel, animateRig, createBoxerMats, useBoxerRig } from '../../three/boxer/BoxerModel'
 import { BonusMesh } from '../../three/bonusModels'
 import { dancePeriod, ENTRANCE_WALK, evalDance, evalEntrance } from '../../three/boxer/showClips'
@@ -143,7 +143,7 @@ function Posed({ charId, pose, x, yaw, bind, phase, measure }: { charId: keyof t
         winner: !!pose.winner || pose.show === 'dance',
         seed: 0,
         char: charId,
-        move: state === 'move' && move ? { clip: move.clip, p: stateT / move.duration } : null,
+        move: state === 'move' && move ? { clip: move.clip, p: clipP(move, stateT) } : null,
         show,
         entrance,
         stunFor: 0.5,

@@ -4,7 +4,7 @@
  * Seuls les bots (ajoutés par l'hôte) sont pilotés par l'IA ; un joueur qui ne touche à rien reste immobile.
  */
 import { BONUS_INFO, BOT_LEVELS, PLAYER_PRESETS, RULES, type BonusType, type BotLevel } from './config'
-import { ACTION_IDS, KITS, buttonMove, chainMove, type ActionId, type ComboDef, type MoveDef, type MoveKind, type Side } from './kits'
+import { ACTION_IDS, CLIP_AT, FRAME, KITS, buttonMove, chainMove, clipP, type ActionId, type ComboDef, type MoveDef, type MoveKind, type Side } from './kits'
 import { CHARACTERS, defaultCharacters, type CharacterId, type CharacterMods } from './characters'
 import { slamVictim } from './slam'
 import type { MatchResult, TrainDiff, TrainSnapshot } from '../net/protocol'
@@ -71,6 +71,18 @@ export interface Fighter {
   hitIdx: number
   /** Distance à parcourir avant la première touche du coup en cours. */
   lunge: number
+  /** Touche en cours : temps pendant lequel elle cherche encore une cible (fenêtre active du coup). */
+  seek: number
+  /** Le coup en cours a rencontré quelqu'un (porté, bloqué ou dévié) ; sinon il finit dans le vide. */
+  met: boolean
+  /** Récupération réelle du coup en cours (s) : celle du kit, allongée dans le vide ou en garde. */
+  recover: number
+  /** Coup bloqué à l'instant : figé dans sa garde ce temps-là. */
+  blockStun: number
+  /** Martelage : dernier coup de base lancé à froid, temps écoulé depuis, et répétitions sans toucher. */
+  mashId: string
+  mashT: number
+  mash: number
   /** Coup en poursuite (MoveDef.chase) lancé à portée : il rattrape sa cible jusqu'à la première touche. */
   chase: boolean
   /** Suite d'appuis GAUCHE / DROITE en cours, et temps restant pour la prolonger une fois le coup fini. */
@@ -150,6 +162,8 @@ export interface Fighter {
     mx: number
     mz: number
     guardT: number
+    /** Coup adverse raté déjà jugé (punir ou non) : on ne tire qu'une fois. */
+    judged: boolean
     strafe: number
     seq: Side[]
     prev: FighterState
@@ -252,19 +266,22 @@ export const VERSUS_TIME = 1.6
 
 /** Après la fin d'un coup de base : temps pour appuyer et prolonger la suite. */
 const CHAIN_WINDOW = 0.28
-/**
- * Un adversaire touché reste sans défense ce temps-là après la récupération de l'attaquant (= fenêtre de suite).
- * Seul le coup suivant de la même suite en profite : une nouvelle suite relâche la cible (cf. `startMove`).
- */
-const LINK = CHAIN_WINDOW
+/** Étourdissement minimal d'un coup porté (s), avant contre et punition. */
+const HIT_STUN_MIN = 14 * FRAME
 /** Recul d'un coup bloqué (fraction du recul du coup) : un marteleur finit hors de portée. */
 const BLOCK_PUSH = 0.5
-/** Coup bloqué : la suite de l'attaquant est coupée et ses coups de base attendent ce temps (fenêtre de riposte). */
-const BLOCK_RECOIL = 0.3
+/** Coup bloqué : le défenseur reste figé au moins ce temps dans sa garde (s). */
+const BLOCK_STUN_MIN = 4 * FRAME
+/** Coup dans le vide : récupération allongée (coup lourd : davantage), c'est le moment de le punir. */
+const WHIFF = 1.35
+const WHIFF_HEAVY = 1.5
+/** Même coup de base relancé à froid sans toucher : à partir du 3e, il part plus tard et coûte plus cher. */
+const MASH = { window: 1, from: 2, lag: 3 * FRAME, stamina: 1.5 }
 /** Après la touche : délai avant de pouvoir enchaîner le coup suivant de la suite. */
 const CANCEL_DELAY = 0.07
-/** Durée de vie d'un appui mis en attente. */
+/** Durée de vie d'un appui mis en attente : pour prolonger une suite qui touche, sinon à froid. */
 const BUFFER = 0.3
+const BUFFER_COLD = 0.12
 /** Fin de combo (coup final, ou trop de coups d'affilée) : la cible est repoussée puis intouchable un instant. */
 const COMBO_END_STUN = 0.35
 const COMBO_END_INVULN = 0.5
@@ -299,6 +316,15 @@ const CHASE_END = 0.8
 const CHASE_SPEED = 4.5
 /** Distance minimale entre deux corps pendant un coup au corps-à-corps (`MoveDef.close`, jusqu'à la fin du geste), sinon Infinity. */
 const clinchGap = (f: Fighter) => (f.state === 'move' && f.move?.close !== undefined ? f.move.close : Infinity)
+/** Écart demandé par un coup dont le buste plonge (`MoveDef.gap`) : il s'ouvre pendant le démarrage, se referme au retour. */
+const diveGap = (f: Fighter) => {
+  const m = f.state === 'move' ? f.move : null
+  if (!m?.gap) return 0
+  const base = RULES.bodyRadius * 2
+  const end = m.hits[m.hits.length - 1].at
+  const k = f.stateT < m.hits[0].at ? f.stateT / m.hits[0].at : 1 - (f.stateT - end) / Math.max(f.recover, FRAME)
+  return base + (m.gap - base) * Math.max(0, Math.min(1, k))
+}
 /** Marche titubante : la vitesse oscille de 0,8× à 1,2× sur cette période (s). */
 const STAGGER_PERIOD = 0.8
 const STAGGER_AMP = 0.2
@@ -308,6 +334,9 @@ const TRAP_TO = 0.85
 
 /** Penché du tangage à l'horloge `t` : 1 = buste en arrière (esquive), -1 = buste en avant. */
 export const swayLean = (t: number) => Math.sin((2 * Math.PI * t) / DRUNK_PERIOD)
+
+/** Secondes en images de jeu. */
+const frames = (t: number) => Math.round(t / FRAME)
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a)
 
@@ -334,6 +363,7 @@ const DUMMY_JAB: MoveDef = (() => {
     ...jab,
     id: 'patin-jab',
     duration: jab.duration * 2,
+    recovery: jab.recovery * 2,
     hits: jab.hits.map((h) => ({ ...h, at: h.at * 2, dmg: h.dmg * 0.3 })),
     stamina: 0,
     cooldown: 0,
@@ -394,6 +424,8 @@ export class BoxingSim {
   /** Coups portés sur le patin (noms), et temps depuis la dernière touche. */
   trainLog: string[] = []
   trainLogT = 99
+  /** Temps du dernier coup porté ou bloqué sur le patin. */
+  trainFrames: TrainSnapshot['frames'] | null = null
   trainStats = { hits: 0, dodges: 0 }
   private overSent = false
   private listeners = new Set<(e: SimEvent) => void>()
@@ -438,6 +470,13 @@ export class BoxingSim {
       hitIdx: 0,
       lunge: 0,
       chase: false,
+      seek: 0,
+      met: false,
+      recover: 0,
+      blockStun: 0,
+      mashId: '',
+      mashT: 9,
+      mash: 0,
       chain: [],
       chainT: 0,
       finisher: null,
@@ -485,7 +524,7 @@ export class BoxingSim {
       flash: 0,
       wins: 0,
       input: { mx: 0, mz: 0, guard: false },
-      ai: { think: 0, mx: 0, mz: 0, guardT: 0, strafe: 1, seq: [], prev: 'idle', hold: false, blocked: 0, react: null, wanderT: 0, wx: 0, wz: 0, jabT: 2, dodgeT: 0, techAt: -1 },
+      ai: { think: 0, mx: 0, mz: 0, guardT: 0, judged: false, strafe: 1, seq: [], prev: 'idle', hold: false, blocked: 0, react: null, wanderT: 0, wx: 0, wz: 0, jabT: 2, dodgeT: 0, techAt: -1 },
       stats: { dealt: 0, taken: 0, kos: 0, blocked: 0, combo: 0 },
     }))
     this.resetRound()
@@ -805,6 +844,7 @@ export class BoxingSim {
     f.stateT = 0
     if (s !== 'idle') f.guard = false
     if (s !== 'move') f.move = null
+    f.blockStun = 0
     if (s !== 'grab') f.grabbed = -1
     if (s !== 'held') f.heldBy = -1
     if (s !== 'hit') f.ropeT = -1
@@ -832,7 +872,9 @@ export class BoxingSim {
     // Touché, étourdi ou au tapis : l'appui est perdu. Technique en recharge : inutile de la faire patienter.
     if (f.state !== 'idle' && f.state !== 'move' && f.state !== 'dash') return
     if (a !== 'L' && a !== 'R' && f.cds[a === 'T1' ? 0 : a === 'T2' ? 1 : 2] > BUFFER) return
-    if (f.buf.length < 3) f.buf.push({ a, left: BUFFER })
+    // Suite en train de toucher : on peut la taper d'un trait. À froid : un seul appui, bref (marteler ne sert à rien)
+    const linking = f.chain.length > 0 && (f.state === 'move' ? f.landed || f.hitIdx < (f.move?.hits.length ?? 0) : f.chainT > 0)
+    if (f.buf.length < (linking ? 3 : 1)) f.buf.push({ a, left: linking ? BUFFER : BUFFER_COLD })
   }
 
   private tryAction(f: Fighter, a: ActionId): boolean {
@@ -848,19 +890,19 @@ export class BoxingSim {
       // continue par DROITE (pied ivre au milieu de « Retour de bâton ») passe avant.
       const trap = kit.moves.piege
       if (f.mods.trap && trap && m && a === 'R' && m.id === kit.L && f.landed && f.hitIdx >= m.hits.length && !chainMove(kit, f.chain, a)) {
-        const p = f.stateT / m.duration
+        const p = clipP(m, f.stateT, f.recover)
         if (p < TRAP_FROM || p > TRAP_TO || f.stamina < trap.stamina) return false
         this.startMove(f, trap, [...f.chain, a], null)
         return true
       }
-      if (!m || !basic || !f.chain.length || f.hitIdx < m.hits.length) return false
+      if (!m || !basic || !f.chain.length || f.hitIdx < m.hits.length || !f.landed) return false
       if (f.stateT < m.hits[m.hits.length - 1].at + CANCEL_DELAY) return false
       const next = chainMove(kit, f.chain, a)
       if (!next || f.stamina < next.move.stamina) return false
       this.startMove(f, next.move, [...f.chain, a], next.combo)
       return true
     }
-    if (f.state !== 'idle') return false
+    if (f.state !== 'idle' || f.blockStun > 0) return false
 
     if (basic) {
       const next = f.chainT > 0 && f.chain.length ? chainMove(kit, f.chain, a) : null
@@ -894,7 +936,18 @@ export class BoxingSim {
     f.chain = chain
     f.chainT = 0
     f.finisher = finisher
-    f.stamina -= m.stamina
+    f.seek = 0
+    f.met = false
+    f.recover = m.recovery
+    // Martelage : le même coup de base, relancé à froid sans avoir touché
+    if (chain.length === 1) {
+      f.mash = f.mashId === m.id && f.mashT < MASH.window ? f.mash + 1 : 0
+      f.mashId = m.id
+    } else f.mash = 0
+    f.mashT = 0
+    const heavyHand = f.mash >= MASH.from
+    if (heavyHand) f.stateT = -MASH.lag
+    f.stamina = Math.max(0.5, f.stamina - m.stamina * (heavyHand ? MASH.stamina : 1))
     if (chain.length) f.basicCd = m.cooldown
     const near = this.faceNearest(f, m.range + 1.2)
     f.lunge = m.lunge
@@ -960,9 +1013,9 @@ export class BoxingSim {
 
   private tryDash(f: Fighter, mx: number, mz: number) {
     if (this.phase !== 'fight' || f.dashCd > (f.state === 'idle' ? 0 : RULES.dash.buffer)) return
-    if (f.state !== 'idle') {
+    if (f.state !== 'idle' || f.blockStun > 0) {
       // Demandée pendant un coup : elle attend un instant la fin du geste
-      if (f.state === 'move') f.dashBuf = { x: mx, z: mz, left: RULES.dash.buffer }
+      if (f.state === 'move' || f.blockStun > 0) f.dashBuf = { x: mx, z: mz, left: RULES.dash.buffer }
       return
     }
     f.dashBuf = null
@@ -999,7 +1052,7 @@ export class BoxingSim {
       if (by && by.state === 'grab' && by.stateT <= RULES.grab.tech) this.techGrab(by, f)
       return
     }
-    if (f.state === 'move' || f.state === 'dash') {
+    if (f.state === 'move' || f.state === 'dash' || f.blockStun > 0) {
       f.grabBuf = RULES.dash.buffer
       return
     }
@@ -1343,7 +1396,11 @@ export class BoxingSim {
     } else f.guardIn += dt
   }
 
+  /** Pas de simulation en cours (s). */
+  private stepDt = 0
+
   private updateFighter(f: Fighter, dt: number) {
+    this.stepDt = dt
     const human = !f.bot && !f.dummy
     f.blockT += dt
     if (f.freeze > 0) {
@@ -1407,6 +1464,8 @@ export class BoxingSim {
     f.power = Math.max(0, f.power - dt)
     f.speed = Math.max(0, f.speed - dt)
     f.stateT += dt
+    f.blockStun = Math.max(0, f.blockStun - dt)
+    f.mashT += dt
 
     if (f.dummy) {
       if (this.phase === 'fight') this.runDummy(f, dt)
@@ -1463,18 +1522,37 @@ export class BoxingSim {
             }
           }
         }
-        if (f.lunge > 0 && f.stateT < first) {
+        if (f.lunge > 0 && f.stateT > 0 && f.stateT < first) {
           const step = (f.lunge / first) * dt
           f.x += Math.sin(f.facing) * step
           f.z += Math.cos(f.facing) * step
         }
         while (f.state === 'move' && f.hitIdx < m.hits.length && f.stateT >= m.hits[f.hitIdx].at) {
+          const i = f.hitIdx
+          const next = m.hits[i + 1]?.at ?? Infinity
           f.hitIdx += 1
-          this.resolveHit(f, m, f.hitIdx - 1)
+          if (this.resolveHit(f, m, i)) {
+            f.seek = 0
+            f.met = true
+            continue
+          }
+          // Personne à cet instant : la touche cherche encore pendant la fenêtre active
+          f.seek += dt
+          if (f.seek < m.active && f.stateT + dt < next) {
+            f.hitIdx = i
+            break
+          }
+          f.seek = 0
+          // Dernière touche, et rien rencontré : le geste finit dans le vide, plus long, et la suite est perdue
+          if (f.hitIdx >= m.hits.length && !f.met) {
+            f.recover = m.recovery * (m.heavy ? WHIFF_HEAVY : WHIFF)
+            f.chain = []
+            f.buf = []
+          }
         }
         // Coup dévié ou retourné en projection : le geste est interrompu
         if (f.state !== 'move') break
-        if (f.stateT >= m.duration) {
+        if (f.stateT >= m.hits[m.hits.length - 1].at + f.recover) {
           const open = f.chain.length > 0 && f.chain.length < 3
           this.setState(f, 'idle')
           f.chainT = open ? CHAIN_WINDOW : 0
@@ -1535,7 +1613,7 @@ export class BoxingSim {
     }
 
     // Garde
-    f.guard = active && inp.guard && f.state === 'idle' && f.stamina > 0
+    f.guard = active && (inp.guard || f.blockStun > 0) && f.state === 'idle' && f.stamina > 0
     f.guardHeld = f.guard ? f.guardHeld + dt : 0
     if (f.guard) f.stamina -= RULES.guard.drainPerSec * dt
     else if (f.state === 'idle') f.stamina = Math.min(RULES.stamina, f.stamina + RULES.staminaRegen * f.mods.staminaRegen * dt)
@@ -1547,7 +1625,7 @@ export class BoxingSim {
     }
 
     // Déplacement
-    const canMove = active && f.state === 'idle'
+    const canMove = active && f.state === 'idle' && f.blockStun <= 0
     let speed = RULES.moveSpeed * f.mods.speed * (f.speed > 0 ? 1.4 : 1)
     if (f.guard) speed *= RULES.guard.moveFactor
     if (f.slowT > 0) speed *= 0.6
@@ -1602,7 +1680,7 @@ export class BoxingSim {
         const dz = b.z - a.z
         const d = Math.hypot(dx, dz) || 0.0001
         // Corps-à-corps (MoveDef.close) : pendant le geste, l'attaquant colle sa cible
-        const r = Math.min(r2, clinchGap(a), clinchGap(b))
+        const r = Math.min(Math.max(r2, diveGap(a), diveGap(b)), clinchGap(a), clinchGap(b))
         if (d < r) {
           const push = (r - d) / 2
           a.x -= (dx / d) * push
@@ -1614,8 +1692,11 @@ export class BoxingSim {
     }
   }
 
-  /** Compte la touche `i` du coup `m` : cible la plus proche dans l'axe, garde, combo, recul, étourdissement. */
-  private resolveHit(att: Fighter, m: MoveDef, i: number) {
+  /**
+   * Compte la touche `i` du coup `m` : cible la plus proche dans l'axe, garde, combo, recul, étourdissement.
+   * Faux si elle n'a rencontré personne.
+   */
+  private resolveHit(att: Fighter, m: MoveDef, i: number): boolean {
     const h = m.hits[i]
     const last = i === m.hits.length - 1
     const fx = Math.sin(att.facing)
@@ -1645,7 +1726,7 @@ export class BoxingSim {
       }
     }
     if (dodger) this.perfectDodge(dodger, att)
-    if (!target) return
+    if (!target) return false
 
     const t = target
     // Ivresse : penché en arrière, au repos et sans garde, le coup haut passe au-dessus (riposte ouverte)
@@ -1653,35 +1734,35 @@ export class BoxingSim {
       t.counterT = 0.5
       if (this.training && att.dummy) this.trainStats.dodges += 1
       this.emit({ type: 'dodged', who: t.idx })
-      return
+      return true
     }
     // Esquiva (Zumbi) : en garde, accroupi au ras du sol (une fois descendu), le coup haut passe au-dessus
     if (t.mods.lowGuard && t.state === 'idle' && t.guard && t.guardHeld >= LOW_GUARD_DOWN && m.height >= SWAY_HIGH && !m.sweep && !m.special) {
       t.counterT = 0.5
       if (this.training && att.dummy) this.trainStats.dodges += 1
       this.emit({ type: 'dodged', who: t.idx })
-      return
+      return true
     }
     // Posture de contre (Lotus, T1) : coup reçu dans la fenêtre de la posture = dévié puis retourné en projection
     const stance = t.state === 'move' ? t.move?.counter : undefined
     if (stance && t.move && !m.sweep && !m.special) {
-      const p = t.stateT / t.move.duration
+      const p = clipP(t.move, t.stateT, t.recover)
       if (p >= stance[0] && p <= stance[1]) {
         this.parry(att, t, m, bestD, true)
         // Elle passe au renvoi des deux paumes : sa projection se voit (la touche qui suit frappe dans le vide)
-        t.stateT = Math.max(t.stateT, stance[1] * t.move.duration)
-        return
+        t.stateT = Math.max(t.stateT, (stance[1] / CLIP_AT[t.move.clip][0]) * t.move.hits[0].at)
+        return true
       }
     }
     // Mains collantes : garde levée au bon moment, le coup est dévié (un balayage passe dessous)
     if (t.mods.parry && t.guard && t.guardHeld <= PARRY_WINDOW && !m.sweep) {
       this.parry(att, t, m, bestD)
-      return
+      return true
     }
     // Garde parfaite : levée au tout dernier moment
     if (t.guard && t.guardFresh && t.guardIn <= RULES.perfect.window && !m.sweep) {
       this.perfectGuard(att, t, m, bestD)
-      return
+      return true
     }
     let dmg = h.dmg * att.mods.dmg * (att.power > 0 ? 2 : 1)
     const firstLand = !att.landed
@@ -1701,6 +1782,8 @@ export class BoxingSim {
     const nx = (t.x - att.x) / bestD
     const nz = (t.z - att.z) / bestD
     let strong = m.heavy && last
+    // Retard de la touche dans le pas de simulation : l'avance reste juste à l'image près
+    const sync = h.at - att.stateT
     const timing = counter ? 'CONTRE !' : punish ? 'PUNI !' : undefined
     let word = m.special ? (last ? m.word : undefined) : (timing ?? (last ? m.word : undefined))
     let comboName: string | undefined
@@ -1712,7 +1795,12 @@ export class BoxingSim {
       if (t.mods.counterBonus > 0) t.counterT = 0.4
       t.vx += nx * h.knockback * BLOCK_PUSH
       t.vz += nz * h.knockback * BLOCK_PUSH
-      att.basicCd = Math.max(att.basicCd, BLOCK_RECOIL)
+      // Le défenseur reste figé dans sa garde, l'attaquant finit son geste : l'écart des deux est l'avance du coup
+      const left = m.duration - h.at
+      const stun = Math.max(BLOCK_STUN_MIN, left + m.onBlock)
+      if (last) att.recover = Math.max(m.recovery, stun - m.onBlock)
+      t.blockStun = stun + sync
+      att.basicCd = Math.min(att.basicCd, att.recover)
       att.chain = []
       att.chainT = 0
       att.buf = []
@@ -1723,6 +1811,8 @@ export class BoxingSim {
       att.combo = linked ? att.combo + 1 : 1
       if (!att.landed) att.comboMoves = linked ? att.comboMoves + 1 : 1
       att.landed = true
+      att.mash = 0
+      att.mashId = ''
       att.comboTarget = t.idx
       att.stats.combo = Math.max(att.stats.combo, att.combo)
       // Dernier coup d'un combo dont les coups précédents ont porté : majoré, gros recul
@@ -1750,7 +1840,7 @@ export class BoxingSim {
         if (t.state !== 'stun') {
           this.setState(t, 'hit')
           t.stunBy = att.idx
-          t.stunFor = ends ? COMBO_END_STUN : Math.max(0.3, m.duration - h.at + LINK) + (counter ? RULES.counter.stun : punish ? RULES.counter.punishStun : 0)
+          t.stunFor = ends ? COMBO_END_STUN : Math.max(HIT_STUN_MIN, m.duration - h.at + m.onHit) + sync + (counter ? RULES.counter.stun : punish ? RULES.counter.punishStun : 0)
         }
         if (ends) t.invuln = COMBO_END_INVULN
       }
@@ -1764,6 +1854,8 @@ export class BoxingSim {
     }
     dmg = Math.round(dmg)
     if (riposte && !blocked) this.emit({ type: 'riposte', who: att.idx, landed: true, bonus: riposteOf(att) })
+    // Entraînement : temps du coup, lus sous le combo
+    if (this.training && t.dummy && last) this.trainFrames = { name: m.name, startup: frames(m.hits[0].at), recovery: frames(att.recover), adv: frames(m[blocked ? 'onBlock' : 'onHit']), blocked }
     if (this.training && !blocked) {
       // Combo affiché : coups portés sur le patin, chaque coup une fois
       if (t.dummy && !att.dummy && firstLand) {
@@ -1811,8 +1903,10 @@ export class BoxingSim {
     const z = RULES.freeze
     const stop = blocked ? z.block : comboName || (m.special && last) ? z.big : strong ? z.heavy : !m.special && (timing || dmg >= 11) ? z.mid : z.light
     att.freeze = Math.max(att.freeze, stop)
-    t.freeze = Math.max(t.freeze, stop)
+    // Cible mise à jour après l'attaquant : elle consomme déjà ce pas d'arrêt, on le lui rend (même avance pour les deux joueurs)
+    t.freeze = Math.max(t.freeze, stop + (t.idx > att.idx ? this.stepDt : 0))
     if (t.hp <= 0) this.knockOut(t, att, nx, nz)
+    return true
   }
 
   /** Esquive parfaite : recharge à moitié rendue, riposte ouverte, et court ralenti en duel. */
@@ -1988,11 +2082,21 @@ export class BoxingSim {
         ai.react = { t: lvl.react, act: (slow ? f.dashCd > 0 : Math.random() < 0.7) ? 'hit' : 'dash' }
       }
     }
+    // Coup adverse parti dans le vide, à portée, avec le temps de frapper avant sa fin : il punit selon son niveau
+    const foe = this.nearestEnemy(f)
+    const open = foe && foe.f.state === 'move' && foe.f.move && !foe.f.met && foe.f.hitIdx >= foe.f.move.hits.length ? foe.f : null
+    if (!open) ai.judged = false
+    else if (!ai.judged && open.move) {
+      ai.judged = true
+      const left = open.move.hits[open.move.hits.length - 1].at + open.recover - open.stateT
+      const quick = [kit.L, kit.R].map((id) => kit.moves[id]).sort((a, b) => a.hits[0].at - b.hits[0].at)[0]
+      if (foe!.d <= quick.range + quick.lunge * 0.8 && left > lvl.react + quick.hits[0].at && Math.random() < lvl.punish) ai.react = { t: lvl.react, act: 'hit' }
+    }
     if (!ai.react) return
     ai.react.t -= dt
     // Réflexe trop ancien (il était occupé) : abandonné
     if (ai.react.t < -0.6) ai.react = null
-    if (!ai.react || ai.react.t > 0 || f.state !== 'idle') return
+    if (!ai.react || ai.react.t > 0 || f.state !== 'idle' || f.blockStun > 0) return
     const act = ai.react.act
     ai.react = null
     if (act === 'guard') ai.guardT = Math.max(ai.guardT, rand(0.35, 0.6))
@@ -2136,7 +2240,7 @@ export class BoxingSim {
 
   snapshot() {
     const train: TrainSnapshot | undefined = this.training
-      ? { diff: this.trainDiff, slow: this.slowDash, combo: this.trainLog, hits: this.trainStats.hits, dodges: this.trainStats.dodges }
+      ? { frames: this.trainFrames ?? undefined, diff: this.trainDiff, slow: this.slowDash, combo: this.trainLog, hits: this.trainStats.hits, dodges: this.trainStats.dodges }
       : undefined
     return {
       phase: this.phase,

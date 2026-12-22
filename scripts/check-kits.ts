@@ -5,7 +5,7 @@
  * Lancer : npm run check:kits
  */
 import { CHARACTER_IDS, type CharacterId } from '../src/game/characters'
-import { ACTION_IDS, CLIP_AT, KITS, buttonMove, chainMove, type ActionId, type MoveDef } from '../src/game/kits'
+import { ACTION_IDS, CLIP_AT, FRAME, KITS, clipP, buttonMove, chainMove, type ActionId, type MoveDef } from '../src/game/kits'
 import { RULES } from '../src/game/config'
 import { BoxingSim, DOWN_TIME, type SimEvent } from '../src/game/sim'
 
@@ -80,6 +80,19 @@ for (const char of CHARACTER_IDS) {
       assert(h.at > 0 && h.at < m.duration, tag(`${m.id} : touche hors de la durée du coup`))
       assert(i === 0 || h.at > m.hits[i - 1].at + 0.05, tag(`${m.id} : touches trop rapprochées`))
     })
+    // Temps de jeu : fourchettes communes, d'après la rapidité et le poids du coup
+    const startup = Math.round(m.hits[0].at / FRAME)
+    const block = Math.round(m.onBlock / FRAME)
+    const range: [number, number] = m.special ? [-24, -18] : m.heavy ? [-16, -10] : startup <= 9 ? [-3, -1] : [-10, -2]
+    if (!m.sweep) assert(block >= range[0] && block <= range[1], tag(`${m.id} : ${block} en garde, attendu entre ${range[0]} et ${range[1]}`))
+    if (m.heavy && !m.special) assert(startup >= 14, tag(`${m.id} : coup lourd trop rapide (${startup})`))
+    // L'impact du clip tombe sur la touche, et l'animation n'avance jamais à l'envers
+    m.hits.forEach((h, i) => assert(Math.abs(clipP(m, h.at) - CLIP_AT[m.clip][i]) < 0.001, tag(`${m.id} : impact du clip décalé`)))
+    for (let t = 0, p = 0; t < m.duration; t += FRAME) {
+      const q = clipP(m, t)
+      assert(q >= p, tag(`${m.id} : clip joué à l’envers`))
+      p = q
+    }
     moveCount += 1
   }
   for (const id of [kit.L, kit.R, ...kit.tech, kit.special]) assert(kit.moves[id], tag(`coup de bouton inconnu : ${id}`))
@@ -218,8 +231,51 @@ for (const char of CHARACTER_IDS) {
     step(r.sim, first.hits[0].at + 0.02)
     assert(hits(r.events).some((e) => e.blocked), tag('le premier coup n’est pas bloqué'))
     r.sim.setInput(1, 0, 0, false)
+    let free = 0
+    while (r.b.blockStun > 0 && free < 60) {
+      step(r.sim, DT)
+      free += 1
+    }
     r.sim.action(1, 'L')
     assert(r.b.state === 'move', tag('la cible ne peut pas riposter après un blocage'))
+    assert(r.a.state === 'move', tag('l’attaquant bloqué est libre avant sa cible'))
+  }
+
+  // ── Coup lourd bloqué ou coup raté : le coup rapide de l'adversaire le punit ──
+  for (const m of Object.values(kit.moves)) {
+    if (!m.heavy || m.sweep || m.special) continue
+    const p = duel(char, inReach(m), 'ken')
+    p.sim.setInput(1, 0, 0, true)
+    step(p.sim, 0.4)
+    ;(p.sim as unknown as { startMove: (f: typeof p.a, m: MoveDef, chain: string[], fin: null) => void }).startMove(p.a, m, [], null)
+    let wait = 0
+    while (!p.b.blockStun && wait++ < 200) step(p.sim, DT)
+    p.sim.setInput(1, 0, 0, false)
+    while (p.b.blockStun > 0) step(p.sim, DT)
+    // À portée : la distance est une autre question
+    p.b.z = p.a.z + 1.2
+    p.b.vz = p.a.vz = 0
+    const hp = p.a.hp
+    p.sim.action(1, 'L')
+    step(p.sim, 0.3)
+    assert(p.a.hp < hp && p.events.some((e) => e.type === 'hit' && e.attacker === 1 && e.word === 'PUNI !') === !p.a.landed, tag(`${m.id} bloqué n’est pas punissable`))
+  }
+  {
+    const m = buttonMove(kit, 'L')
+    const w = duel(char, 5)
+    w.sim.action(0, 'L')
+    untilIdle(w.sim)
+    const miss = w.a.recover
+    assert(miss > m.recovery * 1.3, tag('un coup dans le vide ne coûte rien'))
+    // Trois fois le même coup dans le vide : le troisième part plus tard
+    for (let k = 0; k < 2; k++) {
+      step(w.sim, 0.02)
+      while (w.a.basicCd > 0) step(w.sim, DT)
+      w.a.stamina = 100
+      w.sim.action(0, 'L')
+      if (k < 1) untilIdle(w.sim)
+    }
+    assert(w.a.stateT < 0, tag('marteler dans le vide ne ralentit pas'))
   }
 
   // ── Touché : sans défense le temps de l'étourdissement, puis de nouveau libre ──
@@ -467,6 +523,17 @@ for (const char of CHARACTER_IDS) {
   assert(bigCombos >= 3, `les bots ne placent presque aucun combo (${bigCombos})`)
   assert(specials >= 2, `les bots ne placent presque aucune spéciale (${specials})`)
   console.log(`bots : ${bigCombos} combos de 3 touches ou plus, ${specials} spéciales portées`)
+}
+
+// ── Une identité par boxeur : aucun coup de base partagé, image pour image ──
+{
+  const seen = new Map<string, string>()
+  for (const char of CHARACTER_IDS) {
+    const kit = KITS[char]
+    const sign = [kit.L, kit.R].map((id) => kit.moves[id]).map((m) => [m.hits[0].at, m.recovery, m.onHit, m.onBlock].map((t) => Math.round(t / FRAME)).join('/')).join(' ')
+    assert(!seen.has(sign), `${char} et ${seen.get(sign)} : mêmes temps de base`)
+    seen.set(sign, char)
+  }
 }
 
 console.log(`kits ok : ${CHARACTER_IDS.length} persos, ${moveCount} coups, ${comboCount} combos`)

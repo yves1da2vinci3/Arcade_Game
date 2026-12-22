@@ -7,7 +7,7 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { PerspectiveCamera, View } from '@react-three/drei'
 import * as THREE from 'three'
 import { CHARACTERS, type CharacterId } from '../game/characters'
-import { KITS, type MoveDef } from '../game/kits'
+import { KITS, clipP, type MoveDef } from '../game/kits'
 import type { FighterState, Side } from '../game/sim'
 import { BoxerModel, animateRig, createBoxerMats, updateBoxerMats, useBoxerRig } from './boxer/BoxerModel'
 import { STYLES } from './boxer/styles'
@@ -182,7 +182,7 @@ export function PortraitScene({
         winner,
         seed,
         char: charId,
-        move: s.state === 'move' && s.move ? { clip: s.move.clip, p: s.stateT / s.move.duration } : null,
+        move: s.state === 'move' && s.move ? { clip: s.move.clip, p: clipP(s.move, s.stateT) } : null,
         show,
       },
       t,

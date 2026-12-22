@@ -39,11 +39,16 @@ function attach(httpServer: HttpServer | null | undefined) {
     const addr = httpServer.address() as AddressInfo | null
     return publicBaseUrl(addr?.port ?? (Number(process.env.PORT) || 5173))
   }
-  const hub = new Hub({ baseUrl })
-  const io = new Server(httpServer, { path: '/socket.io', serveClient: false, cors: { origin: true } })
+  // STUN_URL (facultatif, séparé par des virgules) : liaison directe entre réseaux différents. Vide : aucun service tiers.
+  const ice = (process.env.STUN_URL ?? '').split(',').map((s) => s.trim()).filter(Boolean)
+  const hub = new Hub({ baseUrl, ice })
+  // Ping serré : un téléphone perdu est vu en 10 s au plus, au lieu de 45 s par défaut
+  const io = new Server(httpServer, { path: '/socket.io', serveClient: false, cors: { origin: true }, pingInterval: 5000, pingTimeout: 5000 })
   io.on('connection', (socket) => {
-    const peer = { id: socket.id, send: (m: BusMsg) => void socket.emit('msg', m) }
+    const peer = { id: socket.id, send: (m: BusMsg) => void socket.emit('msg', m), drop: () => void socket.disconnect(true) }
     socket.on('msg', (m: BusMsg) => hub.message(peer, m))
+    // Le téléphone qui se réveille vérifie que la connexion répond encore
+    socket.on('alive', (ok: unknown) => typeof ok === 'function' && ok())
     socket.on('disconnect', () => hub.disconnect(peer))
   })
   const timer = setInterval(() => hub.tick(), 1000)

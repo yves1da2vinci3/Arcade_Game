@@ -9,6 +9,7 @@ import { PerformanceMonitor, Trail } from '@react-three/drei'
 import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
 import * as THREE from 'three'
+import { applyCine } from '../cine'
 import { DODGE } from '../../game/dodge/config'
 import type { DodgeSim } from '../../game/dodge/sim'
 import { BonusMesh } from '../bonusModels'
@@ -83,6 +84,7 @@ function CameraRig() {
     st.pos.lerpVectors(st.base, st.pos, st.k)
     camera.position.set(st.pos.x + (Math.random() - 0.5) * s, st.pos.y + (Math.random() - 0.5) * s, st.pos.z + (Math.random() - 0.5) * s)
     camera.lookAt(st.look)
+    applyCine(camera)
   })
   return null
 }

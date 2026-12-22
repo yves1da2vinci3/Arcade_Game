@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useSim } from '../game/SimContext'
 import { RULES } from '../game/config'
+import { clipP } from '../game/kits'
 import { slamProgress, slamVictim } from '../game/slam'
 import { CHARACTERS, PATIN_LOOK } from '../game/characters'
 import type { Fighter } from '../game/sim'
@@ -219,7 +220,7 @@ export function Boxer({ idx }: { idx: number }) {
         winner,
         seed: idx,
         char: f.char,
-        move: f.state === 'move' && f.move ? { clip: f.move.clip, p: f.stateT / f.move.duration } : null,
+        move: f.state === 'move' && f.move ? { clip: f.move.clip, p: clipP(f.move, f.stateT, f.recover), startup: f.move.hits[0].at } : null,
         stunFor: f.stunFor,
         hitZone: f.hitZone,
         hitSide: f.hitSide,

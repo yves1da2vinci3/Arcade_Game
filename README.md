@@ -53,10 +53,17 @@ Pour tester sur un seul PC : un onglet `/tv`, et un ou plusieurs onglets `/play?
 
 Le serveur de salle tourne dans le même process que Vite (`server/plugin.ts`, Socket.io sur `/socket.io`). La logique de salle est dans `server/room.ts` : places, hôte, étapes, reconnexion en 30 s, relais. Elle ne dépend pas du transport. Le protocole est dans `src/net/protocol.ts`, le client dans `src/net/bus.ts`. La simulation du combat (`src/game/sim.ts`) tourne sur la console.
 
+**Liaison directe téléphone → console** (`src/net/direct.ts`, WebRTC) : le serveur de salle met les deux appareils en relation, puis les ordres passent de l'un à l'autre sans Internet quand ils sont sur le même Wi-Fi.
+- Chaque ordre part par **les deux chemins** (direct et serveur), avec un numéro. La console joue le premier arrivé et ignore l'autre (`inbox.ts`) : si un chemin tombe, il n'y a rien à basculer, et aucun appui n'est perdu ni doublé. Un coup resté bloqué plus de 0,4 s dans le réseau n'est plus joué.
+- Direction et garde passent sans renvoi (seul le dernier état compte), les appuis sur un canal fiable. Une liaison directe muette est refaite toute seule.
+- Par défaut, aucun service tiers. La variable d'environnement `STUN_URL` (par exemple `stun:mon-serveur:3478`, plusieurs séparés par des virgules) permet la liaison directe entre réseaux différents. Certains Wi-Fi publics la bloquent : le serveur prend alors tout le trafic, comme avant.
+- **Coupures** : une connexion perdue est vue en 10 s au plus (ping de 5 s) et reprise dès le réveil du téléphone ou le retour du réseau. Le même onglet reprend sa place même si le serveur croit encore l'ancienne connexion vivante ; un deuxième onglet est un nouveau joueur. Un coup fait pendant une coupure attend 0,25 s, puis est abandonné, et la manette affiche « Réseau : appui perdu ».
+- **Pastille** (`LinkDot`) : aller-retour jusqu'à la console, sur la manette et près du nom à la TV. Verte jusqu'à 60 ms, orange jusqu'à 130 ms, rouge au-delà.
+
 ```bash
-npm run check:room   # scénarios de la salle : pairing, solo, rejouer, reconnexion, libération à 30 s, relais des boutons
-npm run check:kits   # coups et combos des 9 boxeurs : portée, endurance, recharges, suites garanties, garde, saisie, contres, cordes, bots
-npm run check:motion # fluidité des coups de pied et des combos (animation jouée sans navigateur) : coupures, membres qui sautent, tête
+npm run check:room   # scénarios de la salle : pairing, solo, rejouer, reconnexion, libération à 30 s, relais des boutons, liaison directe, appuis en double
+npm run check:kits   # coups et combos des 9 boxeurs : portée, endurance, recharges, suites garanties, garde, saisie, contres, cordes, bots, frames
+npm run check:motion # fluidité des coups de pied et des combos (vrais modèles, sans navigateur) : coupures, membres qui sautent, tête, corps loin de sa place
 ```
 
 ## Boxeurs
@@ -134,11 +141,30 @@ Sa spéciale, les Huit Immortels, s'ouvre sur une gorgée à la gourde (sans tou
 - **contre** (`mods.counterHit`) : +20 %, en plus des 15 % communs, sur un adversaire en plein démarrage de coup (mot « CONTRE ! ») ;
 - **piège de l'ivrogne** (`mods.trap`) : si GAUCHE touche, DROITE pressé entre 60 et 85 % du coup l'annule vers le coup de pied plongé, qui fait alors tomber (coup `piege` du kit). Pressé plus tôt, l'appui attend dans le tampon que la fenêtre s'ouvre. Aucun combo ne commence par G D, et un combo qui continue par DROITE passe avant le piège (le pied ivre au milieu de « Retour de bâton »). En fin de combo, le coup de pied plongé ne fait pas tomber.
 
+### Frames
+
+Chaque coup a ses temps propres, en images à 60 par seconde, dans `src/game/kits.ts` : `f: [démarrage, récupération, avance si touché, avance si bloqué]`. Une avance négative veut dire que l'attaquant est libre après sa cible, donc punissable. L'entraînement affiche ces valeurs pour le dernier coup.
+
+| Coup | Démarrage | Avance si bloqué |
+| --- | --- | --- |
+| Rapide | 5 à 9 | −1 à −3 |
+| Moyen | 10 à 16 | −2 à −8 |
+| Lourd | 14 à 32 | −10 à −16 |
+| Spéciale | variable | −18 ou pire |
+
+- **Dans le vide** : récupération allongée de 35 % (50 % pour un lourd), suite coupée, appuis mémorisés effacés (`WHIFF`).
+- **Marteler** le même coup de base hors combo : dès le troisième, 3 images de démarrage en plus et une endurance × 1,5 (`MASH`).
+- **Appuis mémorisés** : la suite d'un combo attend son tour si le coup touche ; sinon un seul appui, gardé 0,12 s.
+- `clipP` cale l'animation sur ces temps : l'image d'impact du clip (`CLIP_AT`) tombe toujours sur l'image de la touche.
+- Les bots punissent un coup raté ou bloqué selon leur niveau (`BOT_LEVELS.punish`).
+
+### Combos
+
 Un combo est une suite de 3 appuis GAUCHE / DROITE. Chaque appui joue un coup différent (la suite « D G D » de Titan : direct, crochet, uppercut). Règles (`src/game/sim.ts`) :
 
 - un coup non bloqué sonne la cible le temps que le coup suivant de la suite arrive : elle ne peut ni frapper, ni se mettre en garde, ni esquiver ;
 - seuls les coups d'une même suite sont garantis. Une nouvelle suite relâche la cible : marteler le premier coup ne l'enferme pas. Elle a le temps du démarrage du coup pour se défendre, et une garde tenue pendant qu'elle est sonnée bloque le coup suivant ;
-- un coup bloqué ne sonne pas : la cible peut riposter, et le compteur repart à zéro. La cible recule un peu. La suite de l'attaquant est coupée et ses coups de base attendent 0,3 s : c'est la fenêtre de riposte ;
+- un coup bloqué ne sonne pas : la cible peut riposter, et le compteur repart à zéro. La cible recule un peu. Elle est figée un court instant, puis chacun repart selon l'avance du coup s'il est bloqué. La suite de l'attaquant est coupée : un coup lourd bloqué laisse une vraie fenêtre de riposte ;
 - le compteur de coups et les dégâts cumulés s'affichent sous la carte du joueur, et le nom du combo au coup final ;
 - le coup final d'une suite complète fait ×1,6 de dégâts et un gros recul ; les touches d'un même combo perdent 10 % de dégâts chacune (plancher 60 %) ;
 - après un coup final, 4 coups ou 8 touches, la cible est repoussée et intouchable 0,5 s (pas de combo infini).
@@ -246,6 +272,7 @@ S'y ajoutent :
 **Déplacements** : les boxeurs se déplacent en pas chassés, sur des poses clés (`chasse`, `placeChasse`). Le pied de tête part, l'autre le rejoint, les pieds ne se croisent jamais. Les chevilles sont posées par IK et la phase avance avec la distance parcourue : le pied d'appui ne glisse pas. Longueur, hauteur et creux du bassin sont propres à chaque style (`FightStyle.footwork`).
 
 Pour tester au clavier, sans téléphone : `/dev/train?char=nova&diff=vive` (développement seulement).
+Vrai match contre un bot : `/dev/train?char=titan&vs=nova&bot=fort` ; `&auto=1` fait aussi jouer un bot à la place de `char`, `&entrance=1` ajoute les entrées. Sert au tournage de la vidéo promo (`arcade-party-promo/`), qui peut aussi imposer la caméra par `window.__cine` (`src/three/cine.ts`).
 
 | Touches | Action |
 | --- | --- |
@@ -384,8 +411,12 @@ La spéciale (`kenSpecial`, 2,5 s) est montée par `concatClips` (`scripts/model
 ~1,3 Mo avec les K.O. communs.
 
 **Coups et états capturés** (tous les persos à mocap). Pendant un coup :
-- `animateRig` met `rig.clip` sur l'avancement du coup (`p`), avec un fondu d'entrée sec (0,08 s) et un retour en garde en 0,2 s. Il ramène aussi le bassin du rig au neutre, puisque la mocap porte la racine ;
-- `GltfBoxer` joue l'animation à `p × durée`. D'un coup capturé à l'autre (piège, combo), l'animation précédente reste figée sous le fondu.
+- `animateRig` met `rig.clip` sur l'avancement du coup (`p`), avec un fondu d'entrée réglé sur le démarrage du coup (0,06 à 0,12 s) et un retour en garde en 0,2 s. Il ramène aussi le bassin du rig au neutre, puisque la mocap porte la racine ;
+- `modelPose.ts` joue l'animation à `p × durée`, pour le rendu (`GltfBoxer`) comme pour `check:motion`. D'un coup capturé à l'autre (piège, combo), l'animation précédente continue sur son élan sous le fondu, et chaque os garde son sens de rotation ;
+- les captures sont à 30 images par seconde : elles sont lues en courbe lisse (`smoothTrack`), sinon la vitesse casse à chaque image clé ;
+- `anchorClips` garde le bassin près de la position du boxeur dans la simulation. Certaines captures avancent d'elles-mêmes de 1 à 3 m : le corps traversait l'adversaire, puis revenait d'un bond.
+
+Tant que les modèles du combat ne sont pas chargés, le rideau reste fermé : il n'y a plus de boxeur de remplacement en blocs.
 
 Hors des coups, `stateClip` (`BoxerModel.tsx`) choisit l'animation d'état (`look.mocap`) : garde au repos, déplacement (clip de l'axe dominant de la vitesse, ou marche toutes directions `walk`, cadence calée sur la vitesse naturelle du clip), blocage tenu, coup encaissé calé sur l'étourdissement, roulade d'esquive (`dash`), geste d'entrée, plus les K.O. et le relevé communs. Fondu de 0,12 s d'un état à l'autre. Sans `dash`, l'esquive reste au rig.
 
@@ -440,7 +471,7 @@ Côté moteur, trois réglages donnent la fluidité :
 - les articulations suivent leur cible par un ressort amorti critique, donc sans saut de vitesse quand un combo enchaîne ;
 - un coup part de la pose réelle (fondu d'entrée) plutôt que de sauter à la garde.
 
-`npm run check:motion` le vérifie. Avec `MOTION_TRACE=ken:ushiro` (ou `nova:#2` pour un combo), il donne la trace image par image.
+`npm run check:motion` le vérifie sur les vrais modèles. Ses seuils sont posés juste au-dessus des gestes les plus vifs (vrilles de Jin-Soo et de Zumbi). Avec `MOTION_TRACE=ken:ushiro` (ou `nova:#2` pour un combo), il donne la trace image par image.
 
 Visée : à l'impact, le membre qui frappe pointe vers une cible placée devant le boxeur (canaux `aim`, `ax`, `ay`, `az`, résolus par IK dans `animateRig`). Sans elle, un direct lancé d'une garde de profil part de travers, puisque le bassin et le buste tournent. L'inclinaison latérale du bassin pivote autour des hanches, pas du sol.
 
@@ -686,7 +717,7 @@ En développement, le bouton « Simuler état » de la manette force Normal / É
 ## Structure
 
 - `server/` — serveur de salle : logique (`room.ts`), branchement Socket.io dans Vite (`plugin.ts`).
-- `src/net/` — protocole (`protocol.ts`) et client réseau (`bus.ts`).
+- `src/net/` — protocole (`protocol.ts`) client réseau (`bus.ts`), liaison directe (`direct.ts`) et tri des ordres reçus (`inbox.ts`).
 - `src/game/` — boxe (`config.ts`, `sim.ts`), quiz, dodge (`dodge/`), chase (`chase/`).
 - `src/game/characters.ts` — les 9 boxeurs : apparence, statistiques, bonus.
 - `src/game/kits.ts` — coups, boutons et combos de chaque boxeur.

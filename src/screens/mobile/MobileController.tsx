@@ -7,6 +7,7 @@ import type { ForcedState } from '../../net/bus'
 import type { TrainCmd } from '../../net/protocol'
 import { TRAIN_DIFFS } from '../../game/config'
 import { CooldownBtn, GrabPad, GuardPad, Joystick, StrikePad } from './Controls'
+import { LinkDot } from '../LinkDot'
 import { useController, vibrate, type PadPlayer } from './useController'
 import { RotateHint } from './RotateHint'
 import { enterFullscreen } from './fullscreen'
@@ -139,6 +140,7 @@ export function MobileController({ player }: { player: PadPlayer }) {
         <div className={styles.who}>
           <span className={styles.avatar}>{me.name[0]}</span>
           {me.name} · {CHARACTERS[me.char].name}
+          <LinkDot slot={idx} always />
         </div>
         <div className={styles.bars}>
           <div className={styles.lifeRow}>
