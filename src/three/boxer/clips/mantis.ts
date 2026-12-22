@@ -111,10 +111,10 @@ export const MANTIS: Record<MantisClip, Key[]> = {
   // Pied latéral : genou haut, jambe avant tendue à hauteur de tête.
   mantisLateral: [
     START,
-    k(0.1, { y: 0.06, bz: -0.08, tx: 0, legA: { hx: -0.5, hz: 0.1, knee: 0.7, ank: 0.4 }, legB: REAR_LOADED, armA: RECOIL, armB: RECOIL }),
+    k(0.06, { y: 0.06, bz: -0.08, tx: 0, legA: { hx: -0.5, hz: 0.1, knee: 0.7, ank: 0.4 }, legB: REAR_LOADED, armA: RECOIL, armB: RECOIL }),
     // Armé tenu : genou haut
-    k(0.26, { y: 0.14, bz: -0.14, tx: -0.12, cx: -0.04, legA: { hx: -1.45, hz: 0.06, knee: 1.9, ank: 0.3 }, legB: REAR_LOADED, armA: RAISED, armB: { ...RAISED, sx: -2.3 } }),
-    k(0.34, { y: 0.15, bz: -0.14, tx: -0.16, cx: -0.05, legA: { hx: -1.5, hz: 0.06, knee: 1.7, ank: 0.2, ...aim(0.5, 1.0, 0, 0.3) }, legB: REAR_LOADED, armA: RAISED, armB: { ...RAISED, sx: -2.3 } }),
+    k(0.14, { y: 0.14, bz: -0.14, tx: -0.12, cx: -0.04, legA: { hx: -1.45, hz: 0.06, knee: 1.9, ank: 0.3 }, legB: REAR_LOADED, armA: RAISED, armB: { ...RAISED, sx: -2.3 } }),
+    k(0.2, { y: 0.15, bz: -0.14, tx: -0.16, cx: -0.05, legA: { hx: -1.5, hz: 0.06, knee: 1.7, ank: 0.2, ...aim(0.5, 1.0, 0, 0.3) }, legB: REAR_LOADED, armA: RAISED, armB: { ...RAISED, sx: -2.3 } }),
     k(hitAt('mantisLateral'), {
       y: 0.14,
       bz: -0.06,
@@ -147,7 +147,7 @@ export const MANTIS: Record<MantisClip, Key[]> = {
   mantisX: [
     START,
     k(0.2, { y: -0.01, ty: -0.08, armA: OPEN, armB: OPEN }),
-    k(0.34, { y: -0.03, tx: 0.08, bz: 0.03, armA: { sx: -1.4, inw: -0.25, ex: -0.4, wx: 0.1 }, armB: { sx: -1.4, inw: -0.25, ex: -0.4, wx: 0.1 } }),
+    k(0.28, { y: -0.03, tx: 0.08, bz: 0.03, armA: { sx: -1.4, inw: -0.25, ex: -0.4, wx: 0.1 }, armB: { sx: -1.4, inw: -0.25, ex: -0.4, wx: 0.1 } }),
     k(hitAt('mantisX'), {
       yaw: 0.06,
       ty: 0.08,

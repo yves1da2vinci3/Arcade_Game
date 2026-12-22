@@ -1,5 +1,5 @@
 /**
- * Mesure la fluidité des coups de pied, sans navigateur : chaque coup de pied et chaque combo est joué
+ * Mesure la fluidité des coups, sans navigateur : chaque coup de pied et chaque combo est joué
  * dans la simulation (vrais délais d'annulation, arrêts sur image compris) contre une cible passive,
  * et à chaque pas de 1/60 s le squelette est animé par `animateRig` comme sur le ring (`Boxer.tsx`).
  *
@@ -14,6 +14,8 @@
  *   après l'arrêt sur image d'un impact, qui est un gel voulu) ;
  * - bassin : écart à la position du boxeur dans la simulation. Au-delà de DRIFT_MAX, le corps n'est plus là où il
  *   se bat : il traverse l'adversaire, ou revient d'un bond à la fin du geste (les balayages au sol s'étirent plus) ;
+ * - appuis : au passage d'un coup au suivant dans un combo (fondu compris), vitesse du pied le plus lent. Les deux pieds
+ *   rapides à la fois : le perso échange ses appuis en glissant, au lieu d'enchaîner (jugé aussi sur les combos de poings) ;
  * - tête : vitesse de rotation (un basculement d'un côté à l'autre dépasse largement le seuil).
  * Lancer : npm run check:motion  (MOTION_ALL=1 pour le détail de chaque scénario ;
  * MOTION_TRACE=ken:ushiro ou MOTION_TRACE=nova:#2 pour la trace image par image d'un coup ou d'un combo)
@@ -39,6 +41,9 @@ const CUT_WARN = 650 // m/s² au-dessus de la moyenne des deux images voisines
 const ACCEL_MAX = 3600 // m/s²
 const HEAD_WARN = 90 // rad/s
 const DRIFT_MAX = 0.8 // m, à l'échelle du modèle
+/** Avertissement seulement (« ~ ») : un coup sauté ou au sol (Zumbi, Jin-Soo, Lotus) bouge les deux pieds exprès. */
+const FEET_WARN = 15 // m/s
+const PASSAGE = 8 // images jugées après le début du coup suivant
 
 // ── Squelette : groupes vides aux mesures du modèle procédural (BoxerModel.tsx, ProceduralModel) ──
 const group = (parent: THREE.Object3D | null, x = 0, y = 0, z = 0) => {
@@ -133,6 +138,8 @@ interface Worst {
   headWhere: string
   drift: number
   driftWhere: string
+  feet: number
+  feetWhere: string
 }
 
 /** Joue un scénario (appui suivant dès que la touche du coup en cours est comptée, comme un joueur) et relève le pire à-coup. */
@@ -153,9 +160,11 @@ function measure(model: PosedModel, char: CharacterId, presses: ActionId[] | Mov
   const { root, rig, head, points } = makeRig(model)
   const prev = new Map<string, { p: THREE.Vector3; v: THREE.Vector3 | null; a: number[]; label: string; kick: boolean }>()
   const tmp = new THREE.Vector3()
-  const worst: Worst = { accel: 0, where: '', cut: 0, cutWhere: '', head: 0, headWhere: '', drift: 0, driftWhere: '' }
+  const worst: Worst = { accel: 0, where: '', cut: 0, cutWhere: '', head: 0, headWhere: '', drift: 0, driftWhere: '', feet: 0, feetWhere: '' }
   let prevHead: THREE.Quaternion | null = null
   let sinceFreeze = 99
+  let current: MoveDef | null = null
+  let sinceMove = 99
   const frame = (t: number, record: boolean) => {
     sim.step(DT)
     a.stamina = 100
@@ -211,6 +220,15 @@ function measure(model: PosedModel, char: CharacterId, presses: ActionId[] | Mov
       }
       prev.set(name, { p: tmp.clone(), v, a: hist, label, kick })
     }
+    // Appuis : seulement quand un coup en remplace un autre (le premier part de la garde)
+    const now = f.state === 'move' ? f.move : null
+    sinceMove = now && current && now !== current ? 0 : now ? sinceMove + 1 : 99
+    current = now
+    const feet = Math.min(prev.get('pied G')?.v?.length() ?? 0, prev.get('pied D')?.v?.length() ?? 0)
+    if (record && sinceMove < PASSAGE && feet > worst.feet) {
+      worst.feet = feet
+      worst.feetWhere = label
+    }
     if (trace && record) {
       const r = (n: number) => n.toFixed(2).padStart(6)
       const speeds = Object.entries(points).map(([name]) => `${name} ${r(prev.get(name)?.v?.length() ?? 0)} m/s ${r((prev.get(name)?.a.at(-1) ?? 0) / 100)}`)
@@ -257,7 +275,7 @@ function measure(model: PosedModel, char: CharacterId, presses: ActionId[] | Mov
 }
 
 const fmt = (w: Worst) =>
-  `coupure ${Math.round(w.cut).toString().padStart(4)} (${w.cutWhere}) · accél. max ${Math.round(w.accel).toString().padStart(4)} · tête ${w.head.toFixed(1)} rad/s (${w.headWhere}) · bassin ${w.drift.toFixed(2)} m (${w.driftWhere})`
+  `coupure ${Math.round(w.cut).toString().padStart(4)} (${w.cutWhere}) · accél. max ${Math.round(w.accel).toString().padStart(4)} · tête ${w.head.toFixed(1)} rad/s (${w.headWhere}) · bassin ${w.drift.toFixed(2)} m (${w.driftWhere}) · appuis ${w.feet.toFixed(1)} m/s (${w.feetWhere})`
 const isBad = (w: Worst) => w.cut > CUT_WARN || w.accel > ACCEL_MAX || w.head > HEAD_WARN || w.drift > DRIFT_MAX
 
 if (TRACE) {
@@ -269,6 +287,7 @@ if (TRACE) {
 }
 
 let flagged = 0
+let slides = 0
 const rows: string[] = []
 for (const char of CHARACTER_IDS) {
   const kit = KITS[char]
@@ -281,16 +300,16 @@ for (const char of CHARACTER_IDS) {
     if (bad) flagged += 1
     if (bad || SHOW_ALL) rows.push(`${bad ? '✗' : ' '} ${char.padEnd(6)} ${m.name.padEnd(22)} ${fmt(w)}`)
   }
-  // Combos qui contiennent un coup de pied
   for (const c of kit.combos) {
-    if (!c.moves.some((id) => isKick(kit.moves[id]))) continue
     const first = kit.moves[c.moves[0]]
     const w = measure(model, char, c.seq, Math.max(1.06, first.range - 0.25))
     const bad = isBad(w)
+    const slide = w.feet > FEET_WARN
     if (bad) flagged += 1
-    if (bad || SHOW_ALL) rows.push(`${bad ? '✗' : ' '} ${char.padEnd(6)} ${('combo ' + c.name).padEnd(22)} ${fmt(w)}`)
+    if (slide) slides += 1
+    if (bad || slide || SHOW_ALL) rows.push(`${bad ? '✗' : slide ? '~' : ' '} ${char.padEnd(6)} ${('combo ' + c.name).padEnd(22)} ${fmt(w)}`)
   }
 }
 console.log(rows.join('\n') || 'aucune coupure au-dessus des seuils')
-console.log(`check-motion : ${flagged} scénario(s) au-delà des seuils (coupure ${CUT_WARN} m/s², accélération ${ACCEL_MAX} m/s², tête ${HEAD_WARN} rad/s, bassin ${DRIFT_MAX} m)`)
+console.log(`check-motion : ${flagged} scénario(s) au-delà des seuils (coupure ${CUT_WARN} m/s², accélération ${ACCEL_MAX} m/s², tête ${HEAD_WARN} rad/s, bassin ${DRIFT_MAX} m), ${slides} combo(s) aux appuis rapides (~, plus de ${FEET_WARN} m/s)`)
 if (flagged) process.exitCode = 1
