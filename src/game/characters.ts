@@ -373,9 +373,11 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       boots: '#2f7a45',
       model: `${import.meta.env.BASE_URL}models/mantis.glb`,
       // Koffi, corps moulant, livré par le Studio 3D (projet koffi_v2, Mantis/studio/mantis.json) : captures reciblées,
-      // amenées sur les dessins du catalogue (options `aim` et `turn`). Entrée : relevé de fente basse et salut ;
-      // victoire (`dance`) : sur une jambe, crochets levés.
+      // amenées sur les dessins du catalogue (options `aim` et `turn`). Entrée : démonstration de mante (bras ouverts,
+      // balayage des crochets, posture basse), finie dans la garde. Victoire (`dance`) : grand cercle des mains, poing
+      // contre paume, puis inclinaison tenue.
       danceClip: 'dance',
+      danceHold: { from: 0.95, rate: 1 },
       moveClips: ['mantisPique', 'mantisCrochet', 'mantisDouble', 'mantisUppercut', 'mantisLow', 'mantisLateral', 'mantisCoude', 'mantisX', 'mantisFauche', 'mantisDescendant', 'mantisCiseaux'],
       mocap: {
         // Garde mante, deux mains en crochet. Déplacements en pas chassés dans la garde, générés dans le
@@ -387,7 +389,7 @@ export const CHARACTERS: Record<CharacterId, Character> = {
         guard: { clip: 'guard', dur: 0.47 },
         // Paume avant dressée qui chasse le coup
         parry: { clip: 'parry', dur: 0.45 },
-        entrance: { clip: 'entrance', dur: 1.4 },
+        entrance: { clip: 'entrance', dur: 3.48 },
         // Accroupi au plus bas à la moitié du clip : à la fin de l'invulnérabilité
         dash: { clip: 'dash', dur: 0.55, facing: true },
       },

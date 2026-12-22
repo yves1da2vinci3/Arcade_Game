@@ -163,13 +163,13 @@ export const MANTIS: Record<MantisClip, Key[]> = {
     END,
   ],
 
-  // Balayage : il plonge, bras ouverts, puis le pied avant crochète la jambe adverse.
+  // Balayage : il plonge, bras ouverts, puis le pied arrière passe au ras du sol et fauche la jambe adverse.
   mantisFauche: [
     START,
-    k(0.3, { y: -0.3, tx: 0.5, cx: 0.15, yaw: 0.1, legA: { hx: -0.9, hz: 0.45, knee: 1.5, plant: 1 }, legB: { hx: -0.5, hz: 0.5, knee: 1.1, plant: 1 }, armA: WING, armB: WING }),
-    k(0.52, { y: -0.12, tx: 0.2, legA: { hx: -0.7, hz: 0.1, knee: 1.3, ank: 0.2 }, legB: REAR_LOADED, armA: WU, armB: CHAMBER }),
-    k(hitAt('mantisFauche'), { y: -0.08, tx: 0.05, legA: { hx: -0.8, hz: 0.04, knee: 0.15, ank: -0.1, ...aim(0.25, 1.0) }, legB: REAR_LOADED, armA: WU, armB: CHAMBER }),
-    k(0.84, { y: -0.04, tx: 0.06, legA: { hx: -0.6, hz: 0.1, knee: 0.7, g: 0.5 }, legB: { ...REAR_LOADED, g: 0.5 }, armA: WU, armB: CHAMBER }),
+    k(0.24, { y: -0.3, tx: 0.5, cx: 0.15, yaw: 0.1, legA: { hx: -0.9, hz: 0.45, knee: 1.5, plant: 1 }, legB: { hx: -0.5, hz: 0.5, knee: 1.1, plant: 1 }, armA: WING, armB: WING }),
+    k(0.4, { y: -0.14, tx: 0.2, legA: { hx: -0.5, hz: 0.2, knee: 1.0, plant: 1 }, legB: { hx: -0.7, hz: 0.1, knee: 1.3, ank: 0.2 }, armA: WING, armB: WING }),
+    k(hitAt('mantisFauche'), { y: -0.1, tx: 0.05, legA: { hx: -0.5, hz: 0.2, knee: 0.9, plant: 1 }, legB: { hx: -0.8, hz: 0.04, knee: 0.15, ank: -0.1, ...aim(0.25, 1.0) }, armA: WING, armB: WING }),
+    k(0.78, { y: -0.04, tx: 0.06, legA: { hx: -0.4, hz: 0.15, knee: 0.7, plant: 1 }, legB: { hx: -0.6, hz: 0.1, knee: 0.7, g: 0.5 }, armA: WU, armB: CHAMBER }),
     END,
   ],
 
@@ -178,7 +178,7 @@ export const MANTIS: Record<MantisClip, Key[]> = {
     START,
     k(0.14, { y: -0.06, tx: 0.2, cx: 0.08, yaw: -0.6, legA: { hx: 0.25, hz: 0.14, knee: 0.9, plant: 1 }, legB: { hx: -0.45, hz: 0.14, knee: 0.9, plant: 1 }, armA: WING, armB: WING }),
     // Sommet du bond : genoux au corps, mains dressées derrière la tête
-    k(0.36, {
+    k(0.32, {
       y: 0.55,
       tx: -0.3,
       cx: -0.12,

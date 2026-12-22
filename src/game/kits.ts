@@ -109,9 +109,9 @@ export const CLIP_AT = {
   // Bras ouverts, puis avant-bras croisés en X
   mantisX: [0.43],
   // Descente au ras du sol, puis la jambe gauche tendue balaie en arc
-  mantisFauche: [0.62],
+  mantisFauche: [0.5],
   // Bond, puis poing marteau qui s’abat encore en l’air
-  mantisDescendant: [0.47],
+  mantisDescendant: [0.55],
   // Saut tournant (quatre crochets), puis coup de pied direct du gauche, pied à 0,92 m devant à hauteur de tête
   mantisCiseaux: [0.19, 0.26, 0.42, 0.57, 0.8],
   // Wing Chun & Aïkido (Lotus)
@@ -750,7 +750,7 @@ export const KITS: Record<CharacterId, Kit> = {
       move('lateral', 'Coup de pied latéral', 'mantisLateral', 'L', 'kick', { f: [14, 16, 5, -5], dmg: 14, range: 1.85, kb: 3, lunge: 0.15, sta: 7, cd: 0.42, h: 1.45, label: ['PIED', 'LATÉRAL'] }),
       move('coude', 'Coude court', 'mantisCoude', 'L', 'punch', { f: [9, 12, 4, -3], dmg: 10, range: 1.35, kb: 1.2, lunge: 0.25, sta: 4, cd: 0.32, h: 1.4, label: ['COUDE', 'COURT'] }),
       move('croise', 'Frappe ciseaux', 'mantisX', 'R', 'punch', { f: [14, 16, 5, -5], dmg: 15, range: 1.45, kb: 3, lunge: 0.35, sta: 7, cd: 0.42, h: 1.35, label: ['FRAPPE', 'CISEAUX'] }),
-      move('fauche', 'Balayage tournant', 'mantisFauche', 'L', 'sweep', {
+      move('fauche', 'Balayage tournant', 'mantisFauche', 'R', 'sweep', {
         f: [34, 22, 0, -10],
         dmg: 12,
         range: 1.7,
@@ -765,7 +765,7 @@ export const KITS: Record<CharacterId, Kit> = {
         color: T1,
         label: ['BALAYAGE', 'TOURNANT'],
       }),
-      move('descendant', 'Crochet descendant', 'mantisDescendant', 'R', 'punch', { f: [28, 22, 5, -10], dmg: 19, range: 1.8, kb: 5, lunge: 0.9, sta: 15, cd: 3.6, heavy: true, h: 1.3, word: 'MARTEAU !', color: T2, label: ['CROCHET', 'DESCENDANT'] }),
+      move('descendant', 'Crochet descendant', 'mantisDescendant', 'L', 'punch', { f: [28, 22, 5, -10], dmg: 19, range: 1.8, kb: 5, lunge: 0.9, sta: 15, cd: 3.6, heavy: true, h: 1.3, word: 'MARTEAU !', color: T2, label: ['CROCHET', 'DESCENDANT'] }),
       move('ciseaux', 'Rafale de la mante', 'mantisCiseaux', 'R', 'punch', {
         f: [21, 24, 8, -18], span: 66,
         dmg: [4, 4, 4, 6, 14],
