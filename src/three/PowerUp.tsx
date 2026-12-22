@@ -11,6 +11,8 @@ const COLORS: Record<BonusType, string> = { gold: '#ffc233', drink: '#3dff9a', b
 /**
  * Bonus qui apparaît au centre du ring : flotte, tourne et éclaire le tapis.
  * Modèles texturés (bonusModels.tsx) ; les formes procédurales servent de repli pendant le chargement.
+ * La lumière reste hors du groupe masqué, éteinte sans bonus : si elle apparaissait avec lui, le nombre de
+ * lumières changerait et three.js recompilerait tous les matériaux de l'arène en plein combat (gel de l'image).
  */
 export function PowerUp() {
   const sim = useSim()
@@ -45,6 +47,7 @@ export function PowerUp() {
     appear.current = THREE.MathUtils.damp(appear.current, b ? 1 : 0, b ? 6 : 14, dt)
     const s = appear.current
     g.visible = s > 0.01
+    if (light.current) light.current.intensity = 6 * s
     if (!b) return
     g.position.set(b.x, 0, b.z)
     for (const k of Object.keys(models.current) as BonusType[]) {
@@ -71,34 +74,36 @@ export function PowerUp() {
     }
     if (light.current) {
       light.current.color.set(col)
-      light.current.intensity = 6 * s
+      light.current.position.set(b.x, 1.1, b.z)
     }
   })
 
   return (
-    <group ref={group} visible={false}>
-      <mesh ref={glow} rotation-x={-Math.PI / 2} position={[0, 0.015, 0]}>
-        <planeGeometry args={[2.2, 2.2]} />
-        <meshBasicMaterial map={glowTex} transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
-      </mesh>
-      <mesh ref={ring} rotation-x={-Math.PI / 2} position={[0, 0.02, 0]}>
-        <ringGeometry args={[0.55, 0.62, 48]} />
-        <meshBasicMaterial transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
-      </mesh>
-      <pointLight ref={light} position={[0, 1.1, 0]} distance={4} decay={2} />
-      <group ref={spin}>
-        {(['gold', 'drink', 'boots'] as const).map((k) => {
-          const Fallback = FALLBACK[k]
-          return (
-            <group key={k} ref={(el) => void (models.current[k] = el)}>
-              <Suspense fallback={<Fallback mats={mats} />}>
-                <BonusMesh type={k} size={SIZE[k]} />
-              </Suspense>
-            </group>
-          )
-        })}
+    <>
+      <pointLight ref={light} position={[0, 1.1, 0]} intensity={0} distance={4} decay={2} />
+      <group ref={group} visible={false}>
+        <mesh ref={glow} rotation-x={-Math.PI / 2} position={[0, 0.015, 0]}>
+          <planeGeometry args={[2.2, 2.2]} />
+          <meshBasicMaterial map={glowTex} transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+        </mesh>
+        <mesh ref={ring} rotation-x={-Math.PI / 2} position={[0, 0.02, 0]}>
+          <ringGeometry args={[0.55, 0.62, 48]} />
+          <meshBasicMaterial transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+        </mesh>
+        <group ref={spin}>
+          {(['gold', 'drink', 'boots'] as const).map((k) => {
+            const Fallback = FALLBACK[k]
+            return (
+              <group key={k} ref={(el) => void (models.current[k] = el)}>
+                <Suspense fallback={<Fallback mats={mats} />}>
+                  <BonusMesh type={k} size={SIZE[k]} />
+                </Suspense>
+              </group>
+            )
+          })}
+        </group>
       </group>
-    </group>
+    </>
   )
 }
 

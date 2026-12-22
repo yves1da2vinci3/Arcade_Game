@@ -2,7 +2,6 @@ import { ArenaCurtain } from './ArenaCurtain'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Bot, Crown, Dumbbell, Footprints, Lightbulb, MapPin, Swords, Target, Timer, WifiOff, Zap } from 'lucide-react'
 import { hitBubble, type HitBubble } from '../../game/hitWords'
-import { BonusIcon } from '../../components/BonusIcon'
 import { BoxingSim, type FighterSpec } from '../../game/sim'
 import { BONUS_INFO, RULES, TRAIN_DIFFS, screenToRing, type BonusType } from '../../game/config'
 import { LinkDot } from '../LinkDot'
@@ -133,6 +132,12 @@ function PlayerCard({ p, graceLeft, fxRef, comboRef }: CardProps) {
   )
 }
 
+/**
+ * Image d'un bonus pour le message du combat. Pas de <BonusIcon> ici : ouvrir un second contexte 3D en plein
+ * combat fige l'image. Images tirées du modèle 3D (public/boxe/bonus).
+ */
+const bonusImage = (b: BonusType) => `${import.meta.env.BASE_URL}boxe/bonus/${b}.webp`
+
 /** Bandeau d'ouverture de l'entraînement (tutoriel express). */
 const TRAIN_BANNER: Omit<Banner, 'id'> = { title: 'ENTRAÎNEMENT', sub: 'Entraîne tes combos sur le patin — esquive avec une pichenette', tone: 'intro' }
 
@@ -163,6 +168,7 @@ export function TvFight({ room, roster, entrance, onOver, training = false }: Pr
   useEffect(() => {
     for (const f of sim.fighters) preloadVoice(f.char)
     music.preload(boxeTrack(arena))
+    for (const b of Object.keys(BONUS_INFO) as BonusType[]) new Image().src = bonusImage(b)
   }, [sim, arena])
   const [snap, setSnap] = useState<StateSnapshot>(() => sim.snapshot())
   /** Arène prête (shaders compilés) : le rideau s'ouvre, la simulation avance. */
@@ -473,9 +479,7 @@ export function TvFight({ room, roster, entrance, onOver, training = false }: Pr
         {toast && (
           <div key={toast.id} className={styles.toast} style={{ ['--c' as string]: toast.bonus ? BONUS_INFO[toast.bonus].color : '#f7c548' }}>
             {toast.bonus ? (
-              <span className={styles.toastIcon}>
-                <BonusIcon type={toast.bonus} size={84} color={BONUS_INFO[toast.bonus].color} />
-              </span>
+              <img className={styles.toastIcon} src={bonusImage(toast.bonus)} alt="" />
             ) : (
               <Zap size={26} fill="currentColor" />
             )}

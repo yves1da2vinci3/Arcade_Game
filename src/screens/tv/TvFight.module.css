@@ -627,9 +627,21 @@
 
 /* ───────── Toast bonus ───────── */
 .toastIcon {
-  /* Icône 3D du bonus : déborde de la pastille sans l'agrandir */
+  /* Image du bonus : déborde de la pastille sans l'agrandir */
   display: block;
+  width: 84px;
+  height: 84px;
   margin: -28px -6px -28px -22px;
+  animation: toastIconSway 1.3s ease-in-out infinite alternate;
+}
+
+@keyframes toastIconSway {
+  from {
+    transform: translateY(2px) rotate(-6deg);
+  }
+  to {
+    transform: translateY(-2px) rotate(6deg);
+  }
 }
 
 /* Nom de l'arène, au plan large d'ouverture */

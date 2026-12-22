@@ -1,7 +1,8 @@
 /**
- * Petite icône 3D d'un bonus qui tourne sur elle-même (encart « bonus » du combat TV, tutoriel).
+ * Petite icône 3D d'un bonus qui tourne sur elle-même (tutoriel).
  *
- * Un <Canvas> transparent par icône : il n'y en a jamais plus de 3 à l'écran, et seulement par moments.
+ * Un <Canvas> transparent par icône : il n'y en a jamais plus de 3 à l'écran. Pas en plein combat : ouvrir un
+ * contexte 3D fige l'image (TvFight montre une image fixe).
  * offsetSize : la taille est lue sans les transformations CSS (animation d'entrée, ScaledStage).
  * Les bonus sont métalliques : un petit environnement de Lightformers (sans fichier HDR à télécharger)
  * leur donne des reflets. Les modèles sont préchargés (bonusModels.tsx) : rien n'est affiché le temps du chargement.

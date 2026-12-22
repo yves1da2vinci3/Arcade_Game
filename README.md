@@ -432,10 +432,11 @@ Les scripts partagent `scripts/models/common.mjs` ; les neuf boxeurs passent en 
 - `Canette/` : Boisson Énergisante ;
 - `Botte_eclair/` : Bottes Éclair, avec la texture émissive `texture_emissive.png`.
 
-Chaque objet est simplifié (12 k triangles) et ramené à une taille de 1. Ses textures sont réduites. Sorties : `bonus_gold.glb`, `bonus_drink.glb`, `bonus_boots.glb`, ~300–380 Ko chacun. Ils sont affichés à deux endroits :
+Chaque objet est simplifié (12 k triangles) et ramené à une taille de 1. Ses textures sont réduites. Sorties : `bonus_gold.glb`, `bonus_drink.glb`, `bonus_boots.glb`, ~300–380 Ko chacun. Ils sont affichés à trois endroits :
 
 - sur le ring (`src/three/PowerUp.tsx`, les formes procédurales servent de repli pendant le chargement) ;
-- en icônes 3D tournantes (`src/components/BonusIcon.tsx`), dans l'encart du combat TV et dans l'étape « bonus » du tutoriel.
+- en icônes 3D tournantes (`src/components/BonusIcon.tsx`), dans l'étape « bonus » du tutoriel ;
+- en images fixes (`public/boxe/bonus/*.webp`), dans le message du combat TV : ouvrir un second contexte 3D en plein combat figeait l'image. À refaire si un modèle change.
 
 Pour les boxeurs, le modèle procédural (primitives) ne sert plus que de repli pendant le chargement. Pour un autre modèle, renseigner `look.model` dans `src/game/characters.ts` : le fichier doit avoir le même squelette et les primitives nommées `body`, `gloveL`, `gloveR`, `boots`.
 
