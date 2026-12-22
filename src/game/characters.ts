@@ -375,9 +375,9 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       // Koffi, corps moulant, livré par le Studio 3D (projet koffi_v2, Mantis/studio/mantis.json) : captures reciblées,
       // amenées sur les dessins du catalogue (options `aim` et `turn`). Entrée : démonstration de mante (bras ouverts,
       // balayage des crochets, posture basse), finie dans la garde. Victoire (`dance`) : grand cercle des mains, poing
-      // contre paume, puis inclinaison tenue.
+      // contre paume devant la poitrine. Dès le contact les bras ne bougent plus : seul le corps respire (danceHold).
       danceClip: 'dance',
-      danceHold: { from: 0.95, rate: 1 },
+      danceHold: { from: 0.72, rate: 1 },
       moveClips: ['mantisPique', 'mantisCrochet', 'mantisDouble', 'mantisUppercut', 'mantisLow', 'mantisLateral', 'mantisCoude', 'mantisX', 'mantisFauche', 'mantisDescendant', 'mantisCiseaux'],
       mocap: {
         // Garde mante, deux mains en crochet. Déplacements en pas chassés dans la garde, générés dans le

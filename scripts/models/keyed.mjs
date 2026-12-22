@@ -40,7 +40,7 @@ const CHAIN = { handL: ['shL', 'elL'], handR: ['shR', 'elR'], footL: ['legL', 'k
  */
 
 /** Pose d'un clip du document à l'instant t (interpolation linéaire, slerp pour les rotations). */
-function sampleClip(clip, sk, t) {
+export function sampleClip(clip, sk, t) {
   const n = clip.times.length
   let i = 0
   while (i < n - 2 && clip.times[i + 1] <= t) i++
@@ -64,7 +64,7 @@ function sampleClip(clip, sk, t) {
 }
 
 /** Rotations et positions monde de chaque os d'une pose. */
-function forward(pose, sk) {
+export function forward(pose, sk) {
   const W = new Map()
   const P = new Map()
   for (const b of sk) {
