@@ -160,21 +160,21 @@ export const CLIP_AT = {
   // Clips GVHMR (drunken_martialarts_animset, scripts/build-jinsoo-style.mjs) : impacts relevés dans son log
   gvKick: [0.636],
   gvStrike1: [0.59],
-  // Coupe de vin : crochet (Hook), puis backfist capturé sur le mannequin Unreal (enchaînement du build) ;
-  // le crochet seul sert dans les suites
+  // Style de Jin-Soo : scripts/build-jinsoo-cascadeur.mjs cale chaque clip sur ces impacts
+  // Coupe de vin : paume gauche en coupe, puis revers du droit
   jinsooCoupe: [0.172, 0.758],
   jinsooHook: [0.34],
   jinsooSweep: [0.578],
   // Roue : pied droit puis pied gauche qui passent devant
   jinsooCartwheel: [0.606, 0.7],
   jinsooDrop: [0.417],
-  // Genou au sommet de l'envol
+  // Genou qui monte sur un pied, bras en grue
   jinsooKnee: [0.23],
   jinsooClub: [0.36],
   // Chute de l'ivrogne (faite main) : le pied droit part du sol, adossé à la main gauche
   jinsooFall: [0.37],
-  // Gorgée (faite main, sans touche), quatre coups de massue, puis le Drop Kick
-  jinsooImmortals: [0.306, 0.405, 0.478, 0.542, 0.787],
+  // Suite continue : revers bas, revers montant, crochet, revers dos tourné, puis le plongeon des deux mains
+  jinsooImmortals: [0.231, 0.339, 0.537, 0.678, 0.81],
   // Anciens clips de poses de Jin-Soo (clips/drunken.ts) : repli de ses coups pendant le chargement, et base
   // du coup de pied volant de Nova
   drunkKick: [0.4],
@@ -882,21 +882,21 @@ export const KITS: Record<CharacterId, Kit> = {
   jinsoo: kit(
     [
       move('pied', 'Coup de pied ivre', 'gvKick', 'L', 'kick', { f: [22, 11, 6, -3], dmg: 12, range: 1.75, kb: 1.2, lunge: 0.15, sta: 3.5, cd: 0.3, h: 1.5, label: ['COUP DE PIED', 'IVRE'] }),
-      // Coupe de vin : crochet du droit, puis le revers du même poing (backfist)
+      // Coupe de vin : paume gauche en coupe, puis revers du droit
       move('coupe', 'Coupe de vin', 'jinsooCoupe', 'R', 'punch', { f: [9, 11, 4, -3], span: 32, dmg: [6, 8], range: 1.55, kb: [0.4, 1.6], lunge: 0.2, sta: 5, cd: 0.45, h: 1.45, label: ['COUPE', 'DE VIN'] }),
       // Milieu des suites : le crochet seul (une touche ; la Coupe de vin en ferait quatre en trois appuis)
       move('crochet', 'Crochet de l’ivrogne', 'gvStrike1', 'R', 'punch', { f: [13, 10, 5, -3], dmg: 12, range: 1.55, kb: 1.6, lunge: 0.2, sta: 4, cd: 0.36, h: 1.45, label: ['CROCHET', 'IVRE'] }),
       // Fins de combo : recharge courte (elle devient celle des coups de base après la suite), sans chute
-      // Chute de l'ivrogne (faite main) : il bascule en arrière, main au sol, et le pied part du sol
+      // Chute de l'ivrogne : il se jette au sol sur l'adversaire, puis se relève
       move('chute', 'Chute de l’ivrogne', 'jinsooFall', 'R', 'kick', { f: [20, 26, 4, -10], dmg: 15, range: 1.7, kb: 4.5, lunge: 0.4, sta: 8, cd: 0.5, heavy: true, h: 1.1, label: ['CHUTE DE', 'L’IVROGNE'] }),
       move('volant', 'Coup de pied plongé', 'jinsooDrop', 'R', 'kick', { f: [28, 34, 4, -12], dmg: 17, range: 1.9, kb: 5, lunge: 1.2, sta: 7, cd: 0.5, heavy: true, h: 1.2, label: ['COUP DE PIED', 'PLONGÉ'] }),
       move('gourde', 'Gourde fracassée', 'jinsooClub', 'R', 'punch', { f: [14, 17, 5, -10], dmg: 17, range: 1.6, kb: 4.5, lunge: 0.3, sta: 8, cd: 0.5, heavy: true, h: 1.5 }),
       // Piège : GAUCHE qui a touché, annulé par DROITE vers le genou volant, qui fait tomber
-      move('piege', 'Piège de l’ivrogne', 'jinsooKnee', 'R', 'knee', { f: [16, 40, 0, -12], dmg: 14, range: 1.7, kb: 3, lunge: 0.6, sta: 7, cd: 0.8, heavy: true, h: 1.4, downLast: true, word: 'PIÈGE IVRE !', label: ['PIÈGE', 'IVRE'] }),
+      move('piege', 'Piège de l’ivrogne', 'jinsooKnee', 'L', 'knee', { f: [16, 40, 0, -12], dmg: 14, range: 1.7, kb: 3, lunge: 0.6, sta: 7, cd: 0.8, heavy: true, h: 1.4, downLast: true, word: 'PIÈGE IVRE !', label: ['PIÈGE', 'IVRE'] }),
       move('roulade', 'Roulade ivre', 'jinsooSweep', 'R', 'sweep', { f: [25, 18, 0, -8], dmg: 8, range: 1.7, kb: 0.6, lunge: 0.35, sta: 12, cd: 4, sweep: true, word: 'AU SOL !', color: T1, label: ['ROULADE', 'IVRE'] }),
       // Technique : la roue passe les jambes par-dessus, deux touches, la seconde fait tomber
       move('roue', 'Roue de l’ivrogne', 'jinsooCartwheel', 'R', 'kick', { f: [44, 20, 0, -10], span: 7, dmg: [7, 11], range: 1.9, kb: [0.5, 3], lunge: 1.2, sta: 12, cd: 3.5, heavy: true, h: 1.3, downLast: true, word: 'ROUE IVRE !', color: T2, label: ['ROUE DE', 'L’IVROGNE'] }),
-      // Spéciale : une gorgée à la gourde, quatre coups de gourde en massue, puis le coup de pied plongé qui fait
+      // Spéciale : une suite continue, quatre revers et crochets en tournant, puis un plongeon des deux mains qui fait
       // tomber. Suivie : un pas de côté ne la fait pas passer à côté (cf. Roda de Fogo de Zumbi)
       move('immortels', 'Les Huit Immortels', 'jinsooImmortals', 'R', 'punch', {
         f: [60, 34, 0, -18], span: 115,

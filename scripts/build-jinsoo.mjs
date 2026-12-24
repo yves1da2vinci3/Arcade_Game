@@ -1,4 +1,6 @@
 /**
+ * ANCIEN SCRIPT : ne plus le lancer, il écraserait le style de build-jinsoo-cascadeur.mjs.
+ *
  * Construit public/models/jinsoo.glb à partir du rig Mixamo de Jin-Soo (dossier Jinsoo/, hors dépôt).
  *
  * Sources :
@@ -40,6 +42,12 @@ import { unrealToMixamo } from './models/unreal.mjs'
 const DIR = 'Jinsoo'
 const OUT = 'public/models/jinsoo.glb'
 const TEX = `${DIR}/textures`
+// Remplacé le 24 décembre 2026 par build-jinsoo-cascadeur.mjs : relancer ce script remettrait l'ancien Jin-Soo.
+if (!process.argv.includes('--ancien')) {
+  console.error('Script remplacé par build-jinsoo-cascadeur.mjs (npm run build:jinsoo). Pour refaire l’ancien modèle : --ancien')
+  process.exit(1)
+}
+
 const log = (...a) => console.log('[jinsoo]', ...a)
 const textures = () => ({
   color: fs.readFileSync(`${TEX}/color.jpg`),

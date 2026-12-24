@@ -1,4 +1,6 @@
 /**
+ * ANCIEN SCRIPT : ne plus le lancer, il écraserait le style de build-jinsoo-cascadeur.mjs.
+ *
  * Gardes de combat de Jin-Soo extraites par `vid2anim` (video-to-motion/) d'un aperçu de pack d'animations Unreal
  * (drunken_martialarts_animset), recopiées dans public/models/jinsoo.glb (construit avant par build-jinsoo.mjs).
  *
@@ -18,6 +20,12 @@ import sharp from 'sharp'
 import { createIO } from './models/common.mjs'
 import { mannequinClips } from './models/mannequin.mjs'
 import { loadVid2anim } from './models/vid2anim.mjs'
+
+// Remplacé le 24 décembre 2026 par build-jinsoo-cascadeur.mjs : relancer ce script remettrait l'ancien Jin-Soo.
+if (!process.argv.includes('--ancien')) {
+  console.error('Script remplacé par build-jinsoo-cascadeur.mjs (npm run build:jinsoo). Pour refaire l’ancien modèle : --ancien')
+  process.exit(1)
+}
 
 const SRC = 'Jinsoo/Animations/vid2anim'
 const GV = 'Jinsoo/Animations/gvhmr' // clips GVHMR (engine smpl de vid2anim), sans déplacement : meilleur suivi que MediaPipe

@@ -469,15 +469,15 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       belt: '#b3171f',
       model: `${import.meta.env.BASE_URL}models/jinsoo.glb`,
       danceClip: 'dance',
-      // Tous ses coups sont des animations de son modèle (scripts/build-jinsoo.mjs) : capturées sur Mixamo, le
-      // backfist de la Coupe de vin repris du mannequin Unreal, la chute de l'ivrogne faite main
+      // Tous ses coups sont des animations de son modèle (scripts/build-jinsoo-cascadeur.mjs) : captures de boxe de
+      // l'homme ivre, qui partent de sa garde et y reviennent
       moveClips: ['gvKick', 'jinsooCoupe', 'gvStrike1', 'jinsooSweep', 'jinsooCartwheel', 'jinsooDrop', 'jinsooKnee', 'jinsooClub', 'jinsooFall', 'jinsooImmortals'],
-      // Idle ivre, marche titubante, esquive du buste en arrière (garde), roulade (esquive). Le tangage de la
-      // simulation (esquive passive) s'ajoute au buste par-dessus (BoxerRig.sway, GltfBoxer). Faits main :
-      // coup encaissé titubant et gorgée d'entrée
+      // Idle ivre, marche titubante, buste renversé mains hautes (garde), roulade (esquive), étourdi qui titube,
+      // gorgée d'entrée : tous partent de la même garde. Le tangage de la simulation (esquive passive) s'ajoute
+      // au buste par-dessus (BoxerRig.sway, GltfBoxer)
       mocap: {
         idle: 'gvIdle',
-        walk: { clip: 'gvWalk', dur: 2.3, speed: 0.9 },
+        walk: { clip: 'gvWalk', dur: 3, speed: 0.89 },
         guard: { clip: 'guard', dur: 0.3 },
         dash: { clip: 'dash', dur: 0.75, facing: true },
         hit: { clip: 'hit', dur: 1 },

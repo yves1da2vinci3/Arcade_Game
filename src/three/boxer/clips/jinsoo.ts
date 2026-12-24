@@ -1,6 +1,6 @@
 /**
- * Jin-Soo : ses coups sont des animations de son modèle (capturées ou faites main, `look.moveClips`,
- * scripts/build-jinsoo.mjs).
+ * Jin-Soo : ses coups sont des animations de son modèle (captures, `look.moveClips`,
+ * scripts/build-jinsoo-cascadeur.mjs).
  * Ces clips de poses ne servent qu'en repli, tant que le modèle charge : ses anciens clips de l'homme ivre
  * (`clips/drunken.ts`) et des coups proches, recalés sur les impacts de la capture (`retime`).
  */

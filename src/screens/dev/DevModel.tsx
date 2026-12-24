@@ -230,7 +230,7 @@ export function DevModel() {
     : all !== null
       ? CHARACTER_IDS.map((id) => ({ ...listOf(id)[Number(all)], label: id }))
       : comboIdx !== null
-        ? CHARACTER_IDS.map((id) => {
+        ? CHARACTER_IDS.filter((id) => chars.includes(id)).map((id) => {
             const kit = KITS[id]
             const combo = kit.combos[Number(comboIdx) % kit.combos.length]
             return { label: id, state: 'idle' as FighterState, t: 0, combo: combo.moves.map((m) => kit.moves[m]) }
@@ -272,7 +272,7 @@ export function DevModel() {
           </Suspense>
         ) : (
           poses.map((p, i) => (
-            <Posed key={p.label} charId={lineup ? (p.label as CharacterId) : charId} pose={p} x={(i - (poses.length - 1) / 2) * 1.55} yaw={yaw} bind={!!params.get('bind')} phase={phase} measure={!!params.get('measure')} />
+            <Posed key={p.label} charId={lineup ? (p.label.split(' · ')[0] as CharacterId) : charId} pose={p} x={(i - (poses.length - 1) / 2) * 1.55} yaw={yaw} bind={!!params.get('bind')} phase={phase} measure={!!params.get('measure')} />
           ))
         )}
       </Canvas>
