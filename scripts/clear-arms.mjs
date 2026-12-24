@@ -30,6 +30,16 @@ const TUNE = {
     // Blocage joué une fois puis tenu : ce n'est pas une boucle
     guard: { loop: false },
   },
+  kobra: {
+    // Même écart dans tous les clips qui partent de la garde ou y reviennent
+    idle: { margin: 0.02 },
+    walk: { margin: 0.02, loop: true },
+    back: { margin: 0.02 },
+    left: { margin: 0.02 },
+    right: { margin: 0.02 },
+    // Blocage joué une fois puis tenu : ce n'est pas une boucle
+    guard: { loop: false },
+  },
 }
 
 /** `pilot/lotus` (modèle d'essai) suit les réglages et la limite de `lotus`. */

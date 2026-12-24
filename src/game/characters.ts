@@ -285,17 +285,16 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       danceClip: 'dance',
       // Wai kru de victoire : descente à genoux, prière, puis bras levés au ciel, tenus (atteints avant la fin du match, 4,5 s)
       danceHold: { from: 0.93, rate: 1.35 },
-      // Reciblée dans le Studio 3D (projet kobra), tout depuis une seule vidéo de muay-thaï : garde de trois quarts
-      // mains ouvertes, pas de la vidéo (côtés : même pas en miroir, garde inchangée), genou levé en blocage,
-      // grand pas arrière en esquive, wai kru à genoux en entrée et en victoire (`dance`).
+      // Clips posés par build-kobra-cascadeur.mjs : garde de trois quarts mains ouvertes, pieds fixes, pas courts sans
+      // quitter la garde, genou levé en blocage, retrait en esquive, wai kru à genoux en entrée et en victoire (`dance`).
       // `speed` : allure où le pied posé ne glisse pas (allure du clip × échelle du perso)
       moveClips: ['kobraElbowUp', 'kobraElbow', 'kobraKnee', 'kobraClinch', 'kobraFlyKnee', 'kobraSpin', 'kobraKick', 'kobraTeep', 'kobraElbowDown', 'kobraMiddle', 'kobraSpecial'],
       mocap: {
         idle: 'idle',
-        fwd: { clip: 'walk', dur: 0.5, speed: 1.53 },
-        back: { clip: 'back', dur: 0.5, speed: 1.53 },
-        left: { clip: 'left', dur: 0.5, speed: 1.43 },
-        right: { clip: 'right', dur: 0.5, speed: 1.43 },
+        fwd: { clip: 'walk', dur: 0.5, speed: 1.62 },
+        back: { clip: 'back', dur: 0.5, speed: 1.62 },
+        left: { clip: 'left', dur: 0.5, speed: 1.62 },
+        right: { clip: 'right', dur: 0.5, speed: 1.62 },
         guard: { clip: 'guard', dur: 0.35 },
         dash: { clip: 'dash', dur: 0.7, facing: true },
         entrance: { clip: 'entrance', dur: 5.43 },

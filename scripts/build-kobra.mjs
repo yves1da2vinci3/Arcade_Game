@@ -23,7 +23,7 @@
  *   - états (`look.mocap`, BoxerModel.tsx) : garde, recul et pas chassés, blocage, esquive.
  * Les K.O., coups encaissés et la saisie sont communs à tous (build-knockouts.mjs, build-fight-anims.mjs).
  *
- * Usage : npm run build:kobra (`node scripts/build-kobra.mjs --trace` : course des chevilles et poignets)
+ * Usage : node scripts/build-kobra.mjs --ancien (`--trace` : course des chevilles et poignets)
  */
 import { MeshoptDecoder } from 'meshoptimizer'
 import { createIO } from './models/common.mjs'
@@ -31,6 +31,12 @@ import { fbxDocument } from './models/fbx.mjs'
 import { buildRigged } from './models/rigged.mjs'
 import { mannequinClips } from './models/mannequin.mjs'
 import { transferClips } from './models/transfer.mjs'
+
+// Remplacé le 24 décembre 2026 par build-kobra-cascadeur.mjs : relancer ce script remettrait une ancienne Kobra.
+if (!process.argv.includes('--ancien')) {
+  console.error('Script remplacé par build-kobra-cascadeur.mjs (npm run build:kobra). Pour refaire l’ancien modèle : --ancien')
+  process.exit(1)
+}
 
 const DIR = 'Kobra'
 const OUT = 'public/models/kobra.glb'

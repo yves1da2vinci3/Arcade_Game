@@ -80,19 +80,19 @@ export const CLIP_AT = {
   kenPush: [0.524],
   // Fin de l'appel (pied G), puis pied D, G, D du pédalage en l'air (Flying Bicycle Kick)
   kenSpecial: [0.154, 0.324, 0.462, 0.61],
-  // Kobra (muay-thaï) : clips reciblés dans le Studio 3D (projet kobra), de garde à garde. Tous viennent de la même
-  // vidéo, sauf trois coups des combos : teep, coude plongeant, middle kick. Impacts mesurés sur le perso (coude, genou ou pied le plus avancé vers l'adversaire)
-  kobraElbowUp: [0.47],
-  kobraElbow: [0.52],
-  kobraKnee: [0.28],
+  // Kobra (muay-thaï) : clips posés par build-kobra-cascadeur.mjs. Dans un combo, chaque coup commence sur la pose où
+  // le jeu coupe le précédent. Impacts mesurés sur le perso (coude, genou ou pied le plus avancé vers l'adversaire)
+  kobraElbowUp: [0.45],
+  kobraElbow: [0.45],
+  kobraKnee: [0.4],
   kobraClinch: [0.4],
   kobraFlyKnee: [0.5],
-  kobraSpin: [0.44],
-  kobraKick: [0.5],
+  kobraSpin: [0.45],
+  kobraKick: [0.48],
   kobraTeep: [0.55],
-  kobraElbowDown: [0.6],
-  kobraMiddle: [0.46],
-  // Fureur du Cobra : coude, saisie en fente, genou
+  kobraElbowDown: [0.5],
+  kobraMiddle: [0.45],
+  // Fureur du Cobra : coude, saisie de la nuque, genou haut
   kobraSpecial: [0.305, 0.49, 0.62],
   // Boxe de la mante (Koffi, id `mantis`) : gestes du moine Shaolin (build-mantis-cascadeur.mjs, look.moveClips). Chaque
   // coup d'une suite commence sur la pose où le jeu coupe le précédent : changer un repère ou une récupération ici
@@ -588,7 +588,7 @@ export const KITS: Record<CharacterId, Kit> = {
   ),
 
   // Muay-thaï (« les 8 membres ») : contre-attaquante à la garde hermétique. Coups de la vidéo de
-  // référence, plus trois coups thaï captés ailleurs (teep, coude plongeant, middle). Hors L et R, aucun coup
+  // référence et de captures Mixamo et MotionSmith (build-kobra-cascadeur.mjs). Hors L et R, aucun coup
   // n'est dans deux combos : pieds à longue distance, coudes puis saut, genou puis jambe circulaire. `kobraKick` est réservé à T2, `kobraSpecial` à la spéciale.
   kobra: kit(
     [

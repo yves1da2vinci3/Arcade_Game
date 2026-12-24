@@ -14,7 +14,7 @@
     "build:titan": "node scripts/build-titan.mjs && npm run build:knockouts",
     "build:nova": "node scripts/build-nova.mjs && npm run build:knockouts",
     "build:flash": "node scripts/build-flash.mjs && npm run build:knockouts",
-    "build:kobra": "node scripts/build-kobra.mjs && npm run build:knockouts",
+    "build:kobra": "node scripts/build-kobra-cascadeur.mjs && node scripts/clear-arms.mjs pilot/kobra --only idle,walk,back,left,right,guard,dash,entrance,kobraElbowUp,kobraElbow,kobraElbowDown,kobraKnee,kobraFlyKnee,kobraClinch,kobraTeep,kobraMiddle,kobraSpin,kobraKick,kobraSpecial && cp public/models/pilot/kobra.glb public/models/kobra.glb && npm run build:knockouts && npm run clear:arms",
     "build:ken": "node scripts/build-ken.mjs && npm run build:knockouts",
     "build:mantis": "node scripts/build-mantis-cascadeur.mjs && node scripts/clear-arms.mjs pilot/mantis --only entrance,mantisLow,mantisCrochet,mantisFauche,mantisDescendant,dash && cp public/models/pilot/mantis.glb public/models/mantis.glb && npm run build:knockouts",
     "build:lotus": "node scripts/build-lotus-cascadeur.mjs && node scripts/clear-arms.mjs pilot/lotus --only idle,walkFwd,back,left,right,entrance,guard,parry,dash,lotusPunch,lotusCrescent,lotusElbow,lotusBody,lotusPush,lotusDouble,lotusBlock,lotusSweep,lotusCombo && cp public/models/pilot/lotus.glb public/models/lotus.glb && npm run build:knockouts && npm run clear:arms",
