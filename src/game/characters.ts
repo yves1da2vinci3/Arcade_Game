@@ -372,24 +372,25 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       bottoms: { kind: 'pants', color: '#1b1b1e', trim: '#2a2a2e' },
       boots: '#2f7a45',
       model: `${import.meta.env.BASE_URL}models/mantis.glb`,
-      // Koffi, corps moulant, livré par le Studio 3D (projet koffi_v2, Mantis/studio/mantis.json) : captures reciblées,
-      // amenées sur les dessins du catalogue (options `aim` et `turn`). Entrée : démonstration de mante (bras ouverts,
+      // Koffi, corps moulant livré par le Studio 3D (projet koffi_v2). Gestes du moine Shaolin posés dessus par
+      // scripts/build-mantis-cascadeur.mjs : relivrer depuis le studio remettrait l'ancien style. La rafale, la victoire
+      // et les coups reçus viennent encore du studio. Entrée : démonstration de mante (bras ouverts,
       // balayage des crochets, posture basse), finie dans la garde. Victoire (`dance`) : grand cercle des mains, poing
       // contre paume devant la poitrine. Dès le contact les bras ne bougent plus : seul le corps respire (danceHold).
       danceClip: 'dance',
       danceHold: { from: 0.72, rate: 1 },
       moveClips: ['mantisPique', 'mantisCrochet', 'mantisDouble', 'mantisUppercut', 'mantisLow', 'mantisLateral', 'mantisCoude', 'mantisX', 'mantisFauche', 'mantisDescendant', 'mantisCiseaux'],
       mocap: {
-        // Garde mante, deux mains en crochet. Déplacements en pas chassés dans la garde, générés dans le
-        // studio (option `gait`) : cadence calée sur la vitesse (`speed`, m/s du modèle), pieds posés sans glisse
+        // Garde mante en fente basse, deux mains en crochet. Déplacements en pas chassés dans cette garde
+        // (Mantis/cascadeur/outils/pas_garde.py) : cadence calée sur la vitesse (`speed`, m/s du modèle), pieds posés sans glisse
         idle: 'idle',
         walk: { clip: 'walk', dur: 0.55, speed: 1.0 },
         left: { clip: 'left', dur: 0.55, speed: 0.818 },
         right: { clip: 'right', dur: 0.55, speed: 0.818 },
-        guard: { clip: 'guard', dur: 0.47 },
-        // Paume avant dressée qui chasse le coup
+        guard: { clip: 'guard', dur: 0.24 },
+        // Crochets qui remontent et chassent le coup
         parry: { clip: 'parry', dur: 0.45 },
-        entrance: { clip: 'entrance', dur: 3.48 },
+        entrance: { clip: 'entrance', dur: 3.6 },
         // Accroupi au plus bas à la moitié du clip : à la fin de l'invulnérabilité
         dash: { clip: 'dash', dur: 0.55, facing: true },
       },

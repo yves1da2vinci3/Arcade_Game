@@ -94,25 +94,25 @@ export const CLIP_AT = {
   kobraMiddle: [0.46],
   // Fureur du Cobra : coude, saisie en fente, genou
   kobraSpecial: [0.305, 0.49, 0.62],
-  // Boxe de la mante (Koffi, id `mantis`) : clips du Studio 3D (projet koffi_v2, look.moveClips). Chaque coup
-  // d'une suite commence sur la pose où le jeu coupe le précédent (option `enter` du studio) : changer un repère ou une
-  // récupération ici demande de refaire le raccord du coup suivant
+  // Boxe de la mante (Koffi, id `mantis`) : gestes du moine Shaolin (build-mantis-cascadeur.mjs, look.moveClips). Chaque
+  // coup d'une suite commence sur la pose où le jeu coupe le précédent : changer un repère ou une récupération ici
+  // demande de refaire le raccord du coup suivant (Mantis/cascadeur/outils)
   mantisPique: [0.37],
-  // Droit armé derrière l'épaule, tout le bassin passe devant
+  // Crochet droit armé derrière la hanche, ramené devant en fente basse
   mantisCrochet: [0.5],
-  // Deux extensions du poing droit, avec un vrai retrait entre les deux
+  // Crochet droit sur un pas, puis les deux crochets ensemble
   mantisDouble: [0.16, 0.47],
-  // Poing droit qui monte de la hanche au-dessus de la tête
+  // Main gauche qui monte de la hanche, puis posture de la mante sur une jambe
   mantisUppercut: [0.37],
-  // Même jambe droite, sans la reposer : à mi-hauteur, puis à hauteur de tête, buste couché
+  // Pied droit à mi-hauteur, puis coup de pied direct du gauche à hauteur de poitrine
   mantisLow: [0.37],
   mantisLateral: [0.25],
   mantisCoude: [0.35],
-  // Coude droit qui passe devant le visage
+  // Bras droit qui s'abat en grand cercle, buste enroulé
   mantisX: [0.35],
   // Descente au ras du sol, puis la jambe gauche tendue balaie en arc
   mantisFauche: [0.5],
-  // Bond, puis poing marteau qui s’abat encore en l’air
+  // Posture sur une jambe, puis crochet gauche qui s'abat en posture basse
   mantisDescendant: [0.55],
   // Saut tournant (quatre crochets), puis coup de pied direct du gauche, pied à 0,92 m devant à hauteur de tête
   mantisCiseaux: [0.19, 0.26, 0.42, 0.57, 0.8],
@@ -739,17 +739,17 @@ export const KITS: Record<CharacterId, Kit> = {
     },
   ),
 
-  // Boxe de la mante religieuse (Koffi, id `mantis`), mains nues : catalogue de 14 coups dessinés. Garde en crochets,
-  // frappes poing fermé. T1 : balayage tournant au ras du sol, passe sous la garde et met au tapis ; T2 : crochet
-  // descendant sauté. Sa garde dévie au bon moment (mods.parry). Clips du Studio 3D.
+  // Boxe de la mante religieuse (Koffi, id `mantis`), mains nues, toujours en crochets, fentes basses et postures sur une
+  // jambe. T1 : balayage tournant au ras du sol, passe sous la garde et met au tapis ; T2 : crochet qui s'abat depuis la
+  // posture sur une jambe. Sa garde dévie au bon moment (mods.parry). Clips : build-mantis-cascadeur.mjs.
   mantis: kit(
     [
       move('pique', 'Pique rapide', 'mantisPique', 'L', 'punch', { f: [8, 9, 4, -1], dmg: 7, range: 1.6, kb: 0.9, lunge: 0.12, sta: 2.5, cd: 0.26, h: 1.4 }),
       move('crochet', 'Crochet poignet', 'mantisCrochet', 'R', 'punch', { f: [10, 12, 4, -2], dmg: 11, range: 1.55, kb: 1.6, lunge: 0.2, sta: 4.5, cd: 0.34, h: 1.45 }),
       move('double', 'Double pique', 'mantisDouble', 'R', 'punch', { f: [8, 11, 4, -2], span: 9, dmg: [3, 5], range: 1.6, kb: [0.3, 1.2], lunge: 0.15, sta: 3.5, cd: 0.3, h: 1.4 }),
-      move('uppercut', 'Uppercut', 'mantisUppercut', 'R', 'punch', { f: [14, 16, 5, -5], dmg: 15, range: 1.5, kb: 3, lunge: 0.3, sta: 7, cd: 0.42, h: 1.2 }),
+      move('uppercut', 'Uppercut', 'mantisUppercut', 'L', 'punch', { f: [14, 16, 5, -5], dmg: 15, range: 1.5, kb: 3, lunge: 0.3, sta: 7, cd: 0.42, h: 1.2 }),
       move('low', 'Low check kick', 'mantisLow', 'R', 'kick', { f: [11, 13, 4, -3], dmg: 10, range: 1.8, kb: 1.2, lunge: 0.12, sta: 4.5, cd: 0.34, h: 0.8, label: ['LOW', 'CHECK KICK'] }),
-      move('lateral', 'Coup de pied latéral', 'mantisLateral', 'R', 'kick', { f: [14, 16, 5, -5], dmg: 14, range: 1.85, kb: 3, lunge: 0.15, sta: 7, cd: 0.42, h: 1.45, label: ['PIED', 'LATÉRAL'] }),
+      move('lateral', 'Coup de pied latéral', 'mantisLateral', 'L', 'kick', { f: [14, 16, 5, -5], dmg: 14, range: 1.85, kb: 3, lunge: 0.15, sta: 7, cd: 0.42, h: 1.45, label: ['PIED', 'LATÉRAL'] }),
       move('coude', 'Crochet court', 'mantisCoude', 'L', 'punch', { f: [9, 12, 4, -3], dmg: 10, range: 1.35, kb: 1.2, lunge: 0.25, sta: 4, cd: 0.32, h: 1.4, label: ['CROCHET', 'COURT'] }),
       move('croise', 'Coude croisé', 'mantisX', 'R', 'punch', { f: [14, 16, 5, -5], dmg: 15, range: 1.45, kb: 3, lunge: 0.35, sta: 7, cd: 0.42, h: 1.35, label: ['COUDE', 'CROISÉ'] }),
       move('fauche', 'Balayage tournant', 'mantisFauche', 'R', 'sweep', {

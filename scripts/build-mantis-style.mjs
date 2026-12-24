@@ -24,7 +24,7 @@
  * Le script repart à chaque fois du modèle d'origine, gardé dans Mantis/mantis_before_style.glb (créé au premier
  * lancement à partir du glb en place).
  *
- * Usage : npm run build:mantis-style
+ * Usage : node scripts/build-mantis-style.mjs --ancien
  */
 import { MeshoptDecoder } from 'meshoptimizer'
 import fs from 'node:fs'
@@ -32,6 +32,12 @@ import sharp from 'sharp'
 import { createIO } from './models/common.mjs'
 import { mannequinClips } from './models/mannequin.mjs'
 import { loadVid2anim } from './models/vid2anim.mjs'
+
+// Remplacé le 24 décembre 2026 par build-mantis-cascadeur.mjs : relancer ce script remettrait un ancien Koffi.
+if (!process.argv.includes('--ancien')) {
+  console.error('Script remplacé par build-mantis-cascadeur.mjs (npm run build:mantis). Pour refaire l’ancien modèle : --ancien')
+  process.exit(1)
+}
 
 const SRC = 'Mantis/Animations'
 const OUT = 'public/models/mantis.glb'

@@ -16,6 +16,12 @@
  */
 import { buildRigged } from './models/rigged.mjs'
 
+// Remplacé le 24 décembre 2026 par build-mantis-cascadeur.mjs : relancer ce script remettrait un ancien Koffi.
+if (!process.argv.includes('--ancien')) {
+  console.error('Script remplacé par build-mantis-cascadeur.mjs (npm run build:mantis). Pour refaire l’ancien modèle : --ancien')
+  process.exit(1)
+}
+
 await buildRigged({
   name: 'mantis',
   src: 'Mantis_Koffi/base_basic_pbr.glb',
