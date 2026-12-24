@@ -17,13 +17,19 @@
  *     geste d'entrée (bisou soufflé). Pas d'animation de coup encaissé ni de K.O. : rig procédural ;
  *   - danse de victoire (`dance`).
  *
- * Usage : npm run build:lotus (`-- --trace` : course des chevilles et poignets de chaque coup, image par image)
+ * Usage : node scripts/build-lotus.mjs --ancien (`--trace` : course des chevilles et poignets de chaque coup, image par image)
  */
 import { MeshoptDecoder } from 'meshoptimizer'
 import fs from 'node:fs'
 import { createIO } from './models/common.mjs'
 import { fbxDocument } from './models/fbx.mjs'
 import { buildRigged } from './models/rigged.mjs'
+
+// Remplacé le 24 décembre 2026 par build-lotus-cascadeur.mjs : relancer ce script remettrait une ancienne Lotus.
+if (!process.argv.includes('--ancien')) {
+  console.error('Script remplacé par build-lotus-cascadeur.mjs (npm run build:lotus). Pour refaire l’ancien modèle : --ancien')
+  process.exit(1)
+}
 
 const DIR = 'Lotus'
 const OUT = 'public/models/lotus.glb'

@@ -22,13 +22,19 @@
  * de pied, le fauchage, la posture, la rafale, la garde et les pas restent ceux de Mixamo.
  * Les impacts restent ceux de CLIP_AT : `warp` cale l'instant où le poignet est le plus en avant dessus.
  *
- * Sources hors dépôt. Usage : npm run build:lotus-style (`--trace` : course des chevilles et poignets)
+ * Sources hors dépôt. Usage : node scripts/build-lotus-style.mjs --ancien (`--trace` : course des chevilles et poignets)
  */
 import { MeshoptDecoder } from 'meshoptimizer'
 import sharp from 'sharp'
 import { createIO } from './models/common.mjs'
 import { mannequinClips } from './models/mannequin.mjs'
 import { loadVid2anim } from './models/vid2anim.mjs'
+
+// Remplacé le 24 décembre 2026 par build-lotus-cascadeur.mjs : relancer ce script remettrait une ancienne Lotus.
+if (!process.argv.includes('--ancien')) {
+  console.error('Script remplacé par build-lotus-cascadeur.mjs (npm run build:lotus). Pour refaire l’ancien modèle : --ancien')
+  process.exit(1)
+}
 
 const SRC = 'Lotus/Animations/vid2anim'
 const GV = 'Lotus/Animations/gvhmr' // clips GVHMR (engine smpl de vid2anim) de la même vidéo

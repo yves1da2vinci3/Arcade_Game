@@ -1,5 +1,5 @@
 /**
- * Lotus : ses coups sont des animations capturées de son modèle (Mixamo, `look.moveClips`, scripts/build-lotus.mjs).
+ * Lotus : ses coups sont des animations capturées de son modèle (`look.moveClips`, scripts/build-lotus-cascadeur.mjs).
  * Ces clips de poses ne servent qu'en repli, tant que le modèle charge : des coups existants de même famille,
  * recalés sur les impacts de la capture (`retime`).
  */

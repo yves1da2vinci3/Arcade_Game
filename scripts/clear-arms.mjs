@@ -21,11 +21,19 @@ const LOOPS = new Set(['idle', 'guard', 'walkFwd', 'back', 'left', 'right', 'dan
 const TUNE = {
   lotus: {
     entrance: { margin: 0.026, from: 0.4 },
-    // Garde : la main avant et son coude passaient derrière le ventre
-    idle: { margin: 0.03, from: 0.4, reach: { L: { hand: [0.3, 0.3], elbow: [0.32, 0] } } },
-    walkFwd: { margin: 0.03 },
+    // Garde : la main arrière tient au sternum ; même écart dans tous les clips qui en partent ou y reviennent
+    idle: { margin: 0.02 },
+    walkFwd: { margin: 0.02 },
+    back: { margin: 0.02 },
+    left: { margin: 0.02 },
+    right: { margin: 0.02 },
+    // Blocage joué une fois puis tenu : ce n'est pas une boucle
+    guard: { loop: false },
   },
 }
+
+/** `pilot/lotus` (modèle d'essai) suit les réglages et la limite de `lotus`. */
+const base = (who) => who.split('/').pop()
 
 const args = process.argv.slice(2)
 const opt = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : null)
@@ -47,13 +55,13 @@ for (const who of whos) {
   const names = doc.getRoot().listAnimations().map((a) => a.getName()).filter((n) => !only || only.includes(n))
   if (check) {
     const rows = names.map((n) => [n, clipDepth(gauge, readAnimation(doc, n), LIMIT)]).filter(([, r]) => r.worst > LIMIT).sort((a, b) => b[1].worst - a[1].worst)
-    const strict = CLEARED.includes(who)
+    const strict = CLEARED.includes(base(who))
     if (strict) bad += rows.length
     console.log(`${rows.length ? (strict ? '✗' : '~') : '✓'} ${who} : ${rows.map(([n, r]) => `${n} ${cm(r.worst).trim()} cm (${Math.round(r.over * 100)} % du clip)`).join(', ') || 'bras hors du corps partout'}`)
     continue
   }
   for (const n of names) {
-    const tune = { loop: LOOPS.has(n), ...TUNE[who]?.[n] }
+    const tune = { loop: LOOPS.has(n), ...TUNE[base(who)]?.[n] }
     const { before, after: first } = clearClip(doc, gauge, n, tune)
     // Le lissage peut laisser un reste sur un geste rapide : passes suivantes, tant qu'elles servent
     let after = first

@@ -128,18 +128,18 @@ export const CLIP_AT = {
   // Posture tenue jusqu'à 60 %, puis renvoi des deux paumes
   lotusStance: [0.78],
   dragonWhirl: [0.22, 0.3, 0.38, 0.46, 0.54, 0.62, 0.84],
-  // Lotus riggée sur Mixamo : ses coups sont des animations capturées du modèle (look.moveClips), impacts
-  // relevés par scripts/build-lotus.mjs (poignet ou cheville le plus en avant)
+  // Lotus : kung-fu à paumes ouvertes, animations capturées du modèle (look.moveClips), posées par
+  // scripts/build-lotus-cascadeur.mjs. Les clips sont calés sur ces fractions (Lotus/cascadeur/outils/clips2.py)
   lotusPunch: [0.5],
   lotusCrescent: [0.426],
-  // Garde tenue (contre), puis riposte jab + direct : le direct compte
+  // Posture sur une jambe tenue jusqu'à 55 % (contre), puis riposte de la paume droite
   lotusBlock: [0.72],
   lotusSweep: [0.486],
   lotusElbow: [0.45],
   lotusBody: [0.314],
   lotusPush: [0.62],
   lotusDouble: [0.583],
-  // Huit poings visibles et comptés, le dernier lourd
+  // Huit frappes de paume visibles et comptées, la dernière lourde
   lotusCombo: [0.09, 0.196, 0.335, 0.441, 0.62, 0.714, 0.824, 0.918],
   // Capoeira de Zumbi, riggé sur Mixamo : ses coups sont des animations capturées du modèle (look.moveClips),
   // impacts relevés par scripts/build-zumbi.mjs (cheville la plus en avant, ou la plus haute)
@@ -796,9 +796,9 @@ export const KITS: Record<CharacterId, Kit> = {
     },
   ),
 
-  // Kung-fu & Aïkido, tout en animations capturées (Mixamo, look.moveClips ; les clips de wingchun.ts restent en réserve) :
+  // Kung-fu & Aïkido, tout en animations capturées (look.moveClips, scripts/build-lotus-cascadeur.mjs ; les clips de wingchun.ts restent en réserve) :
   // - GAUCHE : poing en chaîne, rapide et haut ; DROITE : croissant intérieur, coup de pied haut et long ;
-  // - T1 : posture du Lotus (garde fermée puis riposte jab + direct), un coup reçu pendant la posture est dévié puis retourné en projection (`counter`) ;
+  // - T1 : posture du Lotus (sur une jambe, main avant haute, puis riposte de la paume droite), un coup reçu pendant la posture est dévié puis retourné en projection (`counter`) ;
   // - T2 : fauchage, balayage au ras du sol qui fait tomber.
   // Les trois combos finissent chacun autrement : repousser loin (paume du dragon), vider l'endurance (au corps,
   // après le coude qui brise la garde), mettre au sol (double coup de pied sauté). Sa garde dévie aussi au bon moment (mods.parry).
@@ -807,10 +807,11 @@ export const KITS: Record<CharacterId, Kit> = {
       move('chaine', 'Poing en chaîne', 'lotusPunch', 'L', 'punch', { f: [6, 9, 3, -2], dmg: 6, range: 1.5, kb: 0.8, lunge: 0.12, sta: 2.5, cd: 0.22, h: 1.35, label: ['POING', 'EN CHAÎNE'] }),
       // Croissant intérieur : la jambe droite balaie devant, à hauteur de tête
       move('croissant', 'Croissant intérieur', 'lotusCrescent', 'R', 'kick', { f: [14, 24, 3, -8], dmg: 9, range: 1.9, kb: 2, lunge: 0.2, sta: 5, cd: 0.4, h: 1.45, label: ['CROISSANT', 'INTÉRIEUR'] }),
-      // Coude plongeant : passe par-dessus la garde
+      // Coude plongeant : la paume droite plonge par-dessus la garde
       move('coude', 'Coude plongeant', 'lotusElbow', 'R', 'punch', { f: [12, 16, 4, -5], dmg: 9, range: 1.35, kb: 1.6, lunge: 0.25, sta: 4, cd: 0.36, h: 1.45, guardBreak: true }),
-      move('corps', 'Direct au corps', 'lotusBody', 'R', 'punch', { f: [10, 18, 4, -6], dmg: 10, range: 1.5, kb: 2, lunge: 0.2, sta: 7, cd: 0.42, h: 1.05, drain: 14 }),
-      // Poussée à deux mains après un pas en avant
+      // Fente basse, paume gauche au corps, main droite haute
+      move('corps', 'Direct au corps', 'lotusBody', 'L', 'punch', { f: [10, 18, 4, -6], dmg: 10, range: 1.5, kb: 2, lunge: 0.2, sta: 7, cd: 0.42, h: 1.05, drain: 14 }),
+      // Les bras s'ouvrent derrière, puis les deux paumes poussent en fente
       move('paume', 'Paume du dragon', 'lotusPush', 'R', 'punch', { f: [20, 18, 5, -10], dmg: 14, range: 1.6, kb: 5.5, lunge: 0.6, sta: 8, cd: 0.45, heavy: true, h: 1.25 }),
       // Double coup de pied sauté : seul le second (pied droit, haut) compte
       move('double', 'Double coup de pied', 'lotusDouble', 'R', 'kick', { f: [27, 26, 0, -13], dmg: 15, range: 1.95, kb: 2, lunge: 0.9, sta: 9, cd: 0.5, heavy: true, h: 1.6, downLast: true }),

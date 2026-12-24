@@ -425,19 +425,26 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       boots: '#111114',
       belt: '#d4a537',
       model: `${import.meta.env.BASE_URL}models/lotus.glb`,
-      // Rig Mixamo : coups, états, entrée (bisou soufflé) et victoire capturés (scripts/build-lotus.mjs)
+      // Coups, états et entrée (bisou soufflé, puis garde) capturés (scripts/build-lotus-cascadeur.mjs) ; victoire Mixamo
       danceClip: 'dance',
       moveClips: ['lotusPunch', 'lotusCrescent', 'lotusBlock', 'lotusSweep', 'lotusElbow', 'lotusBody', 'lotusPush', 'lotusDouble', 'lotusCombo'],
       mocap: {
         idle: 'idle',
-        back: { clip: 'back', dur: 0.9, speed: 0.42 },
-        left: { clip: 'left', dur: 0.7, speed: 3.3 },
-        right: { clip: 'right', dur: 0.73, speed: 2.6 },
-        // Marche avant et coup encaissé étourdi : capturés d'une vidéo de kung-fu féminin (scripts/build-lotus-style.mjs)
-        fwd: { clip: 'walkFwd', dur: 1.5, speed: 1.6 },
+        // Déplacements en pas chassés légers dans la garde (Lotus/cascadeur/outils/pas_garde.py) : cadence calée
+        // sur la vitesse (`speed`, m/s du modèle), pieds posés sans glisse
+        fwd: { clip: 'walkFwd', dur: 0.5, speed: 1.9 },
+        back: { clip: 'back', dur: 0.5, speed: 1.9 },
+        left: { clip: 'left', dur: 0.5, speed: 1.9 },
+        right: { clip: 'right', dur: 0.5, speed: 1.9 },
+        // Coup encaissé étourdi : capturé d'une vidéo de kung-fu féminin
         hit: { clip: 'hit', dur: 1 },
-        guard: { clip: 'guard', dur: 2.77, loop: true },
+        // Avant-bras croisés devant le visage, tenus tant que la garde est levée
+        guard: { clip: 'guard', dur: 0.24 },
+        // Bras avant qui balaie le coup vers l'extérieur et le bas
+        parry: { clip: 'parry', dur: 0.45 },
         entrance: { clip: 'entrance', dur: 4.57 },
+        // Accroupie au plus bas vers la moitié du clip, bras ouverts
+        dash: { clip: 'dash', dur: 0.55, facing: true },
       },
     },
   },
