@@ -28,6 +28,24 @@ export function plaquage(b) {
   // Le Chat lui tient les jambes : elles ne remontent pas après l'impact
   const plat = b.prendre('Fall Flat', 0, 0, { reps: [[0, 2.2], [1.2, 2.3], [D, 2.52]] })
   souris.fondre(plat, (t) => doux(t, 0.55, 0.85), JAMBES)
+  // Jambes allongées au sol et rapprochées : le Chat tombe dessus, puis se relève à côté, sans passer au travers
+  for (const c of ['L', 'R']) {
+    const cote = c === 'L' ? 1 : -1
+    souris.atteindre(
+      `foot${c}`,
+      (i, { P }) => {
+        const h = P.get('legL').clone().add(P.get('legR')).multiplyScalar(0.5)
+        const p = P.get(`leg${c}`)
+        const long = p.distanceTo(P.get(`knee${c}`)) + P.get(`knee${c}`).distanceTo(P.get(`foot${c}`))
+        const cap = souris.cap(i)
+        const bas = 0.1
+        const loin = Math.sqrt(Math.max(0.01, (long * 0.985) ** 2 - (p.y - bas) ** 2))
+        return V(h.x, bas, h.z).add(V(0.1 * cote, 0, -loin).applyAxisAngle(V(0, 1, 0), cap))
+      },
+      (t) => doux(t, 0.46, 0.74),
+      { garder: false },
+    )
+  }
   // Plongeon de la roulade, réception à plat de la chute, puis il se relève à côté d'elle, poing levé
   const plonge = b.prendre('Quick Roll To Run', 0.12, 0.56, { dur: 0.46 }).recentrer(0)
   const chat = plonge
@@ -36,9 +54,9 @@ export function plaquage(b) {
     .puis(b.prendre('Jumping Down', 1.92, 2.45, { dur: 0.62 }), 0.25)
     .puis(b.prendre('Victory Idle', 0.3, 1.5), 0.25)
     .etendre(D)
-  chat.suivre(souris, [[0, [0.1, -0.95]], [0.2, [0.16, -0.62]], [0.45, [0.17, -0.52]], [0.75, [0.17, -0.62]], [1.1, [0.17, -0.66]], [1.75, [0.6, -0.56]], [2.2, [0.64, -0.5]], [D, [0.64, -0.5]]])
+  chat.suivre(souris, [[0, [0.12, -1.02]], [0.2, [0.2, -0.79]], [0.45, [0.2, -0.67]], [0.75, [0.18, -0.68]], [1.1, [0.17, -0.66]], [1.75, [0.6, -0.56]], [2.2, [0.64, -0.5]], [D, [0.64, -0.5]]])
   // Il retombe sur les jambes de la Souris, pas au sol
-  chat.hauteur([[0, 0.66], [0.22, 0.74], [0.42, 0.66], [0.62, 0.42], [0.78, 0.31], [0.95, 0.33], [1.2, 0.3], [D, 0.3]], (t) => creneau(t, 0.1, 0.3, 1.15, 1.6))
+  chat.hauteur([[0, 0.66], [0.22, 0.74], [0.42, 0.66], [0.62, 0.5], [0.78, 0.38], [0.95, 0.33], [1.2, 0.3], [D, 0.3]], (t) => creneau(t, 0.1, 0.3, 1.15, 1.6))
   // La tête passe du côté de la hanche
   chat.tourner('torso', [[0, [0, 0, 0]], [0.2, [0, 0, -14]], [1.2, [0, 0, -14]], [1.6, [0, 0, 0]]])
   tenirCorps(chat, souris, [['handL', 'legL', [0.1, -0.17, 0.05]], ['handR', 'legR', [-0.1, -0.15, 0.05]]], [0.02, 0.2, 1.1, 1.45])

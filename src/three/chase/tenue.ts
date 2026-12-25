@@ -304,6 +304,9 @@ function armDepth(who: Holder, body: Posed[], side: 'L' | 'R') {
   who.bones['hand' + side].getWorldPosition(H)
   let worst = 0
   for (const u of [0, 0.35, 0.7]) worst = Math.max(worst, depthIn(body, at.copy(E).lerp(H, u), nor) + 0.045)
+  // Haut du bras : l'épaule elle-même ne bouge pas, on regarde à partir du milieu
+  who.bones['sh' + side].getWorldPosition(S)
+  for (const u of [0.45, 0.75]) worst = Math.max(worst, depthIn(body, at.copy(S).lerp(E, u), nor) + 0.05)
   return worst
 }
 /** Fait tourner le coude autour de l'axe épaule-main, main en place. */
@@ -371,7 +374,7 @@ export function clearArms(who: Holder, other: Holder, dt: number, only?: (n: str
           best = a0
         }
       }
-    who.swing[side] += (best - who.swing[side]) * (1 - Math.exp(-dt * 7))
+    who.swing[side] += (best - who.swing[side]) * (1 - Math.exp(-dt * 11))
     swivel(who, side, who.swing[side] - turned)
   }
 }
