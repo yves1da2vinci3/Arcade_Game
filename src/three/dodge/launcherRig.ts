@@ -52,6 +52,8 @@ export interface LauncherRig {
   footR: THREE.Bone
   armL: LauncherArm
   armR: LauncherArm
+  /** Tous les os par nom. */
+  bones: Record<string, THREE.Object3D>
   /** Matériau propre à cette instance (partagé par ses 4 primitives) : grisé, flash au touché. */
   mat: THREE.MeshStandardMaterial
 }
@@ -98,6 +100,7 @@ export function useLauncherRig(id: LauncherId): LauncherRig {
       footR: b.footR,
       armL: arm(b, 'L'),
       armR: arm(b, 'R'),
+      bones: b,
       mat: mat!,
     }
   }, [gltf])

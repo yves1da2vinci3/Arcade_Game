@@ -81,7 +81,7 @@ export function forward(pose, sk) {
 }
 
 /** IK à deux os : tourne le segment haut et le milieu pour que l'extrémité `end` atteigne `target`. */
-function solveReach(pose, sk, end, target, poleDir) {
+export function solveReach(pose, sk, end, target, poleDir) {
   const [up, mid] = CHAIN[end]
   const byName = new Map(sk.map((b) => [b.name, b]))
   const { W, P } = forward(pose, sk)
@@ -129,7 +129,7 @@ function keyPose(base, sk, key) {
 }
 
 /** Rotations et bassin d'une suite de poses, à écrire dans le document. */
-function framesOut(sk, poses) {
+export function framesOut(sk, poses) {
   const n = poses.length
   const rot = new Map(sk.map((b) => [b.name, new Float32Array(n * 4)]))
   const bodyT = new Float32Array(n * 3)

@@ -5,7 +5,7 @@
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import type { ChaseSim } from '../../game/chase/sim'
+import type { ChaseRunner, ChaseSim } from '../../game/chase/sim'
 import type { Kit } from './kit'
 
 type V3 = [number, number, number]
@@ -156,11 +156,19 @@ export function rigStade(k: Kit) {
   for (const s of [-0.45, 0.45]) k.slab('dark', s, 0.139, 0, 0.012, 0.004, 2.66, { color: '#101115' })
 }
 
+/** Hauteur d'accroche de la corde affichée, et son angle (rad) pendant l'accroche puis le balancement du coureur. */
+export const rope = { top: 4 }
+export function ropeAngle(p: ChaseRunner) {
+  const u = p.stateDur > 0 ? Math.min(1, p.stateT / p.stateDur) : 1
+  return p.state === 'hang' ? -0.14 * u * u * (3 - 2 * u) : 0.06 - 0.2 * Math.cos(Math.PI * u)
+}
+
 /** Corde torsadée pendue à `top` : suit le coureur accroché, puis se balance en pendule amorti. */
 export function Rope({ sim, top, color = '#c89d5c', hook = false }: { sim: ChaseSim; top: number; color?: string; hook?: boolean }) {
   const ref = useRef<THREE.Group>(null)
   const st = useRef({ a: 0, v: 0, dx: 1, dz: 0 })
   const len = top - 0.75
+  rope.top = top
   const geo = useMemo(() => {
     // Deux torons enroulés
     const strand = (ph: number) => {
@@ -183,9 +191,8 @@ export function Rope({ sim, top, color = '#c89d5c', hook = false }: { sim: Chase
     const p = sim.active.find((r) => r && (r.state === 'hang' || r.state === 'swing') && r.swing?.kind === 'rope')
     if (p) {
       // Accroché : un peu en arrière, puis emporté vers l'avant
-      const u = p.stateDur > 0 ? Math.min(1, p.stateT / p.stateDur) : 1
-      s.a = p.state === 'hang' ? -0.12 * u : -0.12 + 0.3 * u * u
-      s.v = 1.1
+      s.a = ropeAngle(p)
+      s.v = 0
       s.dx = p.dirX
       s.dz = p.dirZ
     } else {

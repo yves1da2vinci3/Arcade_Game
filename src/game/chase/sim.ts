@@ -18,6 +18,7 @@ import { alongX, freeAt, groundAt, HALF, obstacleBlocks, pushOut, rayBox, SPAWNS
 import { chaseArenaOf } from './arenas'
 import { chaseCharOf, type ChaseMods } from './chars'
 import { navOf, type LinkKind } from './nav'
+import { PRISES, type Corps, type PriseId } from './prises'
 import {
   CHASE_ARENA_IDS,
   type ChaseAct,
@@ -61,6 +62,9 @@ export interface ChaseRunner extends ChaseSpec {
   stateT: number
   /** Durée de l'état en cours (gestes chronométrés). */
   stateDur: number
+  /** Vitesse réelle au sol (m/s), mesurée d'un pas à l'autre. */
+  vx: number
+  vz: number
   /** Direction du geste en cours (fente, esquive, glissade, course murale). */
   dirX: number
   dirZ: number
@@ -71,6 +75,12 @@ export interface ChaseRunner extends ChaseSpec {
   toX: number
   toY: number
   toZ: number
+  /** Franchissement : place du bloc sur le trajet (0 à 1), vitesse d'entrée. Course murale : mur à gauche (1) ou à droite (−1). */
+  mid: number
+  entry: number
+  wallSide: number
+  /** Temps restant de la réception d'un saut ou d'une chute (affichage). */
+  landT: number
   /** Point d'accroche en cours (corde ou barre). */
   swing: Swing | null
   /** Obstacle franchi ou longé, ignoré par les collisions pendant le geste. */
@@ -83,7 +93,8 @@ export interface ChaseRunner extends ChaseSpec {
   /** Fente de la manche : a touché. Esquive : insaisissable (début de roulade). */
   lungeHit: boolean
   dodging: boolean
-  /** Demi-tour : cap visé. */
+  /** Demi-tour : cap de départ et cap visé. */
+  turnFrom: number
   turnTo: number
   /** Recharge du bouton d'action, et sa durée (affichage). */
   cd: number
@@ -151,6 +162,28 @@ const angleDiff = (a: number, b: number) => {
 const smooth = (t: number) => {
   const u = Math.min(1, Math.max(0, t))
   return u * u * (3 - 2 * u)
+}
+
+/** De 0 à 1 sans arrêt : pentes de départ `a` et d'arrivée `b` (1 = vitesse moyenne). Même loi dans scripts/chase/parkour.mjs. */
+export const elan = (u: number, a: number, b: number) => (u ** 3 - 2 * u * u + u) * a + (3 * u * u - 2 * u ** 3) + (u ** 3 - u * u) * b
+
+/** Durée du ralenti d'une prise en temps réel, puis reprise progressive. */
+const grabRate = (t: number, contact: number) => {
+  if (t < contact) return 1
+  const k = (t - contact - CHASE.grabSlowTime) / 0.14
+  return CHASE.grabSlow + (1 - CHASE.grabSlow) * smooth(k)
+}
+
+/** Un corps de la prise en cours : écart de départ avec son trajet (place, vitesse, cap, hauteur). */
+interface Held {
+  p: ChaseRunner
+  body: Corps
+  ex: number
+  ez: number
+  evx: number
+  evz: number
+  ef: number
+  ey: number; sol: number
 }
 
 /**
@@ -235,6 +268,8 @@ export class ChaseSim {
   capture: number | null = null
   /** Vainqueur du duel (pendant `matchEnd`). */
   duelWinner = -1
+  /** Prise en cours : type, repère de la scène, allongement du trajet. */
+  hold: { id: PriseId; x: number; y: number; z: number; face: number; k: number; t: number; bodies: Held[] } | null = null
   private listeners = new Set<(e: ChaseEvent) => void>()
   private lastCount = 0
 
@@ -258,6 +293,12 @@ export class ChaseSim {
       state: 'idle',
       stateT: 0,
       stateDur: 0,
+      vx: 0,
+      vz: 0,
+      mid: 0.5,
+      entry: 0,
+      wallSide: 1,
+      landT: 0,
       dirX: 0,
       dirZ: 1,
       fromX: 0,
@@ -273,6 +314,7 @@ export class ChaseSim {
       lookBack: false,
       lungeHit: false,
       dodging: false,
+      turnFrom: 0,
       turnTo: 0,
       cd: 0,
       cdMax: 1,
@@ -481,6 +523,7 @@ export class ChaseSim {
       // Face à face, de part et d'autre de l'écran
       p.face = Math.atan2(z - x, x - z)
       p.swing = null
+      p.vx = p.vz = p.landT = 0
       p.support = p.boostT = p.boostCd = 0
       p.goal = -1
       p.plan = null
@@ -508,25 +551,129 @@ export class ChaseSim {
     this.capture = null
     this.trail = []
     this.lastCount = 0
+    this.hold = null
     this.placeRunners()
     this.setPhase('intro')
   }
 
+  /** Trajet d'un corps de la prise à l'instant t : place [x, z] dans le repère de la scène. */
+  private static track(b: Corps, t: number, k: number): [number, number] {
+    const n = b.trajet.length
+    const f = Math.max(0, Math.min(n - 1, t * 30))
+    const i = Math.min(n - 2, Math.floor(f))
+    const [ax, az] = b.trajet[i]
+    const [bx, bz] = b.trajet[i + 1]
+    // `k` étire le chemin commun des deux corps, pas l'écart entre eux
+    const m = b.trajet[0]
+    return [ax + (bx - ax) * (f - i), m[1] + (az + (bz - az) * (f - i) - m[1]) * k]
+  }
+
   /**
-   * Capture : le Chat bondit jusque dans le dos de la Souris (`grabLeap`), les mains se referment, puis l'image se
-   * fige sur ce contact. Les deux clips (saisie, prise) sont calés l'un sur l'autre : même axe, même hauteur.
+   * Place de la scène pour une prise : combien d'instants où un corps touche un obstacle ou quitte son sol (0 : tout est
+   * libre). Au-delà de `max`, le compte s'arrête. Au plaquage, la Souris est couchée : sa tête compte aussi.
    */
+  private blocked(id: PriseId, x: number, y: number, z: number, face: number, k: number, max = 1) {
+    const s = Math.sin(face)
+    const c = Math.cos(face)
+    const pr = PRISES[id]
+    let n = 0
+    for (const b of [pr.souris, pr.chat])
+      for (const t of [0.25, 0.4, 0.55, 0.8, 1.2, 1.8, pr.duree]) {
+        const [u, v] = ChaseSim.track(b, t, k)
+        for (const far of id === 'plaquage' && b === pr.souris && t >= 0.8 ? [0, 0.75] : [0]) {
+          const px = x + u * c + (v + far) * s
+          const pz = z - u * s + (v + far) * c
+          if (!freeAt(this.level, px, pz, far ? 0.15 : CHASE.radius * 0.9, y) || Math.abs(groundAt(this.level, px, pz, y) - y) > 0.1)
+            if (++n >= max) return n
+        }
+      }
+    return n
+  }
+
   private startCapture() {
     const cat = this.players[this.cat]
     const mouse = this.players[this.mouse]
-    const dx = mouse.x - cat.x
-    const dz = mouse.z - cat.z
-    const d = Math.hypot(dx, dz)
-    const face = d > 1e-3 ? Math.atan2(dx, dz) : cat.face
-    // Sol commun : celui de la Souris
-    const y = groundAt(this.level, mouse.x, mouse.z, mouse.y)
-    for (const p of [cat, mouse]) {
-      p.face = face
+    const speed = Math.hypot(mouse.vx, mouse.vz)
+    const toCat = Math.atan2(cat.x - mouse.x, cat.z - mouse.z)
+    const run = speed > 1 ? Math.atan2(mouse.vx, mouse.vz) : mouse.face
+    const behind = Math.abs(angleDiff(toCat, run)) > (95 * Math.PI) / 180
+    // Souris au-dessus d'un bloc ou en pleine montée : la scène se pose au point libre où elle allait
+    let ax = mouse.x
+    let az = mouse.z
+    let y = groundAt(this.level, ax, az, mouse.y)
+    if (GUIDED.has(mouse.state) || !freeAt(this.level, ax, az, CHASE.radius * 0.9, y)) {
+      const past = mouse.state === 'vault' || mouse.stateT > mouse.stateDur * 0.5
+      if (GUIDED.has(mouse.state)) {
+        ax = past ? mouse.toX : mouse.fromX
+        az = past ? mouse.toZ : mouse.fromZ
+        // Départ pris en l'air (saut, corde) : la scène se pose au sol, pas à cette hauteur
+        y = groundAt(this.level, ax, az, past ? mouse.toY : mouse.fromY)
+      }
+    }
+    // Du meilleur choix au plus sûr : plaquage si elle court, sinon ceinturage. S'il manque de la place, la scène se décale,
+    // tourne ou se raccourcit, le moins possible ; l'écart se résorbe ensuite dans l'élan (stepHold)
+    const kinds: PriseId[] = behind ? (speed > CHASE.tackleSpeed || cat.state === 'lunge' ? ['plaquage', 'ceinture'] : ['ceinture']) : ['face']
+    const spots: { x: number; z: number; d: number }[] = [{ x: ax, z: az, d: 0 }]
+    for (const d of [0.35, 0.7])
+      for (let i = 0; i < 8; i++) {
+        const q = (i * Math.PI) / 4
+        const at = (r: number) => [ax + Math.sin(q) * r, az + Math.cos(q) * r] as const
+        // Jamais de l'autre côté d'un mur
+        if ([d * 0.5, d].every((r) => freeAt(this.level, ...at(r), 0.15, y))) spots.push({ x: at(d)[0], z: at(d)[1], d })
+      }
+    const picks: { id: PriseId; face: number; k: number; x: number; z: number; cost: number }[] = []
+    for (const id of kinds) {
+      const base = id === 'face' ? toCat : run
+      const k0 = id === 'face' ? 1 : Math.max(0.6, Math.min(1.2, speed / 5))
+      for (let i = -6; i <= 6; i++) {
+        const off = (i * Math.PI) / 6.5
+        if (id === 'plaquage' && Math.abs(off) > 1.5) continue
+        for (const q of [1, 0.7, 0.45, 0.2]) {
+          if (id === 'plaquage' && k0 * q < 0.5) continue
+          for (const o of spots)
+            picks.push({ id, face: base + off, k: k0 * q, x: o.x, z: o.z, cost: (id === kinds[0] ? 0 : 1.6) + Math.abs(off) * 0.8 + (1 - q) + o.d })
+        }
+      }
+    }
+    picks.sort((a, b) => a.cost - b.cost)
+    let pick = picks.find((o) => !this.blocked(o.id, o.x, y, o.z, o.face, o.k))
+    if (!pick) {
+      // Coincés : la place la moins mauvaise
+      let best = Infinity
+      for (const o of picks) {
+        const n = this.blocked(o.id, o.x, y, o.z, o.face, o.k, best)
+        if (n < best) {
+          best = n
+          pick = o
+        }
+      }
+    }
+    if (!pick) pick = picks[0]
+    ax = pick.x
+    az = pick.z
+    const pr = PRISES[pick.id]
+    const s = Math.sin(pick.face)
+    const c = Math.cos(pick.face)
+    this.hold = { id: pick.id, face: pick.face, k: pick.k, x: ax, y, z: az, t: 0, bodies: [] }
+    for (const [p, body] of [
+      [cat, pr.chat],
+      [mouse, pr.souris],
+    ] as const) {
+      const [u, v] = ChaseSim.track(body, 0, pick.k)
+      const [u1, v1] = ChaseSim.track(body, 1 / 30, pick.k)
+      const tx = (u1 - u) * 30
+      const tz = (v1 - v) * 30
+      this.hold.bodies.push({
+        p,
+        body,
+        ex: p.x - (ax + u * c + v * s),
+        ez: p.z - (az - u * s + v * c),
+        evx: p.vx - (tx * c + tz * s),
+        evz: p.vz - (-tx * s + tz * c),
+        ef: angleDiff(p.face, pick.face + body.cap),
+        ey: p.y - y,
+        sol: 0,
+      })
       p.speed = 0
       p.vy = 0
       p.grounded = true
@@ -534,35 +681,49 @@ export class ChaseSim {
       p.dodging = false
       p.ignore = null
       p.swing = null
-      p.fromX = p.x
-      p.fromY = p.y
-      p.fromZ = p.z
     }
-    cat.toX = mouse.x - Math.sin(face) * CHASE.grabGap
-    cat.toZ = mouse.z - Math.cos(face) * CHASE.grabGap
-    cat.toY = mouse.toY = y
-    mouse.toX = mouse.x
-    mouse.toZ = mouse.z
-    this.setState(cat, 'grab', CHASE.grabTime)
-    this.setState(mouse, 'caught', CHASE.grabTime)
+    this.setState(cat, 'grab', pr.duree)
+    this.setState(mouse, 'caught', pr.duree)
     this.capture = this.playT
     this.emit({ type: 'capture', cat: this.cat, mouse: this.mouse, time: this.capture })
     this.setPhase('freeze')
   }
 
-  /** Bond du Chat vers la Souris, puis pose de contact tenue (les clips avancent avec `stateT`). */
-  private stepFreeze(dt: number) {
-    const leap = CHASE.grabLeap
-    const before = this.phaseT - dt
-    for (const p of this.active) {
-      const u = Math.min(1, this.phaseT / leap)
-      p.x = p.fromX + (p.toX - p.fromX) * u
-      p.y = p.fromY + (p.toY - p.fromY) * u
-      p.z = p.fromZ + (p.toZ - p.fromZ) * u
-      p.stateT = Math.min(p.stateT, leap)
+  /** Les deux corps suivent leur trajet ; l'écart de départ s'efface comme un ressort amorti, sans saut de place ni de vitesse. */
+  private stepHold(dt: number) {
+    const h = this.hold
+    if (!h) return
+    h.t += dt
+    const t = h.t
+    const w = CHASE.grabPull
+    const e = Math.exp(-w * t)
+    const s = Math.sin(h.face)
+    const c = Math.cos(h.face)
+    for (const b of h.bodies) {
+      const p = b.p
+      const [u, v] = ChaseSim.track(b.body, t, h.k)
+      p.x = h.x + u * c + v * s + (b.ex + (b.evx + w * b.ex) * t) * e
+      p.z = h.z - u * s + v * c + (b.ez + (b.evz + w * b.ez) * t) * e
+      // Sur une rampe, chacun garde les pieds sur la pente
+      const g = groundAt(this.level, p.x, p.z, h.y + b.sol) - h.y
+      if (Math.abs(g - b.sol) < 0.5) b.sol += Math.max(-3 * dt, Math.min(3 * dt, g - b.sol))
+      p.y = h.y + b.sol + b.ey * (1 + w * t) * e
+      p.face = h.face + b.body.cap + b.ef * (1 + w * t) * e
+      p.stateT = t
+      const lim = HALF - CHASE.radius
+      p.x = Math.max(-lim, Math.min(lim, p.x))
+      p.z = Math.max(-lim, Math.min(lim, p.z))
     }
-    if (before < leap && this.phaseT >= leap) this.emit({ type: 'contact', cat: this.cat, mouse: this.mouse })
-    if (this.phaseT >= leap + CHASE.freezeTime) this.endRound(true)
+  }
+
+  /** Approche à vitesse réelle, contact, ralenti bref, reprise : le mouvement ne s'arrête jamais. */
+  private stepFreeze(dt: number) {
+    const h = this.hold!
+    const contact = PRISES[h.id].contact
+    const before = h.t
+    this.stepHold(dt * grabRate(this.phaseT, contact))
+    if (before < contact && h.t >= contact) this.emit({ type: 'contact', cat: this.cat, mouse: this.mouse })
+    if (this.phaseT >= CHASE.freezeTime) this.endRound(true)
   }
 
   private endRound(captured: boolean) {
@@ -604,7 +765,8 @@ export class ChaseSim {
     this.winDuel(w, l)
     w.state = 'taunt'
     w.stateT = 0
-    l.state = 'idle'
+    // Le perdant qu'on vient de prendre reste où il est
+    if (l.state !== 'caught') l.state = 'idle'
     l.speed = w.speed = 0
     this.setPhase('matchEnd')
   }
@@ -622,6 +784,7 @@ export class ChaseSim {
       p.cd = Math.max(0, p.cd - dt)
       p.slideCd = Math.max(0, p.slideCd - dt)
       p.autoLock = Math.max(0, p.autoLock - dt)
+      p.landT = Math.max(0, p.landT - dt)
     }
     switch (this.phase) {
       case 'versus':
@@ -646,7 +809,13 @@ export class ChaseSim {
         this.time = Math.max(0, this.time - dt)
         for (const p of this.active) {
           if (p.bot) this.runAI(p, dt)
+          const x = p.x
+          const z = p.z
           this.move(p, dt)
+          if (dt > 0) {
+            p.vx = (p.x - x) / dt
+            p.vz = (p.z - z) / dt
+          }
         }
         this.lookBacks()
         this.trail.push({ t: this.playT, x: this.players[this.mouse].x, y: this.players[this.mouse].y, z: this.players[this.mouse].z })
@@ -659,6 +828,7 @@ export class ChaseSim {
         this.stepFreeze(dt)
         break
       case 'roundEnd':
+        this.stepHold(dt)
         if (this.phaseT >= CHASE.roundEndTime) {
           const done = this.active.find((p) => p.points >= CHASE.pointsToWin)
           if (done) this.endDuel(done.idx)
@@ -714,14 +884,21 @@ export class ChaseSim {
     return best
   }
 
+  /** Distance à la barre basse droit devant (Infinity s'il n'y en a pas). */
+  barDist(p: ChaseRunner) {
+    const [dx, dz] = this.dir(p)
+    let d = Infinity
+    for (const o of this.level.obstacles) {
+      if (o.kind !== 'lowBar' || !obstacleBlocks(o, p.y)) continue
+      const hit = rayBox(o, p.x, p.z, dx, dz, CHASE.radius)
+      if (hit) d = Math.min(d, hit.tIn)
+    }
+    return d
+  }
+
   /** Barre basse droit devant, à moins de `reach`. */
   private barAhead(p: ChaseRunner, reach: number) {
-    const [dx, dz] = this.dir(p)
-    return this.level.obstacles.some((o) => {
-      if (o.kind !== 'lowBar' || !obstacleBlocks(o, p.y)) return false
-      const hit = rayBox(o, p.x, p.z, dx, dz, CHASE.radius)
-      return !!hit && hit.tIn <= reach
-    })
+    return this.barDist(p) <= reach
   }
 
   /** Bord de plateforme droit devant, à moins de `reach` : point d'arrivée dessus et hauteur à grimper. */
@@ -824,6 +1001,10 @@ export class ChaseSim {
   }
 
   private startVault(p: ChaseRunner, v: { o: Obstacle; tx: number; ty: number; tz: number }) {
+    const [dx, dz] = this.dir(p)
+    const d = Math.hypot(v.tx - p.x, v.tz - p.z)
+    p.mid = Math.max(0.3, Math.min(0.75, ((v.o.x - p.x) * dx + (v.o.z - p.z) * dz) / Math.max(d, 1e-3)))
+    p.entry = p.speed
     this.setState(p, 'vault', CHASE.vaultTime * p.mods.vault)
     this.glide(p, v.tx, v.ty, v.tz)
     p.ignore = v.o
@@ -853,6 +1034,8 @@ export class ChaseSim {
     p.dirX = ax ? along : 0
     p.dirZ = ax ? 0 : along
     p.face = Math.atan2(p.dirX, p.dirZ)
+    // Le mur est du côté −side ; la gauche du coureur est (cos, −sin) de son cap
+    p.wallSide = (ax ? p.dirX : -p.dirZ) * side > 0 ? 1 : -1
     this.setState(p, 'wallRun', dur)
     this.emit({ type: 'move', who: p.idx, kind: 'wallRun' })
   }
@@ -1023,6 +1206,7 @@ export class ChaseSim {
     } else {
       this.backToRun(p)
       p.autoLock = 0
+      p.landT = 0.3
     }
     this.emit({ type: 'move', who: p.idx, kind: 'land' })
   }
@@ -1038,7 +1222,7 @@ export class ChaseSim {
       case 'turn180': {
         const k = p.mods.keepTurn ? 1 : CHASE.turnKeep
         p.speed = Math.max(p.speed - CHASE.brake * dt * (1 - k), CHASE.run * k)
-        p.face += angleDiff(p.turnTo, p.face) * Math.min(1, dt * 14)
+        p.face = p.turnFrom + angleDiff(p.turnTo, p.turnFrom) * smooth(u)
         if (u >= 1) {
           p.face = p.turnTo
           p.state = 'run'
@@ -1076,9 +1260,13 @@ export class ChaseSim {
       }
       case 'vault':
       case 'release': {
-        const k = smooth(u)
+        // Franchissement : on entre et on ressort à sa vitesse de course. Envol : vitesse constante, la hauteur est celle du clip
+        const d = Math.max(0.5, Math.hypot(p.toX - p.fromX, p.toZ - p.fromZ))
+        const g = (v: number) => Math.min(2.6, (v * p.stateDur) / d)
+        const w = Math.min(1, u)
+        const k = p.state === 'vault' ? elan(w, g(Math.max(p.entry, 2)), g(CHASE.run)) : w
         p.x = p.fromX + (p.toX - p.fromX) * k
-        p.y = p.fromY + (p.toY - p.fromY) * k
+        p.y = p.fromY + (p.toY - p.fromY) * (p.state === 'vault' ? smooth(u) : w * (2 - w))
         p.z = p.fromZ + (p.toZ - p.fromZ) * k
         if (u >= 1) {
           p.peakY = p.y
@@ -1170,7 +1358,8 @@ export class ChaseSim {
         break
       }
       case 'stumble':
-        p.speed = Math.max(0, p.speed - CHASE.brake * dt)
+        // Il se rattrape sur deux pas, emporté par son élan
+        p.speed = Math.max(0, p.speed - 3 * dt)
         p.x += Math.sin(p.face) * p.speed * dt
         p.z += Math.cos(p.face) * p.speed * dt
         if (u >= 1) p.state = 'run'
@@ -1195,6 +1384,7 @@ export class ChaseSim {
       // Joystick inversé à pleine vitesse : demi-tour
       if (Math.abs(diff) > CHASE.turnAngle && p.speed > CHASE.run * 0.8) {
         this.setState(p, 'turn180', CHASE.turnTime)
+        p.turnFrom = p.face
         p.turnTo = target
         p.sprinting = false
         p.straightT = 0

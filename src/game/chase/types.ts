@@ -28,8 +28,8 @@ export interface ChasePick {
 export type ChaseRole = 'cat' | 'mouse'
 
 /**
- * `versus` : annonce du duel (tournoi) ; `intro` : décompte 3-2-1 ; `play` : 20 s de chasse ; `freeze` : image
- * figée de la capture ; `roundEnd` : bannière de fin de manche ; `matchEnd` : vainqueur du duel ; `over` : fin.
+ * `versus` : annonce du duel (tournoi) ; `intro` : décompte 3-2-1 ; `play` : 20 s de chasse ; `freeze` : contact
+ * de la capture, au ralenti ; `roundEnd` : bannière de fin de manche ; `matchEnd` : vainqueur du duel ; `over` : fin.
  */
 export type ChasePhase = 'versus' | 'intro' | 'play' | 'freeze' | 'roundEnd' | 'matchEnd' | 'over'
 

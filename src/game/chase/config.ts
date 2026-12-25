@@ -4,12 +4,12 @@ export const CHASE = {
   roundTime: 20,
   /** Points pour gagner un duel. */
   pointsToWin: 3,
-  /** Annonce du duel, décompte 3-2-1, image figée de la capture, bannière de fin de manche, vainqueur du duel. */
+  /** Annonce du duel, décompte 3-2-1, contact de la capture au ralenti, bannière de fin de manche, vainqueur du duel. */
   versusTime: 4,
   /** Annonce quand des spectateurs peuvent voter. */
   versusVoteTime: 8,
   introTime: 3,
-  freezeTime: 0.4,
+  freezeTime: 0.52,
   roundEndTime: 3,
   matchEndTime: 3.5,
 
@@ -70,14 +70,16 @@ export const CHASE = {
   /** Passage automatique : obstacle touché (ou à moins de `autoReach` devant), en courant au-delà de `autoSpeed`. */
   autoReach: 0.3,
   autoSpeed: 1.2,
-  /**
-   * Capture : le Chat bondit jusqu'à `grabGap` derrière la Souris pendant `grabLeap`, puis l'image se fige sur le
-   * contact. Écart de hauteur toléré, durée des clips de saisie et de chute.
-   */
-  grabLeap: 0.12,
-  grabGap: 0.42,
+  /** Capture : écart de hauteur toléré. */
   tagHeight: 1.0,
-  grabTime: 2.1,
+  /**
+   * Prise à deux (cf. prises.ts) : cadence du ralenti après le contact et sa durée ; vitesse de la Souris à partir de laquelle
+   * le Chat plaque au sol ; raideur (1/s) avec laquelle l'écart de départ de chacun se résorbe.
+   */
+  grabSlow: 0.3,
+  grabSlowTime: 0.24,
+  tackleSpeed: 4.8,
+  grabPull: 11,
 
   /** Fente de capture du Chat : distance, durée, zone de capture élargie, trébuchement et recharge si ratée. */
   lungeDist: 1.5,

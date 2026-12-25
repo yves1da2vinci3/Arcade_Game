@@ -36,9 +36,10 @@ export const DODGE = {
    * retourné reste au sol), poussée vers l'avant de la frappe en course (m/s).
    */
   kick: { at: 0.45, bigAt: 0.6, bigHold: 0.6, mul: 1.5, bigMul: 1.8, y: 0.5, bigY: 1.7, follow: 0.3, bigFollow: 1.3, lunge: 2.6 },
-  /** Hauteur de la balle à la sortie de la main, puis en vol. */
+  /** Hauteur de la balle à la sortie de la main ; pesanteur (m/s²) et part de vitesse rendue par le sol à chaque rebond. */
   releaseY: 1.65,
-  flightY: 1.25,
+  gravity: 9.81,
+  bounce: 0.62,
   /** Temps pour charger un Super-Tir à 100 %. */
   chargeTime: 0.85,
   /** En dessous : tir normal. Au-dessus : vitesse interpolée jusqu'au Super-Tir. */
@@ -88,6 +89,9 @@ export const DODGE = {
   struggleTime: 1.4,
   struggleTap: 9,
   stealCd: 8,
+  /** Lutte : distance entre les deux joueurs, et durée d'un à-coup (aller et retour). */
+  struggleGap: 1.12,
+  struggleBeat: 0.7,
   struggleStun: 0.5,
   struggleBreakStun: 0.35,
 }
@@ -140,7 +144,7 @@ export interface DodgeLayout {
   covers: Cover[]
 }
 
-/** Hauteur des abris (une balle en vol passe à `flightY`, en dessous). */
+/** Hauteur des abris (l'arc d'un tir arrêté par un abri arrive en dessous). */
 export const COVER_HEIGHT = 1.45
 
 /** Nombre de balles, balle d'or comprise : max(3, joueurs − 1), plafonné à 5. */

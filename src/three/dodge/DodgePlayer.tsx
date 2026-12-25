@@ -7,8 +7,9 @@ import { FACE_CAMERA } from '../../game/dodge/view'
 import type { DodgeSim, DodgePlayer as SimPlayer } from '../../game/dodge/sim'
 import type { LauncherId } from '../../game/dodge/types'
 import { useDodge } from './context'
-import { CATCH_CLIP, coverNear, pickClip, useClipPlayer, type ClipInput } from './launcherClips'
-import { palmWorld, setArm, setRot, useLauncherRig } from './launcherRig'
+import { reachArm } from '../chase/tenue'
+import { CATCH_CLIP, coverNear, PICKUP_T, pickClip, useClipPlayer, type ClipInput } from './launcherClips'
+import { palmWorld, setArm, setRot, useLauncherRig, type LauncherRig } from './launcherRig'
 
 const SKIN = '#c98b5e'
 const GREY = new THREE.Color('#5a5470')
@@ -66,8 +67,26 @@ interface Anim extends ClipInput {
   acc: number
   facePrev: number
   turn: number
-  /** Orientation affichée (le gagnant se tourne vers la caméra). */
-  dispFace: number
+  /** Retour vers le cap du joueur après un choc, une attrape ou un abri (s restantes). */
+  settle: number
+  /** Accélération au sol, lissée (repère du terrain), et vitesse de l'image d'avant : le corps se penche contre elle. */
+  ax: number
+  az: number
+  pvx: number
+  pvz: number
+  /** À-coup d'un choc ou d'une attrape : bascule du corps (rad) et sa vitesse, sur un ressort (repère du terrain). */
+  joltX: number
+  joltZ: number
+  joltVX: number
+  joltVZ: number
+  /** Dernière attrape : où était la balle (hauteur affichée) et sa vitesse. */
+  catchPos: THREE.Vector3
+  catchVel: THREE.Vector3
+  /** Balle qui rejoint la main (ramassée, arrachée) : d'où elle part, et depuis quand (horloge de la simulation). */
+  gainPos: THREE.Vector3
+  gainAt: number
+  had: number
+  wasDuel: boolean
   /** Direction de la chute dans le repère du corps (avant, droite). */
   fallF: number
   fallR: number
@@ -77,6 +96,24 @@ interface Anim extends ClipInput {
   prev: string
   /** Pose affichée (lissée vers la pose voulue). */
   pose: Pose
+}
+
+/** Balle en vol qui arrive sur ce joueur (à moins de 6 m), la plus proche, ou null. */
+function incoming(sim: DodgeSim, p: SimPlayer) {
+  let best: DodgeSim['balls'][number] | null = null
+  let bd = 6
+  for (const b of sim.balls) {
+    if (b.state !== 'flying' || b.thrower === p.idx) continue
+    const dx = p.x - b.x
+    const dz = p.z - b.z
+    const d = Math.hypot(dx, dz)
+    const sp = Math.hypot(b.vx, b.vz) || 1
+    // Elle vient vers lui, et passe à portée de bras
+    if (d > bd || dx * b.vx + dz * b.vz < 0 || Math.abs(dx * b.vz - dz * b.vx) / sp > 1.3) continue
+    best = b
+    bd = d
+  }
+  return best
 }
 
 /** Gagnant de la manche (pendant `roundEnd`) ou de la partie (pendant `matchEnd`), encore debout. */
@@ -124,8 +161,28 @@ export function DodgePlayer({ idx, launcher }: { idx: number; launcher: Launcher
     outT: 9,
     fallF: -1,
     fallR: 0,
-    ko: 'koA',
     receiving: false,
+    fromBack: false,
+    hard: false,
+    untouched: false,
+    pickT: -1,
+    pickRun: false,
+    tackleT: 9,
+    settle: 0,
+    ax: 0,
+    az: 0,
+    pvx: 0,
+    pvz: 0,
+    joltX: 0,
+    joltZ: 0,
+    joltVX: 0,
+    joltVZ: 0,
+    catchPos: new THREE.Vector3(),
+    catchVel: new THREE.Vector3(),
+    gainPos: new THREE.Vector3(),
+    gainAt: -9,
+    had: -1,
+    wasDuel: false,
     coverT: -1,
     coverTurnT: 9,
     coverUpT: -1,
@@ -147,8 +204,22 @@ export function DodgePlayer({ idx, launcher }: { idx: number; launcher: Launcher
       sim.on((e) => {
         const a = anim.current
         if (e.type === 'throw' && e.who === idx) a.releaseT = 0
-        if (e.type === 'catch' && e.who === idx) a.catchAt = sim.clock
-        if (e.type === 'hit' && e.target === idx) a.hitT = 0
+        if (e.type === 'catch' && e.who === idx) {
+          a.catchAt = sim.clock
+          const show = e.gold ? DODGE.ballShow.gold : DODGE.ballShow.normal
+          a.catchPos.set(e.ball[0], e.ball[1] - DODGE.ballRadius + show, e.ball[2])
+          a.catchVel.set(e.vx, 0, e.vz)
+          a.joltVX += e.vx * 0.11
+          a.joltVZ += e.vz * 0.11
+        }
+        if (e.type === 'hit' && e.target === idx) {
+          a.hitT = 0
+          a.hard = e.super
+          const p = sim.players[idx]
+          a.joltVX += p.pushX * (e.super ? 3.2 : 2)
+          a.joltVZ += p.pushZ * (e.super ? 3.2 : 2)
+        }
+        if (e.type === 'tackle' && e.who === idx) a.tackleT = 0
       }),
     [sim, idx],
   )
@@ -165,6 +236,8 @@ export function DodgePlayer({ idx, launcher }: { idx: number; launcher: Launcher
     a.hitT += dt
     a.dashEnd += dt
     a.outT += dt
+    a.tackleT += dt
+    a.settle = Math.max(0, a.settle - dt)
 
     const sp = Math.hypot(p.vx, p.vz)
     const f = p.face
@@ -177,6 +250,25 @@ export function DodgePlayer({ idx, launcher }: { idx: number; launcher: Launcher
       a.turn += (wrap(f - a.facePrev) / dt - a.turn) * ks
     }
     a.fwdPrev = fwd
+    // Élan : accélération bornée (les vitesses du jeu changent plus vite qu'un vrai corps), et ressort des chocs
+    if (dt > 0) {
+      const kx = clamp((p.vx - a.pvx) / dt, -22, 22)
+      const kz = clamp((p.vz - a.pvz) / dt, -22, 22)
+      a.ax += (kx - a.ax) * ks
+      a.az += (kz - a.az) * ks
+      a.joltVX += (-190 * a.joltX - 17 * a.joltVX) * dt
+      a.joltVZ += (-190 * a.joltZ - 17 * a.joltVZ) * dt
+      a.joltX += a.joltVX * dt
+      a.joltZ += a.joltVZ * dt
+    }
+    a.pvx = p.vx
+    a.pvz = p.vz
+    // Ramassage : commence dès que la balle est à portée, avant la prise
+    if (p.pickupT > 0 && p.ball < 0) {
+      if (a.pickT < 0) a.pickRun = sp > 1.6
+      a.pickT = p.pickupT
+    } else if (p.ball >= 0 && a.pickT >= 0 && a.pickT < PICKUP_T.pickup) a.pickT += dt
+    else a.pickT = -1
     a.facePrev = f
     // Foulée : la phase avance selon la distance (pas plus long en sprint, plus court en pas chassés)
     const step = stepLength(sp, fwd, right)
@@ -188,9 +280,15 @@ export function DodgePlayer({ idx, launcher }: { idx: number; launcher: Launcher
       a.dashR = right / sp
     }
     if (a.prev === 'dash' && p.state !== 'dash') a.dashEnd = 0
+    const struck = p.state === 'out' || p.state === 'down' || p.state === 'stun'
+    if (struck && a.prev !== p.state) {
+      // Choc reçu de dos s'il pousse le corps vers l'avant
+      a.fromBack = p.pushX * Math.sin(a.dispFace) - p.pushZ * Math.cos(a.dispFace) > 0.15
+      a.untouched = a.hitT > 0.1
+      if (a.untouched) a.hard = false
+    }
     if (p.state === 'out' && a.prev !== 'out') {
       a.outT = 0
-      a.ko = (['koA', 'koB', 'koC'] as const)[Math.floor(Math.random() * 3)]
       if (sp > 0.5) {
         a.fallF = fwd / sp
         a.fallR = right / sp
@@ -229,9 +327,16 @@ export function DodgePlayer({ idx, launcher }: { idx: number; launcher: Launcher
     // Le gagnant se tourne vers la caméra pour célébrer
     const celeb = celebrating(sim, p)
     const hide = a.coverT >= 0 && a.coverN
-    const turned = celeb || hide || a.coverUpT >= 0
-    const face = celeb ? FACE_CAMERA : hide ? Math.atan2(hide.nx, -hide.nz) : f
-    a.dispFace += wrap(face - a.dispFace) * (turned ? 1 - Math.exp(-dt * (celeb ? 5 : 14)) : 1)
+    // Touché, fauché, éliminé : le corps se tourne dans l'axe du choc, pour tomber exactement dans son sens
+    const hurt = struck && Math.hypot(p.pushX, p.pushZ) > 0.5
+    // Attrape : il fait face à la balle qui arrive, puis le temps de la réception
+    const inc = p.state === 'catch' ? incoming(sim, p) : null
+    const taking = a.receiving && a.catchT < 0.4 && p.state !== 'throw'
+    const toBall = inc ? Math.atan2(inc.x - p.x, -(inc.z - p.z)) : taking ? Math.atan2(-a.catchVel.x, a.catchVel.z) : null
+    const turned = celeb || hide || a.coverUpT >= 0 || hurt || toBall !== null
+    const face = celeb ? FACE_CAMERA : hide ? Math.atan2(hide.nx, -hide.nz) : hurt ? (a.fromBack ? Math.atan2(p.pushX, -p.pushZ) : Math.atan2(-p.pushX, p.pushZ)) : (toBall ?? f)
+    if (turned) a.settle = 0.3
+    a.dispFace += wrap(face - a.dispFace) * (turned || (a.settle > 0 && p.state !== 'throw') ? 1 - Math.exp(-dt * (celeb ? 5 : hurt || toBall !== null ? 18 : 14)) : 1)
     if (!hide && a.coverUpT > 0.3 && Math.abs(wrap(f - a.dispFace)) < 0.05 && a.coverUpT > 0.8) a.coverUpT = -1
     g.position.set(p.x, 0, p.z)
     g.rotation.y = -a.dispFace
@@ -1158,17 +1263,46 @@ function fallOf(p: SimPlayer, a: Anim, P: Pose) {
   return { amt: P.fall, f: -1, r: 0 }
 }
 
+const at = new THREE.Vector3()
+const elbow = new THREE.Vector3()
+/** Poignet qui pose la paume sur le point `at` d'une balle : en retrait, dans l'axe de l'avant-bras. */
+function wristAt(rig: LauncherRig, side: 'L' | 'R', k: number) {
+  const arm = side === 'L' ? rig.armL : rig.armR
+  arm.el.getWorldPosition(elbow).sub(at).normalize()
+  at.addScaledVector(elbow, 0.08)
+  reachArm(rig, `hand${side}`, at, k)
+}
+/** Les deux mains de chaque côté d'une balle (`c`, `s` : cosinus et sinus du cap affiché). */
+function bothHands(rig: LauncherRig, ball: THREE.Vector3, r: number, c: number, s: number, k: number) {
+  if (k <= 0.001) return
+  for (const side of ['L', 'R'] as const) {
+    const q = side === 'R' ? r * 0.85 : -r * 0.85
+    at.set(ball.x + c * q, ball.y, ball.z + s * q)
+    wristAt(rig, side, k)
+  }
+}
+/** La main droite sur le dessus d'une balle. */
+function oneHand(rig: LauncherRig, ball: THREE.Vector3, r: number, k: number) {
+  if (k <= 0.001) return
+  at.set(ball.x, ball.y + r * 0.6, ball.z)
+  wristAt(rig, 'R', k)
+}
+/** Balle au sol à portée de ramassage (même règle que la simulation), ou null. */
+const nearestGround = (sim: DodgeSim, p: SimPlayer) => sim.balls.find((b) => b.state === 'ground' && Math.hypot(b.x - p.x, b.z - p.z) < DODGE.pickupRadius) ?? null
+
 /**
  * Corps glTF. Le modèle regarde vers +z : on le retourne pour qu'il regarde vers -z, la face du joueur
  * (rotation.y = -face sur le groupe parent). Sa main droite est donc du côté où le moteur tient la balle.
  */
 function ModelBody({ idx, launcher, anim }: { idx: number; launcher: LauncherId; anim: RefObject<Anim> }) {
-  const { sim, hands } = useDodge()
+  const { sim, hands, drawn } = useDodge()
   const rig = useLauncherRig(launcher)
   const clips = useClipPlayer(launcher, rig)
   const wrapRef = useRef<THREE.Group>(null)
   const palm = useMemo(() => new THREE.Vector3(), [])
   const palmL = useMemo(() => new THREE.Vector3(), [])
+  const shown = useMemo(() => new THREE.Vector3(), [])
+  const lean = useRef(0)
   useEffect(
     () => () => {
       hands[idx] = null
@@ -1207,26 +1341,70 @@ function ModelBody({ idx, launcher, anim }: { idx: number; launcher: LauncherId;
     setArm(rig.armR, P.R[0], P.R[1], P.R[2], P.R[3])
 
     // Clip capturé dessous, pose codée fondue par groupe d'os
-    const k = clips.update(pickClip(sim, p, a, celebrating(sim, p), launcher, t, dt), dt)
+    clips.update(pickClip(sim, p, a, celebrating(sim, p), launcher, t, dt), dt)
 
-    // Corps entier, pour la part codée : hauteur, bascule (pivot aux pieds), tour sur soi-même
-    const fall = fallOf(p, a, P)
-    w.position.y = P.y * k
-    w.rotation.set((-fall.f * fall.amt - P.tilt) * k, wrap(P.spin) * k, -fall.r * fall.amt * k)
+    // Poids du corps (pivot aux pieds) : il se penche dans l'accélération, le freinage et le virage, et encaisse les chocs
+    const s = Math.sin(a.dispFace)
+    const c = Math.cos(a.dispFace)
+    const stand = p.state === 'idle' || p.state === 'move' || p.state === 'recover' || p.state === 'catch' || p.state === 'throw' ? 1 : 0
+    lean.current += (stand - lean.current) * (1 - Math.exp(-dt * 10))
+    const lx = a.ax * 0.011 * lean.current + (p.state === 'down' ? 0 : a.joltX)
+    const lz = a.az * 0.011 * lean.current + (p.state === 'down' ? 0 : a.joltZ)
+    w.rotation.set(-clamp(lx * s - lz * c, -0.3, 0.3), 0, -clamp(lx * c + lz * s, -0.3, 0.3))
 
     // Grisé progressivement une fois au sol, flash blanc au touché
     rig.mat.color.copy(WHITE).lerp(GREY, out ? 0.75 * clamp01((a.outT - 0.3) / 0.9) : 0)
     rig.mat.emissive.copy(WHITE).multiplyScalar(a.hitT < 0.18 ? (0.18 - a.hitT) * 4 : 0)
 
-    // Balle tenue : entre les deux mains pendant la réception d'une attrape, puis dans la paume droite ; tir au pied :
-    // elle descend de la main devant le pied qui frappe
-    if (p.ball >= 0 && p.state !== 'struggle') {
-      w.updateWorldMatrix(true, true)
-      const r = sim.balls[p.ball]?.gold ? DODGE.ballShow.gold : DODGE.ballShow.normal
-      if (a.catchT < RECEIVE_T) {
-        palmWorld(rig.armL, r, palmL)
-        hands[idx] = palmWorld(rig.armR, r, palm).add(palmL).multiplyScalar(0.5)
-      } else hands[idx] = palmWorld(rig.armR, r, palm)
+    // Balle et mains : la balle ne saute jamais, les mains vont la chercher
+    const ball = p.ball >= 0 ? sim.balls[p.ball] : null
+    const duel = p.state === 'struggle'
+    if (ball && (a.had !== p.ball || a.wasDuel) && !duel && a.catchT > 0.05) {
+      // Ramassée ou arrachée : elle part de là où on l'a vue
+      a.gainPos.copy(drawn[p.ball] ?? palm.set(ball.x, ball.y, ball.z))
+      a.gainAt = sim.clock
+    }
+    a.had = p.ball
+    a.wasDuel = duel
+    w.updateWorldMatrix(true, true)
+    const r = ball?.gold ? DODGE.ballShow.gold : DODGE.ballShow.normal
+    if (duel) {
+      // Quatre mains sur la même balle : celles du voleur au-dessus, celles du porteur en dessous
+      const o = sim.players[p.duel]
+      const b = sim.balls[p.ball >= 0 ? p.ball : (o?.ball ?? -1)]
+      if (b) {
+        const R = b.gold ? DODGE.ballShow.gold : DODGE.ballShow.normal
+        const up = p.ball >= 0 ? -0.07 : 0.07
+        const g = clamp01(p.stateT / 0.15)
+        palm.set(b.x, b.y - DODGE.ballRadius + R + up, b.z)
+        bothHands(rig, palm, R, c, s, g)
+      }
+      hands[idx] = null
+    } else if (ball) {
+      palmWorld(rig.armR, r, palm)
+      const T = a.catchT
+      if (T < 0.75) {
+        // Attrape : la balle finit sa course dans les mains, qui la ramènent contre la poitrine, puis passe à droite
+        palmWorld(rig.armL, r, palmL).add(palm).multiplyScalar(0.5)
+        const u = clamp01(T / 0.14)
+        const u2 = u * u
+        const u3 = u2 * u
+        shown.copy(a.catchPos).multiplyScalar(2 * u3 - 3 * u2 + 1).addScaledVector(a.catchVel, (u3 - 2 * u2 + u) * 0.14 * 0.6).addScaledVector(palmL, 3 * u2 - 2 * u3)
+        const k = smooth(clamp01((T - 0.45) / 0.28))
+        bothHands(rig, shown, r, c, s, 1 - k)
+        if (k > 0) shown.lerp(palmWorld(rig.armR, r, palm), k)
+        hands[idx] = palm.copy(shown)
+      } else {
+        const g = sim.clock - a.gainAt
+        if (g < 0.28) {
+          // La main droite descend sur la balle, puis la ramène
+          const k = smooth(clamp01(g / 0.24))
+          shown.copy(a.gainPos).lerp(palm, k)
+          oneHand(rig, shown, r, 1 - k)
+          palm.copy(shown)
+        }
+        hands[idx] = palm
+      }
       if (p.state === 'throw' && p.foot && p.throwAt >= 0) {
         rig.footR.getWorldPosition(palmL)
         palmL.x += Math.sin(p.face) * 0.2
@@ -1235,7 +1413,23 @@ function ModelBody({ idx, launcher, anim }: { idx: number; launcher: LauncherId;
         const u = clamp01(p.stateT / (p.throwAt * 0.7 + 0.001))
         palm.lerp(palmL, u * u * (3 - 2 * u))
       }
-    } else hands[idx] = null
+    } else {
+      hands[idx] = null
+      if (p.state === 'catch') {
+        // Les mains se présentent sur la trajectoire, à la hauteur où la balle arrive
+        const b = incoming(sim, p)
+        if (b) {
+          const d = Math.hypot(b.x - p.x, b.z - p.z)
+          const reach = Math.min(d, 0.62)
+          shown.set(p.x + ((b.x - p.x) / (d || 1)) * reach, clamp(b.y, 0.35, 1.95), p.z + ((b.z - p.z) / (d || 1)) * reach)
+          bothHands(rig, shown, 0.16, c, s, smooth(clamp01((4.5 - d) / 3)))
+        }
+      } else if (a.pickT >= 0) {
+        // Ramassage : la main va vers la balle avant de la prendre
+        const b = nearestGround(sim, p)
+        if (b) oneHand(rig, shown.set(b.x, b.y - DODGE.ballRadius + r, b.z), r, smooth(clamp01(a.pickT / 0.14)))
+      }
+    }
   })
 
   return (

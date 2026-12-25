@@ -68,6 +68,9 @@ export interface DodgePlayer extends DodgeSpec {
   stealCd: number
   /** Attraper maintenu depuis (horloge sim), ou -1. */
   catchHeld: number
+  /** Direction du dernier choc reçu (vecteur unité au sol, nul sans choc) : sens des chutes et des réactions. */
+  pushX: number
+  pushZ: number
   /** Temps passé hors de la zone sûre (une vie perdue tous les `zoneTick`). */
   zoneT: number
   /** Adversaire en lutte, ou -1. */
@@ -123,11 +126,14 @@ export interface Ball {
   state: BallState
   x: number
   z: number
-  /** Hauteur visuelle (m), et hauteur de départ du dernier tir (main ou pied). */
+  /** Hauteur visuelle (m). */
   y: number
-  fromY: number
   vx: number
   vz: number
+  /** Vitesse verticale (m/s) : pesanteur et rebonds. Sert au rendu seulement, aucune règle ne lit la hauteur. */
+  vy: number
+  /** Une balle en bout de course garde un reste d'élan (part de sa vitesse, résorbée en ~0,1 s). */
+  coast: number
   owner: number
   thrower: number
   super: boolean
@@ -146,8 +152,8 @@ export type DodgeEvent =
   | { type: 'phase'; phase: DodgePhase; round: number; winner?: number; reason?: 'last' | 'time' | 'draw' }
   | { type: 'throw'; who: number; super: boolean; foot: 0 | 1 | 2 }
   | { type: 'hit'; attacker: number; target: number; x: number; z: number; super: boolean; gold: boolean }
-  /** `vx` / `vz` : vitesse de la balle à l'arrivée (recul de l'attrapeur). */
-  | { type: 'catch'; who: number; thrower: number; x: number; z: number; vx: number; vz: number; gold: boolean }
+  /** `vx` / `vz` : vitesse de la balle à l'arrivée (recul de l'attrapeur) ; `ball` : où elle est à cet instant. */
+  | { type: 'catch'; who: number; thrower: number; x: number; z: number; vx: number; vz: number; ball: [number, number, number]; gold: boolean }
   | { type: 'out'; target: number; by: number }
   | { type: 'pickup'; who: number; gold: boolean }
   | { type: 'dash'; who: number }
@@ -264,6 +270,8 @@ export class DodgeSim {
         stealCd: 0,
         catchHeld: -1,
         zoneT: 0,
+        pushX: 0,
+        pushZ: 0,
         duel: -1,
         wins: 0,
         offline: false,
@@ -358,7 +366,7 @@ export class DodgeSim {
   }
 
   private newBall(x: number, z: number, gold = false): Ball {
-    const b: Ball = { idx: this.balls.length, gold, goneT: 0, state: 'ground', x, z, y: DODGE.ballRadius, fromY: DODGE.releaseY, vx: 0, vz: 0, owner: -1, thrower: -1, super: false, bounces: 0, travelled: 0, curve: 0 }
+    const b: Ball = { idx: this.balls.length, gold, goneT: 0, state: 'ground', x, z, y: DODGE.ballRadius, vx: 0, vz: 0, vy: 0, coast: 0, owner: -1, thrower: -1, super: false, bounces: 0, travelled: 0, curve: 0 }
     pushOut(this.covers, b, DODGE.ballRadius)
     return b
   }
@@ -776,7 +784,7 @@ export class DodgeSim {
     b.owner = p.idx
     b.thrower = -1
     b.super = false
-    b.vx = b.vz = 0
+    b.vx = b.vz = b.vy = b.coast = 0
     p.ball = b.idx
     p.pickupT = 0
   }
@@ -789,6 +797,8 @@ export class DodgeSim {
     b.owner = -1
     b.vx = rand(-2, 2)
     b.vz = rand(-2, 2)
+    b.vy = 1.2
+    b.coast = 0
     p.ball = -1
     p.chargeAt = -1
     p.footAt = -1
@@ -818,7 +828,7 @@ export class DodgeSim {
     // Main droite : devant le corps, décalée sur la droite (vecteur droit de la face = (cos, sin))
     b.x = p.x + Math.sin(ang) * (DODGE.bodyRadius + 0.3) + Math.cos(ang) * 0.22
     b.z = p.z - Math.cos(ang) * (DODGE.bodyRadius + 0.3) + Math.sin(ang) * 0.22
-    b.y = b.fromY = p.foot === 2 ? K.bigY : p.foot === 1 ? K.y : DODGE.releaseY
+    b.y = p.foot === 2 ? K.bigY : p.foot === 1 ? K.y : DODGE.releaseY
     // Tir à bout portant contre un abri : la balle part déjà de l'autre côté du panneau
     if (segCover(this.cover, p.x, p.z, b.x, b.z, DODGE.ballRadius)) {
       b.x = p.x
@@ -826,10 +836,59 @@ export class DodgeSim {
     }
     b.vx = Math.sin(ang) * speed
     b.vz = -Math.cos(ang) * speed
+    b.vy = this.loft(b, speed)
+    b.coast = 0
     p.face = ang
     p.ball = -1
     p.throws += 1
     this.emit({ type: 'throw', who: p.idx, super: isSuper, foot: p.foot })
+  }
+
+  /**
+   * Vitesse verticale au départ : l'arc de pesanteur arrive à hauteur de poitrine sur la première chose que la balle va
+   * rencontrer (joueur, abri ou bord). Plus loin, elle retombe et rebondit.
+   */
+  private loft(b: Ball, speed: number) {
+    const ux = b.vx / speed
+    const uz = b.vz / speed
+    const W = DODGE.halfW - DODGE.ballRadius
+    const D = DODGE.halfD - DODGE.ballRadius
+    let d = Math.min(ux ? (Math.sign(ux) * W - b.x) / ux : 99, uz ? (Math.sign(uz) * D - b.z) / uz : 99, DODGE.throwRange)
+    let y = 1.1
+    const wall = segCover(this.cover, b.x, b.z, b.x + ux * d, b.z + uz * d, DODGE.ballRadius)
+    if (wall) {
+      d *= wall.t
+      y = 0.95
+    }
+    for (const o of this.players) {
+      if (o.idx === b.thrower || o.gone || o.state === 'out') continue
+      const along = (o.x - b.x) * ux + (o.z - b.z) * uz
+      const side = Math.abs((o.x - b.x) * uz - (o.z - b.z) * ux)
+      if (along > 0.3 && along < d && side < 0.8 + along * 0.08) {
+        d = along
+        y = 1.25
+      }
+    }
+    const t = Math.max(0.05, (d - DODGE.bodyRadius) / speed)
+    return clamp((y - b.y) / t + (DODGE.gravity * t) / 2, -6, 4.2)
+  }
+
+  /** Pesanteur et rebonds d'une balle libre ; `keep` : part de la vitesse rendue par le sol. Vrai si elle est posée. */
+  private fall(b: Ball, dt: number, keep: number) {
+    const r = DODGE.ballRadius
+    if (b.y <= r && Math.abs(b.vy) < 0.05) {
+      b.y = r
+      b.vy = 0
+      return true
+    }
+    b.y += b.vy * dt - (DODGE.gravity * dt * dt) / 2
+    b.vy -= DODGE.gravity * dt
+    if (b.y < r && b.vy < 0) {
+      b.y = r
+      // Sous 0,9 m/s, le rebond ne se voit plus : elle roule
+      b.vy = b.vy < -0.9 ? -b.vy * keep : 0
+    }
+    return false
   }
 
   private assist(p: DodgePlayer, ang: number) {
@@ -890,10 +949,12 @@ export class DodgeSim {
         }
         const rival = p.duel >= 0 ? this.players[p.duel] : null
         if (rival) {
-          // Balle disputée : entre les deux lutteurs
-          b.x = (p.x + rival.x) / 2
-          b.z = (p.z + rival.z) / 2
-          b.y = 1.15
+          // Balle disputée : entre les deux lutteurs, tirée par à-coups d'un côté puis de l'autre
+          const s = this.struggles.find((x) => x.carrier === p.idx || x.thief === p.idx)
+          const tug = s ? Math.sin((s.t / DODGE.struggleBeat) * Math.PI * 2) * 0.07 * Math.min(1, s.t * 4) : 0
+          b.x = (p.x + rival.x) / 2 + Math.sin(p.face) * tug
+          b.z = (p.z + rival.z) / 2 - Math.cos(p.face) * tug
+          b.y = 1.12
           continue
         }
         b.x = p.x + Math.sin(p.face + 0.9) * 0.45
@@ -905,9 +966,11 @@ export class DodgeSim {
         const f = Math.exp(-dt * DODGE.groundFriction)
         b.vx *= f
         b.vz *= f
-        b.x += b.vx * dt
-        b.z += b.vz * dt
-        b.y += (DODGE.ballRadius - b.y) * Math.min(1, dt * 8)
+        // En bout de course, l'élan se perd sur ~0,1 s au lieu de tomber d'un coup
+        b.coast *= Math.exp(-dt * 9)
+        b.x += b.vx * (1 + b.coast) * dt
+        b.z += b.vz * (1 + b.coast) * dt
+        this.fall(b, dt, DODGE.bounce)
         if (Math.abs(b.x) > W) {
           b.x = Math.sign(b.x) * W
           b.vx *= -0.5
@@ -940,6 +1003,7 @@ export class DodgeSim {
         if (block.nx) b.vx = -b.vx
         if (block.nz) b.vz = -b.vz
         // Super-Tir de Tank : il rebondit aussi sur les abris ; sinon la balle tombe au pied du panneau
+        b.vy *= 0.6
         if (b.bounces > 0) b.bounces -= 1
         else this.ground(b, 0.25)
         continue
@@ -947,9 +1011,7 @@ export class DodgeSim {
       b.x += b.vx * dt
       b.z += b.vz * dt
       b.travelled += step
-      // Sortie de la main en haut du geste, puis vol à hauteur de poitrine, et chute en bout de course
-      const fly = DODGE.flightY + (b.fromY - DODGE.flightY) * Math.exp(-b.travelled / 1.5)
-      b.y = Math.max(DODGE.ballRadius, fly - Math.max(0, b.travelled - DODGE.throwRange * 0.6) * 0.15)
+      this.fall(b, dt, DODGE.bounce)
       let wall = false
       if (Math.abs(b.x) > W) {
         b.x = Math.sign(b.x) * W
@@ -962,12 +1024,14 @@ export class DodgeSim {
         wall = true
       }
       if (wall) {
+        b.vy *= 0.6
         if (b.bounces > 0) b.bounces -= 1
         else this.ground(b, 0.25)
         continue
       }
       if (b.travelled > DODGE.throwRange) {
         this.ground(b, 0.35)
+        b.coast = 1 / 0.35 - 1
         continue
       }
       // Après la fin de manche, les balles encore en l'air ne touchent plus personne
@@ -981,6 +1045,7 @@ export class DodgeSim {
     b.vz *= keep
     b.thrower = -1
     b.super = false
+    b.coast = 0
   }
 
   private collideBall(b: Ball) {
@@ -993,6 +1058,7 @@ export class DodgeSim {
       if (Math.hypot(b.x - p.x, b.z - p.z) > DODGE.catchRadius * p.mods.catchRadius) continue
       const vx = b.vx
       const vz = b.vz
+      const ball: [number, number, number] = [b.x, b.y, b.z]
       this.hold(p, b)
       this.setState(p, 'idle')
       p.catches += 1
@@ -1000,9 +1066,11 @@ export class DodgeSim {
       const sp = Math.hypot(vx, vz) || 1
       p.vx += (vx / sp) * 1.6
       p.vz += (vz / sp) * 1.6
-      this.emit({ type: 'catch', who: p.idx, thrower: by, x: p.x, z: p.z, vx, vz, gold: b.gold })
+      this.emit({ type: 'catch', who: p.idx, thrower: by, x: p.x, z: p.z, vx, vz, ball, gold: b.gold })
       // Le tireur le paie : une vie avec l'or, sonné avec une balle normale
       if (thrower && thrower.lives > 0) {
+        // Il n'est pas touché : il accuse le coup sur place
+        thrower.pushX = thrower.pushZ = 0
         if (b.gold) this.damage(thrower, p.idx)
         else this.knock(thrower)
       }
@@ -1016,6 +1084,10 @@ export class DodgeSim {
       const len = Math.hypot(b.vx, b.vz) || 1
       p.vx = (b.vx / len) * (b.super ? 6 : 3.5)
       p.vz = (b.vz / len) * (b.super ? 6 : 3.5)
+      p.pushX = b.vx / len
+      p.pushZ = b.vz / len
+      // La balle saute du corps, d'autant plus haut qu'elle arrive vite
+      b.vy = 0.8 + len * 0.12
       b.vx = -b.vx * 0.2 + rand(-1.5, 1.5)
       b.vz = -b.vz * 0.2 + rand(-1.5, 1.5)
       this.ground(b, 1)
@@ -1049,6 +1121,7 @@ export class DodgeSim {
   /** Perte d'une vie dans la zone : ni stun ni balle perdue, la manette vibre. */
   private zoneHurt(p: DodgePlayer) {
     p.lives = Math.max(0, p.lives - 1)
+    p.pushX = p.pushZ = 0
     this.emit({ type: 'zoneHurt', target: p.idx })
     if (p.lives <= 0) this.eliminate(p, -1)
   }
@@ -1166,7 +1239,8 @@ export class DodgeSim {
       if (o === p || o.gone || o.lives <= 0 || o.state === 'out' || o.state === 'down' || o.state === 'struggle' || o.state === 'dash') continue
       const dx = o.x - p.x
       const dz = o.z - p.z
-      if (Math.hypot(dx, dz) > DODGE.tackleRange + DODGE.bodyRadius) continue
+      const gap = Math.hypot(dx, dz)
+      if (gap > DODGE.tackleRange + DODGE.bodyRadius) continue
       const a = Math.atan2(dx, -dz)
       if (Math.abs(Math.atan2(Math.sin(a - dir), Math.cos(a - dir))) > DODGE.tackleCone) continue
       this.setState(o, 'down')
@@ -1177,8 +1251,12 @@ export class DodgeSim {
       o.catchHeld = -1
       o.vx = (p.vx / sp) * 3
       o.vz = (p.vz / sp) * 3
-      p.vx *= 0.25
-      p.vz *= 0.25
+      o.pushX = p.vx / sp
+      o.pushZ = p.vz / sp
+      // Le faucheur finit sa course jusqu'au contact (le freinage de `recover` la résorbe), au lieu de s'arrêter à distance
+      const reach = Math.max(0, gap - DODGE.bodyRadius * 1.9) * 11
+      p.vx = gap > 0.01 ? (dx / gap) * reach : 0
+      p.vz = gap > 0.01 ? (dz / gap) * reach : 0
       p.invuln = 0
       p.dashT = 0
       this.setState(p, 'recover')
@@ -1222,6 +1300,17 @@ export class DodgeSim {
   private updateStruggles(dt: number) {
     for (const s of [...this.struggles]) {
       s.t += dt
+      // Les deux se calent à la distance de prise : les quatre mains tiennent la même balle
+      const a = this.players[s.thief]
+      const b = this.players[s.carrier]
+      const dx = b.x - a.x
+      const dz = b.z - a.z
+      const gap = Math.hypot(dx, dz) || 1
+      const m = ((gap - DODGE.struggleGap) / 2 / gap) * (1 - Math.exp(-dt * 12))
+      a.x += dx * m
+      a.z += dz * m
+      b.x -= dx * m
+      b.z -= dz * m
       // Égalité : le porteur garde la balle
       if (s.t >= DODGE.struggleTime) this.endStruggle(s, s.eThief > s.eCarrier ? s.thief : s.carrier)
     }
@@ -1233,6 +1322,18 @@ export class DodgeSim {
     const thief = this.players[s.thief]
     const carrier = this.players[s.carrier]
     thief.duel = carrier.duel = -1
+    // Le perdant part en arrière quand la balle lui échappe
+    const loser = winner === thief.idx ? carrier : thief
+    const other = loser === thief ? carrier : thief
+    const gap = Math.hypot(loser.x - other.x, loser.z - other.z) || 1
+    loser.pushX = (loser.x - other.x) / gap
+    loser.pushZ = (loser.z - other.z) / gap
+    if (winner < 0) {
+      other.pushX = -loser.pushX
+      other.pushZ = -loser.pushZ
+    }
+    loser.vx = loser.pushX * 2.5
+    loser.vz = loser.pushZ * 2.5
     if (winner < 0) {
       this.dropBall(carrier)
       for (const q of [thief, carrier]) if (q.state === 'struggle') this.stun(q, DODGE.struggleBreakStun)

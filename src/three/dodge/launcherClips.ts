@@ -1,11 +1,10 @@
 /**
  * Animations capturées des lanceurs (public/models/dodge/anims/{id}.glb, scripts/build-dodge-anims.mjs).
  *
- * Le clip donne les jambes et le corps, et aussi le lancer et le tir au pied (un style par lanceur, cf. `THROW_CLIPS`).
- * La pose codée de DodgePlayer.tsx reste maîtresse de l'attrape, de la réception, de la lutte et du bras qui tient la
- * balle, ainsi que des jambes d'un joueur qui lance en courant. Les deux sont mélangées os par os, par groupe
- * (jambes, tronc, bras gauche, bras droit), avec un poids lissé. Les clips sont « sur place » : la simulation déplace
- * le joueur.
+ * Tout le corps vient des clips. La pose codée de DodgePlayer.tsx ne sert plus qu'au bras qui tient la balle ; les deux
+ * sont mélangées os par os, par groupe (jambes, tronc, bras gauche, bras droit), avec un poids lissé. Un joueur qui lance ou
+ * attrape en courant garde les jambes de la course captée (`under`). Les clips sont « sur place » : la simulation déplace le
+ * joueur. Chocs et chutes existent dans deux sens (`F` : reçu de face, `B` : reçu de dos).
  */
 import { useMemo } from 'react'
 import { useGLTF } from '@react-three/drei'
@@ -19,7 +18,7 @@ import type { LauncherRig } from './launcherRig'
 for (const l of Object.values(LAUNCHERS)) if (l.anims) useGLTF.preload(l.anims)
 
 type ThrowClip = 'throw_blaze' | 'throw_vortex' | 'throw_spark' | 'throw_tank' | 'super' | 'kick' | 'scissor'
-export type LauncherClip = 'idle' | 'jog' | 'run' | 'sprint' | 'dodgeL' | 'dodgeR' | 'roll' | 'hopBack' | 'hit' | 'fall' | 'getUp' | 'koA' | 'koB' | 'koC' | 'coverIdle' | 'coverUp' | 'coverTurn' | 'dance' | 'catch' | ThrowClip
+export type LauncherClip = 'idle' | 'jog' | 'run' | 'sprint' | 'dodgeL' | 'dodgeR' | 'roll' | 'hopBack' | 'pickup' | 'pickupRun' | 'hitF' | 'hitB' | 'downF' | 'downB' | 'koF' | 'koF2' | 'koB' | 'koB2' | 'tackle' | 'tug' | 'recul' | 'tired' | 'coverIdle' | 'coverUp' | 'coverTurn' | 'dance' | 'catch' | ThrowClip
 
 /**
  * Instants clés des lancers dans les clips cuits (s) : élan armé (fin de la charge, début d'un tir rapide), départ de
@@ -35,7 +34,7 @@ export const THROW_CLIPS: Record<ThrowClip, { cock: number; release: number; end
   scissor: { cock: 0.17, release: 0.77, end: 2.7 },
 }
 
-/** Poids de la pose codée par groupe d'os (0 : clip seul, 1 : pose codée seule). */
+/** Poids de la pose codée par groupe d'os (0 : clip seul, 1 : pose codée seule). Jambes : celles de la course (`under`). */
 export interface Weights {
   legs: number
   trunk: number
@@ -54,22 +53,23 @@ export interface ClipPick {
   /** Course en biais : les jambes tournent vers le déplacement (rad, vers la droite), le buste reste vers la visée. */
   yaw?: number
   fade?: number
-  /** Jambes codées sous un lancer : la rotation du bassin du clip passe dans le buste (la puissance du geste reste). */
+  /** Course captée qui donne les jambes sous un geste du haut du corps, selon le poids `legs`. */
+  under?: { clip: LauncherClip; rate: number; yaw: number }
+  /** Jambes de course sous un lancer : la rotation du bassin du clip passe dans le buste (la puissance du geste reste). */
   twist?: boolean
 }
 
 const CLIP: Weights = { legs: 0, trunk: 0, armL: 0, armR: 0 }
-const CODED: Weights = { legs: 1, trunk: 1, armL: 1, armR: 1 }
 
 /** Vitesse au sol des boucles de course (m/s), pour caler la cadence sur le déplacement. */
-const PACE = { jog: 2.9, run: 5.5, sprint: 5.7 }
+const PACE = { jog: 3.0, run: 5.65, sprint: 5.85 }
 
-/** Esquive selon sa direction : clip, instant atteint à la fin du dash, vitesse et durée de la réception. */
-const DODGES = {
-  side: { mid: 0.3, rate: 1, tail: 0.2 },
-  roll: { mid: 0.5, rate: 2.5, tail: 0.32 },
-  hopBack: { mid: 0.75, rate: 2.4, tail: 0.3 },
-} as const
+/** Durées des gestes joués à la vitesse du jeu (s), cf. scripts/dodge/gestes.mjs. */
+export const DODGE_T = 0.5
+export const PICKUP_T = { pickup: 0.55, pickupRun: 0.45 }
+export const TACKLE_T = 0.42
+/** Un lancer déjà armé ne joue que la fin de l'élan : le bras ne dépasse pas cette cadence. */
+const THROW_RATE = 1.9
 
 /** Ce dont le choix du clip a besoin, tenu à jour par <DodgePlayer>. */
 export interface ClipInput {
@@ -77,8 +77,17 @@ export interface ClipInput {
   dashR: number
   dashEnd: number
   outT: number
-  /** K.O. tiré au hasard à l'élimination. */
-  ko: 'koA' | 'koB' | 'koC'
+  /** Dernier choc reçu : de dos (le corps part en avant), et fort (Super-Tir). */
+  fromBack: boolean
+  hard: boolean
+  /** Sonné sans avoir été touché (balle arrachée, tir attrapé) : un pas en arrière. */
+  untouched: boolean
+  /** Cap affiché du corps (rad), sur lequel se règle la course. */
+  dispFace: number
+  /** Depuis le début d'un ramassage (s, -1 sinon), en course ou à l'arrêt ; depuis un fauchage réussi (s). */
+  pickT: number
+  pickRun: boolean
+  tackleT: number
   /** Réception d'une attrape en cours ; temps depuis la dernière attrape réussie (s). */
   receiving: boolean
   catchT: number
@@ -121,26 +130,36 @@ function runPick(sp: number, fwd: number, right: number): Pick<ClipPick, 'clip' 
   return { clip, rate: dir * Math.max(0.45, sp / PACE[clip]), yaw }
 }
 
+/** Course du joueur, dans le repère du corps affiché. */
+function runOf(p: SimPlayer, a: ClipInput, sp: number) {
+  const s = Math.sin(a.dispFace)
+  const c = Math.cos(a.dispFace)
+  const r = runPick(sp, p.vx * s - p.vz * c, p.vx * c + p.vz * s)
+  return { clip: r.clip, rate: r.rate ?? 1, yaw: r.yaw ?? 0 }
+}
+
 /** Lancer, charge et accompagnement : clip, instant et poids, ou null hors lancer. */
 function throwPick(sim: DodgeSim, p: SimPlayer, a: ClipInput, launcher: LauncherId, t: number, dt: number, sp: number): ClipPick | null {
   const mine = `throw_${launcher}` as ThrowClip
-  // Jambes : celles de la course codée quand il lance en se déplaçant (le pied prend tout le corps)
+  // Jambes : celles de la course quand il lance en se déplaçant (le pied prend tout le corps)
   const legs = ss(0.5, 1.6, sp)
+  const under = runOf(p, a, sp)
   const upper = (foot: boolean): Weights => ({ legs: foot ? 0 : legs, trunk: 0, armL: 0, armR: 0 })
   if (p.state === 'throw') {
     if (a.tClip === null || (a.tAfter >= 0 && p.throwAt >= 0)) {
       // Entrée dans le geste : clip selon le tir, depuis l'élan montré pendant la charge (sinon depuis l'armé)
       a.tClip = p.foot === 2 ? 'scissor' : p.foot === 1 ? 'kick' : p.throwCharge >= 0.999 ? 'super' : mine
       const c = THROW_CLIPS[a.tClip]
-      a.tFrom = p.foot === 1 || a.tCharge < 0 ? c.cock : Math.min(a.tCharge, c.cock)
       a.tWind = Math.max(0.05, p.throwAt)
+      // Appui rapide : l'élan est raccourci (il part de plus près du lâcher), pas accéléré
+      a.tFrom = Math.max(p.foot === 1 || a.tCharge < 0 ? c.cock : Math.min(a.tCharge, c.cock), p.foot ? 0 : c.release - a.tWind * THROW_RATE)
       a.tAfter = -1
     }
     const c = THROW_CLIPS[a.tClip]
     a.tCharge = -1
     if (p.throwAt >= 0) {
       const u = Math.min(1, p.stateT / a.tWind)
-      return { clip: a.tClip, time: a.tFrom + (c.release - a.tFrom) * u, w: upper(p.foot > 0), fade: 0.08, ease: 30, twist: true }
+      return { clip: a.tClip, time: a.tFrom + (c.release - a.tFrom) * u, under, w: upper(p.foot > 0), fade: 0.08, ease: 30, twist: true }
     }
     // Temps depuis le départ de la balle, sur l'horloge de la simulation (le geste reste calé si la TV rame)
     a.tAfter = Math.max(0, p.stateT - a.tWind)
@@ -155,7 +174,7 @@ function throwPick(sim: DodgeSim, p: SimPlayer, a: ClipInput, launcher: Launcher
     // Retourné : la chute et le relevé tiennent dans le temps passé au sol (`DODGE.kick.bigFollow`)
     const rate = a.tClip === 'scissor' ? (c.end - c.release) / DODGE.kick.bigFollow : 1
     const time = c.release + a.tAfter * rate
-    if (time < c.end) return { clip: a.tClip, time, w: upper(a.tClip === 'kick' || a.tClip === 'scissor'), fade: 0.1, ease: 30, twist: true }
+    if (time < c.end) return { clip: a.tClip, time, under, w: upper(a.tClip === 'kick' || a.tClip === 'scissor'), fade: 0.1, ease: 30, twist: true }
     a.tClip = null
   }
   // Charge : l'élan monte jusqu'à l'armé, puis tient avec un tremblement ; chargé à fond, le Super-Tir prend le relais
@@ -170,30 +189,30 @@ function throwPick(sim: DodgeSim, p: SimPlayer, a: ClipInput, launcher: Launcher
   const c = THROW_CLIPS[clip]
   const shake = k >= 1 ? Math.sin(t * 38) * 0.012 : 0
   a.tCharge = clip === 'super' ? c.cock : c.cock * (1 - (1 - k) * (1 - k))
-  return { clip, time: Math.max(0, a.tCharge + shake), w: upper(false), fade: clip === 'super' ? 0.12 : 0.15, ease: 20, twist: true }
+  return { clip, time: Math.max(0, a.tCharge + shake), under, w: upper(false), fade: clip === 'super' ? 0.12 : 0.15, ease: 20, twist: true }
 }
 
 /** Clip et poids de l'image en cours. */
 export function pickClip(sim: DodgeSim, p: SimPlayer, a: ClipInput, celebrate: boolean, launcher: LauncherId, t: number, dt: number): ClipPick {
   // Accompagnement d'un lancer : seulement debout, sans autre geste (touché, fauché, éliminé : fini)
   if (p.state !== 'throw' && !(a.tAfter >= 0 && (p.state === 'idle' || p.state === 'move'))) a.tClip = null
-  if (p.state === 'out') return { clip: a.ko, time: a.outT * 1.15, w: CLIP, fade: 0.08, ease: 30 }
+  if (p.state === 'out') return { clip: a.fromBack ? (a.hard ? 'koB' : 'koB2') : a.hard ? 'koF' : 'koF2', time: a.outT, w: CLIP, fade: 0.1, ease: 30 }
   if (celebrate) return { clip: 'dance', rate: 1, w: CLIP, fade: 0.25 }
-  if ((sim.phase === 'roundEnd' || sim.phase === 'matchEnd') && p.state !== 'down') return { clip: 'idle', rate: 1, w: CODED, ease: 6 }
+  if ((sim.phase === 'roundEnd' || sim.phase === 'matchEnd') && p.state !== 'down') return { clip: 'tired', rate: 1, w: CLIP, fade: 0.45, ease: 6 }
 
   const hold = p.ball >= 0 ? 1 : 0
-  if (p.state === 'down') {
-    // Fauché : chute en 0,35 s, puis relevé accéléré
-    const up = p.stateT - 0.35
-    const w = { ...CLIP, armR: hold }
-    return up < 0 ? { clip: 'fall', time: p.stateT * 2, w, fade: 0.06, ease: 30 } : { clip: 'getUp', time: (up / (DODGE.downTime - 0.35)) * 2, w, fade: 0.1 }
+  // Fauché : à la renverse ou projeté en avant, puis relevé, à la durée exacte du temps au sol
+  if (p.state === 'down') return { clip: a.fromBack ? 'downB' : 'downF', time: (p.stateT / DODGE.downTime) * 1.2, w: CLIP, fade: 0.08, ease: 20 }
+  if (p.state === 'struggle') {
+    // Une seule horloge pour les deux : quand l'un tire, l'autre est entraîné
+    const s = sim.struggles.find((x) => x.thief === p.idx || x.carrier === p.idx)
+    const beat = (s?.t ?? 0) / DODGE.struggleBeat + (s?.carrier === p.idx ? 0.5 : 0)
+    return { clip: 'tug', time: (beat % 1) * 0.7, w: CLIP, fade: 0.15, ease: 20 }
   }
-  if (p.state === 'struggle') return { clip: 'idle', rate: 1, w: CODED, ease: 30 }
-  if (p.state === 'stun') return { clip: 'hit', time: p.stateT * 1.5, w: { ...CLIP, armR: hold }, fade: 0.07, ease: 24 }
+  if (p.state === 'stun') return { clip: a.untouched ? 'recul' : a.fromBack ? 'hitB' : 'hitF', time: p.stateT, w: CLIP, fade: 0.06, ease: 24 }
 
   const sp = Math.hypot(p.vx, p.vz)
-  const fwd = p.vx * Math.sin(p.face) - p.vz * Math.cos(p.face)
-  const right = p.vx * Math.cos(p.face) + p.vz * Math.sin(p.face)
+  const run = runOf(p, a, sp)
 
   const thrown = throwPick(sim, p, a, launcher, t, dt, sp)
   if (thrown) return thrown
@@ -201,26 +220,28 @@ export function pickClip(sim: DodgeSim, p: SimPlayer, a: ClipInput, celebrate: b
   // Attrape (gardien) : mains prêtes devant la poitrine pendant la fenêtre, puis la balle captée est ramenée contre
   // la poitrine ; en course, les jambes gardent la foulée
   const catchW: Weights = { legs: ss(0.5, 1.6, sp), trunk: 0, armL: 0, armR: 0 }
-  if (p.state === 'catch') return { clip: 'catch', time: Math.min(CATCH_CLIP.ready, p.stateT * 2.5), w: catchW, fade: 0.08, ease: 30 }
+  if (p.state === 'catch') return { clip: 'catch', time: Math.min(CATCH_CLIP.ready, p.stateT * 2.5), under: run, w: catchW, fade: 0.08, ease: 30 }
   if (a.receiving && p.state !== 'dash') {
     const u = Math.min(1, a.catchT / CATCH_CLIP.receive)
-    return { clip: 'catch', time: CATCH_CLIP.ready + (CATCH_CLIP.end - CATCH_CLIP.ready) * u, w: catchW, fade: 0.06, ease: 30 }
+    return { clip: 'catch', time: CATCH_CLIP.ready + (CATCH_CLIP.end - CATCH_CLIP.ready) * u, under: run, w: catchW, fade: 0.06, ease: 30 }
   }
 
-  // Esquive : plongée pendant le dash, réception ensuite, coupée par un geste
-  const busy = p.state === 'throw'
-  if (p.state === 'dash' || (a.dashEnd < 0.4 && !busy)) {
+  // Fauchage réussi : épaule dans l'adversaire, puis relance
+  if (a.tackleT < TACKLE_T && (p.state === 'recover' || (a.tackleT > DODGE.tackleRecover && sp < 2))) return { clip: 'tackle', time: a.tackleT, w: CLIP, fade: 0.06, ease: 30 }
+
+  // Esquive : poussée pendant le dash, réception ensuite, coupée par un geste
+  if (p.state === 'dash' || (a.dashEnd < DODGE_T - DODGE.dash.duration && p.state !== 'throw')) {
     const side = Math.abs(a.dashR) > Math.abs(a.dashF)
     const clip = side ? (a.dashR > 0 ? 'dodgeR' : 'dodgeL') : a.dashF > 0 ? 'roll' : 'hopBack'
-    const d = DODGES[side ? 'side' : (clip as 'roll' | 'hopBack')]
-    const w = { ...CLIP, armR: hold }
-    if (p.state === 'dash') return { clip, time: Math.max(0, 1 - p.dashT / DODGE.dash.duration) * d.mid, w, fade: 0.05, ease: 30 }
-    if (a.dashEnd < d.tail) return { clip, time: d.mid + a.dashEnd * d.rate, w, fade: 0.05 }
+    const time = p.state === 'dash' ? Math.max(0, DODGE.dash.duration - p.dashT) : DODGE.dash.duration + a.dashEnd
+    return { clip, time, w: { ...CLIP, armR: clip === 'roll' ? 0 : hold }, fade: 0.05, ease: 30 }
   }
 
-  const run = runPick(sp, fwd, right)
-  // Lancer après son clip : posture codée de tout le corps
-  if (busy) return { ...run, w: CODED, ease: 26 }
+  // Ramassage : il se baisse avant de saisir la balle, puis se redresse ou relance sa course
+  if (a.pickT >= 0 && (p.state === 'idle' || p.state === 'move')) {
+    const clip = a.pickRun ? 'pickupRun' : 'pickup'
+    if (a.pickT < PICKUP_T[clip]) return { clip, time: a.pickT, yaw: a.pickRun ? run.yaw : 0, w: { ...CLIP, armR: hold * ss(0.25, 0.45, a.pickT) }, fade: 0.08, ease: 30 }
+  }
 
   if (a.coverT >= 0) {
     const w = { ...CLIP, armR: hold }
@@ -260,11 +281,15 @@ interface Slot {
   /** Rotation donnée par le mixeur (gardée : il n'écrit un os que si sa valeur change) et pose codée. */
   clip: THREE.Quaternion
   coded: THREE.Quaternion
+  /** Pose de la course `under`, dernière pose montrée, et pose figée au moment d'une coupe. */
+  run: THREE.Quaternion
+  shown: THREE.Quaternion
+  frozen: THREE.Quaternion
 }
 
 /** Écart horizontal permis au bassin (m), sauf pour les clips qui vivent hors de l'anneau. */
 const SWAY = 0.15
-const FREE = new Set<LauncherClip>(['koA', 'koB', 'koC', 'dance', 'scissor'])
+const FREE = new Set<LauncherClip>(['dance', 'scissor'])
 
 /** Hauteur des hanches dans le repère de l'os racine (m). */
 const HIP = 0.95
@@ -275,10 +300,18 @@ const Y = new THREE.Vector3(0, 1, 0)
 
 /** Mixeur d'un lanceur : joue le clip voulu, puis fond la pose codée déjà posée sur les os. */
 export class ClipPlayer {
-  readonly w: Weights = { legs: 1, trunk: 1, armL: 1, armR: 1 }
+  readonly w: Weights = { legs: 0, trunk: 0, armL: 0, armR: 0 }
   yaw = 0
   private mixer: THREE.AnimationMixer
   private actions = new Map<string, THREE.AnimationAction>()
+  /** Course sous un geste du haut du corps : son propre mixeur, sur les mêmes os. */
+  private under: THREE.AnimationMixer
+  private runs = new Map<string, THREE.AnimationAction>()
+  private runCur: LauncherClip | null = null
+  private underPos: THREE.Vector3
+  /** Saut dans un clip : la pose d'avant se fond en 0,1 s. */
+  private cutT = 1
+  private last = -1
   private slots: Slot[] = []
   private body: THREE.Object3D
   private torso: THREE.Object3D
@@ -289,25 +322,58 @@ export class ClipPlayer {
 
   constructor(root: THREE.Object3D, clips: THREE.AnimationClip[]) {
     this.mixer = new THREE.AnimationMixer(root)
-    for (const c of clips) this.actions.set(c.name, this.mixer.clipAction(c))
+    this.under = new THREE.AnimationMixer(root)
+    for (const c of clips) {
+      this.actions.set(c.name, this.mixer.clipAction(c))
+      if (c.name === 'idle' || isRun(c.name)) this.runs.set(c.name, this.under.clipAction(c))
+    }
     for (const [group, names] of Object.entries(GROUPS))
       for (const n of names) {
         const bone = root.getObjectByName(n)!
-        this.slots.push({ bone, group: group as keyof Weights, clip: bone.quaternion.clone(), coded: new THREE.Quaternion() })
+        this.slots.push({ bone, group: group as keyof Weights, clip: bone.quaternion.clone(), coded: new THREE.Quaternion(), run: bone.quaternion.clone(), shown: bone.quaternion.clone(), frozen: new THREE.Quaternion() })
       }
     this.body = root.getObjectByName('body')!
     this.torso = root.getObjectByName('torso')!
     this.restPos = this.body.position.clone()
     this.bodyPos = this.body.position.clone()
+    this.underPos = this.body.position.clone()
   }
 
-  /** À appeler une fois la pose codée posée sur les os. Renvoie le poids des jambes codées (bascule, hauteur). */
-  update(pick: ClipPick, dt: number): number {
-    // Pose codée mise de côté, os rendus au mixeur dans l'état où il les a laissés
-    for (const s of this.slots) {
-      s.coded.copy(s.bone.quaternion)
-      s.bone.quaternion.copy(s.clip)
+  /** Jambes de la course : os rendus à son mixeur, avancés, puis mis de côté. */
+  private stepRun(u: NonNullable<ClipPick['under']>, dt: number) {
+    for (const s of this.slots) s.bone.quaternion.copy(s.run)
+    this.body.position.copy(this.underPos)
+    const next = this.runs.get(u.clip) ?? this.runs.get('idle')!
+    if (this.runCur !== u.clip) {
+      const prev = this.runCur ? this.runs.get(this.runCur) : null
+      // Même phase de foulée que la course en cours
+      const from = this.runCur ? prev : isRun(this.cur) ? this.actions.get(this.cur!) : null
+      const ph = from ? from.time / from.getClip().duration : 0
+      next.reset()
+      next.timeScale = 0
+      next.setEffectiveWeight(1)
+      next.play()
+      next.time = ph * next.getClip().duration
+      if (prev && prev !== next) prev.crossFadeTo(next, 0.15, false)
+      this.runCur = u.clip
     }
+    const dur = next.getClip().duration
+    next.time = (((next.time + dt * u.rate) % dur) + dur) % dur
+    this.under.update(dt)
+    for (const s of this.slots) s.run.copy(s.bone.quaternion)
+    this.underPos.copy(this.body.position)
+  }
+
+  /** À appeler une fois la pose codée (bras qui tient la balle) posée sur les os. */
+  update(pick: ClipPick, dt: number) {
+    for (const s of this.slots) s.coded.copy(s.bone.quaternion)
+    if (pick.under && (pick.w.legs > 0 || this.w.legs > 0.002)) this.stepRun(pick.under, dt)
+    else if (this.w.legs <= 0.002 && this.runCur) {
+      this.under.stopAllAction()
+      this.runCur = null
+    }
+    // Os rendus au mixeur dans l'état où il les a laissés
+    for (const s of this.slots) s.bone.quaternion.copy(s.clip)
     this.body.position.copy(this.bodyPos)
 
     const next = this.actions.get(pick.clip) ?? this.actions.get('idle')!
@@ -319,9 +385,14 @@ export class ClipPlayer {
       next.play()
       if (prev && prev !== next) prev.crossFadeTo(next, pick.fade ?? 0.15, false)
       // Course → course : même phase de foulée
-      if (!(isRun(this.cur) && isRun(pick.clip))) this.phase = 0
+      if (!(isRun(this.cur) && isRun(pick.clip))) this.phase = this.runCur && isRun(pick.clip) ? this.runs.get(this.runCur)!.time / this.runs.get(this.runCur)!.getClip().duration : 0
       this.cur = pick.clip
+    } else if (pick.time !== undefined && Math.abs(pick.time - this.last) > 0.1 + dt * 3) {
+      // Saut dans le même clip (lancer lâché tôt, deuxième choc) : on part de la pose montrée
+      for (const s of this.slots) s.frozen.copy(s.shown)
+      this.cutT = 0
     }
+    this.last = pick.time ?? -1
     const dur = next.getClip().duration
     if (pick.time === undefined) {
       this.phase = (((this.phase + (dt * (pick.rate ?? 1)) / dur) % 1) + 1) % 1
@@ -331,18 +402,18 @@ export class ClipPlayer {
 
     const k = 1 - Math.exp(-dt * (pick.ease ?? 16))
     for (const g of Object.keys(this.w) as (keyof Weights)[]) this.w[g] += (pick.w[g] - this.w[g]) * k
-    const want = (pick.yaw ?? 0) * (1 - pick.w.legs)
+    const want = pick.under ? pick.under.yaw * pick.w.legs : (pick.yaw ?? 0)
     this.yaw += Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw)) * (1 - Math.exp(-dt * 12))
 
     this.bodyPos.copy(this.body.position)
-    // Cap du bassin donné par le clip, avant que les jambes codées le remplacent
+    // Cap du bassin donné par le clip, avant que les jambes de la course le remplacent
     const bq = this.body.quaternion
     const clipYaw = 2 * Math.atan2(bq.y, bq.w)
-    this.body.position.lerp(this.restPos, this.w.legs)
+    if (this.runCur) this.body.position.lerp(this.underPos, this.w.legs)
     for (const s of this.slots) {
       s.clip.copy(s.bone.quaternion)
       const w = this.w[s.group]
-      if (w > 0.002) s.bone.quaternion.slerp(s.coded, Math.min(1, w))
+      if (w > 0.002 && (s.group !== 'legs' || this.runCur)) s.bone.quaternion.slerp(s.group === 'legs' ? s.run : s.coded, Math.min(1, w))
     }
     // Le bassin reste au-dessus de l'anneau : roulade, chute et relevé avancent dans le clip, or la simulation place le
     // joueur. L'os racine pivote au sol : on mesure à hauteur de hanches.
@@ -360,11 +431,16 @@ export class ClipPlayer {
       this.body.quaternion.premultiply(yawQ.setFromAxisAngle(Y, -this.yaw))
       this.torso.quaternion.premultiply(yawQ.setFromAxisAngle(Y, this.yaw))
     }
-    return this.w.legs
+    if (this.cutT < 0.1) {
+      this.cutT += dt
+      const u = 1 - ss(0, 0.1, this.cutT)
+      for (const s of this.slots) s.bone.quaternion.slerp(s.frozen, u)
+    }
+    for (const s of this.slots) s.shown.copy(s.bone.quaternion)
   }
 
 }
-const isRun = (c: LauncherClip | null) => c === 'jog' || c === 'run' || c === 'sprint'
+const isRun = (c: string | null) => c === 'jog' || c === 'run' || c === 'sprint'
 
 /** Mixeur du lanceur sur son modèle (suspend tant que le fichier d'animations charge). */
 export function useClipPlayer(id: LauncherId, rig: LauncherRig): ClipPlayer {

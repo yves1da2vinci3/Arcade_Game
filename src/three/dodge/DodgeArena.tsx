@@ -106,14 +106,19 @@ function BallFallback() {
 /** Abris du stade néon, dessinés par `CoverPanel`. */
 const NEON_KINDS = new Set(['panel', 'column', 'cube'])
 
+const turnQ = new THREE.Quaternion()
+const turnAxis = new THREE.Vector3()
+
 function Ball({ idx }: { idx: number }) {
-  const { sim, hands, ball } = useDodge()
+  const { sim, hands, drawn, ball } = useDodge()
   const gold = sim.balls[idx]?.gold ?? false
   const info = gold ? GOLD_BALL : ballOf(ball)
   const R = gold ? DODGE.ballShow.gold : DODGE.ballShow.normal
   const ref = useRef<THREE.Group>(null)
   const heat = useRef(0)
-  // Départ d'un tir : écart entre la main (ou le pied) montrée et la balle du moteur, résorbé en 0,1 s
+  // Rotation propre (rad/s, autour d'un axe du sol), et position d'avant
+  const spin = useRef(new THREE.Vector3())
+  // Départ d'un tir ou balle lâchée : écart entre la main (ou le pied) montrée et la balle du moteur, résorbé en 0,1 s
   const rel = useRef({ off: new THREE.Vector3(), t: 1, held: false })
   useFrame((_, dt) => {
     const b = sim.balls[idx]
@@ -127,22 +132,36 @@ function Ball({ idx }: { idx: number }) {
     if (hand) g.position.copy(hand)
     // Rayon affiché plus petit que la collision : la balle reste posée sur le sol
     else g.position.set(b.x, b.y - DODGE.ballRadius + R, b.z)
-    if (r.held && !hand && b.state === 'flying') {
+    if (r.held && !hand && (b.state === 'flying' || b.state === 'ground')) {
       r.off.copy(g.userData.last ?? g.position).sub(g.position)
       r.t = 0
     }
     r.held = !!hand
-    if (r.t < 0.1 && b.state === 'flying') {
+    if (r.t < 0.1 && !hand && b.state !== 'gone') {
       r.t += dt
       const k = Math.max(0, 1 - r.t / 0.1)
       g.position.addScaledVector(r.off, k * k)
     } else r.t = 1
     ;(g.userData.last ??= new THREE.Vector3()).copy(g.position)
+    drawn[idx] = g.userData.last
     if (b.state === 'gone') g.position.y -= (b.goneT / DODGE.huntSink) * (b.y + R * 1.3)
     g.scale.setScalar(b.super ? 1.35 : 1)
     heat.current = b.super && b.state === 'flying' ? 1 : 0
-    if (b.state === 'flying') g.rotation.x += 0.4
-    else if (b.state === 'ground') g.rotation.z = -b.x / R
+    // Rotation : effet arrière à la sortie de la main, puis celle que donne le sol à chaque contact (elle roule sans glisser)
+    const w = spin.current
+    if (b.state === 'held' || b.state === 'gone') w.multiplyScalar(Math.exp(-dt * 12))
+    else {
+      const free = b.y > DODGE.ballRadius + 0.02
+      if (!free) {
+        const roll = Math.min(1, 32 / (Math.hypot(b.vx, b.vz) / R + 0.01)) / R
+        w.set(b.vz * roll, 0, -b.vx * roll)
+      } else if (b.state === 'flying' && b.travelled < 0.6) {
+        const sp = Math.hypot(b.vx, b.vz) || 1
+        w.set((-b.vz / sp) * 13, 0, (b.vx / sp) * 13)
+      }
+    }
+    const sp = w.length()
+    if (sp > 0.01) g.quaternion.premultiply(turnQ.setFromAxisAngle(turnAxis.copy(w).divideScalar(sp), sp * dt))
   })
   return (
     <group ref={ref}>
@@ -160,7 +179,7 @@ function Ball({ idx }: { idx: number }) {
 /**
  * Balles de la manche : la liste suit le moteur (nouvelle manche, balle réapparue au centre en cours de jeu).
  */
-function Balls() {
+export function Balls() {
   const { sim } = useDodge()
   const [key, setKey] = useState(`${sim.round}:${sim.balls.length}`)
   useFrame(() => {
@@ -456,7 +475,7 @@ function Scene() {
 
 export function DodgeArena({ sim, fx, ball = 'classic', onReady }: { sim: DodgeSim; fx: DodgeFx; ball?: BallId; onReady?: () => void }) {
   const gate = useRef(false)
-  const value = useMemo(() => ({ sim, fx, ball, hands: sim.players.map(() => null) }), [sim, fx, ball])
+  const value = useMemo(() => ({ sim, fx, ball, hands: sim.players.map(() => null), drawn: [] }), [sim, fx, ball])
   // Résolution adaptée à la machine : baisse si la cadence chute, remonte si elle tient
   const [dpr, setDpr] = useState(1.25)
   const max = Math.min(1.75, window.devicePixelRatio || 1)

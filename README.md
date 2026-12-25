@@ -527,16 +527,22 @@ Règles et design : `../docs/cahier_de_charges_dodgeball.md` (refonte en stade) 
   - appui court, frappe en course : la balle part 0,45 s après le relâcher, à 0,5 m de haut, 1,5 fois plus vite ; le joueur avance un peu, puis récupère 0,3 s ;
   - maintenu 0,6 s, retourné acrobatique : départ à 0,6 s, de 1,7 m de haut, 1,8 fois plus vite, balle brûlante comme un Super-Tir ; le joueur reste ensuite au sol 1,3 s, touchable, sans bouger ni attraper ;
   - les modificateurs des lanceurs et les effets de la balle ne changent pas. Les bots frappent du pied environ 15 % de leurs tirs, et ne tentent un retourné que loin de tout adversaire armé.
-- **Attrape** : garde basse, bras devant. À la réception, les avant-bras se referment sur la balle contre le ventre et le buste encaisse. La balle reste entre les deux mains, puis passe dans la main droite.
+- **Balle** : vraie pesanteur (`DODGE.gravity`) et rebonds amortis (`bounce`). La vitesse verticale est choisie au départ (`loft`) pour que l'arc arrive à hauteur de poitrine sur le premier joueur, abri ou bord. Aucune règle ne lit la hauteur : trajectoire au sol, vitesse et portées ne dépendent pas d'elle. Elle tourne avec un effet arrière en vol et roule sans glisser au sol (`DodgeArena.tsx`).
+- **Attrape** : mêmes règles qu'avant (rayon, fenêtre). Le corps se tourne vers la balle, les deux mains vont la chercher à la hauteur où elle arrive, puis la ramènent à la poitrine ; elle passe ensuite dans la main droite, sans saut.
 - **Bots** : ils courent aux balles du centre au coup d'envoi (hésitation selon le niveau) et contournent les abris. Seul le bot sans balle le plus proche de l'or court après (deux à partir de 5 joueurs) ; les autres prennent une balle normale et gardent leurs distances. Une fois armés, ils visent d'abord le porteur de l'or. Ils ne tirent que sur un adversaire à découvert, sinon ils cherchent l'angle. Sans balle face à un adversaire armé, ils se mettent à couvert, le fauchent ou tentent de lui arracher la balle (selon le niveau). En lutte, ils tapent à 5, 7 ou 9 appuis/s. Ils restent dans la zone sûre.
-- **Animations** (`launcherClips.ts`) : arrêt, course, esquives, sonné, fauchage, élimination, abri, célébrations, lancers, tirs au pied et attrape sont des clips capturés. L'attrape joue le Goalkeeper Catch : la fenêtre d'attrape tient la pose prête, mains en avant, et une attrape réussie joue la saisie à deux mains, puis ramène la balle à la poitrine en 0,6 s (temps de la simulation). Seule la lutte reste une pose codée (`DodgePlayer.tsx`).
+- **Animations** (`launcherClips.ts`) : tout vient de captures ; seul le bras qui tient la balle reste une pose codée. `scripts/dodge/gestes.mjs` monte les gestes à la durée exacte du jeu.
+  - Chocs (`hitF`, `hitB`), fauchage (`downF`, `downB`) et éliminations (`koF`, `koF2`, `koB`, `koB2`) existent dans deux sens : reçu de face (`F`) ou de dos (`B`). Le corps se tourne dans l'axe du choc (`pushX`, `pushZ`). Un Super-Tir donne la chute la plus forte. `recul` : sonné sans avoir été touché.
+  - Faucheur : il finit sa course jusqu'au contact, épaule en avant (`tackle`).
+  - Ramassage : `pickup` à l'arrêt, `pickupRun` en course, sans ralentir. Il commence dès que la balle est à portée, et la main descend sur elle.
+  - Lutte (`tug`) : une horloge pour les deux joueurs, qui tirent tour à tour, à 1,12 m l'un de l'autre, quatre mains sur la balle.
+  - Poids : le corps se penche dans l'accélération, le freinage et le virage, et encaisse les chocs sur un ressort (`DodgePlayer.tsx`).
   - Lancer : un style par lanceur (`throw_blaze` : lancer de baseball, `throw_vortex` : frisbee, `throw_spark` : passe de quarterback, `throw_tank` : lancer de gardien), plus `super` (Super-Tir), `kick` et `scissor` (retourné). `THROW_CLIPS` donne pour chacun l'instant du bras armé, du départ et de la fin.
-  - Trois temps calés sur la simulation : pendant la charge, l'élan monte jusqu'à l'armé puis tremble ; au relâcher, l'armé rejoint le départ dans le délai exact de la simulation ; après, l'accompagnement va jusqu'au bout, coupé dès que le joueur bouge ou agit.
-  - À l'arrêt, tout le corps suit le clip ; en course, les jambes gardent la foulée et la rotation du bassin du clip passe dans le buste. Le tir au pied prend toujours tout le corps.
+  - Trois temps calés sur la simulation : pendant la charge, l'élan monte jusqu'à l'armé puis tremble ; au relâcher, l'armé rejoint le départ dans le délai exact de la simulation (un appui rapide raccourcit l'élan au lieu de l'accélérer) ; après, l'accompagnement va jusqu'au bout, coupé dès que le joueur bouge ou agit.
+  - À l'arrêt, tout le corps suit le clip ; en course, les jambes gardent la foulée captée (second mixeur, `under`) et la rotation du bassin du clip passe dans le buste. Le tir au pied prend toujours tout le corps.
   - La balle quitte la vraie main (ou le pied) et rejoint sa trajectoire en 0,1 s (`DodgeArena.tsx`). Pendant un tir au pied, la balle tenue descend devant le pied. Les deux se mélangent par groupe d'os (jambes, tronc, bras gauche, bras droit) avec un poids lissé. Le temps des clips est piloté par la simulation, et le bassin reste au-dessus de l'anneau du joueur.
 - **Abri** (visuel seulement) : un joueur arrêté 0,3 s à moins de 0,5 m d'un abri s'accroupit dos à lui ; il se relève dès qu'il agit ou que l'abri s'enfonce. Il reste touchable comme debout.
 
-`npm run build:dodge-anims` (`scripts/build-dodge-anims.mjs`) cuit les 26 clips de chaque lanceur dans `public/models/dodge/anims/`. Ils viennent des modèles déjà construits (Chat & Souris, Lotus, Nova, Jin-Soo, Zumbi, Mantis), des FBX d'abri et de `Goalkeeper Catch.fbx` à la racine du dépôt et des FBX Mixamo de `Throw_animation/` (hors du dépôt : lancers, frappe en course, retourné ; leur déplacement est retiré, c'est la simulation qui déplace le joueur). Le relancer après avoir reconstruit l'un de ces modèles. `scripts/build-balls.mjs` construit les balles, dont la balle d'or (source : `Balle_dor/`, hors du dépôt).
+`npm run build:dodge-anims` (`scripts/build-dodge-anims.mjs`) cuit les 34 clips de chaque lanceur dans `public/models/dodge/anims/`. Sources : la course de Chat & Souris (à construire avant), la bibliothèque de captures `Blaze_chasing/cascadeur/bibliotheque.glb`, les célébrations de Zumbi, Jin-Soo et Lotus (celle de Vortex est gardée dans `Blaze_chasing/cascadeur/vortex_victoire.glb`), les FBX d'abri et `Goalkeeper Catch.fbx` à la racine, et les lancers de `Throw_animation/` (hors du dépôt). `scripts/build-balls.mjs` construit les balles, dont la balle d'or (source : `Balle_dor/`, hors du dépôt).
 
 Outil : `/dev/dodge?n=2..6&arena=plage|toit|gymnase|neon&layout=1..6` (bots seuls, sans salle ; `layout` impose un layout à chaque manche).
 
@@ -604,7 +610,7 @@ Poteaux et bords du terrain : le perso glisse le long, sans perdre sa vitesse.
 - **Regard arrière** : la Souris regarde derrière elle quand le Chat est à moins de 2,5 m dans son dos.
 - **Glissade boost** : Glisser à tout moment ; le perso ressort en plein sprint (6,6 m/s pendant la glissade). Recharge de 1,2 s, ignorée par la glissade automatique sous une barre.
 - **Trébuchement** : seulement après une fente ratée.
-- **Fente du Chat** : 1,5 m en 0,28 s, avec une zone de capture élargie. Ratée, le Chat trébuche et attend 1,2 s avant de recommencer.
+- **Fente du Chat** : 1,5 m en 0,28 s, avec une zone de capture élargie. Ratée, le Chat trébuche sur son élan (environ 0,5 m) et attend 1,2 s avant de recommencer.
 - **Esquive / feinte de la Souris** : pas chassé à gauche ou à droite selon le joystick, ou plongeon-roulade si l'on vise devant soi. Insaisissable pendant 0,28 s. Recharge de 2,5 s. Réussie face à une fente : bref ralenti et traînée à la couleur du joueur.
 - **Bots** : `nav.ts` découpe chaque niveau en cases de 0,5 m reliées par marche, grimpe, saut et chute, pondérées en secondes. Le Chat prend le chemin le plus rapide ; la Souris va là où son avance est la plus grande.
 
@@ -651,11 +657,13 @@ Messages réseau :
 `npm run build:chase` (`scripts/build-chase.mjs`) cuit les clips du dossier `Blaze_chasing/` (Mixamo) sur le squelette de jeu, à partir de Blaze. Il les transpose ensuite sur les 5 persos.
 
 - **Sortie** : `public/models/chase/{blaze,spark,vortex,mantis,zumbi}.glb`. Ces fichiers ne contiennent que les animations ; le modèle texturé reste celui du perso.
-- **Racine** : verrouillée en X/Z (`inPlace`). La simulation déplace les persos ; le clip ne garde que la hauteur du bassin.
-- **Lecture** : `AnimationMixer`, avec un fondu `crossFadeTo(0.15)` à chaque changement d'état. Les boucles suivent la vitesse ; les gestes sont calés sur la durée de l'état dans la simulation.
-- **Clips Mixamo** : idle, ready, jog, run, sprint, lookBack, turn180, jump, vault, slide, wallRun, hang, swing, lunge, stumble, roll, flip, taunt.
-- **Clips faits main** (`keyedClip`, mains placées par cinématique inverse) : grab et caught (2,1 s, synchronisés), dodgeL, dodgeR, climbUp, climbHigh, fall.
-- **Capture** : pendant l'image figée, le rendu bascule sans fondu sur la pose de contact.
+- **Montage** : `scripts/chase/bibliotheque.mjs` cuit les captures avec leur vrai déplacement (`Blaze_chasing/cascadeur/bibliotheque.glb`) ; `montage.mjs` les découpe, les raccorde et tient les appuis ; `parkour.mjs` et `captures.mjs` décrivent les gestes. La simulation déplace les persos ; le clip ne garde que l'écart avec sa loi de déplacement.
+- **Captures** : `plaquage` (Chat lancé ou en fente, dans le dos), `ceinture` (dans le dos, moins vite, ou sans la place de tomber), `face` (Souris tournée vers lui, ou de côté). Les deux corps gardent leur élan et rejoignent un trajet commun (`src/game/chase/prises.ts`, généré). `startCapture` cherche une place libre : il décale, tourne ou raccourcit la scène, le moins possible.
+- **Ralenti** : court, au contact (`grabSlow`, `grabSlowTime`), à la place de l'image figée ; la durée totale est la même.
+- **Mains** : ramenées sur le corps de l'autre quelle que soit la taille des deux persos (`src/three/chase/tenue.ts`).
+- **Corde** : le corps et la corde partagent le même angle ; l'envol part de la vitesse du lâcher, en parabole.
+- **Cascadeur** : sa physique a corrigé la hauteur du bassin de la roulade, de la glissade et du demi-tour (`Blaze_chasing/cascadeur/outils/`, appliquée à moitié). Ailleurs elle dégradait bras et jambes : la capture est gardée.
+- **Retour arrière** : `Blaze_chasing/avant/` garde les modèles, le code et les scripts d'avant (Chat & Souris et Dodgeball).
 - **Écart avec le cahier** :
   - pas de FBXLoader à l'exécution : les FBX sont lourds et doivent être reciblés, donc les clips sont cuits au build ;
   - « Swing To Land » n'est pas repris (il finit hissé sur un rebord de 2,4 m) : après l'envol du portique, le perso fait un salto puis une roulade.

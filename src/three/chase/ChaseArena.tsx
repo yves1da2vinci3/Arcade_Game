@@ -16,7 +16,7 @@ import { AbidjanEnv } from './envs/Abidjan'
 import { CargoEnv } from './envs/Cargo'
 import { DojoEnv } from './envs/Dojo'
 import { StadeEnv } from './envs/Stade'
-import { CAT_COLOR, ChasePlayer, MOUSE_COLOR } from './ChasePlayer'
+import { CAT_COLOR, ChasePlayer, Holds, MOUSE_COLOR } from './ChasePlayer'
 
 /** Caméra en diagonale, coin (+x, +z) au premier plan : plongée (rad) et champ, en jeu et en plan d'ensemble. */
 const PITCH = (33 * Math.PI) / 180
@@ -154,6 +154,7 @@ function Scene({ sim, fx }: { sim: ChaseSim; fx: ChaseFx }) {
       {sim.players.map((p) => (
         <ChasePlayer key={p.idx} sim={sim} idx={p.idx} char={p.char} />
       ))}
+      <Holds sim={sim} />
       <EffectComposer multisampling={4}>
         <Bloom mipmapBlur intensity={0.9} luminanceThreshold={1} luminanceSmoothing={0.2} radius={0.7} />
         <Vignette offset={0.3} darkness={0.5} />

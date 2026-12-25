@@ -19,6 +19,8 @@ export interface DodgeScene {
    * la balle tenue s'y place. Null : position du moteur (silhouette provisoire, pas de balle).
    */
   hands: (THREE.Vector3 | null)[]
+  /** Position affichée de chaque balle à l'image d'avant (par index de balle). */
+  drawn: THREE.Vector3[]
 }
 
 export const DodgeCtx = createContext<DodgeScene | null>(null)
