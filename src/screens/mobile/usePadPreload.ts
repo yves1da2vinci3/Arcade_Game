@@ -11,6 +11,7 @@ const SCREENS: Partial<Record<GameMode, () => Promise<unknown>>> = {
   boxe: () => import('./MobileSelect'),
   dodge: () => import('./dodge/MobileDodgeSelect'),
   chase: () => import('./chase/MobileChaseSelect'),
+  relais: () => import('./relais/MobileRelaisSelect'),
 }
 
 export function usePadPreload(mode: GameMode): number | null {

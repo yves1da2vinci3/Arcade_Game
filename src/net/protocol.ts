@@ -10,9 +10,10 @@ import type { CharacterId } from '../game/characters'
 import type { AvatarId, QuizAvatarPick, QuizQuestion, QuizResult, QuizSettings, QuizStateMsg } from '../game/quiz/types'
 import type { DodgePick, DodgeResult, DodgeSettings, DodgeSnapshot, GhostAct, LauncherId } from '../game/dodge/types'
 import type { ChaseAct, ChaseCharId, ChasePick, ChaseResult, ChaseSettings, ChaseSnapshot } from '../game/chase/types'
+import type { RelaisPick, RelaisResult, RelaisSettings, RelaisSnapshot, TrapId } from '../game/relais/types'
 
 /** Jeu choisi par l'hôte au salon. */
-export type GameMode = 'boxe' | 'quiz' | 'dodge' | 'chase'
+export type GameMode = 'boxe' | 'quiz' | 'dodge' | 'chase' | 'relais'
 
 /** Étape de la soirée : la console et chaque manette affichent l'écran de leur rôle pour cette étape. */
 export type Stage = 'salon' | 'choix' | 'tutoriel' | 'combat' | 'quiz' | 'podium'
@@ -60,7 +61,7 @@ export interface RoomView {
   /** Adresse à ouvrir sur le téléphone (IP du PC sur le Wi-Fi). */
   joinUrl: string
   stage: Stage
-  /** Jeu de la soirée (Boxe Royale, Quiz Éclair, Dodgeball Royale ou Chat & Souris). */
+  /** Jeu de la soirée (Boxe Royale, Quiz Éclair, Dodgeball Royale, Chat & Souris ou Le Relais des Lanternes). */
   mode: GameMode
   /** Réglages de Boxe Royale (arène, ou « Aléatoire » à chaque partie). */
   boxe: BoxeSettings
@@ -69,6 +70,8 @@ export interface RoomView {
   dodge: DodgeSettings
   /** Réglages de Chat & Souris (arène, ou « Aléatoire » à chaque duel). */
   chase: ChaseSettings
+  /** Réglages du Relais des Lanternes (nombre de sections). */
+  relais: RelaisSettings
   slots: (SlotInfo | null)[]
   bots: { count: number; level: BotLevel }
   /** Combattants de la partie en cours (vide au salon). */
@@ -86,6 +89,7 @@ export interface RoomView {
   quizResult: QuizResult | null
   dodgeResult: DodgeResult | null
   chaseResult: ChaseResult | null
+  relaisResult: RelaisResult | null
   /** Génération Anthropic en cours (thème libre). */
   quizGenerating: boolean
   /** Dernière erreur de génération (salon). */
@@ -159,12 +163,13 @@ export type BusMsg =
   | { t: 'ready'; ready: boolean }
   | { t: 'bots'; count: number; level: BotLevel }
   | { t: 'host'; cmd: HostCmd }
-  /** Hôte, au salon : choix du jeu, réglages de la boxe, du quiz, du dodgeball et de Chat & Souris. */
+  /** Hôte, au salon : choix du jeu, réglages de la boxe, du quiz, du dodgeball, de Chat & Souris et du Relais. */
   | { t: 'mode'; mode: GameMode }
   | { t: 'boxe:settings'; s: Partial<BoxeSettings> }
   | { t: 'quiz:settings'; s: Partial<QuizSettings> }
   | { t: 'dodge:settings'; s: Partial<DodgeSettings> }
   | { t: 'chase:settings'; s: Partial<ChaseSettings> }
+  | { t: 'relais:settings'; s: Partial<RelaisSettings> }
   /** Hôte, au salon : ouvre ou ferme l'écran de choix de l'arène (jeu à arènes seulement). */
   | { t: 'arena:screen'; open: boolean }
   // Manette → console (le serveur remplace `p` par la place réelle du téléphone)
@@ -200,6 +205,13 @@ export type BusMsg =
   /** Spectateur du tournoi : pronostic (pendant l'annonce) et encouragement (pendant la manche), pour la place `for`. */
   | { t: 'chase:vote'; p: number; for: number }
   | { t: 'chase:cheer'; p: number; for: number }
+  | { t: 'relais:pick'; p: number; char: ChaseCharId; locked: boolean }
+  /** Demander à changer d'équipe, ou retirer la demande. */
+  | { t: 'relais:team'; p: number }
+  /** Boutons tenus, à chaque changement puis de temps en temps : un relâché perdu se corrige tout seul. */
+  | { t: 'relais:btn'; p: number; jump: boolean; act: boolean }
+  /** Équipe qui attend : choisir le piège (`id`), ou le déclencher (sans `id`). */
+  | { t: 'relais:trap'; p: number; id?: TrapId }
   // Console → serveur
   /** `resume` : même page, reconnectée après une coupure réseau (la partie en cours continue). */
   | { t: 'hello-console'; token?: string; resume?: boolean }
@@ -208,6 +220,7 @@ export type BusMsg =
   | { t: 'quiz:result'; r: QuizResult }
   | { t: 'dodge:result'; r: DodgeResult }
   | { t: 'chase:result'; r: ChaseResult }
+  | { t: 'relais:result'; r: RelaisResult }
   /** Console : demande le pack généré (thème custom) après montage de TvQuiz. */
   | { t: 'quiz:need-pack' }
   // Console → manettes
@@ -219,6 +232,8 @@ export type BusMsg =
   | { t: 'dodge:state'; s: DodgeSnapshot }
   | { t: 'chase:select'; picks: ChasePick[]; timeLeft: number; done: boolean }
   | { t: 'chase:state'; s: ChaseSnapshot }
+  | { t: 'relais:select'; picks: RelaisPick[]; timeLeft: number; done: boolean }
+  | { t: 'relais:state'; s: RelaisSnapshot }
   | { t: 'event'; p: number; kind: 'hit-dealt' | 'hit-taken' | 'hit-strong' | 'ko' | 'bonus' | 'catch' | 'caught' | 'charged' | 'tackle' | 'tackled' | 'struggle' | 'grabbed' | 'riposte' | 'dodged' | 'dodge-tip' | 'tagged' | 'tag' | 'escaped' | 'stumble' | 'hunt' | 'jammed'; bonus?: BonusType }
   // Manette ↔ console, relayés par le serveur : mise en relation directe, puis mesure de l'aller-retour
   | { t: 'rtc'; p: number; id: string; d: { type: 'offer' | 'answer'; sdp: string } }
@@ -235,6 +250,6 @@ export type BusMsg =
   | { t: 'quiz:pack'; questions: QuizQuestion[] }
 
 /** Ordres d'une manette relayés vers la console. */
-export const PAD_TO_CONSOLE = new Set<BusMsg['t']>(['input', 'action', 'dash', 'grab', 'emote', 'force', 'pick', 'quiz:pick', 'quiz:answer', 'dodge:pick', 'dodge:catch', 'dodge:throw', 'dodge:kick', 'dodge:ghost', 'chase:pick', 'chase:act', 'chase:vote', 'chase:cheer'])
+export const PAD_TO_CONSOLE = new Set<BusMsg['t']>(['input', 'action', 'dash', 'grab', 'emote', 'force', 'pick', 'quiz:pick', 'quiz:answer', 'dodge:pick', 'dodge:catch', 'dodge:throw', 'dodge:kick', 'dodge:ghost', 'chase:pick', 'chase:act', 'chase:vote', 'chase:cheer', 'relais:pick', 'relais:team', 'relais:btn', 'relais:trap'])
 /** Diffusions de la console vers toutes les manettes de la salle. */
-export const CONSOLE_BROADCAST = new Set<BusMsg['t']>(['state', 'select', 'quiz:avatars', 'quiz:state', 'dodge:select', 'dodge:state', 'chase:select', 'chase:state'])
+export const CONSOLE_BROADCAST = new Set<BusMsg['t']>(['state', 'select', 'quiz:avatars', 'quiz:state', 'dodge:select', 'dodge:state', 'chase:select', 'chase:state', 'relais:select', 'relais:state'])

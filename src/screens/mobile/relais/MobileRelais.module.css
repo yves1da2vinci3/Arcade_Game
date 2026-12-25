@@ -1,0 +1,116 @@
+/* Manette du Relais des Lanternes (paysage). Bases : MobileDodge.module.css et MobileChase.module.css. */
+.right {
+  display: grid;
+  grid-template-rows: 1fr 1.25fr;
+  gap: 2.4dvh;
+  min-height: 0;
+}
+.btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6dvh;
+  min-width: 0;
+  padding: 0 14px;
+  border-radius: 28px;
+  border: 4px solid color-mix(in srgb, var(--k) 55%, #2a2733);
+  background: color-mix(in srgb, var(--k) 16%, #17151d);
+  color: #fff;
+  font-family: var(--font-display);
+  cursor: pointer;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn b {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: clamp(20px, 8dvh, 40px);
+  font-weight: 700;
+  line-height: 1.05;
+  color: color-mix(in srgb, var(--k) 80%, #fff);
+}
+.btn small {
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: clamp(12px, 3.6dvh, 16px);
+  opacity: 0.85;
+}
+.btn[data-hot] {
+  border-color: var(--k);
+  background: color-mix(in srgb, var(--k) 34%, #17151d);
+}
+.btn[data-down] {
+  transform: scale(0.98);
+  background: var(--k);
+}
+.btn[data-down] b,
+.btn[data-down] small {
+  color: #1a1130;
+}
+.btn[data-idle] {
+  opacity: 0.45;
+}
+.hint {
+  padding: 0 16px 2dvh;
+  text-align: center;
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: clamp(12px, 3.6dvh, 16px);
+  color: #fff;
+}
+
+/* Équipe qui attend */
+.wait {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 2.4dvh;
+  min-height: 0;
+}
+.wait h1 {
+  margin: 0;
+  font-size: clamp(20px, 7.5dvh, 34px);
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+  color: #fff;
+}
+.traps {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2.4dvw;
+  min-height: 0;
+}
+.fire {
+  flex: 1;
+}
+
+/* Choix : bouton d'équipe */
+.team {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 18px;
+  border-radius: 999px;
+  border: 2px solid var(--t);
+  background: color-mix(in srgb, var(--t) 14%, transparent);
+  color: #fff;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 16px;
+  cursor: pointer;
+}
+.team[data-on] {
+  background: var(--t);
+  color: #1a1130;
+}
+.teamName {
+  font-weight: 700;
+  font-size: clamp(14px, 4.2dvh, 18px);
+}

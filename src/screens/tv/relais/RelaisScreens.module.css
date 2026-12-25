@@ -1,0 +1,180 @@
+/* Le Relais des Lanternes sur la TV : choix des persos par équipe, tutoriel, podium. Bases dans TvDodgeScreens.module.css. */
+.root {
+  background:
+    radial-gradient(ellipse 55% 60% at 10% 90%, rgba(255, 138, 61, 0.24), transparent 70%),
+    radial-gradient(ellipse 50% 60% at 92% 90%, rgba(79, 195, 255, 0.2), transparent 70%),
+    linear-gradient(180deg, #2b2556, #1a1130);
+}
+.root header > div > div:first-child {
+  background: linear-gradient(145deg, #ffd9a0, #ff8a3d);
+  color: #2a1408;
+  box-shadow: 0 0 30px rgba(255, 138, 61, 0.45);
+}
+
+.teams {
+  position: absolute;
+  top: 170px;
+  left: 64px;
+  right: 64px;
+  bottom: 48px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 44px;
+}
+.team {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 18px 24px 26px;
+  border-radius: 36px;
+  border: 3px solid color-mix(in srgb, var(--t) 60%, transparent);
+  background: color-mix(in srgb, var(--t) 10%, rgba(20, 11, 36, 0.8));
+}
+.team h2 {
+  margin: 0 0 14px;
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--t);
+}
+.cards {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 20px;
+}
+.cards article > div:first-child {
+  flex-basis: 66%;
+}
+.cards h3 {
+  margin: 0;
+  overflow: hidden;
+  font-size: 38px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #fff;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.cards[data-tight] h3 {
+  margin: 0 -16px;
+  font-size: 29px;
+}
+.cards[data-tight] .style {
+  margin: 0 -16px;
+}
+.style {
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 22px;
+  color: var(--text-dim);
+}
+.wish {
+  background: var(--t);
+  color: #1a1130;
+}
+
+/* Trois cartes par ligne : phrases lisibles de loin */
+.tuto {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.podium {
+  position: absolute;
+  top: 178px;
+  left: 64px;
+  right: 64px;
+  bottom: 146px;
+  display: grid;
+  grid-template-columns: 1fr 760px;
+  gap: 44px;
+}
+.sides {
+  display: grid;
+  grid-template-rows: 1.45fr 1fr;
+  gap: 22px;
+  min-height: 0;
+}
+.side {
+  display: grid;
+  grid-template-columns: 250px 1fr;
+  gap: 18px;
+  min-height: 0;
+  padding: 18px 26px;
+  border-radius: 30px;
+  border: 3px solid color-mix(in srgb, var(--t) 45%, transparent);
+  background: color-mix(in srgb, var(--t) 9%, rgba(20, 11, 36, 0.8));
+}
+.side[data-win] {
+  border-color: var(--t);
+  box-shadow: 0 0 50px color-mix(in srgb, var(--t) 35%, transparent);
+}
+.score {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+.score svg {
+  color: var(--gold);
+}
+.score b {
+  font-size: 32px;
+  color: var(--t);
+}
+.score strong {
+  font-size: 66px;
+  line-height: 1;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.mates {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 16px;
+  min-height: 0;
+}
+.mate {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.portrait {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 22px;
+  border: 4px solid var(--c);
+}
+.mate b {
+  margin-top: 8px;
+  overflow: hidden;
+  font-size: 28px;
+  line-height: 1.15;
+  color: #fff;
+  text-align: center;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.mate small {
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 19px;
+  text-align: center;
+  color: var(--text-dim);
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 0;
+}
+.panel td {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+.best {
+  color: var(--t);
+}

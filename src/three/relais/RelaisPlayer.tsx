@@ -82,12 +82,12 @@ const vL = new THREE.Vector3()
 const vR = new THREE.Vector3()
 
 /** Amène la paume (et non le poignet) sur un point. */
-function palmTo(rig: ChaseRig, side: 'L' | 'R', at: THREE.Vector3, k: number) {
+function palmTo(rig: ChaseRig, side: 'L' | 'R', at: THREE.Vector3, k: number, coude?: THREE.Vector3) {
   const sh = rig.bones[`sh${side}`]
   if (!sh) return
   sh.getWorldPosition(v3)
   v3.subVectors(at, v3).normalize()
-  reachArm(rig, `hand${side}`, v2.copy(at).addScaledVector(v3, -0.075 * rig.size), k)
+  reachArm(rig, `hand${side}`, v2.copy(at).addScaledVector(v3, -0.075 * rig.size), k, coude)
 }
 
 /** Nacelle des spectateurs : place de l'équipe qui attend, à côté du cadre de l'action. */
@@ -104,7 +104,6 @@ function Body({ sim, fx, idx, rig, extra }: { sim: RelaisSim; fx: RelaisFx; idx:
     const dt = Math.min(raw, 0.05)
     const s = st.current
     const watch = p.state === 'watch'
-    const second = sim.players.findIndex((q) => q.team === p.team) !== idx
 
     // ── Geste ──
     const c = pick(sim, p, rig.size)
@@ -133,7 +132,8 @@ function Body({ sim, fx, idx, rig, extra }: { sim: RelaisSim; fx: RelaisFx; idx:
     const lane = watch ? 0 : duoUp ? 0 : p.role === 'sauteur' ? 0.24 : -0.24
     s.z += (lane - s.z) * (1 - Math.exp(-dt * 9))
     const route = watch ? nacelle.cap : cap(p.x)
-    if (watch) g.position.set(second ? 0.75 : -0.75, 0, 0).applyAxisAngle(UP, route).add(nacelle.at)
+    const flat = watch ? sim.players.filter((q) => q.state === 'watch') : []
+    if (watch) g.position.set((flat.indexOf(p) - (flat.length - 1) / 2) * Math.min(1.5, 3.2 / flat.length), 0, 0).applyAxisAngle(UP, route).add(nacelle.at)
     else monde(p.x, p.y + p.lift, s.z, g.position)
     // Mis en place par la simulation (courte échelle, levier, gong) : il y glisse au lieu de sauter
     const jumpX = s.x - p.x
@@ -223,6 +223,16 @@ function Body({ sim, fx, idx, rig, extra }: { sim: RelaisSim; fx: RelaisFx; idx:
           palmTo(rig, 'R', vR.copy(v0).add(other), w * clamp(p.t / 0.06))
         }
         curl = 0.25
+      } else if (p.state === 'boosted') {
+        // Main gauche sur l'épaule du porteur ; la droite, trop loin de l'autre épaule, s'appuie au côté du genou levé
+        const ep = EPAULES.get(sim.mate(p).idx)
+        const k = clamp(p.t / 0.06)
+        const w = k * (1 - clamp((p.t - 0.24) / 0.08))
+        const dehors = vD.set(1, -0.25, 0).applyAxisAngle(UP, turn)
+        if (ep && w > 0) palmTo(rig, 'L', vL.copy(ep).addScaledVector(dehors, 0.03).add(v1.set(0, 0.07, 0)), w, dehors)
+        dehors.set(-1, 0, 0).applyAxisAngle(UP, turn)
+        if (rig.bones.kneeR) palmTo(rig, 'R', rig.bones.kneeR.getWorldPosition(vR).addScaledVector(dehors, 0.11 * rig.size).add(v1.set(0, -0.05 * rig.size, 0)), k, v1.set(-1, -0.7, -0.3).applyAxisAngle(UP, turn))
+        curl = 0.3
       } else if (p.state === 'offer') curl = 0.3
       else if (p.state === 'gong') curl = 0.95
       else if (p.state === 'jump' || p.state === 'fall') curl = -0.05
@@ -230,6 +240,7 @@ function Body({ sim, fx, idx, rig, extra }: { sim: RelaisSim; fx: RelaisFx; idx:
     }
     for (const h of [rig.hands.L, rig.hands.R]) setHand(h, curl, 0, 1 - Math.exp(-dt * 16))
     if (rig.bones.footR) FEET.set(idx, rig.bones.footR.getWorldPosition(FEET.get(idx) ?? new THREE.Vector3()))
+    if (rig.bones.shR) EPAULES.set(idx, rig.bones.shR.getWorldPosition(EPAULES.get(idx) ?? new THREE.Vector3()))
     if (p.state === 'gong') fx.gongHand = rig.bones.handR ?? null
     else if (fx.gongHand === rig.bones.handR) fx.gongHand = null
 
@@ -254,12 +265,14 @@ function Body({ sim, fx, idx, rig, extra }: { sim: RelaisSim; fx: RelaisFx; idx:
       <primitive object={rig.root} />
       <mesh ref={ring} rotation-x={-Math.PI / 2} renderOrder={2}>
         <ringGeometry args={[0.36, 0.44, 40]} />
-        <meshBasicMaterial color={TEAM_COLOR[p.team]} transparent opacity={0.75} toneMapped={false} depthWrite={false} />
+        <meshBasicMaterial color={p.color} transparent opacity={0.75} toneMapped={false} depthWrite={false} />
       </mesh>
     </group>
   )
 }
 const FEET = new Map<number, THREE.Vector3>()
+/** Épaule droite de chacun, pour la main de celui qui monte à la courte échelle. */
+const EPAULES = new Map<number, THREE.Vector3>()
 
 /** Liseré de lumière à la couleur de l'équipe : la silhouette se détache des bambous et de la brume. Matières copiées, modèles intacts. */
 function lisere(root: THREE.Object3D, color: string) {

@@ -8,6 +8,7 @@ Party games en local : TV = console, téléphones = manettes (même Wi‑Fi). L'
 | **Quiz Éclair** | [`docs/cahier_de_charges_quiz.md`](docs/cahier_de_charges_quiz.md) |
 | **Dodgeball Royale** | [`docs/cahier_de_charges_dodgeball.md`](docs/cahier_de_charges_dodgeball.md), ajouts [`../docs/cahier_de_charges_dodgeball_ajouts.md`](../docs/cahier_de_charges_dodgeball_ajouts.md) |
 | **Chat & Souris** | [`docs/cahier_de_charges_chase.md`](docs/cahier_de_charges_chase.md) |
+| **Le Relais des Lanternes** | section « Le Relais des Lanternes » ci-dessous |
 
 <p align="center">
   <img src="docs/images/ring.jpg" alt="Mêlée sur le ring" width="900">
@@ -45,7 +46,7 @@ Pour tester sur un seul PC : un onglet `/tv`, et un ou plusieurs onglets `/play?
 
 ### Chargement
 
-- **TV** : à l'ouverture de `/tv`, l'écran « Chargement de la soirée » (`TvBoot`, `src/screens/tv/preload.ts`) charge le code des écrans des 4 jeux, et avec lui tous les modèles 3D (`useGLTF.preload` en tête des modules), les images et les voix. La salle s'ouvre en même temps ; le salon s'affiche à la fin (au plus tard après 25 s). Aucun perso n'apparaît plus en blocs (modèle de repli tant que son glb charge).
+- **TV** : à l'ouverture de `/tv`, l'écran « Chargement de la soirée » (`TvBoot`, `src/screens/tv/preload.ts`) charge le code des écrans des 5 jeux, et avec lui tous les modèles 3D (`useGLTF.preload` en tête des modules), les images et les voix. La salle s'ouvre en même temps ; le salon s'affiche à la fin (au plus tard après 25 s). Aucun perso n'apparaît plus en blocs (modèle de repli tant que son glb charge).
 - **Téléphones** : au salon, les persos du jeu en cours chargent en fond (`usePadPreload`), avec une petite barre sous le bouton Prêt. Un seul jeu à la fois.
 - **Rideau « Préparation de l'arène »** (`ArenaCurtain`, `src/three/WarmUp.tsx`) : au début de chaque partie de Boxe Royale, Dodgeball et Chat & Souris, il cache la scène le temps de compiler ses shaders (`compileAsync`) et de rendre quelques images, puis s'ouvre. La simulation n'avance qu'à ce moment (`WarmGate`) : entrées, plan large et décompte ne sont jamais coupés par un gel.
 
@@ -675,12 +676,33 @@ Messages réseau :
 
 Outil : `/dev/chase?n=2..4` (bots seuls, à partir de 3 bots : tournoi) ; `?arena=abidjan|dojo|cargo|stade|random` ; `?screen=select` affiche l'écran de choix.
 
-## Le Relais des Lanternes (essai)
+## Le Relais des Lanternes
 
-Jeu de plateforme en duo, 2 contre 2, chacun son tour. **Page d'essai seulement** : `/dev/relais`, sans salle, téléphone, choix des persos ni podium.
+Jeu de plateforme en duo : deux équipes, chacune son tour, 1 à 6 joueurs.
 
-- Adresse : `?joueurs=0|1|2` (humains dans l'équipe A, 1 par défaut ; les bots tiennent les autres places), `?niveau=5|7|9` (nombre de sections, toujours impair, 5 par défaut), `?section=1..9` (une seule section du catalogue).
+### Déroulé
+
+- **Salon** : l'hôte choisit 5, 7 ou 9 sections (`relais:settings`). Les bots s'ajoutent tout seuls pour compléter les équipes : 2 contre 2 jusqu'à 4 joueurs prêts, 3 contre 3 au-delà (`relaisBots`). Ils n'ont pas de niveau de difficulté.
+- **Choix** : perso et équipe, 25 s. Les premiers arrivés commencent ensemble. « Changer d'équipe » échange tout de suite avec un bot d'en face ; entre joueurs, l'échange se fait quand les deux le demandent. Deux équipiers n'ont jamais le même perso. Règles dans `src/game/relais/choix.ts`.
+- **Persos** : Blaze, Spark, Vortex, Koffi et Zumbi, tous avec les mêmes capacités. Seul le rôle change la vitesse et le saut.
+- **Partie** : à trois par équipe, un joueur se repose à chaque section, à tour de rôle. Un téléphone coupé est remplacé par un bot jusqu'à son retour, pour ne pas bloquer son équipier.
+- **Podium** : temps total et temps de chaque section par équipe, orbes et chutes de chacun. « Rejouer » garde équipes et persos.
+
+### Téléphone
+
+- Joystick, **Action** et **Sauter**. Les deux boutons affichent ce qu'ils font à cet endroit (`boutons`, `sim.ts`). Planté, le joystick suffit : haut tire la corde, bas la déroule.
+- Équipe qui attend : choisir le piège, puis le déclencher une fois.
+- Messages : `relais:pick`, `relais:team`, `relais:btn` (boutons tenus), `relais:trap` ; la TV envoie `relais:select`, `relais:state` (10 fois par seconde) et `relais:result`. Écrans : `src/screens/tv/relais/` et `src/screens/mobile/relais/`.
+
+### Page d'essai
+
+`/dev/relais`, au clavier, sans salle ni téléphone (développement uniquement).
+
+- Adresse : `?joueurs=0|1|2` (humains dans l'équipe A, 1 par défaut ; les bots tiennent les autres places), `?niveau=5|7|9` (5 par défaut), `?section=1..9` (une seule section du catalogue), `?persos=zumbi,blaze` (persos de l'équipe A).
 - Joueur 1 : ZQSD, action E. Joueur 2 : flèches, action Entrée. À un joueur, Tab change de perso. Pendant le tour adverse : 1, 2 ou 3 choisit le piège, Espace le déclenche. Espace passe aussi l'introduction.
+
+### Règles et terrain
+
 - L'action, tenue, dépend du lieu : manivelle, courte échelle au pied du mur, sinon se planter pour retenir la corde. Planté : haut tire la corde, bas donne du mou. En balancement, sauter lâche la corde.
 - Neuf sections au catalogue : 1 pont mobile, 2 porte et corde, 3 saut du gong, 4 spirale, 5 deux portes, 6 balançoires, 7 monte-charge, 8 mur, 9 deux rives. `NIVEAUX` (`level.ts`) dit lesquelles composent un niveau de 5, 7 ou 9 ; le gong est toujours la dernière. L'équipe A passe, puis l'équipe B ; les rôles Sauteur et Ancre s'échangent à la section suivante.
 - Score : temps cumulé, le plus bas gagne. Orbe −1 s, chute +2 s, 60 s au plus par passage.
@@ -693,7 +715,7 @@ Un même niveau mêle zones en 2D et en 2.5D (`vues` de chaque section, `level.t
 
 Règles : `src/game/relais/` (`config.ts` pour les réglages, `level.ts` pour le terrain). Affichage : `src/three/relais/`.
 
-- `npm run check:relais` : des bots jouent les 9 sections avec chaque piège, sans affichage (`S=4` : une seule section, `FPS=15,30` : autres cadences, `V=1` : détail).
+- `npm run check:relais` : des bots jouent les 9 sections avec chaque piège, sans affichage (`S=4` : une seule section, `FPS=15,30` : autres cadences, `N=6` : trois contre trois, `V=1` : détail). Il vérifie aussi le choix des équipes et des persos.
 - `npm run build:relais` : gestes (`scripts/relais/gestes.mjs`), montés à partir de captures. Le poids du corps de la courte échelle, du hissage, du levier et du gong vient de Cascadeur (`scripts/relais/cascadeur.mjs`, `poids.py`, `poids.json`).
 - `npm run build:relais-decor` : décor modelé avec Sculta (`scripts/relais/decor/*.sculta`), outil de fabrication jamais importé dans `src/`.
 

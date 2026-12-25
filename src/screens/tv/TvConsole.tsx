@@ -5,6 +5,8 @@ import { connectConsole, send, useRoom } from '../../net/bus'
 import type { AvatarId } from '../../game/quiz/types'
 import { LAUNCHER_IDS, type LauncherId } from '../../game/dodge/types'
 import { CHASE_CHAR_IDS, type ChaseCharId } from '../../game/chase/types'
+import { repartir } from '../../game/relais/choix'
+import type { RelaisPick } from '../../game/relais/types'
 import { TvLobby } from './TvLobby'
 import { TvBoot } from './TvBoot'
 import styles from './TvLobby.module.css'
@@ -28,6 +30,11 @@ const TvChaseSelect = lazy(() => import('./chase/TvChaseSelect').then((m) => ({ 
 const TvChaseTutorial = lazy(() => import('./chase/TvChaseTutorial').then((m) => ({ default: m.TvChaseTutorial })))
 const TvChase = lazy(() => import('./chase/TvChase').then((m) => ({ default: m.TvChase })))
 const TvChasePodium = lazy(() => import('./chase/TvChasePodium').then((m) => ({ default: m.TvChasePodium })))
+// Le Relais des Lanternes
+const TvRelaisSelect = lazy(() => import('./relais/TvRelaisSelect').then((m) => ({ default: m.TvRelaisSelect })))
+const TvRelaisTutorial = lazy(() => import('./relais/TvRelaisTutorial').then((m) => ({ default: m.TvRelaisTutorial })))
+const TvRelais = lazy(() => import('./relais/TvRelais').then((m) => ({ default: m.TvRelais })))
+const TvRelaisPodium = lazy(() => import('./relais/TvRelaisPodium').then((m) => ({ default: m.TvRelaisPodium })))
 
 function Waiting({ text }: { text: string }) {
   return (
@@ -60,6 +67,9 @@ export function TvConsole() {
   /** Coureurs de Chat & Souris, par partie, et dernier coureur de chaque place. */
   const [runners, setRunners] = useState<{ game: number; chars: ChaseCharId[] } | null>(null)
   const lastRunner = useRef(new Map<number, ChaseCharId>())
+  /** Persos et équipes du Relais, par partie, et dernier choix de chaque place. */
+  const [duos, setDuos] = useState<{ game: number; picks: RelaisPick[] } | null>(null)
+  const lastDuo = useRef(new Map<number, RelaisPick>())
 
   useEffect(() => connectConsole(), [])
 
@@ -172,6 +182,40 @@ export function TvConsole() {
         />
       )
     }
+    return <Suspense fallback={<Waiting text="Chargement…" />}>{screen}</Suspense>
+  }
+
+  if (view.mode === 'relais' && view.stage !== 'salon') {
+    const last = roster.map((r) => lastDuo.current.get(r.slot))
+    if (view.stage === 'choix')
+      screen = (
+        <TvRelaisSelect
+          key={game}
+          roster={roster}
+          initial={view.quick ? last : undefined}
+          onDone={(picks) => {
+            picks.forEach((p) => lastDuo.current.set(p.slot, p))
+            setDuos({ game, picks })
+            send({ t: 'advance', from: 'choix' })
+          }}
+        />
+      )
+    else if (view.stage === 'tutoriel') screen = <TvRelaisTutorial key={game} roster={roster} onDone={() => send({ t: 'advance', from: 'tutoriel' })} />
+    else if (view.stage === 'podium') screen = <TvRelaisPodium view={view} />
+    else
+      screen = (
+        <TvRelais
+          key={game}
+          room={view}
+          roster={roster}
+          // Console rechargée en plein choix : équipes par défaut
+          picks={duos?.game === game ? duos.picks : repartir(roster, last)}
+          onOver={(r) => {
+            send({ t: 'relais:result', r })
+            send({ t: 'advance', from: 'combat' })
+          }}
+        />
+      )
     return <Suspense fallback={<Waiting text="Chargement…" />}>{screen}</Suspense>
   }
 

@@ -9,6 +9,7 @@ import { TvArenaPick } from './TvArenaPick'
 import { BOT_LEVELS, MAX_PLAYERS, PLAYER_PRESETS } from '../../game/config'
 import type { NetStatus, RoomView } from '../../net/bus'
 import { GAMES, gameOf } from '../../game/games'
+import { relaisBots } from '../../game/relais/types'
 import { themeOf } from '../../game/quiz/catalog'
 import { ScaledStage } from '../../components/ScaledStage'
 import { SoundToggle } from '../../components/SoundToggle'
@@ -24,7 +25,8 @@ const arenaLabel = (view: RoomView) => {
 
 /** Places occupées par les bots dans le salon : les premières couleurs libres. */
 export function lobbyBotSlots(view: RoomView) {
-  return view.slots.flatMap((s, i) => (s ? [] : [i])).slice(0, view.bots.count)
+  const ready = view.slots.filter((s) => s?.ready && s.connected).length
+  return view.slots.flatMap((s, i) => (s ? [] : [i])).slice(0, view.mode === 'relais' ? relaisBots(Math.max(1, ready)) : view.bots.count)
 }
 
 function useQr(url: string) {
@@ -48,9 +50,11 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
   const players = view.slots.filter((s) => s !== null)
   const ready = players.filter((s) => s.ready && s.connected)
   const host = players.find((s) => s.host)
-  const fighters = ready.length + bots.length
   const quiz = view.mode === 'quiz'
-  const canLaunch = ready.length >= 1 && fighters >= (quiz ? 1 : 2)
+  const relais = view.mode === 'relais'
+  const botCount = relais && ready.length ? relaisBots(ready.length) : bots.length
+  const fighters = ready.length + botCount
+  const canLaunch = ready.length >= 1 && fighters >= (quiz || relais ? 1 : 2)
   const game = gameOf(view.mode)
   const theme = themeOf(view.quiz.theme)
 
@@ -174,6 +178,13 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
                           <MapPin size={16} /> {arenaLabel(view)}
                         </span>
                       </div>
+                    ) : g.id === 'relais' && on ? (
+                      <div className={styles.gameSettings}>
+                        <span>{view.relais.niveau} sections</span>
+                        <span>
+                          <Users size={16} /> {fighters === 6 ? '3 contre 3' : '2 contre 2'}
+                        </span>
+                      </div>
                     ) : on ? (
                       <div className={styles.gameTag}>{g.tagline}</div>
                     ) : null}
@@ -193,7 +204,7 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
                   <div className={styles.slotRing}>{s ? s.name[0]?.toUpperCase() : isBot ? <Bot size={40} /> : i + 1}</div>
                   <div className={styles.slotBody}>
                     <div className={styles.slotName}>
-                      {s ? s.name : isBot ? `Bot · ${BOT_LEVELS[view.bots.level].label}` : 'Place libre'}
+                      {s ? s.name : isBot ? (relais ? 'Bot' : `Bot · ${BOT_LEVELS[view.bots.level].label}`) : 'Place libre'}
                       {s?.host && (
                         <span className={styles.hostChip}>
                           <Crown size={16} /> Hôte
@@ -212,7 +223,7 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
                           <WifiOff size={18} /> Déconnecté · place gardée {s?.graceLeft ?? 0} s
                         </>
                       )}
-                      {state === 'bot' && 'Ajouté par l’hôte'}
+                      {state === 'bot' && (relais ? 'Complète les équipes' : 'Ajouté par l’hôte')}
                       {state === 'free' && 'En attente d’un téléphone'}
                     </div>
                   </div>
@@ -225,11 +236,11 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
 
         <footer className={`${styles.footer} ${canLaunch ? styles.footerGo : ''}`} style={view.arenaPick ? { visibility: 'hidden' } : undefined}>
           <span className={styles.count}>
-            <b>{fighters}</b> {quiz ? 'joueur' : 'combattant'}{fighters > 1 ? 's' : ''} prêt{fighters > 1 ? 's' : ''}
-            {bots.length > 0 && (
+            <b>{fighters}</b> {quiz || relais ? 'joueur' : 'combattant'}{fighters > 1 ? 's' : ''} prêt{fighters > 1 ? 's' : ''}
+            {botCount > 0 && (
               <em>
                 {' '}
-                (dont {bots.length} bot{bots.length > 1 ? 's' : ''})
+                (dont {botCount} bot{botCount > 1 ? 's' : ''})
               </em>
             )}
           </span>

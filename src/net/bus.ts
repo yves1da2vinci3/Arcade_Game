@@ -169,7 +169,7 @@ const HOLD = { press: 250, choice: 3000 }
 let held: { m: BusMsg; until: number }[] = []
 let heldTimer: ReturnType<typeof setInterval> | undefined
 function hold(m: BusMsg) {
-  const press = m.t === 'action' || m.t === 'dash' || m.t === 'grab' || m.t === 'chase:act'
+  const press = m.t === 'action' || m.t === 'dash' || m.t === 'grab' || m.t === 'chase:act' || m.t === 'relais:btn' || m.t === 'relais:trap'
   held.push({ m, until: performance.now() + (press ? HOLD.press : HOLD.choice) })
   heldTimer ??= setInterval(() => {
     const now = performance.now()

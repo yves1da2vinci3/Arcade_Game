@@ -1,4 +1,4 @@
-/* Écran d'essai du Relais des Lanternes (calque 1920×1080 au-dessus de la scène). */
+/* Le Relais des Lanternes sur la TV : calque 1920×1080 au-dessus de la scène, commun à la partie et à la page d'essai. */
 .root {
   position: fixed;
   inset: 0;
@@ -265,4 +265,26 @@
   margin-left: 10px;
   font-size: 20px;
   opacity: 0.7;
+}
+
+/* Équipe à trois : le joueur qui se repose cette section */
+.mate[data-rest] {
+  opacity: 0.6;
+}
+.off {
+  color: #ffb3a3;
+}
+/* Même épaisseur que `.trapChip`, en face : code de la salle */
+.room {
+  position: absolute;
+  left: 34px;
+  bottom: 34px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 20px;
+  border-radius: 18px;
+  background: rgba(35, 24, 52, 0.62);
+  font-size: 24px;
+  pointer-events: auto;
 }

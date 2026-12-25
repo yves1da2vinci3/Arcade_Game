@@ -1,4 +1,7 @@
-/** Relais des Lanternes : jeu de plateforme en duo, deux équipes de deux, chacune son tour. */
+/**
+ * Relais des Lanternes : jeu de plateforme en duo, deux équipes, chacune son tour.
+ * Sans dépendance : importé aussi par le serveur de salle.
+ */
 import type { ChaseCharId } from '../chase/types'
 
 export type Team = 'A' | 'B'
@@ -49,6 +52,8 @@ export interface RelaisSpec {
   char: ChaseCharId
   team: Team
   bot: boolean
+  /** Place dans la salle (absente sur la page d'essai). */
+  slot?: number
 }
 
 export type RelaisEvent =
@@ -56,3 +61,74 @@ export type RelaisEvent =
   | { type: 'jump' | 'land' | 'orb' | 'fall' | 'boost' | 'sync' | 'catch' | 'tug' | 'gong' | 'climb'; who: number }
   | { type: 'mech'; id: string; on: boolean }
   | { type: 'trap'; id: TrapId; step: 'warn' | 'on' | 'off' }
+
+// ───────────── Salon, choix, téléphones ─────────────
+
+/** Nombre de sections : toujours impair. */
+export type RelaisNiveau = 5 | 7 | 9
+export const RELAIS_NIVEAUX: RelaisNiveau[] = [5, 7, 9]
+export interface RelaisSettings {
+  niveau: RelaisNiveau
+}
+export const DEFAULT_RELAIS_SETTINGS: RelaisSettings = { niveau: 5 }
+
+/** Bots qui complètent les équipes : deux contre deux jusqu'à 4 joueurs, trois contre trois au-delà. */
+export const relaisBots = (humans: number) => (humans <= 4 ? 4 : 6) - humans
+
+export interface RelaisPick {
+  slot: number
+  char: ChaseCharId
+  team: Team
+  /** Demande à changer d'équipe : l'échange se fait avec un bot, ou avec un adversaire qui le demande aussi. */
+  wish: boolean
+  locked: boolean
+  bot: boolean
+}
+
+/** Ce que fait le bouton Action à cet endroit, et le bouton Sauter quand il ne saute pas simplement. */
+export type RelaisAct = 'manivelle' | 'levier' | 'echelle' | 'gong' | 'planter' | 'retenir' | 'tenir'
+export type RelaisJump = 'deux' | 'monter' | 'lacher' | 'tirer'
+
+export interface RelaisPlayerSnap {
+  slot: number
+  name: string
+  char: ChaseCharId
+  team: Team
+  role: Role
+  /** Équipe à trois : laisse sa place aux deux autres pour cette section. */
+  rest: boolean
+  act: RelaisAct | null
+  jump: RelaisJump | null
+}
+
+/** Vu par les manettes, 10 fois par seconde. */
+export interface RelaisSnapshot {
+  phase: RelaisPhase
+  turn: number
+  turns: number
+  section: string
+  teamTurn: Team
+  hint: Record<Role, string>
+  clock: number
+  trap: { id: TrapId | null; step: 'ready' | 'warn' | 'on' | 'used' }
+  players: RelaisPlayerSnap[]
+}
+
+export interface RelaisResultEntry {
+  slot: number
+  name: string
+  color: string
+  char: ChaseCharId
+  team: Team
+  bot: boolean
+  orbs: number
+  falls: number
+}
+export interface RelaisResult {
+  /** `null` : même temps. */
+  winner: Team | null
+  total: Record<Team, number>
+  sections: ({ name: string } & Record<Team, number>)[]
+  players: RelaisResultEntry[]
+  titles: { label: string; slot: number }[]
+}

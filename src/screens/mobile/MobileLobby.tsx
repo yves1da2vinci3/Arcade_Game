@@ -4,6 +4,7 @@ import { BOT_LEVELS, MAX_PLAYERS, type BotLevel } from '../../game/config'
 import { GAMES, gameOf, hasArenas } from '../../game/games'
 import { BALLS } from '../../game/dodge/balls'
 import { BALL_IDS, type DodgeSettings } from '../../game/dodge/types'
+import { RELAIS_NIVEAUX, relaisBots } from '../../game/relais/types'
 import { BallSwatch } from '../../components/BallSwatch'
 import { THEMES } from '../../game/quiz/catalog'
 import { CUSTOM_THEME_MAX, QUIZ_BED_INFO, QUIZ_COUNTS, QUIZ_DURATIONS, type QuizSettings } from '../../game/quiz/types'
@@ -135,6 +136,28 @@ function GamePicker({ view }: { view: RoomView }) {
           </div>
         </div>
       )}
+      {view.mode === 'relais' && (
+        <div className={styles.quizPanel}>
+          <div>
+            <div className={styles.optLabel}>Sections</div>
+            <div className={styles.levels}>
+              {RELAIS_NIVEAUX.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  className={view.relais.niveau === n ? styles.levelOn : undefined}
+                  onClick={() => {
+                    vibrate(10)
+                    send({ t: 'relais:settings', s: { niveau: n } })
+                  }}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
       {hasArenas(view.mode) && (
         <div className={styles.quizPanel}>
           <ArenaRow view={view} />
@@ -150,8 +173,10 @@ export function MobileLobby({ view, player, onEdit }: { view: RoomView; player: 
   const players = view.slots.filter((s) => s !== null)
   const ready = players.filter((s) => s.ready && s.connected).length
   const maxBots = MAX_PLAYERS - players.length
-  const bots = Math.min(view.bots.count, maxBots)
-  const canLaunch = ready >= 1 && ready + bots >= (view.mode === 'quiz' ? 1 : 2)
+  /** Relais : deux équipes complètes, les bots s'ajoutent tout seuls. */
+  const relais = view.mode === 'relais'
+  const bots = relais ? relaisBots(Math.max(1, ready)) : Math.min(view.bots.count, maxBots)
+  const canLaunch = ready >= 1 && ready + bots >= (view.mode === 'quiz' || relais ? 1 : 2)
   const host = players.find((s) => s.host)
 
   const setBots = (count: number, level = view.bots.level) => {
@@ -221,25 +246,34 @@ export function MobileLobby({ view, player, onEdit }: { view: RoomView; player: 
             {me.host ? (
               <div className={styles.hostBox}>
                 <GamePicker view={view} />
-                <div className={styles.botRow}>
-                  <Bot size={20} />
-                  <span>Bots</span>
-                  <button type="button" className={styles.step} onClick={() => setBots(bots - 1)} disabled={bots <= 0} aria-label="Retirer un bot">
-                    <Minus size={18} />
-                  </button>
-                  <b>{bots}</b>
-                  <button type="button" className={styles.step} onClick={() => setBots(bots + 1)} disabled={bots >= maxBots} aria-label="Ajouter un bot">
-                    <Plus size={18} />
-                  </button>
-                </div>
-                {bots > 0 && (
-                  <div className={styles.levels}>
-                    {LEVELS.map((l) => (
-                      <button key={l} type="button" className={view.bots.level === l ? styles.levelOn : undefined} onClick={() => setBots(bots, l)}>
-                        {BOT_LEVELS[l].label}
+                {relais ? (
+                  <p className={styles.note}>
+                    <Bot size={16} /> {ready + bots === 6 ? '3 contre 3' : '2 contre 2'}
+                    {bots > 0 && ` · ${bots} bot${bots > 1 ? 's' : ''} pour compléter`}
+                  </p>
+                ) : (
+                  <>
+                    <div className={styles.botRow}>
+                      <Bot size={20} />
+                      <span>Bots</span>
+                      <button type="button" className={styles.step} onClick={() => setBots(bots - 1)} disabled={bots <= 0} aria-label="Retirer un bot">
+                        <Minus size={18} />
                       </button>
-                    ))}
-                  </div>
+                      <b>{bots}</b>
+                      <button type="button" className={styles.step} onClick={() => setBots(bots + 1)} disabled={bots >= maxBots} aria-label="Ajouter un bot">
+                        <Plus size={18} />
+                      </button>
+                    </div>
+                    {bots > 0 && (
+                      <div className={styles.levels}>
+                        {LEVELS.map((l) => (
+                          <button key={l} type="button" className={view.bots.level === l ? styles.levelOn : undefined} onClick={() => setBots(bots, l)}>
+                            {BOT_LEVELS[l].label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </>
                 )}
                 <button
                   type="button"

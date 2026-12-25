@@ -30,7 +30,7 @@ function aim(bone: THREE.Object3D, from: THREE.Vector3, to: THREE.Vector3) {
 }
 
 /** Amène la main `hand` vers `target` (monde) à deux os, le coude restant de son côté ; `k` : poids de 0 à 1. */
-export function reachArm(rig: Pick<Holder, 'bones'>, hand: 'handL' | 'handR', target: THREE.Vector3, k: number) {
+export function reachArm(rig: Pick<Holder, 'bones'>, hand: 'handL' | 'handR', target: THREE.Vector3, k: number, coude?: THREE.Vector3) {
   const side = hand.slice(-1)
   const sh = rig.bones[`sh${side}`]
   const el = rig.bones[`el${side}`]
@@ -45,7 +45,9 @@ export function reachArm(rig: Pick<Holder, 'bones'>, hand: 'handL' | 'handR', ta
   n.copy(T).sub(S)
   const d = Math.min(Math.max(n.length(), Math.abs(la - lb) + 1e-3), (la + lb) * 0.995)
   n.normalize()
+  // `coude` : direction voulue du coude ; sinon il reste du côté où le geste le met
   pole.copy(E).sub(S)
+  if (coude) pole.lerp(coude, k)
   pole.addScaledVector(n, -pole.dot(n))
   if (pole.lengthSq() < 1e-5) pole.set(0, -1, 0).addScaledVector(n, n.y)
   pole.normalize()

@@ -289,4 +289,49 @@ const tv2 = new FakePeer('tv2')
 tv2.say({ t: 'hello-console', token: tv.last('welcome')!.token })
 assert(tv2.last('welcome')!.code === code && tv2.view().stage === 'salon' && tv2.view().slots[2], 'console reprise sur la même salle')
 
+// ── Relais des Lanternes : équipes complétées par des bots, réglage du niveau, ordres relayés ──
+{
+  const con = new FakePeer('con')
+  con.say({ t: 'hello-console' })
+  const room = con.last('welcome')!.code
+  const pads = Array.from({ length: 6 }, (_, i) => {
+    const p = new FakePeer(`relais-${i}`)
+    p.say({ t: 'hello-pad', room })
+    p.say({ t: 'join', name: `R${i}`, slot: i })
+    return p
+  })
+  const [host, second] = pads
+  second.say({ t: 'mode', mode: 'relais' })
+  assert(con.view().mode === 'boxe', 'seul l’hôte choisit le jeu')
+  host.say({ t: 'mode', mode: 'relais' })
+  host.say({ t: 'relais:settings', s: { niveau: 6 as never } })
+  assert(con.view().relais.niveau === 5, 'nombre de sections pair refusé')
+  host.say({ t: 'relais:settings', s: { niveau: 9 } })
+  assert(con.view().relais.niveau === 9, 'niveau choisi par l’hôte')
+  // Salle pleine, un seul joueur prêt : les bots prennent les couleurs de ceux qui ne sont pas prêts
+  for (let n = 1; n <= 6; n++) {
+    pads[n - 1].say({ t: 'ready', ready: true })
+    host.say({ t: 'host', cmd: 'lancer' })
+    const r = con.view().roster
+    assert(con.view().stage === 'choix' && r.length === (n <= 4 ? 4 : 6), `${n} prêts : équipes complètes`)
+    assert(r.filter((x) => !x.bot).length === n && new Set(r.map((x) => x.slot)).size === r.length, `${n} prêts : une place par joueur`)
+    if (n === 1) {
+      second.say({ t: 'relais:btn', p: 1, jump: true, act: false })
+      assert(!con.last('relais:btn'), 'joueur hors partie : ordre ignoré')
+    }
+    if (n < 6) host.say({ t: 'host', cmd: 'salon' })
+  }
+  second.say({ t: 'relais:btn', p: 4, jump: true, act: false })
+  assert(con.last('relais:btn')?.p === 1, 'boutons relayés, place vérifiée')
+  second.say({ t: 'relais:trap', p: 4, id: 'vent' })
+  assert(con.last('relais:trap')?.p === 1, 'piège relayé')
+  for (const from of ['choix', 'tutoriel', 'combat'] as const) con.say({ t: 'advance', from })
+  assert(con.view().stage === 'podium', 'podium après la partie')
+  hub.disconnect(pads[5])
+  clock += 31
+  hub.tick()
+  host.say({ t: 'host', cmd: 'rejouer' })
+  assert(con.view().stage === 'choix' && con.view().roster.length === 6 && con.view().roster.filter((x) => x.bot).length === 1, '« Rejouer » : un bot remplace le joueur parti')
+}
+
 console.log('check-room : tous les scénarios passent ✔')

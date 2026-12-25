@@ -57,6 +57,8 @@ export function DevTrain() {
     quizResult: null,
     dodgeResult: null,
     chaseResult: null,
+    relais: { niveau: 5 },
+    relaisResult: null,
     quizGenerating: false,
     quizGenError: null,
   }

@@ -1,7 +1,7 @@
 /**
  * Chargement de la console à l'ouverture de /tv (écran TvBoot) : tout ce dont les jeux auront besoin, pour qu'aucun
  * perso n'apparaisse en blocs (modèle de repli tant que son glb charge) et qu'aucun écran n'attende son code.
- *   - le code des écrans des 4 jeux : leurs modules lancent, en tête, le chargement de tous les glb
+ *   - le code des écrans des 5 jeux : leurs modules lancent, en tête, le chargement de tous les glb
  *     (`useGLTF.preload` : boxeurs et patin, lanceurs, balles, bonus, coureurs), suivi par le gestionnaire de
  *     chargement de three (`useProgress` de drei) ;
  *   - les images (jaquettes, vignettes d'arène, thèmes et mascottes du quiz, portraits des lanceurs) ;
@@ -37,6 +37,10 @@ const SCREENS: [string, () => Promise<unknown>][] = [
   ['Chat & Souris', () => import('./chase/TvChaseTutorial')],
   ['Chat & Souris', () => import('./chase/TvChase')],
   ['Chat & Souris', () => import('./chase/TvChasePodium')],
+  ['Relais des Lanternes', () => import('./relais/TvRelaisSelect')],
+  ['Relais des Lanternes', () => import('./relais/TvRelaisTutorial')],
+  ['Relais des Lanternes', () => import('./relais/TvRelais')],
+  ['Relais des Lanternes', () => import('./relais/TvRelaisPodium')],
   ['Quiz Éclair', () => import('./quiz/TvQuizAvatars')],
   ['Quiz Éclair', () => import('./quiz/TvQuiz')],
   ['Quiz Éclair', () => import('./quiz/TvQuizPodium')],

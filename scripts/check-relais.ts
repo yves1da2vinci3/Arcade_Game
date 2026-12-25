@@ -1,11 +1,56 @@
 /** Les bots jouent des parties entières sans affichage : chaque section doit se finir, avec chaque piège et chaque répartition. */
 import { botInput, botTrap } from '../src/game/relais/bots'
+import { changerEquipe, choisir, repartir, verrouiller } from '../src/game/relais/choix'
 import { R } from '../src/game/relais/config'
 import { NIVEAUX, SECTIONS } from '../src/game/relais/level'
 import { RelaisSim } from '../src/game/relais/sim'
-import type { RelaisSpec } from '../src/game/relais/types'
+import type { RelaisPick, RelaisSpec } from '../src/game/relais/types'
 
-const spec = (n: number): RelaisSpec => ({ name: `J${n}`, color: '#fff', char: 'blaze', team: n < 2 ? 'A' : 'B', bot: true })
+/** `N=6` : trois contre trois, un joueur au repos par section. */
+const total = Number(process.env.N ?? 4)
+const spec = (n: number): RelaisSpec => ({ name: `J${n}`, color: '#fff', char: 'blaze', team: n < total / 2 ? 'A' : 'B', bot: true })
+
+// ── Choix des équipes et des persos ──
+{
+  const ok = (l: RelaisPick[], what: string) => {
+    for (const t of ['A', 'B']) {
+      const team = l.filter((p) => p.team === t)
+      if (team.length !== l.length / 2) throw new Error(`${what} : équipes inégales`)
+      if (new Set(team.map((p) => p.char)).size !== team.length) throw new Error(`${what} : deux équipiers avec le même perso`)
+    }
+    return l
+  }
+  const must = (c: boolean, what: string) => {
+    if (!c) throw new Error(what)
+  }
+  const roster = (humans: number, all: number) => Array.from({ length: all }, (_, slot) => ({ slot, bot: slot >= humans ? 'normal' : undefined }))
+  for (const all of [4, 6]) for (let h = 1; h <= all; h++) ok(repartir(roster(h, all)), `départ ${h}/${all}`)
+  must(repartir(roster(2, 4)).slice(0, 2).every((p) => p.team === 'A'), 'deux joueurs commencent ensemble')
+  let l = repartir(roster(2, 4))
+  l = ok(changerEquipe(l, 1), 'échange avec un bot')
+  must(l[1].team === 'B' && !l[1].wish, 'un bot laisse sa place tout de suite')
+  l = ok(choisir(l, 0, l.find((p) => p.bot && p.team === 'A')!.char, true), 'perso d’un bot')
+  must(l[0].locked, 'un bot cède son perso')
+  must(changerEquipe(l, 0) === l, 'plus de changement une fois verrouillé')
+  let q = repartir(roster(4, 4))
+  q = changerEquipe(q, 0)
+  must(q[0].wish && q[0].team === 'A', 'entre joueurs, la demande attend')
+  q = ok(changerEquipe(q, 3), 'échange entre joueurs')
+  must(q[0].team === 'B' && q[3].team === 'A' && !q[0].wish, 'échange fait quand les deux le demandent')
+  q = choisir(q, 1, 'zumbi', true)
+  must(!choisir(q, 3, 'zumbi', true)[3].locked, 'perso déjà verrouillé par un équipier refusé')
+  ok(verrouiller(choisir(q, 3, 'zumbi', false)), 'verrouillage à la fin du temps')
+  const again = verrouiller(q)
+  must(repartir(roster(4, 4), again).every((p, i) => p.team === again[i].team && p.char === again[i].char), '« Rejouer » garde équipes et persos')
+  ok(repartir(roster(3, 6), [{ char: 'blaze', team: 'B' }, { char: 'blaze', team: 'B' }, { char: 'spark', team: 'B' }]), 'reprise à effectif différent')
+  let z = repartir(roster(3, 6))
+  for (let n = 0; n < 400; n++) {
+    const i = n * 7 % 3
+    z = n % 3 ? choisir(z, i, (['blaze', 'spark', 'vortex', 'mantis', 'zumbi'] as const)[(n * 11) % 5], false) : changerEquipe(z, i)
+    ok(verrouiller(z), `hasard ${n}`)
+  }
+}
+
 let bad = 0
 const verbose = process.env.V
 const only = process.env.S
@@ -13,7 +58,9 @@ const order = only ? [Number(only) - 1] : NIVEAUX[9]
 for (const [n, l] of Object.entries(NIVEAUX)) if (l.length !== Number(n) || l.length % 2 === 0 || l.length < 5 || l.length > 9 || l[l.length - 1] !== 2 || new Set(l).size !== l.length) throw new Error(`niveau ${n} mal formé`)
 for (const seed of [0, 1, 2])
   for (const fps of (process.env.FPS ?? '60,37').split(',').map(Number)) {
-    const sim = new RelaisSim([0, 1, 2, 3].map(spec), { order })
+    const sim = new RelaisSim(Array.from({ length: total }, (_, n) => spec(n)), { order })
+    const passes = sim.players.map(() => 0)
+    sim.on((e) => e.type === 'phase' && e.phase === 'ACTING' && sim.duo.forEach((p) => passes[p.idx]++))
     let still = 0
     let stretch = 0
     let n = 0
@@ -34,6 +81,7 @@ for (const seed of [0, 1, 2])
       }
     }
     const ko = sim.results.filter((r) => !r.done).length + (sim.results.length === order.length * 2 ? 0 : 1) + (stretch > 0.25 ? 1 : 0) + (still > 3 ? 1 : 0)
+    if (Math.max(...passes) - Math.min(...passes) > 1) throw new Error(`passages inégaux : ${passes}`)
     bad += ko
     console.log(`piège ${seed}, ${fps} i/s : ${ko ? 'ÉCHEC' : 'ok'} · corde +${stretch.toFixed(2)} m · dans un mur ${still}`)
     for (const r of sim.results) console.log(`   S${SECTIONS[r.section].n}${r.team} ${r.done ? 'fini' : 'PAS FINI'} ${r.raw.toFixed(1)} s, ${r.orbs} orbes, ${r.falls} chutes → ${r.time.toFixed(1)}`)

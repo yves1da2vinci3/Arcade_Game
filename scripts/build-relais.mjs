@@ -1,5 +1,5 @@
 /**
- * Animations du Relais des Lanternes : public/models/relais/{blaze,mantis,spark,vortex}.glb.
+ * Animations du Relais des Lanternes : public/models/relais/{blaze,mantis,spark,vortex,zumbi}.glb.
  *
  * Gestes propres au mode (scripts/relais/gestes.mjs) ; la course, les sauts et la grimpe restent ceux de Chat & Souris.
  * Montés sur Blaze puis transposés sur le squelette de chaque perso (`transferClips`). Os et animations seulement.
@@ -16,7 +16,7 @@ import { gestes } from './relais/gestes.mjs'
 
 const LIB = 'Blaze_chasing/cascadeur/relais.glb'
 const OUT = process.env.RELAIS_OUT ?? 'public/models/relais'
-const TARGETS = { blaze: 'dodge/blaze', mantis: 'mantis', spark: 'dodge/spark', vortex: 'dodge/vortex' }
+const TARGETS = { blaze: 'dodge/blaze', mantis: 'mantis', spark: 'dodge/spark', vortex: 'dodge/vortex', zumbi: 'chase/corps_zumbi' }
 
 if (!fs.existsSync(LIB)) await import('./relais/captures.mjs')
 await MeshoptDecoder.ready

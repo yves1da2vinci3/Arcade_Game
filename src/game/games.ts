@@ -58,6 +58,16 @@ export const GAMES: GameInfo[] = [
     arenas: true,
     controls: 'Paysage • Joystick',
   },
+  {
+    id: 'relais',
+    name: 'Relais des Lanternes',
+    short: 'Relais',
+    tagline: 'En duo, liés par une corde : franchissez, piégez l’autre équipe',
+    players: '1–6 J',
+    accent: '#ff8a3d',
+    cover: '/lobby/relais.jpg',
+    controls: 'Paysage • Joystick',
+  },
 ]
 
 /** Ce jeu propose-t-il plusieurs arènes ? */

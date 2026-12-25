@@ -215,8 +215,8 @@
 /* Sélection du jeu (l'hôte choisit sur son téléphone) — cartes avec jaquette */
 .games {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
   flex: none;
 }
 
@@ -297,9 +297,7 @@
   font-size: 24px;
   font-weight: 700;
   color: #fff;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  text-wrap: balance;
   line-height: 1.15;
 }
 

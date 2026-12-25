@@ -29,7 +29,7 @@ export interface RelaisFx {
 
 export const makeFx = (): RelaisFx => ({ shake: 0, bodies: new Map(), next: new Map(), gongHand: null, gongT: -1, focus: new THREE.Vector3(0, 1, 0), s: 0, cap: 0, plat: 0 })
 
-export const TEAM_COLOR = { A: '#ff8a3d', B: '#4fc3ff' } as const
+export { TEAM_COLOR } from '../../game/relais/textes'
 
 /** Tours de manivelle pour sortir le pont en entier. */
 export const CRANK_TURNS = 2.5

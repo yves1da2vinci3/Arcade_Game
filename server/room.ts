@@ -7,6 +7,7 @@ import { BOT_NAMES, MAX_PLAYERS, PLAYER_PRESETS, RECONNECT_GRACE, type BotLevel 
 import { BOXE_ARENA_PICKS, DEFAULT_BOXE_SETTINGS, type BoxeSettings } from '../src/game/arenas.ts'
 import { BALL_IDS, DEFAULT_DODGE_SETTINGS, DODGE_ARENA_PICKS, type DodgeResult, type DodgeSettings } from '../src/game/dodge/types.ts'
 import { CHASE_ARENA_PICKS, DEFAULT_CHASE_SETTINGS, type ChaseResult, type ChaseSettings } from '../src/game/chase/types.ts'
+import { DEFAULT_RELAIS_SETTINGS, RELAIS_NIVEAUX, relaisBots, type RelaisResult, type RelaisSettings } from '../src/game/relais/types.ts'
 import {
   CUSTOM_THEME_MAX,
   DEFAULT_QUIZ_SETTINGS,
@@ -64,9 +65,11 @@ interface Room {
   quiz: QuizSettings
   dodge: DodgeSettings
   chase: ChaseSettings
+  relais: RelaisSettings
   quizResult: QuizResult | null
   dodgeResult: DodgeResult | null
   chaseResult: ChaseResult | null
+  relaisResult: RelaisResult | null
   /** Pack généré (thème custom) — hors RoomView. */
   quizQuestions: QuizQuestion[] | null
   quizGenerating: boolean
@@ -203,9 +206,11 @@ export class Hub {
       quiz: { ...DEFAULT_QUIZ_SETTINGS },
       dodge: { ...DEFAULT_DODGE_SETTINGS },
       chase: { ...DEFAULT_CHASE_SETTINGS },
+      relais: { ...DEFAULT_RELAIS_SETTINGS },
       quizResult: null,
       dodgeResult: null,
       chaseResult: null,
+      relaisResult: null,
       quizQuestions: null,
       quizGenerating: false,
       quizGenError: null,
@@ -239,6 +244,9 @@ export class Hub {
       this.broadcastRoom(room)
     } else if (msg.t === 'chase:result') {
       room.chaseResult = msg.r
+      this.broadcastRoom(room)
+    } else if (msg.t === 'relais:result') {
+      room.relaisResult = msg.r
       this.broadcastRoom(room)
     } else if (msg.t === 'advance') {
       if (room.stage !== msg.from) return
@@ -317,7 +325,7 @@ export class Hub {
         return this.hostCmd(room, msg.cmd)
       case 'mode':
         if (!this.isHost(room, slotIdx) || room.stage !== 'salon') return
-        room.mode = msg.mode === 'quiz' || msg.mode === 'dodge' || msg.mode === 'chase' ? msg.mode : 'boxe'
+        room.mode = msg.mode === 'quiz' || msg.mode === 'dodge' || msg.mode === 'chase' || msg.mode === 'relais' ? msg.mode : 'boxe'
         room.arenaPick = null
         return this.broadcastRoom(room)
       case 'arena:screen':
@@ -352,6 +360,11 @@ export class Hub {
       case 'chase:settings': {
         if (!this.isHost(room, slotIdx) || room.stage !== 'salon' || !msg.s || typeof msg.s !== 'object') return
         if (CHASE_ARENA_PICKS.includes(msg.s.arena as never)) room.chase.arena = msg.s.arena!
+        return this.broadcastRoom(room)
+      }
+      case 'relais:settings': {
+        if (!this.isHost(room, slotIdx) || room.stage !== 'salon' || !msg.s || typeof msg.s !== 'object') return
+        if (RELAIS_NIVEAUX.includes(msg.s.niveau as never)) room.relais.niveau = msg.s.niveau!
         return this.broadcastRoom(room)
       }
       case 'skip':
@@ -428,6 +441,11 @@ export class Hub {
       if (room.stage !== 'podium') return
       // Mêmes joueurs, sans ceux qui sont partis entre-temps
       room.roster = room.roster.filter((r) => r.bot || room.slots[r.slot]).map((r) => (r.bot ? r : this.entryOf(room, r.slot)))
+      if (room.mode === 'relais' && room.roster.some((r) => !r.bot)) {
+        // Équipes de nouveau complètes si quelqu'un est parti
+        const humans = room.roster.filter((r) => !r.bot)
+        room.roster = [...humans, ...this.botEntries(room, humans.map((r) => r.slot))]
+      }
       if (room.roster.length < this.minFighters(room) || !room.roster.some((r) => !r.bot)) {
         this.toSalon(room)
         this.broadcastRoom(room)
@@ -442,6 +460,7 @@ export class Hub {
       room.quizResult = null
       room.dodgeResult = null
       room.chaseResult = null
+      room.relaisResult = null
       room.game += 1
       room.quizGenerating = false
       room.quizGenError = null
@@ -491,6 +510,7 @@ export class Hub {
     room.quizResult = null
     room.dodgeResult = null
     room.chaseResult = null
+    room.relaisResult = null
     room.quizQuestions = null
     room.quizGenerating = false
     room.quizGenError = null
@@ -531,9 +551,9 @@ export class Hub {
     return MAX_PLAYERS - room.slots.filter(Boolean).length
   }
 
-  /** Boxe : 2 combattants au moins. Quiz : un joueur seul peut jouer (cahier quiz § 4.3). */
+  /** Boxe : 2 combattants au moins. Quiz : un joueur seul peut jouer (cahier quiz § 4.3). Relais : les bots complètent. */
   private minFighters(room: Room) {
-    return room.mode === 'quiz' ? 1 : 2
+    return room.mode === 'quiz' || room.mode === 'relais' ? 1 : 2
   }
 
   /** Il faut au moins un joueur prêt, et assez de participants en comptant les bots. */
@@ -558,8 +578,14 @@ export class Hub {
   /** Les bots prennent les couleurs libres. */
   private botEntries(room: Room, humans: number[]): RosterEntry[] {
     const free = room.slots.flatMap((s, i) => (s || humans.includes(i) ? [] : [i]))
+    let count = room.bots.count
+    if (room.mode === 'relais') {
+      // Équipes toujours complètes : au besoin, un bot joue à la couleur d'un joueur pas encore prêt
+      count = relaisBots(humans.length)
+      free.push(...room.slots.flatMap((s, i) => (s && !humans.includes(i) ? [i] : [])))
+    }
     const names = [...BOT_NAMES].sort(() => Math.random() - 0.5)
-    return free.slice(0, room.bots.count).map((slot, k) => ({ slot, name: `Bot ${names[k % names.length]}`, color: PLAYER_PRESETS[slot].color, bot: room.bots.level }))
+    return free.slice(0, count).map((slot, k) => ({ slot, name: `Bot ${names[k % names.length]}`, color: PLAYER_PRESETS[slot].color, bot: room.bots.level }))
   }
 
   view(room: Room): RoomView {
@@ -587,6 +613,7 @@ export class Hub {
       quiz: room.quiz,
       dodge: room.dodge,
       chase: room.chase,
+      relais: room.relais,
       slots,
       bots: room.bots,
       roster: room.roster,
@@ -599,6 +626,7 @@ export class Hub {
       quizResult: room.quizResult,
       dodgeResult: room.dodgeResult,
       chaseResult: room.chaseResult,
+      relaisResult: room.relaisResult,
       quizGenerating: room.quizGenerating,
       quizGenError: room.quizGenError,
     }
