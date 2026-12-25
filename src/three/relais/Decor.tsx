@@ -5,7 +5,7 @@
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { SECTIONS, SOLIDS } from '../../game/relais/level'
+import { hauteur, ile, sectionDe, SECTIONS, SOLIDS } from '../../game/relais/level'
 import type { RelaisSim } from '../../game/relais/sim'
 import { canvasTex, rng } from '../chase/envKit'
 import { bambooGrove, cherry, JAPAN_MATS } from '../chase/japan'
@@ -18,7 +18,17 @@ import type { RelaisFx } from './scene'
 
 export const BRUME = '#b98aa0'
 
-const SOLS = SOLIDS.filter((s) => s.kind === 'sol')
+/** Boîtes et sections d'une île. */
+const DE = (k: number) => {
+  const solids = SOLIDS.filter((s) => ile(sectionDe((s.x0 + s.x1) / 2)) === k)
+  return { solids, sols: solids.filter((s) => s.kind === 'sol'), sections: SECTIONS.filter((_, n) => ile(n) === k) }
+}
+/** Rien devant ni derrière ces points : mécanismes et portes doivent se lire. */
+const occupes = (k: number) =>
+  DE(k)
+    .sections.flatMap((s) => [s.crank, s.lever, s.gong, ...(s.boosts ?? []), ...(s.plates ?? []), ...s.posts.map((p) => p.x)].filter((x): x is number => x !== undefined))
+    .concat(DE(k).solids.filter((s) => s.kind === 'porte' || s.kind === 'panneau' || s.rise).map((s) => (s.x0 + s.x1) / 2))
+const poulies = (k: number) => [...new Set(DE(k).sections.flatMap((s) => s.posts.flatMap((p) => (p.pulley ? [p.pulley[0]] : []))))]
 const near = (x: number, l: number[], d: number) => l.some((v) => Math.abs(v - x) < d)
 
 /** Pose pensée à plat, mise à sa place le long du parcours. */
@@ -27,11 +37,13 @@ const suivre = (p: Pose): Pose => {
   return { ...p, at: [q.x, q.y, q.z], ry: (p.ry ?? 0) + cap(p.at[0]) }
 }
 
-function terrain(): Pose[] {
-  const R = rng(11)
+function terrain(k0: number): Pose[] {
+  const R = rng(11 + k0)
   const out: Pose[] = []
-  /** Rien devant ni derrière ces points : mécanismes et portes doivent se lire. */
-  const busy = SECTIONS.flatMap((s) => [s.crank, s.lever, s.gong, s.boost, ...(s.plates ?? []), ...s.posts.map((p) => p.x)].filter((x): x is number => x !== undefined)).concat(SOLIDS.filter((s) => s.kind === 'porte' || s.kind === 'panneau').map((s) => s.x0))
+  const { solids: SOL, sols: SOLS, sections } = DE(k0)
+  const busy = occupes(k0)
+  const voids = poulies(k0)
+  const [xa, xb] = [SOLS[0].x0, SOLS[SOLS.length - 1].x1]
   for (const s of SOLS) {
     const w = s.x1 - s.x0
     const n = Math.round(w / 2)
@@ -43,8 +55,8 @@ function terrain(): Pose[] {
       const kx = turn ? k * 1.24 : k
       const dy = turn && i % 2 ? -0.012 : 0
       out.push({ id: 'passerelle', at: [x, s.top + dy, 0], s: [kx, 1, 1], tint: ['#ffffff', '#ece0d4', '#f6e6d2'][Math.floor(R() * 3)] })
-      // Le volet de la section 3 arrive du fond : rien sur sa route
-      if (Math.abs(x - 111.7) > 1.1) out.push({ id: 'rambarde', at: [x, s.top, -1.42], s: [k, 1, 1] })
+      // Un volet qui arrive du fond : rien sur sa route
+      if (!SOL.some((q) => q.kind === 'panneau' && q.fond && Math.abs(x - q.x0 - 0.1) < 1.1)) out.push({ id: 'rambarde', at: [x, s.top, -1.42], s: [k, 1, 1] })
     }
     // Falaises : assez serrées pour ne pas laisser de jour, chacune tournée et étirée à sa façon
     // La roche reste en retrait du bord : celui qui se hisse passe devant, pas dedans
@@ -59,20 +71,25 @@ function terrain(): Pose[] {
     for (let x = s.x0 + 1.6; x < s.x1 - 1; x += 6.3) if (!near(x, busy, 1.4)) out.push({ id: 'lanterne_pierre', at: [x, s.top, -1.12], s: 0.82, ry: 0.4 })
   }
   // Guirlandes de lanternes, tendues derrière le passage
-  for (let x = -6; x < 150; x += 1.9) {
+  for (let x = xa + 2; x < xb; x += 1.9) {
     const h = SOLS.reduce((b, s) => (x > s.x0 - 1 && x < s.x1 + 1 ? Math.max(b, s.top) : b), 0)
-    if (near(x, [55.1], 2.2) || (x > 63 && x < 79)) continue
-    const u = ((x + 6) / 7.6) % 1
+    if (SOL.some((q) => (q.kind === 'porte' || q.rise) && Math.abs(x - (q.x0 + q.x1) / 2) < 2.2) || near(x, voids, 8)) continue
+    const u = ((x - xa) / 7.6) % 1
     out.push({ id: 'lanterne', at: [x, h + 4.5 - 3 * u * (1 - u), -3.9], s: 0.92 + 0.2 * R() })
   }
-  for (const y of [9]) out.push({ id: 'portique', at: [71, 0, -1.65] }, { id: 'lanterne', at: [y + 58.4, 6.1, -1.65] }, { id: 'lanterne', at: [y + 65.6, 6.1, -1.65] })
-  out.push({ id: 'porte', at: [55.12, 0, 0] })
-  for (const s of SOLIDS) if (s.kind === 'panneau') out.push({ id: 'panneau_cadre', at: [(s.x0 + s.x1) / 2, s.bottom, 0] })
-  for (const s of SECTIONS) {
-    if (s.crank) out.push({ id: 'manivelle', at: [s.crank, 0, -0.42] })
-    if (s.lever) out.push({ id: 'levier', at: [s.lever, 0, 0] })
-    for (const x of s.plates ?? []) out.push({ id: 'dalle', at: [x, 0, 0] })
-    for (const p of s.posts) out.push({ id: 'poteau', at: [p.x + (p.x < 70 || p.x > 100 ? 0.62 : -0.62) * (p.x > 100 ? 1 : -1), s.checkpoints.reduce((h, c) => (c[0] <= p.x ? c[1] : h), 0), -0.55] })
+  for (const x of voids) out.push({ id: 'portique', at: [x, 0, -1.65] }, { id: 'lanterne', at: [x - 3.6, 6.1, -1.65] }, { id: 'lanterne', at: [x + 3.6, 6.1, -1.65] })
+  for (const s of SOL) {
+    const x = (s.x0 + s.x1) / 2
+    if (s.kind === 'porte') out.push({ id: 'porte', at: [x, s.bottom, 0] })
+    if (s.kind === 'panneau') out.push({ id: 'panneau_cadre', at: [x, s.bottom, 0] })
+    if (s.rise) out.push({ id: 'monte_charge', at: [x, 0, 0] })
+  }
+  for (const s of sections) {
+    if (s.crank) out.push({ id: 'manivelle', at: [s.crank, hauteur(s.crank), -0.42] })
+    if (s.lever) out.push({ id: 'levier', at: [s.lever, hauteur(s.lever), 0] })
+    for (const x of s.plates ?? []) out.push({ id: 'dalle', at: [x, hauteur(x), 0] })
+    // Poteau dans le dos de celui qui s'y plante
+    for (const p of s.posts) out.push({ id: 'poteau', at: [p.x + 0.62 * Math.sign(p.x - (p.pulley?.[0] ?? p.x - 5)), hauteur(p.x), -0.55] })
     if (s.gong) out.push({ id: 'gong_cadre', at: [s.gong, 3.4, 0] })
   }
   return out.map(suivre)
@@ -107,6 +124,47 @@ function lointain(): Pose[] {
     if (x < 92 && z > -34 && z < 44) continue
     out.push({ id: 'pic', at: [x, -9 - R() * 3, z], s: [1.1 + R() * 0.7, 0.8 + R() * 0.8 + (i % 3) * 0.2, 1.1], ry: R() * 6, tint: ['#e2c6d8', '#ddd0ee', '#ffe2dc'][i % 3] })
   }
+  return out
+}
+
+/** Fond d'une île seule : une grande pagode au creux du virage, deux petites, et des pics tout autour. */
+function lointainIle(k: number): Pose[] {
+  const R = rng(50 + k)
+  const s = SECTIONS[k]
+  const out: Pose[] = []
+  const mid = (s.start + s.end) / 2
+  const pagode = (x: number, y: number, z: number, size: number) => {
+    const p = monde(x, y, z)
+    out.push({ id: 'pagode', at: [p.x, y, p.z], s: size, ry: cap(x) + (R() - 0.5) * 0.5, tint: '#d8c4d6' })
+    for (const [dx, dz, w] of [[0, 0, 2.1], [-4.5, 1.5, 1.3], [4.7, 0.5, 1.5]]) out.push({ id: 'falaise', at: [p.x + dx * size, y + 0.05 - Math.abs(dx) * 0.12, p.z + dz * size], s: [w * size, 1.4 * size, w * 1.3 * size], ry: R() * 6, tint: '#c2b2d0' })
+  }
+  const turn = Math.abs(cap(s.end) - cap(s.start))
+  if (turn > 2) pagode(mid, -2.6, -14.5, 1.2)
+  else {
+    pagode(mid - 3, -3.4 + s.checkpoints[s.checkpoints.length - 1][1] * 0.4, -23, 1.5)
+    pagode(s.start - 3, -2.8, -19, 0.95)
+    pagode(s.end + 5, -3.4 + s.checkpoints[s.checkpoints.length - 1][1] * 0.6, turn > 0.3 ? -24 : -19, 1.05)
+  }
+  const c = monde(mid, 0, turn > 2 ? -13 : 0)
+  for (let i = 0; i < 48; i++) {
+    const a = ((i * 7.5 + R() * 4) * Math.PI) / 180
+    const d = [58, 70, 84][i % 3] + R() * 5
+    out.push({ id: 'pic', at: [c.x + Math.cos(a) * d, -9 - R() * 3, c.z + Math.sin(a) * d], s: [1.1 + R() * 0.7, 0.85 + R() * 0.8 + (i % 3) * 0.2, 1.1], ry: R() * 6, tint: ['#e2c6d8', '#ddd0ee', '#ffe2dc'][i % 3] })
+  }
+  return out
+}
+/** Arbres d'une île seule, derrière le passage, là où rien ne se joue : [abscisse, hauteur, bambou ?]. */
+function bosquets(k: number): [number, number, boolean][] {
+  const { sols } = DE(k)
+  const busy = occupes(k).filter((x) => !SECTIONS[k].plates?.includes(x))
+  const out: [number, number, boolean][] = []
+  let last = -99
+  for (const s of sols)
+    for (let x = s.x0 + 1.6; x < s.x1 - 1; x += 0.8)
+      if (x - last > 6.4 && !near(x, busy, 2)) {
+        out.push([x, s.top - 0.7, out.length % 2 === 1])
+        last = x
+      }
   return out
 }
 
@@ -192,7 +250,8 @@ function Petales({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
   )
 }
 
-const COUCHANT = cap(144) + 0.1
+/** Direction du soleil : au bout du virage, il se découvre en tournant. */
+const couchant = (s: (typeof SECTIONS)[number]) => cap(s.gong ?? s.end) + 0.1
 
 /** Soleil bas, dans la brume, et son halo : suivent la caméra comme un astre lointain. */
 function Soleil({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
@@ -212,9 +271,16 @@ function Soleil({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
     [],
   )
   useFrame(() => {
-    // Section 3 : il attend au bout du virage, derrière le gong, et se découvre en tournant
-    if (sim.section === 2) ref.current?.position.set(fx.focus.x - Math.sin(COUCHANT) * 92, 13, fx.focus.z - Math.cos(COUCHANT) * 92)
-    else ref.current?.position.set(fx.focus.x * 0.93 + 9, 9, -92)
+    const g = ref.current
+    if (!g) return
+    const e = fx.plat
+    const a = couchant(sim.sec)
+    const [x, y, z] = [fx.focus.x - Math.sin(a) * 92 + (a < 0.2 ? 14 : 0), 12, fx.focus.z - Math.cos(a) * 92]
+    // Vue plate : ramené dans le cadre, à la taille d'un disque d'estampe
+    monde(fx.s, 0, 0, g.position)
+    const [c, n] = [Math.cos(fx.cap), Math.sin(fx.cap)]
+    g.position.set(x + (g.position.x + 5.2 * c - 88 * n - x) * e, y + (fx.focus.y + 3 - y) * e, z + (g.position.z - 5.2 * n - 88 * c - z) * e)
+    g.scale.setScalar(1 - 0.8 * e)
   })
   return (
     <group ref={ref}>
@@ -227,11 +293,53 @@ function Soleil({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
 
 const VEG = { ...BASE_MATS, ...JAPAN_MATS }
 
+const ARBRES0: [number, number, number][] = [[1.5, -0.6, 1.25], [13, -0.7, 1.05], [33, -0.5, 1.3], [43.5, -0.8, 1.5], [62, -0.7, 1.1], [84, -0.5, 1.45], [94, -0.8, 1.1], [114.5, -0.6, 1.1], [126, 3.1, 1.2], [147.5, 2.6, 1.6]]
+const BAMBOUS0: [number, number][] = [[6.5, -1.4], [38.5, -1.4], [49, -1.4], [81, -1.4], [91, -1.4], [117, -1.4], [122, 2], [140, 1.6]]
+
+/** Terrain, végétation et fond d'une île ; cachée quand on joue ailleurs. */
+function Ile({ sim, k }: { sim: RelaisSim; k: number }) {
+  const ref = useRef<THREE.Group>(null)
+  const d = useMemo(() => {
+    const wild = k ? bosquets(k) : []
+    const cherries: [number, number, number][] = k ? wild.filter((w) => !w[2]).map(([x, y], i) => [x, y, 1.1 + (i % 3) * 0.12]) : ARBRES0
+    const bamboos: [number, number][] = k ? wild.filter((w) => w[2]).map(([x, y]) => [x, y - 0.6]) : BAMBOUS0
+    const islets = k ? wild.map(([x, y]) => [x, y - 0.05]) : [1.5, 6.5, 13, 33, 38.5, 43.5, 49, 62, 81, 84, 91, 94, 114.5, 117, 122, 126, 140, 147.5].map((x) => [x, x > 119 && x < 131 ? 3 : x > 137 ? 2.5 : -0.75])
+    return { cherries, bamboos, terrain: terrain(k), far: (k ? lointainIle(k) : lointain()).concat(islets.map(([x, y], i) => suivre({ id: 'falaise', at: [x, y, -4.1], s: [1.05, 1.1, 1], ry: i * 1.3, tint: '#d9cbd8' }))) }
+  }, [k])
+  useFrame(() => void (ref.current && (ref.current.visible = ile(sim.section) === k)))
+  return (
+    <group ref={ref}>
+      <Fixe poses={d.terrain} />
+      <Fixe poses={d.far} shadow={false} />
+      {/* Arbres accrochés derrière le passage, jamais devant */}
+      <Static
+        mats={VEG}
+        shadow={false}
+        build={(kit) => {
+          d.cherries.forEach(([x, y, s], i) => {
+            const q = monde(x, y, -3.4 - (i % 3) * 0.5)
+            cherry(kit, q.x, y, q.z, s, i + 2 + k)
+          })
+          d.bamboos.forEach(([x, y], i) =>
+            bambooGrove(kit, x, -4.6, 9, i + 20 + k, 1.2, y, (r, f) => {
+              const q = monde(r, 0, f)
+              return [q.x, q.z]
+            }),
+          )
+        }}
+      />
+    </group>
+  )
+}
+
 export function Decor({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
-  const T = useMemo(terrain, [])
-  const L = useMemo(lointain, [])
+  const iles = useMemo(() => [...new Set(sim.order.map(ile))], [sim])
   const sky = useRef<THREE.Group>(null)
-  useFrame(() => sky.current?.position.set(fx.focus.x, 0, fx.focus.z))
+  useFrame(() => {
+    // Vue plate : la caméra ne voit qu'une fente de ciel, le dégradé est tassé pour y tenir en entier
+    sky.current?.position.set(fx.focus.x, fx.plat * (fx.focus.y - 1.5), fx.focus.z)
+    sky.current?.scale.set(1, 1 - 0.91 * fx.plat, 1)
+  })
   return (
     <>
       <color attach="background" args={[BRUME]} />
@@ -251,28 +359,9 @@ export function Decor({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
         />
       </group>
       <Soleil sim={sim} fx={fx} />
-      <Fixe poses={T} />
-      <Fixe poses={L} shadow={false} />
-      {/* Arbres accrochés derrière le passage, jamais devant */}
-      <Static
-        mats={VEG}
-        shadow={false}
-        build={(k) => {
-          for (const [i, [x, y, s]] of ([[1.5, -0.6, 1.25], [13, -0.7, 1.05], [33, -0.5, 1.3], [43.5, -0.8, 1.5], [62, -0.7, 1.1], [84, -0.5, 1.45], [94, -0.8, 1.1], [114.5, -0.6, 1.1], [126, 3.1, 1.2], [147.5, 2.6, 1.6]] as const).entries()) {
-            const q = monde(x, y, -3.4 - (i % 3) * 0.5)
-            cherry(k, q.x, y, q.z, s, i + 2)
-          }
-          for (const [i, [x, y]] of ([[6.5, -1.4], [38.5, -1.4], [49, -1.4], [81, -1.4], [91, -1.4], [117, -1.4], [122, 2], [140, 1.6]] as const).entries()) bambooGrove(k, x, -4.6, 9, i + 20, 1.2, y, (r, f) => {
-              const q = monde(r, 0, f)
-              return [q.x, q.z]
-            })
-        }}
-      />
-      {/* Îlots sous les arbres */}
-      <Fixe
-        shadow={false}
-        poses={[1.5, 6.5, 13, 33, 38.5, 43.5, 49, 62, 81, 84, 91, 94, 114.5, 117, 122, 126, 140, 147.5].map((x, i) => suivre({ id: 'falaise', at: [x, x > 119 && x < 131 ? 3 : x > 137 ? 2.5 : -0.75, -4.1], s: [1.05, 1.1, 1], ry: i * 1.3, tint: '#d9cbd8' }))}
-      />
+      {iles.map((k) => (
+        <Ile key={k} sim={sim} k={k} />
+      ))}
       <Brume fx={fx} />
       <Petales sim={sim} fx={fx} />
     </>

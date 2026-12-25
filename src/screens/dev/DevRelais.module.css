@@ -93,7 +93,9 @@
 .center {
   display: grid;
   justify-items: center;
-  text-shadow: 0 2px 10px rgba(30, 14, 40, 0.7);
+  padding: 8px 30px 14px;
+  border-radius: 24px;
+  background: rgba(35, 24, 52, 0.66);
 }
 .center small {
   font-size: 24px;

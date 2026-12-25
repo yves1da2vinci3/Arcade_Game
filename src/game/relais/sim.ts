@@ -5,13 +5,13 @@
  * ou tombe plus bas que l'autre. Celui qui tient doit alors être planté, sinon il est entraîné vers le bord (`tug`).
  */
 import { R } from './config'
-import { SECTIONS, SOLIDS, type Post, type Section, type SolidDef } from './level'
+import { NIVEAUX, SECTIONS, SOLIDS, type Post, type Section, type SolidDef } from './level'
 import { TRAPS, type PadInput, type RelaisEvent, type RelaisPhase, type RelaisSpec, type RelaisState, type Role, type Team, type TrapId } from './types'
 
 export interface Solid extends SolidDef {
   /** Collision active. */
   on: boolean
-  /** Déplacement en x depuis la place de départ, et pendant le dernier pas. */
+  /** Déplacement en x (en y pour le monte-charge) depuis la place de départ, et pendant le dernier pas. */
   dx: number
   moved: number
   /** Planche : temps depuis l'appui (−1 : intacte), puis repousse. */
@@ -39,6 +39,8 @@ export interface Runner extends RelaisSpec {
   actHeld: boolean
   actFresh: boolean
   landT: number
+  /** Hauteur du dernier sol touché : la corde ne retient qu'une chute sous ce niveau. */
+  floorY: number
   checkpoint: number
   post: Post | null
   /** Grimpe : départ, bord. */
@@ -86,7 +88,9 @@ export interface TurnResult {
 export class RelaisSim {
   phase: RelaisPhase = 'INTRO'
   phaseT = 0
-  section: number
+  /** Rangs des sections du niveau, dans SECTIONS, et place de la section en cours dans cette liste. */
+  readonly order: number[]
+  turn = 0
   teamTurn: Team = 'A'
   /** Chrono du passage, sans bonus ni pénalité. */
   clock = 0
@@ -105,19 +109,21 @@ export class RelaisSim {
   time = 0
   private acc = 0
   private subs = new Set<(e: RelaisEvent) => void>()
-  private readonly only: number | null
 
-  constructor(specs: RelaisSpec[], opts: { section?: number } = {}) {
-    this.only = opts.section ?? null
-    this.section = this.only ?? 0
+  constructor(specs: RelaisSpec[], opts: { order?: number[] } = {}) {
+    this.order = opts.order ?? NIVEAUX[5]
     this.players = specs.map((s, idx) => ({
       ...s, idx, role: 'sauteur', x: 0, y: 0, vx: 0, vy: 0, face: 1, state: 'watch', t: 0, dur: 0, grounded: null, coyote: 0, buffer: 0,
-      jumpHeld: false, actHeld: false, actFresh: false, landT: 0, checkpoint: 0, post: null, fromX: 0, fromY: 0, topY: 0, orbs: 0, falls: 0, big: false, lift: 0,
+      jumpHeld: false, actHeld: false, actFresh: false, landT: 0, floorY: 0, checkpoint: 0, post: null, fromX: 0, fromY: 0, topY: 0, orbs: 0, falls: 0, big: false, lift: 0,
     }))
     this.inputs = specs.map(() => ({ ...IDLE }))
     this.setTurn()
   }
 
+  /** Rang dans SECTIONS. */
+  get section() {
+    return this.order[this.turn]
+  }
   get sec(): Section {
     return SECTIONS[this.section]
   }
@@ -158,8 +164,8 @@ export class RelaisSim {
     this.trap = { id: null, step: 'ready', t: 0 }
     for (const p of this.players) {
       const mate = this.players.findIndex((q) => q.team === p.team) !== p.idx
-      p.role = (this.section % 2 === 1) === mate ? 'sauteur' : 'ancre'
-      Object.assign(p, { vx: 0, vy: 0, face: 1, t: 0, dur: 0, grounded: null, post: null, checkpoint: 0, orbs: 0, falls: 0, landT: 0, y: 0, lift: 0, big: false, coyote: 0, buffer: 0 })
+      p.role = (this.turn % 2 === 1) === mate ? 'sauteur' : 'ancre'
+      Object.assign(p, { vx: 0, vy: 0, face: 1, t: 0, dur: 0, grounded: null, post: null, checkpoint: 0, floorY: 0, orbs: 0, falls: 0, landT: 0, y: 0, lift: 0, big: false, coyote: 0, buffer: 0 })
       p.x = s.start + (p.role === 'sauteur' ? 0.7 : -0.7)
       p.state = p.team === this.teamTurn ? 'run' : 'watch'
     }
@@ -183,9 +189,9 @@ export class RelaisSim {
     this.go('RESULT')
   }
   private nextTurn() {
-    const last = this.teamTurn === 'B' && (this.only !== null || this.section === SECTIONS.length - 1)
+    const last = this.teamTurn === 'B' && this.turn === this.order.length - 1
     if (last) return this.go('OVER')
-    if (this.teamTurn === 'B') this.section++
+    if (this.teamTurn === 'B') this.turn++
     this.teamTurn = this.teamTurn === 'A' ? 'B' : 'A'
     this.setTurn()
     this.go(this.teamTurn === 'A' ? 'INTRO' : 'SABOTAGE_WINDOW')
@@ -277,26 +283,35 @@ export class RelaisSim {
   solid(id: string) {
     return this.solids.find((s) => s.id === id)!
   }
+  /** Dalle sous le poids d'un équipier. */
+  pressed(x: number) {
+    return this.duo.some((p) => p.grounded && Math.abs(p.x - x) < 0.65)
+  }
   private stepSolids(dt: number) {
     const s = this.sec
     const duo = this.duo
     const cranking = duo.some((p) => p.state === 'crank')
     this.crank = this.leverDown ? Math.min(1, this.crank + dt * 1.5) : Math.max(0, Math.min(1, this.crank + (cranking ? R.crankUp : -R.crankDown) * dt))
-    const plate = !!s.plates?.some((x) => duo.some((p) => p.grounded && Math.abs(p.x - x) < 0.65))
+    const plate = !!s.plates?.some((x) => this.pressed(x))
     if (plate !== this.plateOn) {
       this.plateOn = plate
       this.emit({ type: 'mech', id: 'dalle', on: plate })
     }
     for (const q of this.solids) {
       q.moved = 0
-      if (q.kind === 'pont') {
+      if (q.rise) {
+        const to = q.rise * smooth(this.crank)
+        q.top += to - q.dx
+        q.bottom += to - q.dx
+        q.dx = to
+      } else if (q.kind === 'pont') {
         const to = q.slide! * smooth(this.crank)
         q.moved = to - q.dx
         q.dx = to
         q.x0 += q.moved
         q.x1 += q.moved
       } else if (q.kind === 'porte') {
-        const want = plate || duo.some((p) => p.x > q.x0 - 0.45 && p.x < q.x1 + 0.45 && q.open > 0.5)
+        const want = (q.by ? s.plates?.some((x) => q.by!.includes(x) && this.pressed(x)) : plate) || duo.some((p) => p.x > q.x0 - 0.45 && p.x < q.x1 + 0.45 && q.open > 0.5)
         q.open = approach(q.open, want ? 1 : 0, dt * 3)
         q.on = q.open < 0.85
       } else if (q.kind === 'planche' && q.t >= 0) {
@@ -375,8 +390,9 @@ export class RelaisSim {
         p.face = 1
         return this.set(p, 'lever', R.leverTime)
       }
-      if (p.role === 'ancre' && this.near(p, s.boost, 1)) {
-        p.x = s.boost!
+      const foot = s.boosts?.find((x) => this.near(p, x, 1))
+      if (p.role === 'ancre' && foot !== undefined) {
+        p.x = foot
         p.face = -1
         return this.set(p, 'offer')
       }
@@ -592,7 +608,7 @@ export class RelaisSim {
         if (!v) continue
         const holds = h.state === 'plant' || h.state === 'pull'
         const swing = v.pulley && !p.grounded && Math.abs(p.x - v.at[0]) < 6
-        const below = !p.grounded && p.vy < 0 && p.y < h.y - 0.7 && (p.x > h.grounded.x1 || p.x < h.grounded.x0)
+        const below = !p.grounded && p.vy < 0 && p.y < Math.min(h.y, p.floorY) - 0.7 && (p.x > h.grounded.x1 || p.x < h.grounded.x0)
         const lift = !v.pulley && holds && this.inputs[h.idx].jump && h.y - p.y > 1.2 && Math.abs(p.x - v.at[0]) < 2.5 && p.state !== 'boosted'
         if (!swing && !below && !lift) continue
         const w = waist(p)
@@ -673,6 +689,7 @@ export class RelaisSim {
   /** Orbes, points de reprise, chutes. */
   private touch(p: Runner) {
     const s = this.sec
+    if (p.grounded) p.floorY = p.y
     s.orbs.forEach(([x, y], n) => {
       if (this.orbs[n] && Math.hypot(p.x - x, p.y + 0.9 - y) < 0.95) {
         this.orbs[n] = false
@@ -687,7 +704,7 @@ export class RelaisSim {
     if (p.y < Math.min(0, cy) - R.fallDepth) {
       p.falls++
       this.emit({ type: 'fall', who: p.idx })
-      Object.assign(p, { x: cx, y: cy + 0.6, vx: 0, vy: 0, grounded: null, face: 1, post: null, big: false })
+      Object.assign(p, { x: cx, y: cy + 0.6, floorY: cy, vx: 0, vy: 0, grounded: null, face: 1, post: null, big: false })
       this.set(p, 'fall')
       this.free = 0.6
       if (this.lock?.hung === p.idx) this.lock = null

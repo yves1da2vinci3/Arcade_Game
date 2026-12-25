@@ -7,6 +7,7 @@ import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { R } from '../../game/relais/config'
+import { hauteur } from '../../game/relais/level'
 import type { RelaisSim, Runner } from '../../game/relais/sim'
 import type { ChaseCharId } from '../../game/chase/types'
 import { useChaseRig, type ChaseRig } from '../chase/chaseRig'
@@ -199,16 +200,16 @@ function Body({ sim, fx, idx, rig, extra }: { sim: RelaisSim; fx: RelaisFx; idx:
       if (p.state === 'crank') {
         // La poignée sort du moyeu vers la caméra : les deux mains côte à côte dessus
         const a = crankPhase(sim) * Math.PI * 2
-        v0.set(sim.sec.crank! + 0.24 * Math.sin(a), 1 + 0.24 * Math.cos(a), -0.42)
-        palmTo(rig, 'L', vL.copy(v0).setZ(-0.14), k)
-        palmTo(rig, 'R', vR.copy(v0).setZ(-0.3), k)
+        const [cx, cy] = [sim.sec.crank! + 0.24 * Math.sin(a), hauteur(sim.sec.crank!) + 1 + 0.24 * Math.cos(a)]
+        palmTo(rig, 'L', monde(cx, cy, -0.14, vL), k)
+        palmTo(rig, 'R', monde(cx, cy, -0.3, vR), k)
         curl = 0.95
       } else if (p.state === 'lever') {
         const a = leverAngle(sim)
         const w = clamp(p.t / 0.17) * (1 - clamp((p.t / p.dur - 0.85) / 0.15))
-        v0.set(sim.sec.lever! + 0.85 * Math.sin(a), 0.25 + 0.85 * Math.cos(a), 0)
-        palmTo(rig, 'L', vL.copy(v0).setZ(-0.11), w)
-        palmTo(rig, 'R', vR.copy(v0).setZ(0.11), w)
+        const [lx, ly] = [sim.sec.lever! + 0.85 * Math.sin(a), hauteur(sim.sec.lever!) + 0.25 + 0.85 * Math.cos(a)]
+        palmTo(rig, 'L', monde(lx, ly, -0.11, vL), w)
+        palmTo(rig, 'R', monde(lx, ly, 0.11, vR), w)
         curl = 0.9 * w
       } else if (p.state === 'boost') {
         // Les mains en coupe suivent la semelle du partenaire jusqu'au départ

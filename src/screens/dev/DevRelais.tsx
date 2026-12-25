@@ -2,7 +2,8 @@
  * Page d'essai du Relais des Lanternes (/dev/relais) : premier niveau du jeu de plateforme en duo, sans salle ni téléphone.
  *
  * ?joueurs=0|1|2 : humains au clavier (1 par défaut) ; les bots tiennent les autres places.
- * ?section=1..3 : une seule section, un passage par équipe.
+ * ?niveau=5|7|9 : nombre de sections du niveau, toujours impair (5 par défaut).
+ * ?section=1..9 : une seule section du catalogue, un passage par équipe.
  *
  * L'humain est dans l'équipe A. Touches repérées par leur place sur le clavier : ZQSD en AZERTY, WASD en QWERTY.
  */
@@ -15,7 +16,7 @@ import { ScaledStage } from '../../components/ScaledStage'
 import { CHASE_CHARS } from '../../game/chase/chars'
 import { botInput, botTrap } from '../../game/relais/bots'
 import { R } from '../../game/relais/config'
-import { SECTIONS } from '../../game/relais/level'
+import { NIVEAUX, SECTIONS } from '../../game/relais/level'
 import { RelaisSim } from '../../game/relais/sim'
 import { TRAPS, type PadInput, type RelaisSpec, type Role, type Team, type TrapId } from '../../game/relais/types'
 import { RelaisArena } from '../../three/relais/RelaisArena'
@@ -93,7 +94,7 @@ export function DevRelais() {
   const only = Number(q.get('section'))
   const [run, setRun] = useState(0)
   const sim = useMemo(() => {
-    const s = new RelaisSim(SPECS, { section: only >= 1 && only <= 3 ? only - 1 : undefined })
+    const s = new RelaisSim(SPECS, { order: SECTIONS[only - 1] ? [only - 1] : (NIVEAUX[Number(q.get('niveau'))] ?? NIVEAUX[5]) })
     ;(window as unknown as { __relais?: RelaisSim }).__relais = s
     return s
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -199,7 +200,7 @@ export function DevRelais() {
           <TeamCard sim={sim} team="A" humans={humans} />
           <div className={styles.center}>
             <small>
-              Section {sec.n} sur 3 · {sec.name}
+              {sim.order.length > 1 ? `Section ${sim.turn + 1} sur ${sim.order.length}` : `Section ${sec.n}`} · {sec.name}
             </small>
             <Clock sim={sim} />
             <div className={styles.orbs}>
@@ -213,7 +214,7 @@ export function DevRelais() {
 
         {sim.phase === 'INTRO' && (
           <div className={styles.title}>
-            <small>Section {sec.n}</small>
+            <small>Section {sim.order.length > 1 ? sim.turn + 1 : sec.n}</small>
             <b>{sec.name}</b>
           </div>
         )}

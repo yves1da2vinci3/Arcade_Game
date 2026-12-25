@@ -5,19 +5,25 @@ import { Environment, Lightformer, PerformanceMonitor } from '@react-three/drei'
 import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
 import * as THREE from 'three'
-import { SECTIONS, SOLIDS } from '../../game/relais/level'
+import { SECTIONS, SOLIDS, vueDe } from '../../game/relais/level'
 import type { RelaisSim } from '../../game/relais/sim'
 import { WarmGate, WarmUp, useWarmGate } from '../WarmUp'
 import { cap, monde } from './chemin'
 import { Corde } from './Corde'
-import { Decor } from './Decor'
+import { BRUME, Decor } from './Decor'
 import { Mecanismes } from './Mecanismes'
+import { Estampe } from './Estampe'
 import { Fixe } from './Pieces'
 import { PremierPlan } from './PremierPlan'
 import { nacelle, RelaisPlayer } from './RelaisPlayer'
 import type { RelaisFx } from './scene'
+import { plan } from './vues'
 
 const FOV = 32
+const PAPIER = new THREE.Color('#e9c3b4')
+const LARGE = Math.tan((FOV * Math.PI) / 360)
+/** Zones en 2D : la caméra recule et resserre son objectif d'autant, jusqu'à effacer la perspective. */
+const SERRE = 0.19
 
 function Driver({ sim, before }: { sim: RelaisSim; before?: (dt: number) => void }) {
   const gate = useWarmGate()
@@ -30,36 +36,13 @@ function Driver({ sim, before }: { sim: RelaisSim; before?: (dt: number) => void
 }
 
 /**
- * Caméra de la section 3, selon l'endroit : biais (degrés, pour voir devant soi), plongée (degrés), recul (× la distance).
- * Basse et de biais en course, plongeante au-dessus du vide, proche pour la courte échelle, face au soleil devant le gong.
+ * Cadre : le milieu du duo, un peu en avance ; recule quand ils s'écartent. Entrée : travelling du but vers le départ.
+ * D'une zone à l'autre, la vue bascule entre 2D et 2.5D sans coupure : la taille des persos ne change pas, le fond s'aplatit.
  */
-const PLANS: [number, number, number, number][] = [
-  [92, 24, 7, 0.92],
-  [97, 20, 20, 0.98],
-  [106, 16, 21, 0.98],
-  [111, 26, 7, 0.95],
-  [116, 22, 5, 0.8],
-  [118.5, 14, 14, 0.95],
-  [122, 28, 6, 0.9],
-  [128, 26, 8, 0.95],
-  [133, 14, 20, 1.2],
-  [138, 16, 10, 1],
-  [143, 20, 3, 0.86],
-  [150, 20, 3, 0.86],
-]
-function plan(x: number) {
-  let i = 0
-  while (i < PLANS.length - 2 && x > PLANS[i + 1][0]) i++
-  const [a, b] = [PLANS[i], PLANS[i + 1]]
-  const u = Math.min(1, Math.max(0, (x - a[0]) / (b[0] - a[0])))
-  const k = u * u * (3 - 2 * u)
-  return [1, 2, 3].map((j) => a[j] + (b[j] - a[j]) * k)
-}
-
-/** Cadre : le milieu du duo, un peu en avance ; recule quand ils s'écartent. Entrée : travelling du but vers le départ. */
 function Camera({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
-  const camera = useThree((s) => s.camera)
-  const st = useMemo(() => ({ look: new THREE.Vector3(0, 1, 0), dist: 15, up: 0, key: '', bias: 0, tilt: 0, flat: { x: 4, y: 1.3 } }), [])
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
+  const scene = useThree((s) => s.scene)
+  const st = useMemo(() => ({ look: new THREE.Vector3(0, 1, 0), dist: 15, up: 0, key: '', bias: 0, tilt: 0, k: 0, zone: '2D', flat: { x: 4, y: 1.3 } }), [])
   useFrame((_, raw) => {
     const dt = Math.min(raw, 0.05)
     fx.shake = Math.max(0, fx.shake - dt * 2.4)
@@ -71,9 +54,10 @@ function Camera({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
     let ty = (Math.max(-2.5, a.y) + Math.max(-2.5, b.y)) / 2 + 1.35
     let want = Math.max(12.5, Math.min(29, 9.6 + gap * 1.02 + Math.abs(a.y - b.y) * 0.7))
     let k = 3.2
-    // Au-dessus du vide du portique, la poulie reste dans le cadre
-    if (sim.section === 1 && [a, b].some((p) => p.x > 63.5 && p.x < 77.8)) {
-      tx = tx * 0.4 + 71 * 0.6
+    // Au-dessus du vide d'un portique, la poulie reste dans le cadre
+    const pulley = s.posts.map((p) => p.pulley?.[0]).find((x) => x !== undefined && [a, b].some((p) => p.x > x - 7.5 && p.x < x + 6.8))
+    if (pulley !== undefined) {
+      tx = tx * 0.4 + pulley * 0.6
       ty = 2.2
       want = Math.max(want, 19)
     }
@@ -81,7 +65,8 @@ function Camera({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
       const u = Math.min(1, sim.phaseT / 4.3)
       const e = u * u * (3 - 2 * u)
       tx = goal + (s.start + 3 - goal) * e
-      ty = 2.1 + (s.n === 3 ? 2 * (1 - e) : 0)
+      const [h0, h1] = [s.checkpoints[0][1], s.checkpoints[s.checkpoints.length - 1][1]]
+      ty = 2.1 + h1 + (h0 - h1) * e
       want = 19 - 4 * e
       k = 7
     } else if (sim.phase === 'RESULT' || sim.phase === 'OVER') {
@@ -90,9 +75,8 @@ function Camera({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
     }
     // Panneau du bas de l'écran : le duo remonte dans le cadre
     if (sim.phase !== 'ACTING' && sim.phase !== 'INTRO') ty -= want * 0.075
-    const virage = sim.section === 2
-    const [bias, tilt, near] = virage ? plan(st.look.x) : [0, 0, 1]
-    want *= near
+    const [bias, tilt, near] = plan(sim.section, st.look.x)
+    want *= near + (1 - near) * st.k
     const key = `${sim.section}${sim.teamTurn}`
     const cut = st.key !== key
     st.key = key
@@ -100,6 +84,12 @@ function Camera({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
     st.look.x += (tx - st.look.x) * f
     st.look.y += (ty - st.look.y) * f * 0.8
     st.dist += (want - st.dist) * (cut ? 1 : 1 - Math.exp(-dt * 2.4))
+    // Bascule 2D / 2.5D, avec une marge pour ne pas hésiter à la frontière
+    const zone = vueDe(sim.section, st.look.x)
+    if (cut || (zone === vueDe(sim.section, st.look.x - 0.7) && zone === vueDe(sim.section, st.look.x + 0.7))) st.zone = zone
+    const to = st.zone === '2D' ? 1 : 0
+    st.k = cut ? to : st.k + Math.max(-dt / 0.95, Math.min(dt / 0.95, to - st.k))
+    fx.plat = st.k * st.k * (3 - 2 * st.k)
     fx.s = st.look.x
     fx.cap = cap(fx.s)
     monde(st.look.x, st.look.y, 0, fx.focus)
@@ -108,25 +98,40 @@ function Camera({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
     const under = SOLIDS.reduce((h, q) => (q.kind === 'sol' && st.flat.x > q.x0 - 2.5 && st.flat.x < q.x1 + 2.5 ? Math.max(h, q.top) : h), 0)
     st.flat.y += (Math.max(under + 2.5, st.look.y + st.dist * 0.075 + 0.3) - st.flat.y) * (cut ? 1 : 1 - Math.exp(-dt * 1.6))
     nacelle.cap = cap(st.flat.x)
-    monde(st.flat.x, st.flat.y - (sim.section === 2 ? 0.7 : 0), sim.section === 2 ? -5.2 : -2.7, nacelle.at)
+    monde(st.flat.x, st.flat.y - 0.7 * (1 - fx.plat), -2.7 - 2.5 * (1 - fx.plat), nacelle.at)
     if (fx.view) {
+      camera.fov = FOV
+      camera.near = 0.5
+      camera.updateProjectionMatrix()
       camera.position.set(...fx.view[0])
       camera.lookAt(...fx.view[1])
       return
     }
     const q = fx.shake * fx.shake * 0.22
-    if (virage) {
-      const f2 = cut ? 1 : 1 - Math.exp(-dt * 3)
-      st.bias += ((bias * Math.PI) / 180 - st.bias) * f2
-      st.tilt += ((tilt * Math.PI) / 180 - st.tilt) * f2
-      const a = fx.cap - st.bias
-      const h = Math.cos(st.tilt) * st.dist
-      camera.position.set(fx.focus.x + Math.sin(a) * h + (Math.random() - 0.5) * q, fx.focus.y + Math.sin(st.tilt) * st.dist + (Math.random() - 0.5) * q, fx.focus.z + Math.cos(a) * h)
-      camera.lookAt(fx.focus)
-      return
+    const f2 = cut ? 1 : 1 - Math.exp(-dt * 3)
+    st.bias += (bias - st.bias) * f2
+    st.tilt += (tilt - st.tilt) * f2
+    const e = fx.plat
+    const open = LARGE * SERRE ** e
+    const far = (st.dist * LARGE) / open
+    const back = far - st.dist
+    const turn = fx.cap - st.bias * (1 - e)
+    const up = st.tilt * (1 - e) + 0.02 * e
+    const h = Math.cos(up) * far
+    camera.position.set(fx.focus.x + Math.sin(turn) * h + (Math.random() - 0.5) * q, fx.focus.y + Math.sin(up) * far + (Math.random() - 0.5) * q, fx.focus.z + Math.cos(turn) * h)
+    camera.lookAt(fx.focus)
+    // Rien de ce qui passe loin devant le parcours n'entre dans la vue plate ; la brume garde sa distance au duo
+    camera.fov = (Math.atan(open) * 360) / Math.PI
+    camera.near = 0.5 + back + st.dist * 0.4 * e
+    camera.far = 230 + back
+    camera.updateProjectionMatrix()
+    const fog = scene.fog as THREE.Fog | null
+    if (fog) {
+      // En 2D, tout ce qui est derrière le passage pâlit : le duo reste net et saturé devant
+      fog.near = 20 + back + (st.dist + 1.6 - 20) * e
+      fog.far = 92 + back + (st.dist + 34 - 92) * e
+      fog.color.set(BRUME).lerp(PAPIER, e)
     }
-    camera.position.set(st.look.x - 0.6 + (Math.random() - 0.5) * q, st.look.y + st.dist * 0.13 + (Math.random() - 0.5) * q, st.dist)
-    camera.lookAt(st.look.x, st.look.y, 0)
   }, -0.8)
   return null
 }
@@ -231,7 +236,7 @@ function Scene({ sim, fx, before }: { sim: RelaisSim; fx: RelaisFx; before?: (dt
       </Environment>
       <Decor sim={sim} fx={fx} />
       <Mecanismes sim={sim} fx={fx} />
-      <PremierPlan sim={sim} />
+      <PremierPlan sim={sim} fx={fx} />
       <Nacelle />
       {sim.players.map((p) => (
         <RelaisPlayer key={p.idx} sim={sim} fx={fx} idx={p.idx} char={p.char} />
@@ -241,6 +246,7 @@ function Scene({ sim, fx, before }: { sim: RelaisSim; fx: RelaisFx; before?: (dt
         <Bloom mipmapBlur intensity={0.75} luminanceThreshold={1} luminanceSmoothing={0.2} radius={0.7} />
         <Vignette offset={0.32} darkness={0.42} />
         <ToneMapping mode={ToneMappingMode.NEUTRAL} />
+        <Estampe fx={fx} />
       </EffectComposer>
     </>
   )

@@ -679,17 +679,21 @@ Outil : `/dev/chase?n=2..4` (bots seuls, à partir de 3 bots : tournoi) ; `?aren
 
 Jeu de plateforme en duo, 2 contre 2, chacun son tour. **Page d'essai seulement** : `/dev/relais`, sans salle, téléphone, choix des persos ni podium.
 
-- Adresse : `?joueurs=0|1|2` (humains dans l'équipe A, 1 par défaut ; les bots tiennent les autres places), `?section=1..3` (une seule section).
+- Adresse : `?joueurs=0|1|2` (humains dans l'équipe A, 1 par défaut ; les bots tiennent les autres places), `?niveau=5|7|9` (nombre de sections, toujours impair, 5 par défaut), `?section=1..9` (une seule section du catalogue).
 - Joueur 1 : ZQSD, action E. Joueur 2 : flèches, action Entrée. À un joueur, Tab change de perso. Pendant le tour adverse : 1, 2 ou 3 choisit le piège, Espace le déclenche. Espace passe aussi l'introduction.
 - L'action, tenue, dépend du lieu : manivelle, courte échelle au pied du mur, sinon se planter pour retenir la corde. Planté : haut tire la corde, bas donne du mou. En balancement, sauter lâche la corde.
-- Trois sections : pont mobile, porte et corde, saut du gong. L'équipe A passe, puis l'équipe B ; les rôles Sauteur et Ancre s'échangent à la section suivante.
+- Neuf sections au catalogue : 1 pont mobile, 2 porte et corde, 3 saut du gong, 4 spirale, 5 deux portes, 6 balançoires, 7 monte-charge, 8 mur, 9 deux rives. `NIVEAUX` (`level.ts`) dit lesquelles composent un niveau de 5, 7 ou 9 ; le gong est toujours la dernière. L'équipe A passe, puis l'équipe B ; les rôles Sauteur et Ancre s'échangent à la section suivante.
 - Score : temps cumulé, le plus bas gagne. Orbe −1 s, chute +2 s, 60 s au plus par passage.
 
-La section 3 contourne une grande pagode : la simulation reste sur une ligne, `src/three/relais/chemin.ts` courbe cette ligne à l'affichage (`monde`, `aplat`, `cap`). Caméra par endroit : `PLANS` dans `RelaisArena.tsx`. Premier plan flou : `PremierPlan.tsx`. Les sections 1 et 2 restent droites, pour comparer.
+Un même niveau mêle zones en 2D et en 2.5D (`vues` de chaque section, `level.ts`). La vue bascule en jouant, sans coupure : 1 passe de la 2D à la 2.5D, 7 fait l'inverse ; 2, 5 et 8 sont en 2D ; 3, 4, 6 et 9 en 2.5D.
+
+- 2D : la caméra (`RelaisArena.tsx`) recule en resserrant son objectif jusqu'à effacer la perspective, le fond pâlit, et `Estampe.tsx` dessine l'image à l'encre. Une zone en 2D doit rester droite dans `chemin.ts`.
+- 2.5D : la simulation reste sur une ligne, `chemin.ts` la courbe à l'affichage (`monde`, `aplat`, `cap`). Caméra par endroit : `vues.ts`. Premier plan flou : `PremierPlan.tsx`.
+- Les sections 1 à 3 partagent une île ; chaque autre a la sienne, tous les 100 m.
 
 Règles : `src/game/relais/` (`config.ts` pour les réglages, `level.ts` pour le terrain). Affichage : `src/three/relais/`.
 
-- `npm run check:relais` : des bots jouent toutes les sections avec chaque piège, sans affichage.
+- `npm run check:relais` : des bots jouent les 9 sections avec chaque piège, sans affichage (`S=4` : une seule section, `FPS=15,30` : autres cadences, `V=1` : détail).
 - `npm run build:relais` : gestes (`scripts/relais/gestes.mjs`), montés à partir de captures. Le poids du corps de la courte échelle, du hissage, du levier et du gong vient de Cascadeur (`scripts/relais/cascadeur.mjs`, `poids.py`, `poids.json`).
 - `npm run build:relais-decor` : décor modelé avec Sculta (`scripts/relais/decor/*.sculta`), outil de fabrication jamais importé dans `src/`.
 

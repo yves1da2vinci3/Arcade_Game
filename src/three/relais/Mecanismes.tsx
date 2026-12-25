@@ -3,9 +3,10 @@ import { useMemo, useRef, type ReactNode } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { R } from '../../game/relais/config'
-import { SECTIONS, SOLIDS } from '../../game/relais/level'
+import { hauteur, ile, sectionDe, SECTIONS, SOLIDS } from '../../game/relais/level'
 import type { RelaisSim, Solid } from '../../game/relais/sim'
 import { cap, monde } from './chemin'
+import { matiere } from './materiaux'
 import { Piece } from './Pieces'
 import { crankPhase, leverAngle, type RelaisFx } from './scene'
 
@@ -27,32 +28,68 @@ function Virage({ x, children }: { x: number; children: ReactNode }) {
 const ease = (from: number, to: number, dt: number, k = 10) => from + (to - from) * (1 - Math.exp(-dt * k))
 const tremble = (t: number, a: number) => Math.sin(t * 71) * a
 
+/** Mécanismes de toutes les sections du niveau ; seule l'île en cours est affichée. */
 export function Mecanismes({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
+  const list = useMemo(() => SECTIONS.map((_, k) => k).filter((k) => sim.order.some((o) => ile(o) === ile(k))), [sim])
+  return (
+    <>
+      {list.map((k) => (
+        <Mobile key={k} at={(g) => void (g.visible = ile(sim.section) === ile(k))}>
+          <DeSection sim={sim} fx={fx} k={k} />
+        </Mobile>
+      ))}
+    </>
+  )
+}
+
+function DeSection({ sim, fx, k }: { sim: RelaisSim; fx: RelaisFx; k: number }) {
+  const S = SECTIONS[k]
+  const mine = () => sim.section === k
   const of = (id: string): Solid => sim.solid(id)
   const warn = (id: string) => sim.trap.step === 'warn' && sim.trap.id !== 'vent' && (sim.trap.id === 'bloc' ? sim.sec.trap.block : sim.sec.trap.panel) === id
-  const defs = useMemo(() => ({ by: (k: string) => SOLIDS.filter((s) => s.kind === k), blocks: SOLIDS.filter((s) => s.kind === 'pilier') }), [])
-  const s1 = SECTIONS[0]
+  const defs = useMemo(() => {
+    const own = SOLIDS.filter((s) => sectionDe((s.x0 + s.x1) / 2) === k)
+    return { by: (kind: string) => own.filter((s) => s.kind === kind), blocks: own.filter((s) => s.kind === 'pilier') }
+  }, [k])
   const venus = useRef(new Map<string, number>())
   /** 0 → 1 dès que le duo passe `from` : la pièce vient se mettre en place, et y reste jusqu'au passage suivant. */
   const venir = (id: string, from: number, dt: number, speed: number) => {
     const m = venus.current
     const head = Math.max(sim.duo[0].x, sim.duo[1].x)
     let v = m.get(id) ?? 0
-    if (sim.section !== 2) v = 1
+    if (!mine()) v = 1
     else if (sim.phase === 'INTRO' || sim.phase === 'SABOTAGE_WINDOW') v = head > from ? 1 : Math.max(0, v - dt * 1.5)
     else if (v > 0 || head > from) v = Math.min(1, v + dt * speed)
     m.set(id, v)
     return 1 - (1 - v) ** 3
   }
-  const s3 = SECTIONS[2]
+  const pulleys = [...new Map(S.posts.filter((p) => p.pulley).map((p) => [p.pulley![0], p.pulley!])).values()]
   return (
     <>
       {defs.by('pont').map((d) => (
-        <Mobile key={d.id} at={(g) => g.position.set((of(d.id).x0 + of(d.id).x1) / 2, d.top, 0)}>
+        <Virage key={d.id} x={(d.x0 + d.x1) / 2 + (d.slide ?? 0)}>
+        <Mobile at={(g) => g.position.set((of(d.id).x0 + of(d.id).x1) / 2, of(d.id).top, 0)}>
           <group scale={[(d.x1 - d.x0) / 4.5, 1, 1]}>
             <Piece id="pont" />
           </group>
         </Mobile>
+        {/* Câbles du monte-charge : de la roue au plateau */}
+        {d.rise &&
+          [-0.42, 0.42].map((dx) => (
+            <Mobile
+              key={dx}
+              at={(g) => {
+                const y = of(d.id).top
+                g.position.set((d.x0 + d.x1) / 2 + dx, (y + 7.7) / 2, -1.4)
+                g.scale.y = 7.7 - y
+              }}
+            >
+              <mesh material={matiere('rope')}>
+                <cylinderGeometry args={[0.028, 0.028, 1, 8]} />
+              </mesh>
+            </Mobile>
+          ))}
+        </Virage>
       ))}
       {defs.by('planche').map((d) => (
         <Virage key={d.id} x={(d.x0 + d.x1) / 2}>
@@ -77,23 +114,29 @@ export function Mecanismes({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
       ))}
       {defs.blocks.map((d) => (
         <Virage key={d.id} x={(d.x0 + d.x1) / 2}>
-        <Mobile at={(g, t, dt) => g.position.set((d.x0 + d.x1) / 2 + (warn(d.id) ? tremble(t, 0.03) : 0), d.top - (d.id === 'pilier3' ? 7 * (1 - venir(d.id, 121.5, dt, 1.1)) : 0), -of(d.id).open * 3.2)}>
+        <Mobile at={(g, t, dt) => g.position.set((d.x0 + d.x1) / 2 + (warn(d.id) ? tremble(t, 0.03) : 0), d.top - (d.fond ? 7 * (1 - venir(d.id, d.x0 - 12.5, dt, 1.1)) : 0), -of(d.id).open * 3.2)}>
           <group scale={[(d.x1 - d.x0) / 2.6, 1, d.x1 - d.x0 < 2.3 ? 0.8 : 1]}>
             <Piece id={d.bottom > -1 ? 'marche' : 'pilier'} />
           </group>
         </Mobile>
         </Virage>
       ))}
-      <Mobile at={(g) => g.position.set(55.12, of('porte').open * 3.35, 0)}>
-        <Piece id="porte_panneau" />
-      </Mobile>
+      {defs.by('porte').map((d) => (
+        <Virage key={d.id} x={(d.x0 + d.x1) / 2}>
+          <Mobile at={(g) => g.position.set((d.x0 + d.x1) / 2, of(d.id).open * 3.35, 0)}>
+            <Piece id="porte_panneau" />
+          </Mobile>
+        </Virage>
+      ))}
       {defs.by('panneau').map((d) => (
         <Virage key={d.id} x={(d.x0 + d.x1) / 2}>
           <Mobile
             at={(g, t) => {
               const w = warn(d.id) ? 1 : 0
-              // Section 3 : il attend au fond et surgit vers l'écran ; ailleurs il sort du sol
-              if (d.id === 'pan3') g.position.set((d.x0 + d.x1) / 2 + w * tremble(t, 0.03), d.bottom, -4.6 * of(d.id).open + w * 0.7)
+              // Rentré dans le sol : caché, la roche est en retrait et le laisserait voir
+              g.visible = !!d.fond || w > 0 || of(d.id).open < 0.97
+              // En relief, il attend au fond et surgit vers l'écran ; ailleurs il sort du sol
+              if (d.fond) g.position.set((d.x0 + d.x1) / 2 + w * tremble(t, 0.03), d.bottom, -4.6 * of(d.id).open + w * 0.7)
               else g.position.set((d.x0 + d.x1) / 2, d.bottom - 3.35 * of(d.id).open + w * (0.32 + tremble(t, 0.03)), 0)
             }}
           >
@@ -101,69 +144,76 @@ export function Mecanismes({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
           </Mobile>
         </Virage>
       ))}
-      <Mobile
-        at={(g) => {
-          g.position.set(s1.crank!, 1, -0.42)
-          // Poignée en haut au repos ; elle part vers l'avant (+x), comme les mains dans le clip
-          g.rotation.z = -crankPhase(sim) * Math.PI * 2
-        }}
-      >
-        <Piece id="manivelle_roue" />
-      </Mobile>
-      <Mobile
-        at={(g, _, dt) => {
-          g.position.set(s1.lever!, 0.25, 0)
-          g.rotation.z = ease(g.rotation.z, -leverAngle(sim), dt, 40)
-        }}
-      >
-        <Piece id="levier_bras" />
-      </Mobile>
-      {SECTIONS[1].plates!.map((x) => (
-        <Mobile
-          key={x}
-          at={(g, _, dt) => {
-            const on = sim.section === 1 && sim.duo.some((p) => p.grounded && Math.abs(p.x - x) < 0.65)
-            g.position.set(x, ease(g.position.y, on ? -0.045 : 0.02, dt, 16), 0)
-          }}
-        >
-          <Piece id="dalle_plaque" />
-        </Mobile>
+      {S.crank && (
+        <Virage x={S.crank}>
+          <Mobile
+            at={(g) => {
+              g.position.set(S.crank!, hauteur(S.crank!) + 1, -0.42)
+              // Poignée en haut au repos ; elle part vers l'avant (+x), comme les mains dans le clip
+              g.rotation.z = mine() ? -crankPhase(sim) * Math.PI * 2 : 0
+            }}
+          >
+            <Piece id="manivelle_roue" />
+          </Mobile>
+        </Virage>
+      )}
+      {S.lever && (
+        <Virage x={S.lever}>
+          <Mobile
+            at={(g, _, dt) => {
+              g.position.set(S.lever!, hauteur(S.lever!) + 0.25, 0)
+              g.rotation.z = ease(g.rotation.z, mine() ? -leverAngle(sim) : 0.49, dt, 40)
+            }}
+          >
+            <Piece id="levier_bras" />
+          </Mobile>
+        </Virage>
+      )}
+      {(S.plates ?? []).map((x) => (
+        <Virage key={x} x={x}>
+          <Mobile at={(g, _, dt) => g.position.set(x, hauteur(x) + ease(g.position.y - hauteur(x), mine() && sim.pressed(x) ? -0.045 : 0.02, dt, 16), 0)}>
+            <Piece id="dalle_plaque" />
+          </Mobile>
+        </Virage>
       ))}
-      {[SECTIONS[1].posts[0].pulley!].map(([x, y]) => (
-        <Mobile
-          key={x}
-          at={(g) => {
-            g.position.set(x, y, 0)
-            const k = sim.lock
-            const p = k?.pulley ? sim.players[k.hung] : null
-            g.rotation.z = p ? Math.atan2(p.x - x, y - p.y) * 0.35 : g.rotation.z * 0.96
-          }}
-        >
-          <Piece id="poulie" />
-        </Mobile>
+      {pulleys.map(([x, y]) => (
+        <Virage key={x} x={x}>
+          <Mobile
+            at={(g) => {
+              g.position.set(x, y, 0)
+              const l = sim.lock
+              const p = l?.pulley && l.pivot[0] === x ? sim.players[l.hung] : null
+              g.rotation.z = p ? Math.atan2(p.x - x, y - p.y) * 0.35 : g.rotation.z * 0.96
+            }}
+          >
+            <Piece id="poulie" />
+          </Mobile>
+        </Virage>
       ))}
-      <Virage x={s3.gong!}>
-      <Mobile
-        at={(g, _, dt) => {
-          // Le gong oscille autour de sa traverse
-          if (fx.gongT >= 0) fx.gongT += dt
-          const a = fx.gongT >= 0 ? 0.42 * Math.exp(-fx.gongT * 1.1) * Math.sin(fx.gongT * 5.2) : 0
-          g.position.set(s3.gong!, 3.4 + 2.72, 0)
-          g.rotation.z = a
-        }}
-      >
-        <group position-y={-1.27}>
-          <Piece id="gong" />
-        </group>
-      </Mobile>
-      </Virage>
-      <Maillet fx={fx} at={[s3.gong! - 0.12, 3.95, 1.05]} />
-      {SECTIONS.flatMap((s, k) =>
-        s.orbs.map(([x, y], i) => (
-          <Virage key={`${k}-${i}`} x={x}>
+      {S.gong && (
+        <>
+          <Virage x={S.gong}>
+            <Mobile
+              at={(g, _, dt) => {
+                // Le gong oscille autour de sa traverse
+                if (fx.gongT >= 0) fx.gongT += dt
+                g.position.set(S.gong!, 3.4 + 2.72, 0)
+                g.rotation.z = fx.gongT >= 0 ? 0.42 * Math.exp(-fx.gongT * 1.1) * Math.sin(fx.gongT * 5.2) : 0
+              }}
+            >
+              <group position-y={-1.27}>
+                <Piece id="gong" />
+              </group>
+            </Mobile>
+          </Virage>
+          <Maillet fx={fx} at={[S.gong - 0.12, 3.95, 1.05]} />
+        </>
+      )}
+      {S.orbs.map(([x, y], i) => (
+          <Virage key={i} x={x}>
           <Mobile
             at={(g, t, dt) => {
-              const on = sim.section !== k || sim.orbs[i]
+              const on = !mine() || sim.orbs[i]
               const v = ease(g.scale.x, on ? 1.25 : 0.001, dt, on ? 6 : 14)
               g.scale.setScalar(v)
               g.position.set(x, y + Math.sin(t * 2 + i) * 0.08 + (on ? 0 : (1.25 - v) * 0.8), 0)
@@ -173,8 +223,7 @@ export function Mecanismes({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
             <Piece id="orbe" shadow={false} />
           </Mobile>
           </Virage>
-        )),
-      )}
+      ))}
     </>
   )
 }
