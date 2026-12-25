@@ -21,7 +21,7 @@ import { view } from '../../game/dodge/view'
 import { BallMesh } from './BallMesh'
 import { COVER_MATS, drawCovers } from './coverKit'
 import { CoverPanel } from './Court'
-import { DodgePlayer } from './DodgePlayer'
+import { DodgeContacts, DodgePlayer } from './DodgePlayer'
 import { DodgeCtx, useDodge, type DodgeFx } from './context'
 import { GymnaseEnv } from './envs/Gymnase'
 import { NeonEnv } from './envs/Neon'
@@ -455,6 +455,7 @@ function Scene() {
       {sim.players.map((p) => (
         <DodgePlayer key={p.idx} idx={p.idx} launcher={p.launcher} />
       ))}
+      <DodgeContacts />
       <Covers />
       <Zone />
       <GoldMark />

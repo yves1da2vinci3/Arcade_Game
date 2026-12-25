@@ -7,7 +7,8 @@ import { FACE_CAMERA } from '../../game/dodge/view'
 import type { DodgeSim, DodgePlayer as SimPlayer } from '../../game/dodge/sim'
 import type { LauncherId } from '../../game/dodge/types'
 import { useDodge } from './context'
-import { reachArm } from '../chase/tenue'
+import { gripBall, setHand } from '../chase/doigts'
+import { clearArms, layPalm, surfaceHands } from '../chase/tenue'
 import { CATCH_CLIP, coverNear, PICKUP_T, pickClip, useClipPlayer, type ClipInput } from './launcherClips'
 import { palmWorld, setArm, setRot, useLauncherRig, type LauncherRig } from './launcherRig'
 
@@ -1289,28 +1290,64 @@ function fallOf(p: SimPlayer, a: Anim, P: Pose) {
 }
 
 const at = new THREE.Vector3()
-const elbow = new THREE.Vector3()
-/** Poignet qui pose la paume sur le point `at` d'une balle : en retrait, dans l'axe de l'avant-bras. */
-function wristAt(rig: LauncherRig, side: 'L' | 'R', k: number) {
-  const arm = side === 'L' ? rig.armL : rig.armR
-  arm.el.getWorldPosition(elbow).sub(at).normalize()
-  at.addScaledVector(elbow, 0.08)
-  reachArm(rig, `hand${side}`, at, k)
+const away = new THREE.Vector3()
+/** Paume posée sur une balle, du côté `away` (monde, depuis son centre), doigts refermés dessus. */
+function palmOn(rig: LauncherRig, side: 'L' | 'R', ball: THREE.Vector3, r: number, k: number) {
+  away.normalize()
+  layPalm(rig, side, at.copy(ball).addScaledVector(away, r).clone(), away.clone(), 0.004, k)
+  gripBall(rig.hands[side], ball, r, 0.35 * k)
 }
-/** Les deux mains de chaque côté d'une balle (`c`, `s` : cosinus et sinus du cap affiché). */
-function bothHands(rig: LauncherRig, ball: THREE.Vector3, r: number, c: number, s: number, k: number) {
+/**
+ * Les deux mains de chaque côté d'une balle (`c`, `s` : cosinus et sinus du cap affiché). `up` et `back` : mains vers le dessus et
+ * vers soi, pour laisser la place à celles de l'autre.
+ */
+function bothHands(rig: LauncherRig, ball: THREE.Vector3, r: number, c: number, s: number, k: number, up = 0, back = 0.35) {
   if (k <= 0.001) return
   for (const side of ['L', 'R'] as const) {
-    const q = side === 'R' ? r * 0.85 : -r * 0.85
-    at.set(ball.x + c * q, ball.y, ball.z + s * q)
-    wristAt(rig, side, k)
+    const q = side === 'R' ? 1 : -1
+    away.set(c * q - s * back, up, s * q + c * back)
+    palmOn(rig, side, ball, r, k)
   }
 }
 /** La main droite sur le dessus d'une balle. */
 function oneHand(rig: LauncherRig, ball: THREE.Vector3, r: number, k: number) {
   if (k <= 0.001) return
-  at.set(ball.x, ball.y + r * 0.6, ball.z)
-  wristAt(rig, 'R', k)
+  // Du côté de l'épaule : le poignet ne se casse pas
+  rig.armR.sh.getWorldPosition(away).sub(ball).normalize()
+  away.y += 0.5
+  palmOn(rig, 'R', ball, r, k)
+}
+
+/** Modèles présents dans chaque partie, pour les contacts entre joueurs. */
+const RIGS = new WeakMap<DodgeSim, Map<number, LauncherRig>>()
+const NEAR = 1.6
+/** Lutte, fauchage, joueurs qui se frôlent : aucune main ne reste sous la peau d'un autre. À monter une fois par partie. */
+export function DodgeContacts() {
+  const { sim } = useDodge()
+  useFrame((_, rawDt) => {
+    const rigs = RIGS.get(sim)
+    if (!rigs) return
+    const dt = Math.min(rawDt, 0.05)
+    for (const [i, rig] of rigs) {
+      const p = sim.players[i]
+      if (!p || p.gone) continue
+      let near: LauncherRig | null = null
+      let least = NEAR
+      for (const [j, o] of rigs) {
+        const q = sim.players[j]
+        const d = j === i || !q || q.gone ? Infinity : Math.hypot(q.x - p.x, q.z - p.z)
+        if (d < least) {
+          least = d
+          near = o
+        }
+      }
+      if (near) {
+        if (p.state === 'struggle') clearArms(rig, near, dt, (n) => !/^(sh|el|hand)/.test(n))
+        surfaceHands(rig, near, dt, p.ball >= 0 && p.state !== 'struggle' ? 'L' : undefined)
+      } else for (const s of ['L', 'R'] as const) rig.out[s].set(0, 0, 0)
+    }
+  }, -0.3)
+  return null
 }
 /** Balle au sol à portée de ramassage (même règle que la simulation), ou null. */
 const nearestGround = (sim: DodgeSim, p: SimPlayer) => sim.balls.find((b) => b.state === 'ground' && Math.hypot(b.x - p.x, b.z - p.z) < DODGE.pickupRadius) ?? null
@@ -1329,10 +1366,15 @@ function ModelBody({ idx, launcher, anim }: { idx: number; launcher: LauncherId;
   const shown = useMemo(() => new THREE.Vector3(), [])
   const lean = useRef(0)
   useEffect(
-    () => () => {
-      hands[idx] = null
+    () => {
+      const m = RIGS.get(sim) ?? new Map<number, LauncherRig>()
+      RIGS.set(sim, m.set(idx, rig))
+      return () => {
+        m.delete(idx)
+        hands[idx] = null
+      }
     },
-    [hands, idx],
+    [sim, rig, hands, idx],
   )
 
   useFrame(({ clock }, rawDt) => {
@@ -1392,19 +1434,29 @@ function ModelBody({ idx, launcher, anim }: { idx: number; launcher: LauncherId;
     a.had = p.ball
     a.wasDuel = duel
     w.updateWorldMatrix(true, true)
+    // Doigts : détendus, à demi fermés en course, ouverts pour attraper, ramasser ou se rattraper ; la balle les règle ensuite
+    const wide = p.state === 'catch' || p.state === 'down' || a.pickT >= 0 || (p.state === 'throw' && !ball)
+    const running = Math.hypot(p.vx, p.vz) > 2
+    for (const side of ['L', 'R'] as const) if (side === 'L' || !ball || wide) setHand(rig.hands[side], wide ? -0.2 : running ? 0.45 : 0.15, wide ? 0.8 : 0, 1 - Math.exp(-dt * 14))
     const r = ball?.gold ? DODGE.ballShow.gold : DODGE.ballShow.normal
     if (duel) {
-      // Quatre mains sur la même balle : celles du voleur au-dessus, celles du porteur en dessous
+      // Quatre mains sur la même balle, chacun de son côté : celles du voleur vers le dessus, celles du porteur vers le dessous
       const o = sim.players[p.duel]
       const b = sim.balls[p.ball >= 0 ? p.ball : (o?.ball ?? -1)]
       if (b) {
         const R = b.gold ? DODGE.ballShow.gold : DODGE.ballShow.normal
-        const up = p.ball >= 0 ? -0.07 : 0.07
         const g = clamp01(p.stateT / 0.15)
-        palm.set(b.x, b.y - DODGE.ballRadius + R + up, b.z)
-        bothHands(rig, palm, R, c, s, g)
+        palm.set(b.x, b.y - DODGE.ballRadius + R, b.z)
+        // La balle suit celui qui tire : à mi-chemin des deux bustes, à portée des quatre mains
+        const rival = RIGS.get(sim)?.get(p.duel)
+        if (rival) {
+          rig.chest.getWorldPosition(shown).add(rival.chest.getWorldPosition(palmL)).multiplyScalar(0.5)
+          palm.x += (shown.x - palm.x) * g
+          palm.z += (shown.z - palm.z) * g
+        }
+        bothHands(rig, palm, R, c, s, g, p.ball >= 0 ? -0.75 : 0.75, 0.6)
       }
-      hands[idx] = null
+      hands[idx] = ball ? palm : null
     } else if (ball) {
       palmWorld(rig.armR, r, palm)
       const T = a.catchT
@@ -1424,13 +1476,16 @@ function ModelBody({ idx, launcher, anim }: { idx: number; launcher: LauncherId;
         hands[idx] = palm.copy(shown)
       } else {
         const g = sim.clock - a.gainAt
-        if (g < 0.28) {
-          // La main droite descend sur la balle, puis la ramène
-          const k = smooth(clamp01(g / 0.24))
+        if (g < 0.34) {
+          // La main droite descend sur la balle, puis la ramène, en passant devant les cuisses et non dedans
+          const k = smooth(clamp01(g / 0.32))
           shown.copy(a.gainPos).lerp(palm, k)
+          const arc = 1.1 * k * (1 - k)
+          shown.x += s * arc
+          shown.z -= c * arc
           oneHand(rig, shown, r, 1 - k)
           palm.copy(shown)
-        }
+        } else gripBall(rig.hands.R, palm, r, 1 - Math.exp(-dt * 14))
         hands[idx] = palm
       }
       if (p.state === 'throw' && p.foot && p.throwAt >= 0) {
@@ -1458,7 +1513,7 @@ function ModelBody({ idx, launcher, anim }: { idx: number; launcher: LauncherId;
         if (b) oneHand(rig, shown.set(b.x, b.y - DODGE.ballRadius + r, b.z), r, smooth(clamp01(a.pickT / 0.14)))
       }
     }
-  })
+  }, -0.4)
 
   return (
     <group ref={wrapRef}>

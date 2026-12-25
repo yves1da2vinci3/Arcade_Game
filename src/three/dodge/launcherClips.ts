@@ -18,7 +18,7 @@ import type { LauncherRig } from './launcherRig'
 for (const l of Object.values(LAUNCHERS)) if (l.anims) useGLTF.preload(l.anims)
 
 type ThrowClip = 'throw_blaze' | 'throw_vortex' | 'throw_spark' | 'throw_tank' | 'super' | 'kick' | 'scissor'
-export type LauncherClip = 'idle' | 'jog' | 'run' | 'sprint' | 'dodgeL' | 'dodgeR' | 'roll' | 'hopBack' | 'pickup' | 'pickupRun' | 'hitF' | 'hitB' | 'downF' | 'downB' | 'koF' | 'koF2' | 'koB' | 'koB2' | 'tackle' | 'tug' | 'recul' | 'tired' | 'coverIdle' | 'coverUp' | 'coverTurn' | 'dance' | 'catch' | ThrowClip
+export type LauncherClip = 'idle' | 'jog' | 'run' | 'sprint' | 'dodgeL' | 'dodgeR' | 'roll' | 'hopBack' | 'pickup' | 'pickupRun' | 'hitF' | 'hitB' | 'downF' | 'downB' | 'koF' | 'koF2' | 'koB' | 'koB2' | 'tackle' | 'tug' | 'recul' | 'tired' | 'coverIdle' | 'coverUp' | 'coverTurn' | 'dance' | 'sel' | 'catch' | ThrowClip
 
 /**
  * Instants clés des lancers dans les clips cuits (s) : élan armé (fin de la charge, début d'un tir rapide), départ de
@@ -32,6 +32,16 @@ export const THROW_CLIPS: Record<ThrowClip, { cock: number; release: number; end
   super: { cock: 0.25, release: 0.7, end: 1.5 },
   kick: { cock: 0.02, release: 0.47, end: 1.1 },
   scissor: { cock: 0.17, release: 0.77, end: 2.7 },
+}
+
+/** Où est la balle : main droite ou gauche, entre les deux mains, en l'air (lancée puis reprise à deux mains) ou au sol. */
+export type BallPlace = 'R' | 'L' | '2' | 'air' | 'sol'
+/** Écran de sélection : durée de la boucle `sel` de chaque lanceur (s) et changements de place de la balle (selection(), scripts/dodge/gestes.mjs). */
+export const SELECT: Record<LauncherId, { dur: number; ball: [number, BallPlace][] }> = {
+  blaze: { dur: 7, ball: [[0, '2'], [2.6, 'R'], [4.35, '2']] },
+  vortex: { dur: 7.2, ball: [[0, 'R'], [1.85, 'L'], [4.1, 'R']] },
+  spark: { dur: 7.75, ball: [[0, '2'], [0.75, 'air'], [1.4, '2'], [3.25, 'air'], [3.9, '2'], [5.25, 'R'], [7.2, '2']] },
+  tank: { dur: 7.15, ball: [[0, '2'], [1.25, 'sol'], [1.95, '2'], [4, 'R'], [6.1, '2']] },
 }
 
 /** Poids de la pose codée par groupe d'os (0 : clip seul, 1 : pose codée seule). Jambes : celles de la course (`under`). */
@@ -300,7 +310,7 @@ interface Slot {
 
 /** Écart horizontal permis au bassin (m), sauf pour les clips qui vivent hors de l'anneau. */
 const SWAY = 0.15
-const FREE = new Set<LauncherClip>(['dance', 'scissor'])
+const FREE = new Set<LauncherClip>(['dance', 'sel', 'scissor'])
 
 /** Hauteur des hanches dans le repère de l'os racine (m). */
 const HIP = 0.95

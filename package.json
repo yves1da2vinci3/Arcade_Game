@@ -26,7 +26,7 @@
     "build:knockouts": "node scripts/build-knockouts.mjs && npm run build:fight-anims",
     "build:fight-anims": "node scripts/build-fight-anims.mjs",
     "build:chase": "node scripts/build-chase.mjs",
-    "build:launchers": "node scripts/build-launchers.mjs",
+    "build:launchers": "node scripts/build-launchers.mjs && for m in blaze tank spark vortex; do node scripts/add-fingers.mjs public/models/dodge/$m.glb; done",
     "build:balls": "node scripts/build-balls.mjs",
     "build:dodge-anims": "node scripts/build-dodge-anims.mjs",
     "build:bonus": "node scripts/build-bonus.mjs",

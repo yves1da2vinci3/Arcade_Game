@@ -17,6 +17,8 @@ import { useMemo } from 'react'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
+import { ballInPalm, type HandRig } from '../chase/doigts'
+import { holderOf, type Holder } from '../chase/tenue'
 import { LAUNCHERS } from '../../game/dodge/launchers'
 import type { LauncherId } from '../../game/dodge/types'
 
@@ -31,6 +33,8 @@ export interface LauncherArm {
   sh: THREE.Bone
   el: THREE.Bone
   hand: THREE.Bone
+  /** Paume et doigts. */
+  rig: HandRig | null
   /** Rabat le bras du modèle à la verticale. */
   restSh: THREE.Quaternion
   restShInv: THREE.Quaternion
@@ -38,7 +42,7 @@ export interface LauncherArm {
   restEl: THREE.Quaternion
 }
 
-export interface LauncherRig {
+export interface LauncherRig extends Holder {
   root: THREE.Object3D
   body: THREE.Bone
   torso: THREE.Bone
@@ -52,20 +56,18 @@ export interface LauncherRig {
   footR: THREE.Bone
   armL: LauncherArm
   armR: LauncherArm
-  /** Tous les os par nom. */
-  bones: Record<string, THREE.Object3D>
   /** Matériau propre à cette instance (partagé par ses 4 primitives) : grisé, flash au touché. */
   mat: THREE.MeshStandardMaterial
 }
 
-function arm(bones: Record<string, THREE.Bone>, side: 'L' | 'R'): LauncherArm {
+function arm(bones: Record<string, THREE.Bone>, side: 'L' | 'R', rig: HandRig | null): LauncherArm {
   const sh = bones['sh' + side]
   const el = bones['el' + side]
   const hand = bones['hand' + side]
   // Sans rotation de repos, les translations locales donnent les directions du bras et de l'avant-bras
   const restSh = new THREE.Quaternion().setFromUnitVectors(el.position.clone().normalize(), DOWN)
   const restEl = new THREE.Quaternion().setFromUnitVectors(hand.position.clone().normalize(), DOWN)
-  return { sh, el, hand, restSh, restShInv: restSh.clone().invert(), restEl }
+  return { sh, el, hand, rig, restSh, restShInv: restSh.clone().invert(), restEl }
 }
 
 /** Instance du modèle d'un lanceur (suspend tant que le fichier charge). */
@@ -86,7 +88,9 @@ export function useLauncherRig(id: LauncherId): LauncherRig {
       mesh.material = mat
     })
     const b = bones
+    const holder = holderOf(root, bones)
     return {
+      ...holder,
       root,
       body: b.body,
       torso: b.torso,
@@ -98,9 +102,8 @@ export function useLauncherRig(id: LauncherId): LauncherRig {
       kneeR: b.kneeR,
       footL: b.footL,
       footR: b.footR,
-      armL: arm(b, 'L'),
-      armR: arm(b, 'R'),
-      bones: b,
+      armL: arm(b, 'L', holder.hands.L ?? null),
+      armR: arm(b, 'R', holder.hands.R ?? null),
       mat: mat!,
     }
   }, [gltf])
@@ -125,10 +128,11 @@ export function setArm(a: LauncherArm, x: number, y: number, z: number, elbow: n
 const elbowW = new THREE.Vector3()
 const dir = new THREE.Vector3()
 /**
- * Point de la paume en coordonnées monde (centre d'une balle tenue de rayon r) : au-delà du poignet,
- * dans l'axe de l'avant-bras.
+ * Centre (monde) d'une balle de rayon r tenue dans la main : contre la paume et la base des doigts ; sans doigts, au-delà du
+ * poignet, dans l'axe de l'avant-bras.
  */
 export function palmWorld(a: LauncherArm, r: number, out: THREE.Vector3) {
+  if (a.rig) return ballInPalm(a.rig, r, out)
   a.hand.getWorldPosition(out)
   a.el.getWorldPosition(elbowW)
   dir.subVectors(out, elbowW).normalize()

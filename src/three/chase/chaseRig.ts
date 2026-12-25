@@ -12,6 +12,7 @@ import * as THREE from 'three'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { CHASE_CHARS } from '../../game/chase/chars'
 import type { ChaseCharId } from '../../game/chase/types'
+import { holderOf, type Holder } from './tenue'
 
 for (const c of Object.values(CHASE_CHARS)) {
   useGLTF.preload(c.model)
@@ -56,11 +57,10 @@ export type ChaseClip =
 /** Hauteur de hanche de Blaze (m), sur qui les gestes sont montés. */
 const BLAZE_HIP = 0.844
 
-export interface ChaseRig {
+export interface ChaseRig extends Holder {
   root: THREE.Object3D
   /** Taille du perso par rapport à Blaze (hauteur de hanche) : longueur de foulée, points de prise. */
   size: number
-  bones: Record<string, THREE.Object3D>
   mixer: THREE.AnimationMixer
   actions: Partial<Record<ChaseClip, THREE.AnimationAction>>
 }
@@ -92,6 +92,6 @@ export function useChaseRig(id: ChaseCharId): ChaseRig {
       a.enabled = true
       actions[clip.name as ChaseClip] = a
     }
-    return { root, size, bones, mixer, actions }
+    return { root, size, mixer, actions, ...holderOf(root, bones) }
   }, [model, anims])
 }

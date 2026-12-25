@@ -27,7 +27,7 @@ import { fbxDocument } from './models/fbx.mjs'
 import { buildRigged } from './models/rigged.mjs'
 import { removeAnimations, transferClips } from './models/transfer.mjs'
 import { Banc, ecrire } from './chase/montage.mjs'
-import { gestes } from './dodge/gestes.mjs'
+import { gestes, selection } from './dodge/gestes.mjs'
 
 const OUT_DIR = process.env.DODGE_OUT ?? 'public/models/dodge/anims'
 const LIB = 'Blaze_chasing/cascadeur/bibliotheque.glb'
@@ -58,6 +58,8 @@ const THROWS = {
   kick: { file: 'Strike Foward Jog', start: 0, end: 1.29, move: true, linear: true },
   scissor: { file: 'Scissor Kick', start: 0, end: 2.75, move: true },
 }
+/** Les mêmes captures entières, préparation comprise : matière des boucles de l'écran de sélection (`sel`). */
+const ENTIERES = ['Baseball Pitching', 'Frisbee Throw', 'Quarterback Pass', 'Goalie Throw']
 const SOURCES = [...[...COVER, CATCH].map((name) => ({ file: `${name}.fbx`, name })), ...[...new Set(Object.values(THROWS).map((t) => t.file))].map((name) => ({ file: `Throw_animation/${name}.fbx`, name }))]
 const doc = await fbxDocument({ model: MODEL, animations: SOURCES, textures, material: 'blaze', log })
 const lengths = Object.fromEntries(doc.getRoot().listAnimations().map((a) => [a.getName(), Math.max(...a.listSamplers().map((s) => s.getInput().getMax([])[0]))]))
@@ -79,6 +81,7 @@ await buildRigged({
     // Le gardien fait un pas en biais (0,75 m) : retiré, la simulation place le joueur
     once(CATCH, 'catch'),
     ...Object.entries(THROWS).map(([as, t]) => ({ from: t.file, as, start: t.start, end: t.end, once: true, ...(t.move && { inPlace: { from: t.start, to: t.end, linear: !!t.linear } }) })),
+    ...ENTIERES.map((f) => ({ from: f, as: `entier ${f}`, start: 0, end: lengths[f], once: true })),
   ],
 })
 
@@ -112,7 +115,12 @@ for (const [file, map] of Object.entries(SHARED)) shared.push(await source(file,
   const banc = new Banc(lib)
   const montes = gestes(banc)
   for (const [nom, piste] of Object.entries(montes)) ecrire(banc, lib, nom, piste)
-  shared.push({ src: lib, names: Object.keys(montes), label: 'captures' })
+  // Boucle de l'écran de sélection : chaque lanceur ne reçoit que la sienne, avec ses vrais pas
+  for (const [who, piste] of Object.entries(selection(banc, new Banc(await io.read(TMP))))) {
+    ecrire(banc, lib, `sel_${who}`, piste, { surPlace: false })
+    log(`sel ${who} : ${piste.dur.toFixed(2)} s`)
+  }
+  shared.push({ src: lib, names: Object.keys(montes), label: 'captures', sel: true })
 }
 fs.mkdirSync(OUT_DIR, { recursive: true })
 for (const who of LAUNCHERS) {
@@ -120,7 +128,9 @@ for (const who of LAUNCHERS) {
   const root = out.getRoot()
   removeAnimations(out, root.listAnimations().map((a) => a.getName()))
   for (const s of [...shared, await source(DANCE[who], { dance: 'dance' })]) {
-    const r = transferClips(s.src, s.names, out, { label: s.label })
+    const names = s.sel ? [...s.names, `sel_${who}`] : s.names
+    const r = transferClips(s.src, names, out, { label: s.label })
+    if (s.sel) root.listAnimations().find((a) => a.getName() === `sel_${who}`).setName('sel')
     log(`${who} ← ${s.label} : ${s.names.join(', ')} (hanche ×${r.scale.toFixed(2)}, épaule ${r.shoulder.toFixed(0)}°, coude ${r.elbow.toFixed(0)}°)`)
   }
   for (const n of root.listNodes()) n.setMesh(null)

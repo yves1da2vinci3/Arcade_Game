@@ -80,3 +80,53 @@ export function gestes(b) {
   }
   return G
 }
+
+/**
+ * Boucles de l'écran de sélection, une par lanceur : de vraies captures, avec leurs pas. Chaque boucle revient exactement à sa
+ * première pose. `lib` : captures communes ; `lancers` : captures entières des lancers. Une feinte est l'élan capté, freiné
+ * juste avant le lâcher puis repris à rebours. Les instants où la balle change de place sont dans `SELECT` (launcherClips.ts).
+ */
+export function selection(lib, lancers) {
+  const D = Math.PI / 180
+  const S = {}
+  // Blaze : lanceur de baseball de trois quarts, jambe levée, bras armé, feinte, retour
+  S.blaze = lancers
+    .prendre('entier Baseball Pitching', 0, 0, { reps: [[0, 0.02], [0.9, 0.3], [1.5, 0.66], [2.2, 1.0], [2.75, 1.36], [3.15, 1.7], [3.4, 1.77], [3.7, 1.7], [4.5, 1.3], [5.4, 0.7], [6.1, 0.3], [7.0, 0.02]] })
+    .recentrer(0)
+    .placer({ cap: -48 * D })
+  // Vortex : appuis de frisbee, balle passée à gauche devant le ventre, reprise à droite, élan retenu
+  S.vortex = lancers
+    .prendre('entier Frisbee Throw', 0, 0, { reps: [[0, 0], [0.5, 0.12], [1.2, 0.62], [1.85, 1.07], [2.15, 1.1], [2.9, 0.6], [3.3, 0.55], [4.05, 1.07], [4.35, 1.1], [5.0, 0.62], [5.5, 1.1], [5.75, 1.16], [6.1, 1.0], [6.7, 0.4], [7.2, 0]] })
+    .recentrer(0, 0)
+  // Spark : balle lancée en l'air et reprise à deux mains (gardien), puis passe de quarterback feintée
+  {
+    const jongle = lib.prendre('Goalkeeper Catch', 0, 0, { reps: [[0, 1.26], [0.35, 1.2], [0.75, 0.46], [1.05, 0.38], [1.4, 0.46], [2.0, 1.1], [2.5, 1.26], [2.85, 1.2], [3.25, 0.46], [3.55, 0.38], [3.9, 0.46], [4.5, 1.1], [5.0, 1.26]] })
+    const passe = lancers.prendre('entier Quarterback Pass', 0, 0, { reps: [[0, 4.05], [0.5, 4.2], [1.0, 4.62], [1.4, 5.02], [1.65, 5.06], [2.0, 4.95], [2.6, 4.4], [3.1, 4.05]] })
+    const retour = lib.tenir('Goalkeeper Catch', 1.26, 0.4)
+    S.spark = jongle.recentrer(0).puis(passe, 0.35).puis(retour, 0.4)
+  }
+  // Tank : balle posée et ramassée accroupi, puis élan de gardien retenu
+  {
+    const pose = lib.prendre('Gathering Objects', 0, 0, { reps: [[0, 0.3], [0.4, 0.55], [1.2, 1.2], [1.7, 1.5]] })
+    const reprise = lib.prendre('Gathering Objects', 0, 0, { reps: [[0, 3.0], [0.5, 3.4], [1.0, 3.75], [1.8, 4.4], [2.2, 4.7]] })
+    const elan = lancers.prendre('entier Goalie Throw', 0, 0, { reps: [[0, 0.05], [0.6, 0.45], [1.1, 0.76], [1.5, 0.9], [1.75, 0.92], [2.1, 0.88], [2.8, 0.6], [3.4, 0.3], [3.9, 0.05]] })
+    S.tank = lancers.tenir('entier Goalie Throw', 0.05, 0.4).recentrer(0).puis(pose, 0.4).puis(reprise, 0.25).puis(elan, 0.4)
+  }
+  for (const p of Object.values(S)) boucler(p).sol()
+  return S
+}
+/** Dernière image ramenée sur la première (corps, trajet et cap), l'écart réparti sur les `f` dernières secondes. */
+function boucler(p, f = 0.6) {
+  const n = p.n
+  const m = Math.round(f * 60)
+  const a = p.poses[0]
+  const d = a.body.clone().sub(p.poses[n - 1].body)
+  const ecart = new Map([...a.rot].map(([k, q]) => [k, q.clone().multiply(p.poses[n - 1].rot.get(k).clone().invert())]))
+  for (let i = n - 1 - m; i < n; i++) {
+    const u = (i - (n - 1 - m)) / m
+    const w = u * u * (3 - 2 * u)
+    p.poses[i].body.addScaledVector(d, w)
+    for (const [k, q] of p.poses[i].rot) q.premultiply(ecart.get(k).clone().identity().slerp(ecart.get(k), w))
+  }
+  return p
+}

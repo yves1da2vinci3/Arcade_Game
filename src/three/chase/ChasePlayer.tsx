@@ -20,7 +20,8 @@ import { elan, type ChaseRunner, type ChaseSim } from '../../game/chase/sim'
 import type { ChaseCharId } from '../../game/chase/types'
 import { useChaseRig, type ChaseClip, type ChaseRig } from './chaseRig'
 import { rope, ropeAngle } from './rigs'
-import { holdBody } from './tenue'
+import { setHand } from './doigts'
+import { backOff, clearArms, holdBody, keep, restore, settle, surfaceHands, wrapFingers } from './tenue'
 
 export const CAT_COLOR = '#FF2A4B'
 export const MOUSE_COLOR = '#00E5FF'
@@ -202,7 +203,12 @@ function Runner({ sim, idx, rig }: { sim: ChaseSim; idx: number; rig: ChaseRig }
       const to = pick.to ?? 1
       next.time = Math.min(dur - 1e-3, (from + (to - from) * (pick.u ?? 0)) * dur)
     } else next.time = Math.min(dur - 1e-3, pick.t ?? 0)
+    restore(rig)
     rig.mixer.update(dt)
+    // Doigts : détendus en course, ouverts pour saisir ou s'accrocher ; les prises les règlent ensuite (<Holds>)
+    const open = p.state === 'lunge' || p.state === 'vault' || (p.state === 'grab' && p.stateT < 0.25)
+    const shut = p.state === 'hang' || p.state === 'swing'
+    if (p.state !== 'grab' || !sim.hold || open) for (const h of [rig.hands.L, rig.hands.R]) setHand(h, open ? -0.35 : shut ? 0.9 : p.state === 'run' ? 0.35 : 0.1, open ? 1 : 0, 1 - Math.exp(-dt * 14))
     // Poids du corps : penché dans l'accélération et dans le virage, en arrière au freinage (pieds fixes)
     let pitch = 0
     let roll = 0
@@ -228,16 +234,63 @@ function Runner({ sim, idx, rig }: { sim: ChaseSim; idx: number; rig: ChaseRig }
 
 /** Prise à deux : une fois les deux corps posés, les mains du Chat puis celles de la Souris vont sur l'autre. */
 export function Holds({ sim }: { sim: ChaseSim }) {
-  useFrame(() => {
+  const st = useRef({ back: 0, dir: new THREE.Vector3() })
+  useFrame((_, rawDt) => {
     const h = sim.hold
     const rigs = RIGS.get(sim)
     const cat = rigs?.get(sim.cat)
     const mouse = rigs?.get(sim.mouse)
-    if (!h || !cat || !mouse || sim.players[sim.cat].state !== 'grab') return
+    const s = st.current
+    if (!h || !cat || !mouse || sim.players[sim.cat].state !== 'grab') {
+      s.back = 0
+      for (const r of [cat, mouse]) {
+        if (!r) continue
+        r.fix.clear()
+        r.grip.L = r.grip.R = null
+        r.out.L.set(0, 0, 0)
+        r.out.R.set(0, 0, 0)
+      }
+      return
+    }
+    const dt = Math.min(rawDt, 0.05)
     const pr = PRISES[h.id]
-    for (const r of [cat, mouse]) r.root.parent?.updateMatrixWorld(true)
-    holdBody(cat, mouse, pr.chat.tenues, h.t)
-    holdBody(mouse, cat, pr.souris.tenues, h.t)
+    const [ga, gb] = [cat.root.parent!, mouse.root.parent!]
+    for (const g of [ga, gb]) g.updateMatrixWorld(true)
+    // Deux corps épais ne tiennent pas dans l'écart réglé sur Blaze : chacun recule de moitié, à l'affichage seulement
+    // De face, le Chat recule devant elle, une main d'épaisseur entre les bustes ; sinon derrière, et au-dessus une fois au sol
+    const side = h.id === 'face' ? 1 : -1
+    s.dir.set(Math.sin(h.face) * side, h.id === 'plaquage' ? 1.2 * Math.min(1, Math.max(0, (h.t - 0.75) / 0.25)) : 0, Math.cos(h.face) * side).normalize()
+    s.back += (backOff(cat, mouse, s.dir, h.id === 'face' ? 0.05 : 0, 0.6, h.id === 'plaquage') - s.back) * (1 - Math.exp(-dt * 14))
+    ga.position.x += (s.dir.x * s.back) / 2
+    ga.position.z += (s.dir.z * s.back) / 2
+    // Celui qui est dessous reste au sol
+    ga.position.y += s.dir.y * s.back
+    gb.position.x -= (s.dir.x * s.back) / 2
+    gb.position.z -= (s.dir.z * s.back) / 2
+    for (const g of [ga, gb]) g.updateMatrixWorld(true)
+    keep(cat)
+    keep(mouse)
+    // D'abord celui dont les mains vont sur le corps, puis celui qui s'adapte aux bras de l'autre
+    const one = [cat, mouse, pr.chat] as const
+    const two = [mouse, cat, pr.souris] as const
+    const [first, then] = h.id === 'face' ? [two, one] : [one, two]
+    holdBody(first[0], first[1], first[2].tenues, h.t, dt)
+    clearArms(first[0], first[1], dt, (n) => !/^(sh|el|hand)/.test(n))
+    holdBody(then[0], then[1], then[2].tenues, h.t, dt)
+    clearArms(then[0], then[1], dt)
+    const k = 1 - Math.exp(-dt * 14)
+    for (const [who, other, c] of [
+      first,
+      then,
+    ] as const)
+      for (const q of ['L', 'R'] as const) {
+        const held = c.tenues.some((x) => x.main === `hand${q}` && h.t > x.w[0] && h.t < x.w[3])
+        wrapFingers(who, other, q, held ? 0.7 : 0.1, k)
+      }
+    settle(cat, dt)
+    settle(mouse, dt)
+    surfaceHands(first[0], first[1], dt)
+    surfaceHands(then[0], then[1], dt)
   }, -0.25)
   return null
 }

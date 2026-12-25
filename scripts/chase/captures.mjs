@@ -41,7 +41,7 @@ export function plaquage(b) {
   chat.hauteur([[0, 0.66], [0.22, 0.74], [0.42, 0.66], [0.62, 0.42], [0.78, 0.31], [0.95, 0.33], [1.2, 0.3], [D, 0.3]], (t) => creneau(t, 0.1, 0.3, 1.15, 1.6))
   // La tête passe du côté de la hanche
   chat.tourner('torso', [[0, [0, 0, 0]], [0.2, [0, 0, -14]], [1.2, [0, 0, -14]], [1.6, [0, 0, 0]]])
-  tenirCorps(chat, souris, [['handL', 'body', [-0.12, 0.04, 0.15]], ['handR', 'body', [0.12, -0.02, 0.15]]], [0.02, 0.2, 1.1, 1.45])
+  tenirCorps(chat, souris, [['handL', 'legL', [0.1, -0.17, 0.05]], ['handR', 'legR', [-0.1, -0.15, 0.05]]], [0.02, 0.2, 1.1, 1.45])
   chat.sol()
   souris.sol()
   return { souris, chat, D }
@@ -98,8 +98,8 @@ export function ceinture(b) {
 }
 
 /**
- * De face : elle lui rentre dedans en freinant, il la reçoit contre lui, recule de deux pas et la serre ; elle pousse sur ses
- * épaules, puis cède. Le Chat est en +z et regarde vers elle (-z).
+ * De face : elle lui rentre dedans en freinant, il la reçoit contre lui, recule de deux pas et la tient par le haut des bras ; elle le
+ * repousse à la taille, puis cède. Le Chat est en +z et regarde vers elle (-z).
  */
 export function face(b) {
   const D = 3.5
@@ -124,8 +124,8 @@ export function face(b) {
   souris.pencher( [[0, [-6, 0, 0]], [0.3, [-4, 0, 0]], [0.7, [-16, -6, 0]], [1.0, [-8, 5, 0]], [1.35, [-14, -3, 0]], [1.8, [0, 0, 0]]])
   souris.tourner('head', [[0, [0, 0, 0]], [0.5, [-14, 10, 0]], [1.4, [-10, -10, 0]], [1.8, [0, 0, 0]]])
   chat.suivre(souris, [[0, [0, 0.95]], [0.2, [0.1, 0.55]], [0.45, [0.17, 0.47]], [1.5, [0.17, 0.5]], [2.1, [0.22, 0.76]], [D, [0.22, 0.8]]])
-  tenirCorps(chat, souris, [['handL', 'torso', [-0.1, 0.12, -0.15]], ['handR', 'torso', [0.1, 0.04, -0.15]]], [0.02, 0.18, 1.5, 1.85], [1, -0.2, 0])
-  tenirCorps(souris, chat, [['handL', 'chest', [-0.17, 0.1, 0.1]], ['handR', 'chest', [0.17, 0.1, 0.1]]], [0.05, 0.25, 1.4, 1.75], [1, -0.6, 0])
+  tenirCorps(chat, souris, [['handL', 'shR', [-0.08, -0.13, 0.03]], ['handR', 'shL', [0.08, -0.13, 0.03]]], [0.02, 0.18, 1.5, 1.85], [1, -0.6, 0])
+  tenirCorps(souris, chat, [['handL', 'torso', [-0.12, 0.03, 0.09]], ['handR', 'torso', [0.12, 0.03, 0.09]]], [0.05, 0.25, 1.4, 1.75], [1, -0.6, 0])
   // Pieds posés à plat dès qu'elle cède
   souris.planter('footL', 2, D, { y: 0.13, f: 0.35 }).planter('footR', 2, D, { y: 0.13, f: 0.35 })
   souffler(souris, (t) => doux(t, 1.8, 2.3))

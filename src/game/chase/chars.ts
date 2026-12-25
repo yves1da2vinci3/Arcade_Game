@@ -93,7 +93,7 @@ export const CHASE_CHARS: Record<ChaseCharId, ChaseChar> = {
     tagline: 'Capoeira • Glissades et virages sans freiner',
     perk: 'Glissade +20 % · demi-tour sans perte de vitesse',
     accent: '#f0a03f',
-    model: `${BASE}models/zumbi.glb`,
+    model: `${BASE}models/chase/corps_zumbi.glb`,
     anims: `${BASE}models/chase/zumbi.glb`,
     mods: { ...NEUTRAL, slide: 1.2, keepTurn: true },
   },
