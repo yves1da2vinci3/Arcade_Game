@@ -1,0 +1,6 @@
+# Marche d'une roue : 1,7 m (x), 1,9 m (y), dessus à z = 0. Pierre moussue, axe vers la roue (derrière, +y).
+top = box(1.7, 1.9, 0.3, at=(0, 0, -0.15)) | bevel(all, 0.06) | mat("stone_warm")
+under = box(1.1, 1.3, 0.3, at=(0, 0, -0.42)) | bevel(all, 0.06) | mat("stone_dark")
+axle = cyl(0.15, 0.9, segs=12, axis="y", at=(0, 1.2, -0.3)) | mat("bronze")
+moss = [sphere(0.22, segs=8, rings=5) | scale(1.5, 0.8, 0.3) | move(x, y, -0.01) for (x, y) in [(-0.6, -0.8), (0.5, 0.75), (0.7, -0.7)]] | mat("moss")
+line = box(1.5, 0.05, 0.06, at=(0, -0.96, -0.15)) | mat("glow")

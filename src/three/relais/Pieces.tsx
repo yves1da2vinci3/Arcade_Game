@@ -1,13 +1,13 @@
 /** Pièces Sculta : `Piece` pour ce qui bouge, `Fixe` pour le décor immobile, fusionné par matière. */
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { matiere, sansOmbre } from './materiaux'
-import { PIECES, type PieceId } from './listePieces'
+import type { PieceId } from './listePieces'
 
 const url = (id: PieceId) => `${import.meta.env.BASE_URL}models/relais/decor/${id}.glb`
-for (const id of PIECES) useGLTF.preload(url(id))
 
 type Part = { mat: string; geo: THREE.BufferGeometry }
 const parts = (scene: THREE.Object3D) => {
@@ -31,24 +31,50 @@ export function Piece({ id, shadow = true }: { id: PieceId; shadow?: boolean }) 
   )
 }
 
+/** `n` exemplaires de la même pièce, replacés à chaque image par `at`. */
+export function Essaim({ id, n, at }: { id: PieceId; n: number; at: (i: number, o: THREE.Object3D) => void }) {
+  const { scene } = useGLTF(url(id))
+  const list = useMemo(() => parts(scene), [scene])
+  const ref = useRef<THREE.Group>(null)
+  const o = useMemo(() => new THREE.Object3D(), [])
+  useFrame(() => {
+    for (let i = 0; i < n; i++) {
+      at(i, o)
+      o.updateMatrix()
+      for (const c of ref.current?.children ?? []) (c as THREE.InstancedMesh).setMatrixAt(i, o.matrix)
+    }
+    for (const c of ref.current?.children ?? []) (c as THREE.InstancedMesh).instanceMatrix.needsUpdate = true
+  })
+  return (
+    <group ref={ref}>
+      {list.map((p) => (
+        <instancedMesh key={p.mat} args={[p.geo, matiere(p.mat), n]} castShadow receiveShadow frustumCulled={false} />
+      ))}
+    </group>
+  )
+}
+
 export interface Pose {
   id: PieceId
   at: [number, number, number]
   ry?: number
+  /** Pente, dans le plan du parcours. */
+  rz?: number
   s?: number | [number, number, number]
   /** Teinte multipliée à la couleur de la matière. */
   tint?: string
 }
 
 export function Fixe({ poses, shadow = true }: { poses: Pose[]; shadow?: boolean }) {
-  const files = useGLTF(PIECES.map(url))
+  const ids = useMemo(() => [...new Set(poses.map((p) => p.id))], [poses])
+  const files = useGLTF(ids.map(url))
   const merged = useMemo(() => {
-    const src = new Map(PIECES.map((id, i) => [id as string, parts(files[i].scene)]))
+    const src = new Map(ids.map((id, i) => [id as string, parts(files[i].scene)]))
     const by = new Map<string, THREE.BufferGeometry[]>()
     const m = new THREE.Matrix4()
     for (const p of poses) {
       const s = typeof p.s === 'object' ? p.s : [p.s ?? 1, p.s ?? 1, p.s ?? 1]
-      m.compose(new THREE.Vector3(...p.at), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.ry ?? 0), new THREE.Vector3(...s))
+      m.compose(new THREE.Vector3(...p.at), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, p.ry ?? 0, p.rz ?? 0, 'YXZ')), new THREE.Vector3(...s))
       const tint = p.tint ? new THREE.Color(p.tint) : null
       for (const q of src.get(p.id)!) {
         const g = q.geo.clone().applyMatrix4(m)

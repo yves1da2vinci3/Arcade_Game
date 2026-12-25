@@ -1,0 +1,3 @@
+# Mur de bassin carrelé, sous le dallage : 2 m (x), 5 m de haut, face avant à y = −1,5.
+wall = box(2.0, 2.9, 5.0, at=(0, 0, -3.0)) | mat("carreau")
+rim = box(2.0, 3.02, 0.14, at=(0, 0, -0.62)) | bevel(all, 0.03) | mat("stone_dark")

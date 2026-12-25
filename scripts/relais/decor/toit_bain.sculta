@@ -1,0 +1,8 @@
+# Petit toit de tuiles contre un mur : 7 m (x). Bas du mur à z = 0.
+slope = extrude2d([(-1.7, 0), (-1.75, 0.12), (0, 1.15), (0, 0.95)], -3.5, 3.5) | rot(90, 0, 90) | mat("tiles_teal")
+ribs = [cyl(0.1, 2.0, segs=8, axis="y", at=(0, 0, 0)) | rot(30.5, 0, 0) | move(-3.3 + 0.44 * i, -0.86, 0.66) for i in range(16)] | mat("tiles_teal")
+caps = [cyl(0.13, 0.08, segs=12, axis="y", at=(-3.3 + 0.44 * i, -1.76, 0.1)) for i in range(16)] | mat("tiles_teal")
+ridge = cyl(0.17, 7.3, segs=10, axis="x", at=(0, -0.05, 1.2)) | mat("tiles_teal")
+beam = box(7.0, 0.22, 0.24, at=(0, -1.3, -0.08)) | mat("wood_warm")
+arms = [box(0.2, 1.4, 0.2, at=(x, -0.7, -0.3)) for x in (-2.9, 2.9)] | mat("wood")
+legs = [box(0.2, 0.2, 1.4, at=(x, -0.12, -0.9)) for x in (-2.9, 2.9)] | mat("wood")

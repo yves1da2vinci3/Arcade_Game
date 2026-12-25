@@ -9,10 +9,11 @@
 import type { Server as HttpServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { networkInterfaces } from 'node:os'
-import type { Plugin } from 'vite'
+import type { Connect, Plugin } from 'vite'
 import { Server } from 'socket.io'
 import type { BusMsg } from '../src/net/protocol.ts'
 import { Hub } from './room.ts'
+import { RoomCount } from './stats.ts'
 
 /** IPv4 du PC sur le réseau local, pour que le QR code ne pointe pas vers localhost. */
 export function lanAddress(): string {
@@ -33,7 +34,7 @@ export function publicBaseUrl(portFallback: number): string {
   return `http://${lanAddress()}:${portFallback}`
 }
 
-function attach(httpServer: HttpServer | null | undefined) {
+function attach(httpServer: HttpServer | null | undefined, middlewares: Connect.Server) {
   if (!httpServer) return
   const baseUrl = () => {
     const addr = httpServer.address() as AddressInfo | null
@@ -41,7 +42,14 @@ function attach(httpServer: HttpServer | null | undefined) {
   }
   // STUN_URL (facultatif, séparé par des virgules) : liaison directe entre réseaux différents. Vide : aucun service tiers.
   const ice = (process.env.STUN_URL ?? '').split(',').map((s) => s.trim()).filter(Boolean)
-  const hub = new Hub({ baseUrl, ice })
+  const count = new RoomCount()
+  const hub = new Hub({ baseUrl, ice, onRoom: () => count.add() })
+  // Accueil : deux nombres, aucun code de salle ni pseudo
+  middlewares.use('/api/stats', (_, res) => {
+    res.setHeader('content-type', 'application/json')
+    res.setHeader('cache-control', 'no-store')
+    res.end(JSON.stringify({ total: count.total, online: hub.online() }))
+  })
   // Ping serré : un téléphone perdu est vu en 10 s au plus, au lieu de 45 s par défaut
   const io = new Server(httpServer, { path: '/socket.io', serveClient: false, cors: { origin: true }, pingInterval: 5000, pingTimeout: 5000 })
   io.on('connection', (socket) => {
@@ -64,10 +72,10 @@ export function roomServer(): Plugin {
   return {
     name: 'arcade-room-server',
     configureServer(server) {
-      attach(server.httpServer as HttpServer | null)
+      attach(server.httpServer as HttpServer | null, server.middlewares)
     },
     configurePreviewServer(server) {
-      attach(server.httpServer as HttpServer | null)
+      attach(server.httpServer as HttpServer | null, server.middlewares)
     },
   }
 }

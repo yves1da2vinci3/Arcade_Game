@@ -1,0 +1,4 @@
+# Barrière de corde : deux piquets sur 2 m (x). Pied à z = 0.
+posts = [cyl(0.085, 0.95, segs=9, z0=-0.1, at=(x, 0, 0)) | bevel(top_rim, 0.02) for x in (-0.95,)] | mat("wood")
+rope = [cyl(0.032, 0.42, segs=6, axis="x") | rot(0, a, 0) | move(x, 0, z) for (x, a, z) in [(-0.77, 22, 0.62), (-0.39, 10, 0.51), (0, 0, 0.475), (0.39, -10, 0.51), (0.77, -22, 0.62)]] | mat("rope")
+wrap = torus(0.095, 0.028, segs=12, rings=5) | move(-0.95, 0, 0.68) | mat("rope")

@@ -1,5 +1,5 @@
 /** Scène du Relais des Lanternes : caméra de côté qui suit le duo, lumière du crépuscule, décor, mécanismes, persos et corde. */
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Environment, Lightformer, PerformanceMonitor } from '@react-three/drei'
 import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
@@ -10,17 +10,18 @@ import type { RelaisSim } from '../../game/relais/sim'
 import { WarmGate, WarmUp, useWarmGate } from '../WarmUp'
 import { cap, monde } from './chemin'
 import { Corde } from './Corde'
-import { BRUME, Decor } from './Decor'
+import { Decor } from './Decor'
 import { Mecanismes } from './Mecanismes'
 import { Estampe } from './Estampe'
+import { Gerbes } from './Gerbes'
 import { Fixe } from './Pieces'
 import { PremierPlan } from './PremierPlan'
 import { nacelle, RelaisPlayer } from './RelaisPlayer'
 import type { RelaisFx } from './scene'
+import { THEMES, type Theme } from './themes'
 import { plan } from './vues'
 
 const FOV = 32
-const PAPIER = new THREE.Color('#e9c3b4')
 const LARGE = Math.tan((FOV * Math.PI) / 360)
 /** Zones en 2D : la caméra recule et resserre son objectif d'autant, jusqu'à effacer la perspective. */
 const SERRE = 0.19
@@ -42,6 +43,8 @@ function Driver({ sim, before }: { sim: RelaisSim; before?: (dt: number) => void
 function Camera({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
   const scene = useThree((s) => s.scene)
+  const T = THEMES[sim.map]
+  const papier = useMemo(() => new THREE.Color(T.papier), [T])
   const st = useMemo(() => ({ look: new THREE.Vector3(0, 1, 0), dist: 15, up: 0, key: '', bias: 0, tilt: 0, k: 0, zone: '2D', flat: { x: 4, y: 1.3 } }), [])
   useFrame((_, raw) => {
     const dt = Math.min(raw, 0.05)
@@ -94,7 +97,9 @@ function Camera({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
     fx.cap = cap(fx.s)
     monde(st.look.x, st.look.y, 0, fx.focus)
     // Nacelle de l'équipe qui attend : au fond, du côté où l'on va
-    st.flat.x += (st.look.x + st.dist * 0.22 - st.flat.x) * (cut ? 1 : 1 - Math.exp(-dt * 1.6))
+    st.flat.x += (st.look.x + st.dist * 0.22 - st.flat.x) * (cut ? 1 : 1 - Math.exp(-dt * 2.4))
+    // En course, elle ne se laisse pas distancer : elle passerait derrière le médaillon du chrono
+    st.flat.x = Math.max(st.flat.x, st.look.x + st.dist * 0.15)
     const under = SOLIDS.reduce((h, q) => (q.kind === 'sol' && st.flat.x > q.x0 - 2.5 && st.flat.x < q.x1 + 2.5 ? Math.max(h, q.top) : h), 0)
     st.flat.y += (Math.max(under + 2.5, st.look.y + st.dist * 0.075 + 0.3) - st.flat.y) * (cut ? 1 : 1 - Math.exp(-dt * 1.6))
     nacelle.cap = cap(st.flat.x)
@@ -128,16 +133,16 @@ function Camera({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
     const fog = scene.fog as THREE.Fog | null
     if (fog) {
       // En 2D, tout ce qui est derrière le passage pâlit : le duo reste net et saturé devant
-      fog.near = 20 + back + (st.dist + 1.6 - 20) * e
-      fog.far = 92 + back + (st.dist + 34 - 92) * e
-      fog.color.set(BRUME).lerp(PAPIER, e)
+      fog.near = T.fog[0] + back + (st.dist + 1.6 - T.fog[0]) * e
+      fog.far = T.fog[1] + back + (st.dist + 34 - T.fog[1]) * e
+      fog.color.set(T.brume).lerp(papier, e)
     }
   }, -0.8)
   return null
 }
 
 /** Soleil rasant : l'ombre portée suit le cadre. Une lueur chaude accompagne le duo. */
-function Lumiere({ fx }: { fx: RelaisFx }) {
+function Lumiere({ fx, T }: { fx: RelaisFx; T: Theme }) {
   const sun = useRef<THREE.DirectionalLight>(null)
   const warm = useRef<THREE.PointLight>(null)
   const face = useRef<THREE.DirectionalLight>(null)
@@ -161,12 +166,12 @@ function Lumiere({ fx }: { fx: RelaisFx }) {
   })
   return (
     <>
-      <hemisphereLight args={['#b9a4ee', '#6a4660', 1.25]} />
+      <hemisphereLight args={T.hemi} />
       <directionalLight
         ref={sun}
         target={target}
-        color="#ffd2a4"
-        intensity={2.7}
+        color={T.soleil[0]}
+        intensity={T.soleil[1]}
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-19}
@@ -180,10 +185,10 @@ function Lumiere({ fx }: { fx: RelaisFx }) {
       />
       <primitive object={target} />
       {/* De face, sans ombre : les tenues sombres se détachent du fond */}
-      <directionalLight ref={face} target={target} color="#ffe2cc" intensity={1.1} />
-      {/* Contre-jour du soleil couchant */}
-      <directionalLight ref={rim} target={target} color="#ff8e6a" intensity={1.5} />
-      <pointLight ref={warm} color="#ffb066" intensity={16} distance={13} decay={1.7} />
+      <directionalLight ref={face} target={target} color={T.face[0]} intensity={T.face[1]} />
+      {/* Contre-jour */}
+      <directionalLight ref={rim} target={target} color={T.contre[0]} intensity={T.contre[1]} />
+      <pointLight ref={warm} color={T.lueur[0]} intensity={T.lueur[1]} distance={13} decay={1.7} />
     </>
   )
 }
@@ -212,7 +217,8 @@ function Nacelle() {
   )
 }
 
-function Scene({ sim, fx, before }: { sim: RelaisSim; fx: RelaisFx; before?: (dt: number) => void }) {
+/** Mémorisée : l'écran se redessine dix fois par seconde pour ses chiffres, la scène n'a pas à suivre. */
+const Scene = memo(function Scene({ sim, fx, before }: { sim: RelaisSim; fx: RelaisFx; before?: (dt: number) => void }) {
   useEffect(
     () =>
       sim.on((e) => {
@@ -224,18 +230,20 @@ function Scene({ sim, fx, before }: { sim: RelaisSim; fx: RelaisFx; before?: (dt
       }),
     [sim, fx],
   )
+  const T = THEMES[sim.map]
   return (
     <>
       <Driver sim={sim} before={before} />
       <Camera sim={sim} fx={fx} />
-      <Lumiere fx={fx} />
-      <Environment resolution={128} environmentIntensity={0.5}>
-        <Lightformer form="rect" intensity={2.4} color="#ffd6b0" position={[-6, 5, 8]} scale={[10, 6, 1]} />
-        <Lightformer form="rect" intensity={1.4} color="#a78ae0" position={[8, 6, -6]} scale={[10, 8, 1]} />
-        <Lightformer form="rect" intensity={1} color="#ff9c7c" position={[0, 1, -10]} scale={[18, 3, 1]} />
+      <Lumiere fx={fx} T={T} />
+      <Environment resolution={128} environmentIntensity={T.reflets[3]}>
+        <Lightformer form="rect" intensity={2.4} color={T.reflets[0]} position={[-6, 5, 8]} scale={[10, 6, 1]} />
+        <Lightformer form="rect" intensity={1.4} color={T.reflets[1]} position={[8, 6, -6]} scale={[10, 8, 1]} />
+        <Lightformer form="rect" intensity={1} color={T.reflets[2]} position={[0, 1, -10]} scale={[18, 3, 1]} />
       </Environment>
       <Decor sim={sim} fx={fx} />
       <Mecanismes sim={sim} fx={fx} />
+      <Gerbes sim={sim} />
       <PremierPlan sim={sim} fx={fx} />
       <Nacelle />
       {sim.players.map((p) => (
@@ -244,13 +252,13 @@ function Scene({ sim, fx, before }: { sim: RelaisSim; fx: RelaisFx; before?: (dt
       <Corde sim={sim} fx={fx} />
       <EffectComposer multisampling={4}>
         <Bloom mipmapBlur intensity={0.75} luminanceThreshold={1} luminanceSmoothing={0.2} radius={0.7} />
-        <Vignette offset={0.32} darkness={0.42} />
+        <Vignette offset={0.32} darkness={T.vignette} />
         <ToneMapping mode={ToneMappingMode.NEUTRAL} />
         <Estampe fx={fx} />
       </EffectComposer>
     </>
   )
-}
+})
 
 export function RelaisArena({ sim, fx, before, onReady }: { sim: RelaisSim; fx: RelaisFx; before?: (dt: number) => void; onReady?: () => void }) {
   const gate = useRef(false)

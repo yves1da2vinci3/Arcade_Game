@@ -175,6 +175,58 @@ export function gestes(b) {
     G.gong = peser(p, 'gong')
   }
 
+  // ── Glissade sur la neige : garde basse captée, un pied devant l'autre, bras écartés qui corrigent ──
+  {
+    const T = 1.2
+    const cle = (f) => Array.from({ length: 13 }, (_, i) => [(T * i) / 12, f((2 * Math.PI * i) / 12)])
+    const p = surPlace(droit(vaEtVient(b, 'Goalkeeper Catch', 0.02, 0.22, T).recentrer(0)))
+    p.pencher(cle((a) => [-10 + 3 * Math.sin(a), 0, 4 * Math.cos(a)]))
+    p.hauteur(cle((a) => 0.68 + 0.02 * Math.sin(2 * a)))
+    plantes(p, 0.36, -0.3, 0.1)
+    p.atteindre('handL', (i) => { const a = (2 * Math.PI * i) / 60 / T; return V(0.4, 1.06 + 0.1 * Math.sin(a), 0.34 + 0.05 * Math.cos(a)) }, () => 1, { pole: coude(1, -0.4, -0.3), garder: false })
+    p.atteindre('handR', (i) => { const a = (2 * Math.PI * i) / 60 / T; return V(-0.5, 1.14 - 0.12 * Math.sin(a), -0.12 + 0.06 * Math.cos(a)) }, () => 1, { pole: coude(-1, -0.4, -0.3), garder: false })
+    G.slide = p
+  }
+
+  // ── Équilibre sur un appui qui bouge : même garde, pieds écartés, le poids passe d'une jambe à l'autre ──
+  {
+    const T = 2.2
+    const cle = (f) => Array.from({ length: 17 }, (_, i) => [(T * i) / 16, f((2 * Math.PI * i) / 16)])
+    const p = surPlace(droit(vaEtVient(b, 'Goalkeeper Catch', 0.02, 0.2, T).recentrer(0)))
+    p.pencher(cle((a) => [2 + 3 * Math.cos(2 * a), 0, 6 * Math.sin(a)]))
+    p.hauteur(cle((a) => 0.76 - 0.025 * Math.cos(2 * a)))
+    p.decaler(cle((a) => [-0.045 * Math.sin(a), 0, 0]))
+    plantes(p, 0.1, -0.1, 0.2)
+    for (const [c, s] of COTES) p.atteindre(`hand${c}`, (i) => { const a = (2 * Math.PI * i) / 60 / T; return V(0.52 * s, 1.08 + 0.15 * s * Math.sin(a - 0.4), 0.16 + 0.05 * Math.cos(a + s)) }, () => 1, { pole: coude(s, -0.5, -0.25), garder: false })
+    G.balance = p
+  }
+
+  // ── Treuil : poussée captée, le bras gauche pompe le levier, la main droite guide la corde ──
+  {
+    const T = 0.8
+    const p = surPlace(droit(vaEtVient(b, 'Push', 0.5, 1.3, T).recentrer(0)), 0.4)
+    const cle = (f) => Array.from({ length: 13 }, (_, i) => [(T * i) / 12, f((2 * Math.PI * i) / 12)])
+    p.pencher(cle((a) => [2 - 9 * Math.cos(a), 5 * Math.cos(a), 0]))
+    p.hauteur(cle((a) => 0.76 + 0.04 * Math.cos(a)))
+    plantes(p, 0.3, -0.2, 0.17)
+    p.atteindre('handL', (i) => { const a = 0.55 + 0.42 * Math.cos((2 * Math.PI * i) / 60 / T); return V(0.42, 0.3 + 0.8 * Math.sin(a + 0.35), -0.2 + 0.8 * Math.cos(a + 0.35) * 0.7) }, () => 1, { pole: coude(1), garder: false })
+    p.atteindre('handR', () => V(-0.02, 1, 0.42), () => 1, { pole: coude(-1), garder: false })
+    G.winch = p
+  }
+
+  // ── Chute dans l'eau : réception captée en plein vol, bras jetés vers le haut, jambes qui battent ──
+  {
+    const T = 0.6
+    const p = surPlace(droit(b.prendre('Jumping Down', 0, 0, { reps: [[0, 1.0], [T, 1.45]] }).recentrer(0)))
+    for (const q of p.poses) q.body.y = 0.9
+    p.pencher([[0, [-6, 0, 0]], [0.3, [-16, 0, 5]], [T, [-10, 0, -4]]])
+    for (const [c, s] of COTES) {
+      p.atteindre(`hand${c}`, (i) => { const a = (i / 60) * 11 + (s > 0 ? 0 : 2.2); return V(0.36 * s + 0.07 * Math.sin(a), 1.62 + 0.12 * Math.cos(a), 0.12 + 0.1 * Math.sin(a)) }, (t) => doux(t, 0, 0.16), { pole: (i, { W }) => V(s, 0.1, -0.4).applyQuaternion(W.get('chest')), garder: false })
+      p.atteindre(`foot${c}`, (i) => { const a = (i / 60) * 10 + (s > 0 ? 0 : Math.PI); return V(0.12 * s, 0.2 + 0.09 * Math.cos(a), 0.06 + 0.24 * Math.sin(a)) }, (t) => doux(t, 0, 0.16), { garder: false })
+    }
+    G.plouf = p
+  }
+
   // ── Victoire de section ──
   {
     const t = b.clip('Victory Idle').times

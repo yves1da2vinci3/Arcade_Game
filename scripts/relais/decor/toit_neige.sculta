@@ -1,0 +1,7 @@
+# Module de toit enneigé : 2 m (x), faîte plat à z = 0 où l'on marche, pan de tuiles vers la caméra (−y), petit pan derrière.
+bed = extrude2d([(-1.0, -0.02), (-2.5, -0.86), (-2.5, -0.98), (0, -0.34), (2.1, -0.86), (2.1, -0.74), (1.0, -0.02)], -1.0, 1.0) | rot(90, 0, 90) | mat("tiles_dark")
+ribs = [cyl(0.085, 1.72, segs=8, axis="y", at=(0, 0, 0)) | rot(29.2, 0, 0) | move(-0.8 + 0.4 * i, -1.75, -0.4) for i in range(5)] | mat("tiles_dark")
+caps = [cyl(0.115, 0.07, segs=12, axis="y", at=(-0.8 + 0.4 * i, -2.53, -0.84)) for i in range(5)] | mat("tiles_dark")
+studs = [cyl(0.05, 0.03, segs=8, axis="y", at=(-0.8 + 0.4 * i, -2.575, -0.84)) for i in range(5)] | mat("tiles_blue")
+snow = box(2.04, 2.02, 0.16, at=(0, 0, -0.08)) | bevel(top_rim, 0.05) | mat("snow")
+beam = box(2.0, 0.22, 0.24, at=(0, -2.1, -0.98)) | mat("wood_dark")

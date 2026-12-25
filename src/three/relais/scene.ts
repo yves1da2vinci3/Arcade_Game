@@ -23,17 +23,23 @@ export interface RelaisFx {
   cap: number
   /** 0 : vue en relief ; 1 : vue plate, en 2D. */
   plat: number
+  /** Tours du treuil : avance avec la longueur de corde filée ou reprise. */
+  treuil: number
   /** Outils de contrôle : caméra posée ici (œil, cible) au lieu de suivre le duo. */
   view?: [THREE.Vector3Tuple, THREE.Vector3Tuple]
 }
 
-export const makeFx = (): RelaisFx => ({ shake: 0, bodies: new Map(), next: new Map(), gongHand: null, gongT: -1, focus: new THREE.Vector3(0, 1, 0), s: 0, cap: 0, plat: 0 })
+export const makeFx = (): RelaisFx => ({ shake: 0, bodies: new Map(), next: new Map(), gongHand: null, gongT: -1, focus: new THREE.Vector3(0, 1, 0), s: 0, cap: 0, plat: 0, treuil: 0 })
 
 export { TEAM_COLOR } from '../../game/relais/textes'
 
 /** Tours de manivelle pour sortir le pont en entier. */
 export const CRANK_TURNS = 2.5
 export const crankPhase = (sim: RelaisSim) => sim.crank * CRANK_TURNS
+
+/** Treuil : axe du levier (vers le fond, hauteur), longueur du bras, et son angle depuis la verticale, vers l'avant. */
+export const TREUIL = { dx: -0.26, y: 0.32, z: -0.63, bras: 0.95 }
+export const treuilAngle = (fx: RelaisFx) => 0.75 - 0.4 * Math.cos(fx.treuil * Math.PI * 2)
 
 /** Angle du bras du levier (rad, vers l'avant). */
 export function leverAngle(sim: RelaisSim) {

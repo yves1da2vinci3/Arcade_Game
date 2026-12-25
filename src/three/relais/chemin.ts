@@ -40,6 +40,9 @@ function tracer(x0: number, x1: number, ox: number, oz: number, virages: readonl
   return { x0, nb, virages, px, pz }
 }
 
+/** Île des nouvelles maps : 100 m de long, loin des autres. */
+const ile0 = (k: number, virages: readonly Virage[] = []) => tracer(180 + 100 * (k - 3) - 10, 180 + 100 * (k - 2), 0, -400 * (k - 2), virages)
+
 /** Par île (rang de section, 0 pour les trois premières). Droit au pied des murs, sous les portiques et devant le gong. */
 const TRACES: Record<number, Trace> = {
   0: tracer(92, 170, 92, 0, [[96, 110, 0, 60], [121, 134, 60, 125]]),
@@ -48,7 +51,25 @@ const TRACES: Record<number, Trace> = {
   5: tracer(370, 470, 0, -1200, [[413.5, 424.5, 0, 50]]),
   6: tracer(470, 570, 0, -1600, [[509.5, 518.5, 0, 45]]),
   7: tracer(570, 670, 0, -2000, []),
-  8: tracer(670, 790, 0, -2400, [[713.5, 726, 0, 60]]),
+  8: tracer(670, 770, 0, -2400, [[713.5, 726, 0, 60]]),
+  // Neige
+  9: ile0(9, [[826, 838, 0, 40]]),
+  10: ile0(10, [[918, 931, 0, 45]]),
+  11: ile0(11, [[1005, 1018, 0, -32]]),
+  12: ile0(12),
+  13: ile0(13, [[1200, 1213, 0, 55], [1225, 1238, 55, 115]]),
+  // Bains
+  14: ile0(14),
+  15: ile0(15, [[1404, 1424, 0, 70]]),
+  16: ile0(16),
+  17: ile0(17),
+  18: ile0(18, [[1700, 1712, 0, 55], [1725, 1738, 55, 110]]),
+  // Canyon
+  19: ile0(19, [[1804, 1826, 0, 80]]),
+  20: ile0(20),
+  21: ile0(21, [[2026, 2037, 0, 40]]),
+  22: ile0(22),
+  23: ile0(23, [[2201, 2210, 0, 45], [2225, 2238, 45, 105]]),
 }
 const trace = (x: number) => TRACES[ile(sectionDe(x))]
 

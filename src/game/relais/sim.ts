@@ -5,8 +5,8 @@
  * ou tombe plus bas que l'autre. Celui qui tient doit alors être planté, sinon il est entraîné vers le bord (`tug`).
  */
 import { R } from './config'
-import { NIVEAUX, SECTIONS, SOLIDS, type Post, type Section, type SolidDef } from './level'
-import { TRAPS, type PadInput, type RelaisAct, type RelaisEvent, type RelaisJump, type RelaisPhase, type RelaisResult, type RelaisSnapshot, type RelaisSpec, type RelaisState, type Role, type Team, type TrapId } from './types'
+import { dessus, ile, NIVEAUX, sectionDe, SECTIONS, SOLIDS, type Post, type Section, type SolidDef } from './level'
+import { TRAPS, type PadInput, type RelaisAct, type RelaisEvent, type RelaisJump, type RelaisMap, type RelaisPhase, type RelaisResult, type RelaisSnapshot, type RelaisSpec, type RelaisState, type Role, type Team, type TrapId } from './types'
 
 export interface Solid extends SolidDef {
   /** Collision active. */
@@ -14,10 +14,14 @@ export interface Solid extends SolidDef {
   /** Déplacement en x (en y pour le monte-charge) depuis la place de départ, et pendant le dernier pas. */
   dx: number
   moved: number
+  /** Montée pendant le dernier pas. */
+  rose: number
   /** Planche : temps depuis l'appui (−1 : intacte), puis repousse. */
   t: number
   /** 0 fermé ou en place, 1 ouvert ou retiré : pour l'affichage. */
   open: number
+  /** Pont de corde : abscisses qui le font plier. */
+  poids?: number[]
 }
 
 export interface Runner extends RelaisSpec {
@@ -49,6 +53,7 @@ export interface Runner extends RelaisSpec {
   fromX: number
   fromY: number
   topY: number
+  grip: Solid | null
   orbs: number
   falls: number
   /** Cumul de la partie. */
@@ -95,12 +100,20 @@ export class RelaisSim {
   phaseT = 0
   /** Rangs des sections du niveau, dans SECTIONS, et place de la section en cours dans cette liste. */
   readonly order: number[]
+  /** Décor de la partie. */
+  readonly map: RelaisMap
   turn = 0
   teamTurn: Team = 'A'
   /** Chrono du passage, sans bonus ni pénalité. */
   clock = 0
   players: Runner[]
+  /** Plateformes de l'île en cours. */
   solids: Solid[] = []
+  private byId = new Map<string, Solid>()
+  /** Surface de l'eau, angle des roues, temps de chaque glaçon depuis son réveil (−1 : intact). */
+  eau = -99
+  tours: number[] = []
+  glacons: number[] = []
   orbs: boolean[] = []
   crank = 0
   leverDown = false
@@ -115,11 +128,12 @@ export class RelaisSim {
   private acc = 0
   private subs = new Set<(e: RelaisEvent) => void>()
 
-  constructor(specs: RelaisSpec[], opts: { order?: number[] } = {}) {
-    this.order = opts.order ?? NIVEAUX[5]
+  constructor(specs: RelaisSpec[], opts: { order?: number[]; map?: RelaisMap; niveau?: number } = {}) {
+    this.map = opts.map ?? 'crepuscule'
+    this.order = opts.order ?? NIVEAUX[this.map][opts.niveau ?? 5] ?? NIVEAUX[this.map][5]
     this.players = specs.map((s, idx) => ({
       ...s, idx, role: 'sauteur', rest: false, allOrbs: 0, allFalls: 0, x: 0, y: 0, vx: 0, vy: 0, face: 1, state: 'watch', t: 0, dur: 0, grounded: null, coyote: 0, buffer: 0,
-      jumpHeld: false, actHeld: false, actFresh: false, landT: 0, floorY: 0, checkpoint: 0, post: null, fromX: 0, fromY: 0, topY: 0, orbs: 0, falls: 0, big: false, lift: 0,
+      jumpHeld: false, actHeld: false, actFresh: false, landT: 0, floorY: 0, checkpoint: 0, post: null, fromX: 0, fromY: 0, topY: 0, grip: null, orbs: 0, falls: 0, big: false, lift: 0,
     }))
     this.inputs = specs.map(() => ({ ...IDLE }))
     this.setTurn()
@@ -212,7 +226,12 @@ export class RelaisSim {
 
   private setTurn() {
     const s = this.sec
-    this.solids = SOLIDS.map((d) => ({ ...d, on: d.kind !== 'panneau', dx: 0, moved: 0, t: -1, open: d.kind === 'panneau' ? 1 : 0 }))
+    const all = SOLIDS.map((d): Solid => ({ ...d, on: d.kind !== 'panneau', dx: 0, moved: 0, rose: 0, t: -1, open: d.kind === 'panneau' ? 1 : 0 }))
+    this.byId = new Map(all.map((q) => [q.id, q]))
+    this.solids = all.filter((q) => ile(sectionDe((q.x0 + q.x1) / 2)) === ile(this.section))
+    this.eau = s.eau ?? -99
+    this.tours = (s.roues ?? []).map(() => 0)
+    this.glacons = (s.glacons ?? []).map(() => -1)
     this.orbs = s.orbs.map(() => true)
     this.crank = 0
     this.leverDown = this.plateOn = false
@@ -346,7 +365,7 @@ export class RelaisSim {
   }
 
   solid(id: string) {
-    return this.solids.find((s) => s.id === id)!
+    return this.byId.get(id)!
   }
   /** Dalle sous le poids d'un équipier. */
   pressed(x: number) {
@@ -356,14 +375,45 @@ export class RelaisSim {
     const s = this.sec
     const duo = this.duo
     const cranking = duo.some((p) => p.state === 'crank')
-    this.crank = this.leverDown ? Math.min(1, this.crank + dt * 1.5) : Math.max(0, Math.min(1, this.crank + (cranking ? R.crankUp : -R.crankDown) * dt))
+    this.crank = this.leverDown ? Math.min(1, this.crank + dt * (s.vanne ? 0.5 : 1.5)) : Math.max(0, Math.min(1, this.crank + (cranking ? (s.vanne ? 1 / R.vanneTime : R.crankUp) : -R.crankDown) * dt))
     const plate = !!s.plates?.some((x) => this.pressed(x))
     if (plate !== this.plateOn) {
       this.plateOn = plate
       this.emit({ type: 'mech', id: 'dalle', on: plate })
     }
+    this.eau = (s.eau ?? -99) + (s.vanne ?? 0) * smooth(this.crank)
+    s.roues?.forEach((w, n) => (this.tours[n] += w.v * (w.menee ? smooth(this.crank) : 1) * dt))
+    this.stepGlacons(dt)
     for (const q of this.solids) {
-      q.moved = 0
+      const [x0, y0] = [q.x0, q.top]
+      q.moved = q.rose = 0
+      const load = duo.filter((p) => p.grounded === q).length
+      if (q.kind === 'radeau' || q.kind === 'baquet' || q.kind === 'cran' || q.kind === 'lame') {
+        let [x, y] = [q.x0, q.top]
+        if (q.kind === 'cran') {
+          const w = s.roues![q.cran![0]]
+          const a = q.cran![1] + this.tours[q.cran![0]]
+          x = w.at[0] - w.r * Math.cos(a) - (q.x1 - q.x0) / 2
+          y = w.at[1] + w.r * Math.sin(a)
+        } else if (q.kind === 'radeau') {
+          const [amp, every, off] = q.derive!
+          const turn = (this.clock / every + off) * Math.PI * 2
+          // Radeau de la vanne : il s'écarte vers la gauche quand l'eau est haute
+          const to = q.haut ? -amp * (1 - Math.cos(turn)) * smooth(this.crank) : amp * Math.sin(turn)
+          q.t = approach(Math.max(0, q.t), load * 0.1, dt * 0.5)
+          x += approach(q.dx, to, dt * 1.6) - q.dx
+          y = this.eau + 0.55 - q.t
+        } else if (q.kind === 'baquet') y = approach(q.top, load ? -9 : this.eau + 0.7, dt * (load ? R.tubSink : R.tubRise))
+        else q.poids = duo.filter((p) => p.grounded === q).map((p) => p.x)
+        q.moved = x - x0
+        q.dx += q.moved
+        q.rose = y - y0
+        q.x0 += q.moved
+        q.x1 += q.moved
+        q.top += q.rose
+        q.bottom += q.rose
+        continue
+      }
       if (q.rise) {
         const to = q.rise * smooth(this.crank)
         q.top += to - q.dx
@@ -389,6 +439,45 @@ export class RelaisSim {
       } else if (q.kind === 'panneau') q.open = approach(q.open, q.on ? 0 : 1, dt * 5)
       if (q.id === s.trap.block && this.trap.id === 'bloc') q.open = approach(q.open, this.trap.step === 'on' ? 1 : 0, dt * 4)
     }
+  }
+
+  /** Glaçons : réveillés par qui passe dessous, ils tremblent, tombent, puis repoussent. */
+  private stepGlacons(dt: number) {
+    const s = this.sec
+    s.glacons?.forEach((x, n) => {
+      const t = this.glacons[n]
+      if (t < 0) {
+        if (this.duo.some((p) => Math.abs(p.x - x) < 1.1 && p.state !== 'climb')) this.glacons[n] = 0
+        return
+      }
+      const y = this.glacon(n)
+      this.glacons[n] = t + dt > R.icicle.regrow ? -1 : t + dt
+      if (t < R.icicle.warn) return
+      for (const p of this.duo) {
+        if (Math.abs(p.x - x) > 0.45 || y > p.y + R.height || y < p.y + 0.2 || p.state === 'climb') continue
+        this.glacons[n] = 2.5
+        p.vx = -3.5
+        p.vy = 3
+        p.grounded = null
+        p.post = null
+        this.set(p, 'fall')
+        this.emit({ type: 'glacon', who: p.idx })
+      }
+    })
+  }
+  /** Hauteur de la pointe d'un glaçon ; sous le sol une fois brisé. */
+  glacon(n: number) {
+    const x = this.sec.glacons![n]
+    const t = this.glacons[n]
+    const f = Math.max(0, t - R.icicle.warn)
+    const floor = this.solids.reduce((h, q) => (q.kind === 'sol' && x > q.x0 && x < q.x1 ? Math.max(h, dessus(q, x)) : h), 0)
+    return floor + R.icicle.height - 11 * f * f
+  }
+  /** Force d'une chute d'eau : 0 à 1. */
+  coule(n: number) {
+    const c = this.sec.cascades![n]
+    const t = this.clock % c.every
+    return smooth(t / 0.3) * smooth((c.on - t) / 0.3)
   }
 
   // ───────────── Joueur ─────────────
@@ -471,7 +560,7 @@ export class RelaisSim {
         p.post = post
         if (post) {
           p.x = post.x
-          p.face = Math.sign((post.pulley?.[0] ?? post.x - 5) - post.x)
+          p.face = Math.sign((post.pulley?.[0] ?? post.x + (post.treuil ? 5 : -5)) - post.x)
         } else p.face = Math.sign(m.x - p.x) || 1
         return this.set(p, 'plant')
       }
@@ -488,6 +577,12 @@ export class RelaisSim {
 
   private move(p: Runner, i: PadInput, dt: number) {
     if (p.state === 'climb') {
+      // Bord d'une plateforme mobile : il emporte celui qui s'y hisse
+      if (p.grip) {
+        p.fromX += p.grip.moved
+        p.fromY += p.grip.rose
+        p.topY += p.grip.rose
+      }
       const u = p.t / p.dur
       p.y = p.fromY + (p.topY - p.fromY) * smooth(u / 0.75)
       p.x = p.fromX + p.face * 0.82 * smooth((u - 0.45) / 0.55)
@@ -509,7 +604,10 @@ export class RelaisSim {
     const top = R.run[p.role]
     if (p.state === 'tug') p.vx = Math.sign((this.lock?.pivot[0] ?? p.x) - p.x) * R.tugSpeed
     else if (!air) {
-      p.vx = approach(p.vx, x * top, (x && Math.sign(x) === Math.sign(p.vx || x) ? R.accel : R.brake) * dt)
+      const g = p.grounded!
+      const push = x && Math.sign(x) === Math.sign(p.vx || x)
+      if (g.glisse && !busy) p.vx = approach(p.vx, x * top - ((g.pente ?? 0) / (g.x1 - g.x0)) * R.glide, (push ? R.iceAccel : R.iceBrake) * dt)
+      else p.vx = approach(p.vx, x * top, (push ? R.accel : R.brake) * dt)
       if (x && !busy) p.face = Math.sign(x)
     } else if (!held && x) {
       // Un grand élan n'est pas freiné par la vitesse de course
@@ -518,6 +616,14 @@ export class RelaisSim {
       p.face = Math.sign(x)
     } else if (!held) p.vx = approach(p.vx, 0, 4 * dt)
     if (active && this.trap.id === 'vent' && this.trap.step === 'on' && p.x > s.trap.gust[0] && p.x < s.trap.gust[1] && !busy) p.vx -= (air ? R.gust : R.gust * 1.2) * dt
+
+    if (active && !busy)
+      s.cascades?.forEach((c, n) => {
+        const f = p.x > c.x0 && p.x < c.x1 ? this.coule(n) : 0
+        // Au bout de la corde, l'eau freine sans emporter
+        p.vx -= R.cascade * (held ? 0.5 : air ? 1 : 4) * f * dt
+        if (air) p.vy -= 6 * f * dt
+      })
 
     p.coyote = air ? Math.max(0, p.coyote - dt) : R.coyote
     if (active && p.buffer > 0 && !busy) {
@@ -570,8 +676,8 @@ export class RelaisSim {
   }
   /** Repose le joueur sur ce qu'il a sous les pieds. */
   private ground(p: Runner) {
-    p.grounded = this.solids.find((q) => q.on && this.hitsX(p, q) && Math.abs(q.top - p.y) < 0.06) ?? null
-    if (p.grounded) p.y = p.grounded.top
+    p.grounded = this.solids.find((q) => q.on && this.hitsX(p, q) && Math.abs(dessus(q, p.x) - p.y) < 0.06) ?? null
+    if (p.grounded) p.y = dessus(p.grounded, p.x)
   }
   private collide(p: Runner, dt: number) {
     const g = p.grounded
@@ -579,9 +685,10 @@ export class RelaisSim {
     // Horizontal
     p.x += p.vx * dt
     for (const q of this.solids) {
-      if (!q.on || q.thin || !this.hitsX(p, q) || p.y >= q.top - 1e-6 || p.y + R.height <= q.bottom) continue
-      if (g && q.top - p.y <= R.stepUp) {
-        p.y = q.top
+      const top = dessus(q, p.x)
+      if (!q.on || q.thin || !this.hitsX(p, q) || p.y >= top - 1e-6 || p.y + R.height <= q.bottom) continue
+      if ((g || q.pente) && top - p.y <= R.stepUp) {
+        p.y = top
         continue
       }
       const left = p.x < (q.x0 + q.x1) / 2
@@ -593,9 +700,15 @@ export class RelaisSim {
     if (g) {
       // Marches et petites descentes suivies sans décoller
       let best: Solid | null = null
-      for (const q of this.solids) if (q.on && this.hitsX(p, q) && q.top <= p.y + R.stepUp && q.top >= p.y - R.stepUp && (!best || q.top > best.top)) best = q
+      let at = 0
+      for (const q of this.solids) {
+        const top = dessus(q, p.x)
+        if (!q.on || !this.hitsX(p, q) || top > p.y + R.stepUp || top < p.y - R.stepUp || (best && top <= at)) continue
+        best = q
+        at = top
+      }
       if (best) {
-        p.y = best.top
+        p.y = at
         p.vy = 0
         p.grounded = best
       } else {
@@ -607,8 +720,10 @@ export class RelaisSim {
       p.y += p.vy * dt
       for (const q of this.solids) {
         if (!q.on || !this.hitsX(p, q)) continue
-        if (p.vy <= 0 && y0 >= q.top - 0.02 && p.y <= q.top) {
-          p.y = q.top
+        const top = dessus(q, p.x)
+        // Une plateforme qui monte a pu passer ses pieds pendant ce pas
+        if (p.vy <= 0 && y0 >= top - 0.02 - Math.max(0, q.rose) - (q.kind === 'lame' ? 0.05 : 0) && p.y <= top) {
+          p.y = top
           p.grounded = q
           p.landT = 0.25
           p.vy = 0
@@ -630,20 +745,22 @@ export class RelaisSim {
     const d = Math.sign(dir)
     if (!d || p.vy > 0.8 || this.phase !== 'ACTING') return
     for (const q of this.solids) {
-      if (!q.on || (q.kind !== 'sol' && q.kind !== 'pilier' && q.kind !== 'pont')) continue
+      if (!q.on || (q.kind !== 'sol' && q.kind !== 'pilier' && q.kind !== 'pont' && q.kind !== 'radeau' && q.kind !== 'baquet' && q.kind !== 'cran')) continue
       const edge = d > 0 ? q.x0 : q.x1
       const gap = (edge - p.x) * d
-      const h = q.top - p.y
+      const top = dessus(q, edge)
+      const h = top - p.y
       if (gap < 0 || gap > 0.62 || h < R.ledgeMin || h > R.ledgeMax) continue
       // Place libre au-dessus
       const nx = edge + d * 0.4
-      if (this.solids.some((o) => o.on && o !== q && !o.thin && nx + R.half > o.x0 && nx - R.half < o.x1 && o.top > q.top + 0.05 && o.bottom < q.top + R.height)) continue
+      if (this.solids.some((o) => o.on && o !== q && !o.thin && nx + R.half > o.x0 && nx - R.half < o.x1 && dessus(o, nx) > top + 0.05 + (o.pente ? 0.2 : 0) && o.bottom < top + R.height)) continue
       if (this.lock?.hung === p.idx) this.lock = null
       this.free = Math.max(this.free, 0.4)
       p.face = d
       p.fromX = edge - d * 0.42
       p.fromY = p.y
-      p.topY = q.top
+      p.topY = top
+      p.grip = q
       p.vx = p.vy = 0
       this.set(p, 'climb', h > 1.35 ? R.climbHigh : R.climbLow)
       this.emit({ type: 'climb', who: p.idx })
@@ -660,7 +777,7 @@ export class RelaisSim {
     if (!g) return null
     // Sols bout à bout : l'arête est celle du bloc sous ses pieds
     const right = p.x > h.x
-    return { at: [right ? g.x1 : g.x0, g.top + 0.05], pulley: false }
+    return { at: [right ? g.x1 : g.x0, dessus(g, right ? g.x1 : g.x0) + 0.05], pulley: false }
   }
   private stepRope(dt: number) {
     const duo = this.duo
@@ -703,8 +820,9 @@ export class RelaisSim {
     const i = this.inputs[h.idx]
     if (holds) {
       const pull = i.jump
-      if (pull) k.len -= R.pullSpeed * dt
-      else if (i.y < 0) k.len += R.payOut * dt
+      const fast = h.post?.treuil ? R.winch : 1
+      if (pull) k.len -= R.pullSpeed * fast * dt
+      else if (i.y < 0) k.len += R.payOut * fast * dt
       if (pull !== (h.state === 'pull')) this.set(h, pull ? 'pull' : 'plant')
       if (pull && !k.pulley && p.state !== 'hoisted') this.set(p, 'hoisted')
       if (!pull && p.state === 'hoisted') this.set(p, 'swing')
@@ -737,7 +855,7 @@ export class RelaisSim {
       const oy = p.y
       p.x = k.pivot[0] + nx * r
       p.y = k.pivot[1] + ny * r - R.waist
-      const bad = this.solids.some((q) => q.on && !q.thin && this.hitsX(p, q) && p.y < q.top - 0.01 && p.y + R.height > q.bottom)
+      const bad = this.solids.some((q) => q.on && !q.thin && this.hitsX(p, q) && p.y < dessus(q, p.x) - 0.01 && p.y + R.height > q.bottom)
       if (bad) {
         // Contre la paroi : seule la hauteur suit la corde
         p.x = ox
@@ -766,7 +884,9 @@ export class RelaisSim {
       if (n > p.checkpoint && p.grounded && p.x >= x - 0.2 && Math.abs(p.y - y) < 0.3) p.checkpoint = n
     })
     const [cx, cy] = s.checkpoints[p.checkpoint]
-    if (p.y < Math.min(0, cy) - R.fallDepth) {
+    const wet = p.y < this.eau - R.drown && p.state !== 'climb' && p.state !== 'hoisted'
+    if (wet) this.emit({ type: 'splash', who: p.idx })
+    if (wet || p.y < Math.min(0, cy) - R.fallDepth) {
       p.falls++
       this.emit({ type: 'fall', who: p.idx })
       Object.assign(p, { x: cx, y: cy + 0.6, floorY: cy, vx: 0, vy: 0, grounded: null, face: 1, post: null, big: false })

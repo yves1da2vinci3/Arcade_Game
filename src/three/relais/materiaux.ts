@@ -40,6 +40,19 @@ const twist: Paint = (g, s) => {
   }
 }
 
+/** Carreaux de bain, un par 33 cm, chacun à peine d'une autre teinte. */
+const carreaux: Paint = (g, s) => {
+  g.fillStyle = '#8f9c90'
+  g.fillRect(0, 0, s, s)
+  const c = s / 6
+  for (let i = 0; i < 36; i++) {
+    const v = 178 + ((i * 53) % 70)
+    g.fillStyle = `rgb(${v - 14},${v + 4},${v})`
+    g.fillRect((i % 6) * c + 4, Math.floor(i / 6) * c + 4, c - 8, c - 8)
+  }
+  speck(g, s, 1400, 0.16, 5)
+}
+
 const DEFS: Record<string, Def> = {
   wood: { color: '#a8744a', paint: boards(5), bump: 1.2, rough: 0.82 },
   wood_dark: { color: '#5a3a28', paint: boards(5), bump: 1, rough: 0.85 },
@@ -64,6 +77,29 @@ const DEFS: Record<string, Def> = {
   glow_red: { color: '#ff4a36', glow: 1.9, rough: 0.6, noShadow: true },
   orb: { color: '#ffd873', glow: 2.6, rough: 0.5, noShadow: true },
   petal: { color: '#ffb0c6', glow: 0.35, rough: 0.7 },
+  // Toits enneigés
+  snow: { color: '#e6efff', rough: 0.82 },
+  ice: { color: '#cfe8ff', rough: 0.12, metal: 0.05, glow: 0.18 },
+  tiles_dark: { color: '#4a5876', paint: roofTiles, bump: 1.4, rough: 0.5, metal: 0.12, double: true },
+  tiles_blue: { color: '#6c80a8', rough: 0.5 },
+  fenetre: { color: '#ffc065', glow: 1.05, rough: 0.9, noShadow: true },
+  pine: { color: '#2f5a58', paint: grit, size: 256, bump: 2, rough: 1 },
+  // Bains de pierre et canyon
+  stone_warm: { color: '#a5a598', paint: grit, size: 256, bump: 2, rough: 0.94 },
+  stone_dark: { color: '#6a716c', paint: masonry([150, 148, 140], 4), bump: 1.6, rough: 0.96 },
+  stone_moss: { color: '#71894a', paint: grit, size: 256, bump: 2.2, rough: 0.98 },
+  carreau: { color: '#86b8b4', paint: carreaux, size: 512, bump: 0.8, rough: 0.3 },
+  tiles_teal: { color: '#4d8a8c', paint: roofTiles, bump: 1.6, rough: 0.5, metal: 0.08, double: true },
+  ombre: { color: '#1f3b44', rough: 1, noShadow: true },
+  bamboo: { color: '#b59a52', rough: 0.6 },
+  cloth: { color: '#5e8a86', rough: 0.98, double: true },
+  cloth_pale: { color: '#d8d0b0', rough: 0.98 },
+  grass: { color: '#6d8f42', paint: grit, size: 256, bump: 2.6, rough: 1 },
+  leaf_mat: { color: '#567f35', rough: 0.9 },
+  rock_green: { color: '#8b978a', paint: grit, size: 256, bump: 2.4, rough: 1 },
+  corde_or: { color: '#ffc04a', paint: twist, size: 64, glow: 1.35, rough: 0.6 },
+  // Anneau d'arrivée
+  or_vif: { color: '#ffc24a', glow: 1.7, noShadow: true },
   far: { color: '#6a628e', rough: 1, noShadow: true },
   default: { color: '#999999' },
 }

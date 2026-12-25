@@ -1,0 +1,3 @@
+# Ampoule de guirlande. Attache à l'origine.
+cap = cyl(0.03, 0.06, segs=7, at=(0, 0, -0.03)) | mat("iron")
+bulb = sphere(0.085, segs=9, rings=7) | move(0, 0, -0.13) | mat("lamp")

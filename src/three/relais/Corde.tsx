@@ -5,6 +5,7 @@
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { dessus } from '../../game/relais/terrain'
 import type { RelaisSim } from '../../game/relais/sim'
 import { aplat, cap, monde } from './chemin'
 import { matiere } from './materiaux'
@@ -110,8 +111,8 @@ export function Corde({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
     if (st.tight < 0.5)
       for (let i = 1; i < N - 1; i++)
         for (const s of sim.solids)
-          if (s.on && s.kind !== 'porte' && s.kind !== 'panneau' && p[i].x > s.x0 && p[i].x < s.x1 && p[i].y < s.top + 0.04 && p[i].y > s.top - (s.thin ? 0.4 : 1.2)) {
-            p[i].y = s.top + 0.04
+          if (s.on && s.kind !== 'porte' && s.kind !== 'panneau' && p[i].x > s.x0 && p[i].x < s.x1 && p[i].y < dessus(s, p[i].x) + 0.04 && p[i].y > dessus(s, p[i].x) - (s.thin ? 0.4 : 1.2)) {
+            p[i].y = dessus(s, p[i].x) + 0.04
             q[i].lerp(p[i], 0.4)
           }
 
@@ -141,7 +142,9 @@ export function Corde({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
         uv.setY(id, run * 7)
       }
     }
+    // Dorée, plus vive quand elle se tend
+    matiere('corde_or').emissiveIntensity = 1.15 + 0.95 * st.tight
     pos.needsUpdate = nor.needsUpdate = uv.needsUpdate = true
   }, -0.3)
-  return <mesh ref={ref} geometry={st.g} material={matiere('rope')} frustumCulled={false} castShadow />
+  return <mesh ref={ref} geometry={st.g} material={matiere('corde_or')} frustumCulled={false} castShadow />
 }

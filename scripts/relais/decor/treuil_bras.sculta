@@ -1,0 +1,4 @@
+# Levier du treuil : axe à l'origine, bras debout, poignée de bois en travers au bout (0,95 m).
+arm = cyl(0.032, 0.97, segs=8, z0=-0.02) | mat("iron")
+eye = cyl(0.085, 0.09, segs=12, axis="y", at=(0, 0, 0)) | mat("iron")
+grip = cyl(0.042, 0.3, segs=10, axis="y", at=(0, 0, 0.95)) | mat("wood_warm")

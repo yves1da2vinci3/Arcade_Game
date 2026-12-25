@@ -1,0 +1,6 @@
+# Sol du canyon : 2 m (x), 3,2 m (y), dessus à z = 0. Tapis de mousse qui déborde, terre et pierre dessous.
+top = box(2.04, 3.1, 0.22, at=(0, 0, -0.11)) | bevel(top_rim, 0.05) | mat("grass")
+lip = [sphere(0.3, segs=9, rings=6) | scale(1.15 + 0.5 * rand(i, 1), 0.62, 0.6 + 0.5 * rand(i, 2)) | move(-0.85 + 0.42 * i, -1.5, -0.17 - 0.08 * rand(i, 3)) for i in range(5)] | mat("grass")
+stones = [box(0.75 + 0.3 * rand(i, 1), 0.7, 0.08, at=(-0.6 + 1.2 * i, -0.2 + 0.5 * rand(i, 5), -0.028)) | bevel(top_rim, 0.03) for i in range(2)] | mat("stone_warm")
+blades = [cone(0.035, 0.004, 0.26 + 0.2 * rand(i, 1), segs=4) | rot(24 * (rand(i, 2) - 0.5), 24 * (rand(i, 3) - 0.5), 0) | move(-0.95 + 0.136 * i, 1.0 + 0.4 * rand(i, 4), 0.14) for i in range(15)] | mat("leaf_mat")
+hang = [cone(0.012, 0.05, 0.5 + 0.5 * rand(i, 6), segs=5) | move(-0.8 + 0.55 * i, -1.6, -0.62) for i in range(4)] | mat("leaf_mat")

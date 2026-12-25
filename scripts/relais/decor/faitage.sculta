@@ -1,0 +1,6 @@
+# Bout de faîtage sculpté : bloc de bronze sur le toit, derrière le passage. Pied à z = 0.
+base = box(0.9, 0.5, 0.35, z0=0) | bevel(all, 0.05) | mat("wood")
+body = box(0.66, 0.42, 0.9, z0=0.3) | bevel(all, 0.08) | mat("wood")
+swirl = [torus(0.2, 0.045, segs=16, rings=6) | rot(90, 0, 0) | move(0, y, 0.78) for y in (-0.22, 0.22)] | mat("bronze")
+eye = [sphere(0.075, segs=8, rings=6) | move(0, y, 0.78) for y in (-0.23, 0.23)] | mat("bronze")
+snow = sphere(0.42, segs=12, rings=6) | scale(1.0, 0.66, 0.34) | move(0, 0, 1.22) | mat("snow")

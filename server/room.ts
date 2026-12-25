@@ -7,7 +7,7 @@ import { BOT_NAMES, MAX_PLAYERS, PLAYER_PRESETS, RECONNECT_GRACE, type BotLevel 
 import { BOXE_ARENA_PICKS, DEFAULT_BOXE_SETTINGS, type BoxeSettings } from '../src/game/arenas.ts'
 import { BALL_IDS, DEFAULT_DODGE_SETTINGS, DODGE_ARENA_PICKS, type DodgeResult, type DodgeSettings } from '../src/game/dodge/types.ts'
 import { CHASE_ARENA_PICKS, DEFAULT_CHASE_SETTINGS, type ChaseResult, type ChaseSettings } from '../src/game/chase/types.ts'
-import { DEFAULT_RELAIS_SETTINGS, RELAIS_NIVEAUX, relaisBots, type RelaisResult, type RelaisSettings } from '../src/game/relais/types.ts'
+import { DEFAULT_RELAIS_SETTINGS, RELAIS_MAPS, RELAIS_NIVEAUX, relaisBots, type RelaisResult, type RelaisSettings } from '../src/game/relais/types.ts'
 import {
   CUSTOM_THEME_MAX,
   DEFAULT_QUIZ_SETTINGS,
@@ -106,11 +106,20 @@ export class Hub {
       now?: () => number
       /** Serveurs STUN proposés pour la liaison directe. */
       ice?: string[]
+      /** Une salle vient d'être créée. */
+      onRoom?: () => void
     },
   ) {}
 
   private now() {
     return (this.opts.now ?? Date.now)() / 1000
+  }
+
+  /** Salles dont la console est connectée en ce moment. */
+  online() {
+    let n = 0
+    for (const r of this.rooms.values()) if (r.console) n++
+    return n
   }
 
   // ───────────────────────── Transport ─────────────────────────
@@ -225,6 +234,7 @@ export class Hub {
       seq: 0,
     }
     this.rooms.set(code, room)
+    this.opts.onRoom?.()
     return room
   }
 
@@ -365,6 +375,7 @@ export class Hub {
       case 'relais:settings': {
         if (!this.isHost(room, slotIdx) || room.stage !== 'salon' || !msg.s || typeof msg.s !== 'object') return
         if (RELAIS_NIVEAUX.includes(msg.s.niveau as never)) room.relais.niveau = msg.s.niveau!
+        if (msg.s.map === 'surprise' || RELAIS_MAPS.includes(msg.s.map as never)) room.relais.map = msg.s.map!
         return this.broadcastRoom(room)
       }
       case 'skip':
@@ -453,6 +464,12 @@ export class Hub {
       }
       room.quick = true
     } else return
+
+    if (room.mode === 'relais') {
+      // « Surprise » : une map tirée à chaque partie, jamais deux fois la même de suite
+      const others = RELAIS_MAPS.filter((m) => m !== room.relais.jouee)
+      room.relais.jouee = room.relais.map === 'surprise' ? others[Math.floor(Math.random() * others.length)] : room.relais.map
+    }
 
     const start = () => {
       room.stage = 'choix'

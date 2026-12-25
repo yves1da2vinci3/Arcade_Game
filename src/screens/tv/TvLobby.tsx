@@ -9,6 +9,7 @@ import { TvArenaPick } from './TvArenaPick'
 import { BOT_LEVELS, MAX_PLAYERS, PLAYER_PRESETS } from '../../game/config'
 import type { NetStatus, RoomView } from '../../net/bus'
 import { GAMES, gameOf } from '../../game/games'
+import { MAP_INFO } from '../../game/relais/textes'
 import { relaisBots } from '../../game/relais/types'
 import { themeOf } from '../../game/quiz/catalog'
 import { ScaledStage } from '../../components/ScaledStage'
@@ -131,7 +132,7 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
               return (
                 <article key={g.id} className={`${styles.game} ${on ? styles.gameOn : ''}`} style={{ ['--a' as string]: g.accent }}>
                   <div className={styles.gameCover}>
-                    <img src={g.cover} alt="" />
+                    <img src={on && relais && view.relais.map !== 'surprise' ? MAP_INFO[view.relais.map].image : g.cover} alt="" />
                     <span className={styles.gameCoverIcon}>
                       <GameIcon id={g.id} size={28} />
                     </span>
@@ -180,6 +181,9 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
                       </div>
                     ) : g.id === 'relais' && on ? (
                       <div className={styles.gameSettings}>
+                        <span>
+                          <MapPin size={16} /> {view.relais.map === 'surprise' ? 'Map surprise' : MAP_INFO[view.relais.map].name}
+                        </span>
                         <span>{view.relais.niveau} sections</span>
                         <span>
                           <Users size={16} /> {fighters === 6 ? '3 contre 3' : '2 contre 2'}

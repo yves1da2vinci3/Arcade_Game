@@ -14,6 +14,7 @@ import { CHASE_CHARS } from '../../game/chase/chars'
 import type { ChaseCharId } from '../../game/chase/types'
 import { botInput, botTrap } from '../../game/relais/bots'
 import { NIVEAUX, SECTIONS } from '../../game/relais/level'
+import { RELAIS_MAPS } from '../../game/relais/types'
 import { RelaisSim } from '../../game/relais/sim'
 import { TRAPS, type PadInput, type RelaisSpec } from '../../game/relais/types'
 import { RelaisArena } from '../../three/relais/RelaisArena'
@@ -21,6 +22,9 @@ import { cap, monde } from '../../three/relais/chemin'
 import { makeFx } from '../../three/relais/scene'
 import { RelaisHud, useRelaisSons } from '../tv/relais/RelaisHud'
 import styles from '../tv/relais/RelaisHud.module.css'
+
+/** `?map=` ; à défaut, la map à laquelle la section demandée appartient. */
+const carte = (q: string | null, section: number) => RELAIS_MAPS.find((m) => m === q) ?? RELAIS_MAPS.find((m) => section >= 0 && NIVEAUX[m][5].includes(section)) ?? 'crepuscule'
 
 const SPECS: RelaisSpec[] = [
   { name: 'Blaze', color: '#ff8a3d', char: 'blaze', team: 'A', bot: false },
@@ -43,7 +47,7 @@ export function DevRelais() {
     return SPECS.map((s, i) => (CHASE_CHARS[chars[i]] ? { ...s, char: chars[i] } : s))
   }, [q])
   const sim = useMemo(() => {
-    const s = new RelaisSim(specs, { order: SECTIONS[only - 1] ? [only - 1] : (NIVEAUX[Number(q.get('niveau'))] ?? NIVEAUX[5]) })
+    const s = new RelaisSim(specs, { map: carte(q.get('map'), only - 1), niveau: Number(q.get('niveau')) || 5, order: SECTIONS[only - 1] ? [only - 1] : undefined })
     ;(window as unknown as { __relais?: RelaisSim }).__relais = s
     return s
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -131,6 +135,7 @@ export function DevRelais() {
         }}
         trapKeys={mayTrap ? ['1', '2', '3', 'Espace'] : undefined}
         overNote=" · Espace pour rejouer"
+        noHint={humansN > 0}
       >
         {(sim.phase === 'ACTING' || sim.phase === 'SABOTAGE_WINDOW') && sim.teamTurn === 'A' && humansN > 0 && (
           <div className={styles.help}>

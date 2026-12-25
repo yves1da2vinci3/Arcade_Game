@@ -1,0 +1,6 @@
+# Radeau : 2,6 m (x), 2,2 m (y), dessus à z = 0. Planches liées sur deux gros rondins.
+planks = [box(2.6 - 0.12 * rand(i, 1), 0.33, 0.1, at=(0, -0.9 + 0.36 * i, -0.05)) | bevel(all, 0.02) for i in range(6)] | mat("wood_warm")
+logs = [cyl(0.26, 2.3, segs=14, axis="y", at=(x, 0, -0.34)) for x in (-0.85, 0.85)] | mat("wood")
+ends = [cyl(0.2, 2.34, segs=14, axis="y", at=(x, 0, -0.34)) for x in (-0.85, 0.85)] | mat("wood_pale")
+ties = [box(0.09, 2.14, 0.13, at=(x, 0, -0.04)) | bevel(all, 0.03) for x in (-0.95, -0.82, 0.82, 0.95)] | mat("rope")
+knots = [torus(0.1, 0.03, segs=12, rings=5) | move(x, -0.9, 0.04) for x in (-0.88, 0.88)] | mat("rope")

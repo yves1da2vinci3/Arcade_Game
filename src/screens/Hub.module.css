@@ -27,6 +27,45 @@
   color: var(--text-dim);
 }
 
+.rooms {
+  margin-top: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-family: var(--font-body);
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
+.rooms span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 2px solid var(--panel-border);
+  background: var(--panel);
+}
+
+.rooms b {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.rooms i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--text-mute);
+}
+
+.rooms [data-live] i {
+  background: var(--stamina);
+  box-shadow: 0 0 10px var(--stamina);
+}
+
 .grid {
   margin-top: 36px;
   display: grid;

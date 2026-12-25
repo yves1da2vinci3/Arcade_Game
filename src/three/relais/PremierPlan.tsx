@@ -10,6 +10,7 @@ import type { RelaisSim } from '../../game/relais/sim'
 import { canvasTex, rng } from '../chase/envKit'
 import { monde } from './chemin'
 import type { RelaisFx } from './scene'
+import { THEMES, type Theme } from './themes'
 
 type Sorte = 'branche' | 'lanterne' | 'pilier'
 type Piece = [Sorte, number, number, number, number]
@@ -47,11 +48,11 @@ function semer(section: number): Piece[] {
 }
 
 /** Dessins de quelques dizaines de points : l'agrandissement fait le flou. */
-function dessins(): Record<Sorte, THREE.Texture> {
+function dessins({ tige, feuilles, pilier: bois }: Theme['devant']): Record<Sorte, THREE.Texture> {
   const branche = canvasTex(72, (g, s) => {
     const R = rng(4)
     g.clearRect(0, 0, s, s)
-    g.strokeStyle = 'rgba(48,24,40,0.95)'
+    g.strokeStyle = tige
     g.lineWidth = 3
     g.beginPath()
     g.moveTo(s, 12)
@@ -59,7 +60,7 @@ function dessins(): Record<Sorte, THREE.Texture> {
     g.stroke()
     for (let i = 0; i < 46; i++) {
       const u = R()
-      g.fillStyle = ['rgba(232,120,160,0.75)', 'rgba(196,84,128,0.75)', 'rgba(255,168,190,0.7)'][i % 3]
+      g.fillStyle = feuilles[i % 3]
       g.beginPath()
       g.arc(8 + u * (s - 18), 38 - u * 24 + (R() - 0.4) * 22, 2.5 + R() * 3, 0, 7)
       g.fill()
@@ -77,10 +78,10 @@ function dessins(): Record<Sorte, THREE.Texture> {
   const pilier = canvasTex(48, (g, s) => {
     g.clearRect(0, 0, s, s)
     const k = g.createLinearGradient(s * 0.4, 0, s * 0.6, 0)
-    k.addColorStop(0, 'rgba(92,20,28,0)')
-    k.addColorStop(0.3, 'rgba(120,26,30,0.95)')
-    k.addColorStop(0.7, 'rgba(70,14,30,0.95)')
-    k.addColorStop(1, 'rgba(50,10,26,0)')
+    k.addColorStop(0, `rgba(${bois[0]},0)`)
+    k.addColorStop(0.3, `rgba(${bois[0]},0.95)`)
+    k.addColorStop(0.7, `rgba(${bois[1]},0.95)`)
+    k.addColorStop(1, `rgba(${bois[1]},0)`)
     g.fillStyle = k
     g.fillRect(0, 2, s, s)
   })
@@ -89,7 +90,7 @@ function dessins(): Record<Sorte, THREE.Texture> {
 
 export function PremierPlan({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
   const list = useMemo(() => sim.order.map((k) => [k, semer(k)] as const).filter(([, l]) => l.length), [sim])
-  const tex = useMemo(dessins, [])
+  const tex = useMemo(() => dessins(THEMES[sim.map].devant), [sim])
   return (
     <>
       {list.map(([k, l]) => (

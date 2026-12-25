@@ -52,6 +52,20 @@ export const R = {
   syncVy: 8.6,
   gongTime: 0.9,
 
+  /** Neige : reprise et freinage faibles ; vitesse prise dans une pente, par mètre de dénivelé par mètre. */
+  iceAccel: 15,
+  iceBrake: 9,
+  glide: 7,
+  winch: 1.7,
+  /** Un joueur sous l'eau de cette hauteur est perdu. */
+  drown: 0.9,
+  tubSink: 0.6,
+  tubRise: 0.8,
+  vanneTime: 3.2,
+  cascade: 10,
+  /** Glaçon : il tremble, tombe, repousse. */
+  icicle: { height: 4.6, warn: 0.75, regrow: 5 },
+
   trapWarn: 0.8,
   gustTime: 1.8,
   gust: 11,

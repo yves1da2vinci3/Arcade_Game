@@ -1,0 +1,9 @@
+# Avant-toit enneigé au-dessus du passage : 2,6 m (x). Dessous à z = 0 ; il porte les glaçons.
+beam = box(2.6, 0.24, 0.24, at=(0, -0.5, 0.12)) | bevel(all, 0.02) | mat("wood_warm")
+beam2 = box(2.6, 0.24, 0.24, at=(0, 0.9, 0.12)) | bevel(all, 0.02) | mat("wood_warm")
+raft = [box(0.12, 3.6, 0.14, at=(-1.1 + 0.55 * i, 0.3, 0.3)) for i in range(5)] | mat("wood")
+deck = box(2.7, 3.7, 0.1, at=(0, 0.3, 0.42)) | mat("tiles_dark")
+caps = [cyl(0.1, 0.06, segs=10, axis="y", at=(-1.2 + 0.4 * i, -1.58, 0.42)) for i in range(7)] | mat("tiles_dark")
+snow = box(2.75, 3.6, 0.26, at=(0, 0.35, 0.58)) | bevel(top_rim, 0.09) | mat("snow")
+lip = [sphere(0.2, segs=9, rings=6) | scale(1.6, 0.7, 0.7) | move(-1.0 + 0.66 * i, -1.42, 0.5) for i in range(4)] | mat("snow")
+post = [box(0.2, 0.2, 5.2, at=(x, 1.75, -2.2)) for x in (-1.1, 1.1)] | mat("wood")

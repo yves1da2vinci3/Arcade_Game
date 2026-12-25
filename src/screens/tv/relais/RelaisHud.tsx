@@ -33,28 +33,67 @@ function Clock({ sim }: { sim: RelaisSim }) {
   return <div ref={ref} className={styles.clock} />
 }
 
-function TeamCard({ sim, team, who }: { sim: RelaisSim; team: Team; who: Props['who'] }) {
-  const on = sim.teamTurn === team && sim.phase !== 'OVER'
+/** Bandeau d'une équipe : portraits, temps total ; sous celle qui attend, l'état de son piège. */
+function TeamCard({ sim, team, who, trapKey }: { sim: RelaisSim; team: Team; who: Props['who']; trapKey?: string }) {
+  const over = sim.phase === 'OVER'
+  const on = sim.teamTurn === team && !over
+  const { id, step } = sim.trap
+  const TrapIcon = id ? TRAP_ICON[id] : null
   return (
     <div className={styles.team} data-on={on || undefined} data-side={team} style={{ ['--c' as string]: TEAM_COLOR[team] }}>
       <div className={styles.teamHead}>
         <b>{TEAM_NAME[team]}</b>
-        <span>{s1(sim.total(team))} s</span>
+        {!over && <small>{on ? 'En jeu' : 'En attente'}</small>}
       </div>
-      {sim.players
-        .filter((p) => p.team === team)
-        .map((p) => {
-          const Icon = p.rest ? Moon : ROLE_ICON[p.role]
-          const w = who(p)
-          return (
-            <div key={p.idx} className={styles.mate} data-rest={p.rest || undefined}>
-              <Icon size={26} />
-              <b>{w.name}</b>
-              <small>{p.rest ? 'Repos' : ROLE_NAME[p.role]}</small>
-              {w.tag}
-            </div>
-          )
-        })}
+      <div className={styles.teamBody}>
+        {sim.players
+          .filter((p) => p.team === team)
+          .map((p) => {
+            const Icon = p.rest ? Moon : ROLE_ICON[p.role]
+            const w = who(p)
+            return (
+              <div key={p.idx} className={styles.mate} data-rest={p.rest || undefined}>
+                <span className={styles.face}>
+                  <img src={`/relais/portraits/${p.char}.webp`} alt="" />
+                  <em title={p.rest ? 'Repos' : ROLE_NAME[p.role]}>
+                    <Icon size={24} strokeWidth={2.6} />
+                  </em>
+                </span>
+                <b>
+                  {w.tag}
+                  <span>{w.name}</span>
+                </b>
+              </div>
+            )
+          })}
+        <div className={styles.total}>
+          {s1(sim.total(team))}
+          <small>s</small>
+        </div>
+      </div>
+      {!on && sim.phase === 'ACTING' && id && TrapIcon && (
+        <div className={styles.trapChip} data-step={step}>
+          <TrapIcon size={30} />
+          <b>{step === 'ready' ? 'Piège prêt' : step === 'used' ? 'Piège joué' : TRAP_INFO[id].name}</b>
+          {trapKey && step === 'ready' && <kbd>{trapKey}</kbd>}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Un seul conseil à la fois : le saut à deux quand ils y sont, sinon celui de chaque rôle, tour à tour, au départ. */
+function Conseil({ sim }: { sim: RelaisSim }) {
+  if (sim.phase !== 'ACTING') return null
+  const sync = sim.sec.sync
+  const ensemble = sync && sim.duo.every((p) => p.x > sync[0] - 2 && p.x < sync[1] && p.grounded)
+  const role: Role | null = sim.clock < 5 ? 'sauteur' : sim.clock < 10 ? 'ancre' : null
+  if (!ensemble && !role) return null
+  const Icon = ensemble ? ChevronsUp : ROLE_ICON[role!]
+  return (
+    <div className={styles.hint} key={ensemble ? 'sync' : role}>
+      <Icon size={38} strokeWidth={2.6} />
+      {ensemble ? 'Sautez ensemble !' : sim.sec.hint[role!]}
     </div>
   )
 }
@@ -67,24 +106,23 @@ interface Props {
   trapKeys?: [string, string, string, string]
   /** Suite proposée sur l'écran de fin. */
   overNote?: string
+  /** Pas de conseil en bas : l'écran affiche déjà les siens. */
+  noHint?: boolean
   children?: ReactNode
 }
 
 /** À redessiner environ dix fois par seconde par l'écran qui l'affiche. */
-export function RelaisHud({ sim, who, trapKeys, overNote, children }: Props) {
+export function RelaisHud({ sim, who, trapKeys, overNote, noHint, children }: Props) {
   const sec = sim.sec
   const last = sim.results[sim.results.length - 1]
   const trapTeam: Team = sim.teamTurn === 'A' ? 'B' : 'A'
-  const TrapIcon = sim.trap.id ? TRAP_ICON[sim.trap.id] : null
 
   return (
     <ScaledStage className={styles.hud}>
       <div className={styles.top}>
-        <TeamCard sim={sim} team="A" who={who} />
+        <TeamCard sim={sim} team="A" who={who} trapKey={trapKeys?.[3]} />
         <div className={styles.center}>
-          <small>
-            {sim.order.length > 1 ? `Section ${sim.turn + 1} sur ${sim.order.length}` : `Section ${sec.n}`} · {sec.name}
-          </small>
+          <small>{sim.order.length > 1 ? `Section ${sim.turn + 1} / ${sim.order.length}` : `Section ${sec.n}`}</small>
           <Clock sim={sim} />
           <div className={styles.orbs}>
             {sim.orbs.map((o, i) => (
@@ -92,7 +130,7 @@ export function RelaisHud({ sim, who, trapKeys, overNote, children }: Props) {
             ))}
           </div>
         </div>
-        <TeamCard sim={sim} team="B" who={who} />
+        <TeamCard sim={sim} team="B" who={who} trapKey={trapKeys?.[3]} />
       </div>
 
       {sim.phase === 'INTRO' && (
@@ -122,13 +160,7 @@ export function RelaisHud({ sim, who, trapKeys, overNote, children }: Props) {
         </div>
       )}
 
-      {sim.phase === 'ACTING' && sim.trap.id && TrapIcon && (
-        <div className={styles.trapChip} data-step={sim.trap.step} style={{ ['--c' as string]: TEAM_COLOR[trapTeam] }}>
-          <TrapIcon size={34} />
-          <b>{sim.trap.step === 'used' ? 'Piège joué' : TRAP_INFO[sim.trap.id].name}</b>
-          {trapKeys && sim.trap.step === 'ready' && <kbd>{trapKeys[3]}</kbd>}
-        </div>
-      )}
+      {!noHint && <Conseil sim={sim} />}
 
       {children}
 
@@ -167,6 +199,8 @@ export function useRelaisSons(sim: RelaisSim) {
       } else if (e.type === 'jump' || e.type === 'boost') sfx.swing(e.type === 'boost')
       else if (e.type === 'orb') sfx.bonusPick()
       else if (e.type === 'fall') sfx.stun()
+      else if (e.type === 'splash') sfx.whoosh()
+      else if (e.type === 'glacon') sfx.lock()
       else if (e.type === 'gong') sfx.gong()
       else if (e.type === 'sync') sfx.dash()
       else if (e.type === 'catch' || e.type === 'tug') sfx.grab()

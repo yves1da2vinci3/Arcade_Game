@@ -1,0 +1,6 @@
+# Pan de mur de la grotte : 6 m (x), 12 m de haut, pied à z = 0. Grandes pierres et poutres.
+wall = box(6.0, 0.8, 12.0, at=(0, 0.5, 6.0)) | mat("stone_dark")
+rocks = [box(1.1 + 0.9 * rand(i, 1), 0.3 + 0.2 * rand(i, 4), 0.7 + 0.5 * rand(i, 2), at=(-2.5 + 5.0 * rand(i, 3), 0.08, 0.7 + 0.62 * i)) | bevel(all, 0.1) for i in range(18)] | mat("stone_warm")
+posts = [box(0.36, 0.4, 12.0, at=(x, -0.1, 6.0)) for x in (-2.9,)] | mat("wood")
+beam = [box(6.0, 0.4, 0.36, at=(0, -0.1, z)) for z in (4.9, 9.4)] | mat("wood")
+brace = [box(0.22, 0.3, 1.9, at=(0, 0, 0)) | rot(0, 45, 0) | move(-2.2, -0.12, 4.2)] | mat("wood")

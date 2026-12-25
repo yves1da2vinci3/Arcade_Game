@@ -1,0 +1,6 @@
+# Bannière pendue : 1,1 m sur 2,6 m. Attache à z = 0.
+rod = cyl(0.04, 1.4, segs=8, axis="x", at=(0, 0, 0)) | mat("wood_warm")
+cloth = [box(1.1, 0.03, 0.5, at=(0, 0.03 * sin(i * 1.4), -0.27 - 0.48 * i)) for i in range(5)] | mat("cloth")
+hem = box(1.1, 0.045, 0.1, at=(0, -0.02, -2.38)) | mat("cloth_pale")
+sign = [torus(0.24, 0.035, segs=18, rings=5) | rot(90, 0, 0) | move(0, -0.045, -1.15)] | mat("cloth_pale")
+dot = cyl(0.09, 0.05, segs=12, axis="y", at=(0, -0.04, -1.15)) | mat("cloth_pale")

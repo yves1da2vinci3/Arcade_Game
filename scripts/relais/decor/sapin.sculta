@@ -1,0 +1,5 @@
+# Sapin enneigé, 6 m. Pied à z = 0. Étages anguleux, tournés et penchés l'un après l'autre ; la neige laisse dépasser les branches.
+trunk = cyl(0.2, 1.4, segs=8, z0=-0.4) | mat("wood_dark")
+green = [cone(1.75 - 0.21 * i, 0.3 - 0.03 * i, 1.15, segs=7) | rot(4 * rand(i, 1) - 2, 4 * rand(i, 2) - 2, 27 * i) | move(0, 0, 1.25 + 0.62 * i) for i in range(8)] | mat("pine")
+snow = [cone(1.38 - 0.17 * i, 0.18 - 0.018 * i, 0.98, segs=7) | rot(5 * rand(i, 1) - 2, 7 * rand(i, 2) - 3, 27 * i + 21) | move(0.07, 0.03, 1.46 + 0.62 * i) for i in range(8)] | mat("snow")
+tip = sphere(0.14, segs=8, rings=6) | scale(0.8, 0.8, 1.9) | move(0, 0, 6.15) | mat("snow")

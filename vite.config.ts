@@ -5,7 +5,7 @@ import { roomServer } from './server/plugin.ts'
 export default defineConfig({
   // roomServer : serveur de salle (Socket.io) branché sur le serveur de Vite, en dev comme en preview.
   plugins: [react(), roomServer()],
-  server: { host: true, port: Number(process.env.PORT) || 5173 },
+  server: { host: true, port: Number(process.env.PORT) || 5173, watch: { ignored: ['**/data/salles.json*'] } },
   // Coolify / Docker : PORT injecté ; en local → 5173
   preview: {
     host: true,

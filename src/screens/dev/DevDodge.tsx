@@ -44,7 +44,7 @@ export function DevDodge() {
     quizResult: null,
     dodgeResult: null,
     chaseResult: null,
-    relais: { niveau: 5 },
+    relais: { niveau: 5, map: 'crepuscule', jouee: 'crepuscule' },
     relaisResult: null,
     quizGenerating: false,
     quizGenError: null,

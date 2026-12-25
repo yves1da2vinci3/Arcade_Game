@@ -4,7 +4,8 @@ import { BOT_LEVELS, MAX_PLAYERS, type BotLevel } from '../../game/config'
 import { GAMES, gameOf, hasArenas } from '../../game/games'
 import { BALLS } from '../../game/dodge/balls'
 import { BALL_IDS, type DodgeSettings } from '../../game/dodge/types'
-import { RELAIS_NIVEAUX, relaisBots } from '../../game/relais/types'
+import { MAP_INFO } from '../../game/relais/textes'
+import { RELAIS_MAPS, RELAIS_NIVEAUX, relaisBots } from '../../game/relais/types'
 import { BallSwatch } from '../../components/BallSwatch'
 import { THEMES } from '../../game/quiz/catalog'
 import { CUSTOM_THEME_MAX, QUIZ_BED_INFO, QUIZ_COUNTS, QUIZ_DURATIONS, type QuizSettings } from '../../game/quiz/types'
@@ -138,6 +139,25 @@ function GamePicker({ view }: { view: RoomView }) {
       )}
       {view.mode === 'relais' && (
         <div className={styles.quizPanel}>
+          <div>
+            <div className={styles.optLabel}>Map</div>
+            <div className={styles.themes}>
+              {([...RELAIS_MAPS, 'surprise'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  className={view.relais.map === m ? styles.themeOn : undefined}
+                  style={{ backgroundImage: m === 'surprise' ? 'linear-gradient(135deg, #ff8a3d, #a9608a 50%, #4fc3ff)' : `url(${MAP_INFO[m].image})` }}
+                  onClick={() => {
+                    vibrate(10)
+                    send({ t: 'relais:settings', s: { map: m } })
+                  }}
+                >
+                  <span>{m === 'surprise' ? 'Surprise' : MAP_INFO[m].name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
           <div>
             <div className={styles.optLabel}>Sections</div>
             <div className={styles.levels}>

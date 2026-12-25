@@ -1,74 +1,19 @@
 /**
  * Catalogue des sections, le long de x. Une équipe joue une section, puis l'autre rejoue la même.
- * Un niveau en enchaîne 5, 7 ou 9 (`NIVEAUX`) : toujours un nombre impair, le gong en dernier.
+ * Un niveau en enchaîne 5, 7 ou 9 (`NIVEAUX`) : toujours un nombre impair, le gong en dernier. Les sections des autres maps : `maps/`.
  * Les trois premières se touchent ; les autres sont des îles à part, une tous les 100 m (`ile`).
  * Les boîtes ci-dessous sont les seules collisions ; le décor (src/three/relais/Decor.tsx) se pose dessus.
  */
-export type SolidKind = 'sol' | 'pilier' | 'pont' | 'planche' | 'porte' | 'panneau'
+import { BAINS } from './maps/bains'
+import { CANYON } from './maps/canyon'
+import { NEIGE } from './maps/neige'
+import { dessus, marche, pilier, planche, pont, porte, sol, volet, type Section, type SolidDef, type Vue } from './terrain'
+import type { RelaisMap } from './types'
 
-export interface SolidDef {
-  id: string
-  kind: SolidKind
-  x0: number
-  x1: number
-  /** Dessus et dessous. */
-  top: number
-  bottom: number
-  /** Traversable par le dessous et les côtés. */
-  thin?: boolean
-  /** Pont coulissant : déplacement en x quand la manivelle est à fond. */
-  slide?: number
-  /** Monte-charge : montée quand la manivelle est à fond. */
-  rise?: number
-  /** Porte : abscisses des dalles qui l'ouvrent (toutes celles de la section par défaut). */
-  by?: number[]
-  /** Affichage : la pièce vient du fond, ou sort de la brume, à l'approche du duo. */
-  fond?: boolean
-}
+export * from './terrain'
 
-export interface Post {
-  x: number
-  /** Poulie du portique au-dessus du vide. */
-  pulley?: [number, number]
-}
-
-/** Vue plate de côté, ou chemin et caméra en relief. */
-export type Vue = '2D' | '2.5D'
-
-export interface Section {
-  /** Numéro au catalogue. */
-  n: number
-  name: string
-  hint: Record<'sauteur' | 'ancre', string>
-  start: number
-  /** Les deux équipiers au-delà : section finie (sauf section au gong). */
-  end: number
-  checkpoints: [number, number][]
-  orbs: [number, number][]
-  posts: Post[]
-  crank?: number
-  lever?: number
-  plates?: number[]
-  /** Pieds de mur où l'Ancre fait la courte échelle. */
-  boosts?: number[]
-  /** Zone d'élan du saut à deux. */
-  sync?: [number, number]
-  gong?: number
-  /** Vue selon l'endroit : [abscisse, vue à partir de là]. */
-  vues: [number, Vue][]
-  trap: { gust: [number, number]; block: string; panel: string }
-}
-
-const sol = (id: string, x0: number, x1: number, top = 0): SolidDef => ({ id, kind: 'sol', x0, x1, top, bottom: top - 12 })
-const planche = (id: string, x0: number, top: number): SolidDef => ({ id, kind: 'planche', x0, x1: x0 + 1.8, top, bottom: top - 0.16, thin: true, fond: true })
-const volet = (id: string, x: number, bottom = 0, fond = false): SolidDef => ({ id, kind: 'panneau', x0: x - 0.1, x1: x + 0.1, top: bottom + 3.2, bottom, fond })
-const porte = (id: string, x: number, by?: number[]): SolidDef => ({ id, kind: 'porte', x0: x - 0.12, x1: x + 0.12, top: 3.6, bottom: 0, by })
-const pilier = (id: string, x0: number, x1: number, top: number, fond = false): SolidDef => ({ id, kind: 'pilier', x0, x1, top, bottom: top - 12, fond })
-/** Marche posée sur un sol. */
-const marche = (id: string, x0: number, base = 0): SolidDef => ({ id, kind: 'pilier', x0, x1: x0 + 2, top: base + 1, bottom: base })
-const pont = (id: string, x0: number, x1: number, slide: number): SolidDef => ({ id, kind: 'pont', x0, x1, top: -0.14, bottom: -0.42, thin: true, slide })
-
-export const SOLIDS: SolidDef[] = [
+/** Terrain de la map Crépuscule. */
+const CREPUSCULE: SolidDef[] = [
   // ── Section 1 : pont mobile ──
   sol('s1a', -8, 8),
   sol('s1b', 10.6, 16),
@@ -136,7 +81,7 @@ export const SOLIDS: SolidDef[] = [
   marche('ri_m', 736.5, -0.4),
 ]
 
-export const SECTIONS: Section[] = [
+const SECTIONS0: Section[] = [
   {
     n: 1,
     name: 'Le pont mobile',
@@ -258,18 +203,26 @@ export const SECTIONS: Section[] = [
   },
 ]
 
-/** Niveaux de 5, 7 et 9 sections (rangs dans SECTIONS). 2D et 2.5D s'y suivent ; le gong ferme toujours la marche. */
-export const NIVEAUX: Record<number, number[]> = {
-  5: [0, 3, 1, 6, 2],
-  7: [0, 3, 4, 5, 1, 6, 2],
-  9: [0, 3, 4, 5, 1, 8, 7, 6, 2],
+export const SOLIDS: SolidDef[] = [...CREPUSCULE, ...NEIGE.solids, ...BAINS.solids, ...CANYON.solids]
+/** Rangs : 0 à 8 Crépuscule, 9 à 13 Neige, 14 à 18 Bains, 19 à 23 Canyon. */
+export const SECTIONS: Section[] = [...SECTIONS0, ...NEIGE.sections, ...BAINS.sections, ...CANYON.sections]
+
+/**
+ * Niveaux de 5, 7 et 9 sections de chaque map (rangs dans SECTIONS). 2D et 2.5D s'y suivent ; un gong ferme toujours la marche.
+ * À 7 et 9, les nouvelles maps empruntent des sections du Crépuscule (rangs 3 à 8), habillées à leur façon.
+ */
+export const NIVEAUX: Record<RelaisMap, Record<number, number[]>> = {
+  crepuscule: { 5: [0, 3, 1, 6, 2], 7: [0, 3, 4, 5, 1, 6, 2], 9: [0, 3, 4, 5, 1, 8, 7, 6, 2] },
+  neige: { 5: [9, 10, 12, 11, 13], 7: [9, 10, 4, 5, 12, 11, 13], 9: [9, 10, 4, 5, 12, 8, 7, 11, 13] },
+  bains: { 5: [14, 15, 17, 16, 18], 7: [14, 15, 7, 6, 17, 16, 18], 9: [14, 15, 7, 6, 17, 5, 4, 16, 18] },
+  canyon: { 5: [19, 20, 21, 22, 23], 7: [19, 20, 3, 7, 21, 22, 23], 9: [19, 20, 3, 7, 5, 4, 21, 22, 23] },
 }
 /** Île d'une section : les trois premières partagent la même. */
 export const ile = (section: number) => (section < 3 ? 0 : section)
 /** Section dont le terrain contient l'abscisse x. */
-export const sectionDe = (x: number) => (x < 43.5 ? 0 : x < 89 ? 1 : x < 170 ? 2 : Math.min(8, 3 + Math.floor((x - 180) / 100)))
+export const sectionDe = (x: number) => (x < 43.5 ? 0 : x < 89 ? 1 : x < 170 ? 2 : Math.min(SECTIONS.length - 1, 3 + Math.floor((x - 180) / 100)))
 /** Hauteur du sol à l'abscisse x. */
-export const hauteur = (x: number) => SOLIDS.reduce((h, s) => (s.kind === 'sol' && x >= s.x0 && x <= s.x1 ? Math.max(h, s.top) : h), -99)
+export const hauteur = (x: number) => SOLIDS.reduce((h, s) => (s.kind === 'sol' && x >= s.x0 && x <= s.x1 ? Math.max(h, dessus(s, x)) : h), -99)
 export function vueDe(section: number, x: number): Vue {
   const v = SECTIONS[section].vues
   let out = v[0][1]

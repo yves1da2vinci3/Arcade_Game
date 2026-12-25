@@ -13,7 +13,8 @@ function assert(cond: unknown, msg: string) {
 }
 
 let clock = 0
-const hub = new Hub({ baseUrl: () => 'http://192.168.1.20:5173', now: () => clock * 1000 })
+let created = 0
+const hub = new Hub({ baseUrl: () => 'http://192.168.1.20:5173', now: () => clock * 1000, onRoom: () => created++ })
 
 class FakePeer implements Peer {
   inbox: BusMsg[] = []
@@ -308,6 +309,10 @@ assert(tv2.last('welcome')!.code === code && tv2.view().stage === 'salon' && tv2
   assert(con.view().relais.niveau === 5, 'nombre de sections pair refusé')
   host.say({ t: 'relais:settings', s: { niveau: 9 } })
   assert(con.view().relais.niveau === 9, 'niveau choisi par l’hôte')
+  host.say({ t: 'relais:settings', s: { map: 'lune' as never, jouee: 'neige' } })
+  assert(con.view().relais.map === 'crepuscule' && con.view().relais.jouee === 'crepuscule', 'map inconnue refusée, map jouée réservée au serveur')
+  host.say({ t: 'relais:settings', s: { map: 'surprise' } })
+  assert(con.view().relais.map === 'surprise' && con.view().relais.niveau === 9, '« Surprise » choisie, sections gardées')
   // Salle pleine, un seul joueur prêt : les bots prennent les couleurs de ceux qui ne sont pas prêts
   for (let n = 1; n <= 6; n++) {
     pads[n - 1].say({ t: 'ready', ready: true })
@@ -325,6 +330,7 @@ assert(tv2.last('welcome')!.code === code && tv2.view().stage === 'salon' && tv2
   assert(con.last('relais:btn')?.p === 1, 'boutons relayés, place vérifiée')
   second.say({ t: 'relais:trap', p: 4, id: 'vent' })
   assert(con.last('relais:trap')?.p === 1, 'piège relayé')
+  const first = con.view().relais.jouee
   for (const from of ['choix', 'tutoriel', 'combat'] as const) con.say({ t: 'advance', from })
   assert(con.view().stage === 'podium', 'podium après la partie')
   hub.disconnect(pads[5])
@@ -332,6 +338,20 @@ assert(tv2.last('welcome')!.code === code && tv2.view().stage === 'salon' && tv2
   hub.tick()
   host.say({ t: 'host', cmd: 'rejouer' })
   assert(con.view().stage === 'choix' && con.view().roster.length === 6 && con.view().roster.filter((x) => x.bot).length === 1, '« Rejouer » : un bot remplace le joueur parti')
+  assert(con.view().relais.map === 'surprise' && con.view().relais.jouee !== first, '« Surprise » : autre map à « Rejouer »')
+}
+
+// ── Compteur de l'accueil : salles créées et salles en ligne ──
+{
+  const [made, live] = [created, hub.online()]
+  const one = new FakePeer('compte-1')
+  one.say({ t: 'hello-console' })
+  assert(created === made + 1 && hub.online() === live + 1, 'nouvelle salle comptée')
+  hub.disconnect(one)
+  assert(hub.online() === live, 'TV coupée : plus en ligne')
+  const again = new FakePeer('compte-2')
+  again.say({ t: 'hello-console', token: one.last('welcome')!.token })
+  assert(created === made + 1 && hub.online() === live + 1, 'TV rechargée : même salle, pas recomptée')
 }
 
 console.log('check-room : tous les scénarios passent ✔')

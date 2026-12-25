@@ -3,7 +3,7 @@ import { Bot, QrCode, WifiOff } from 'lucide-react'
 import { linkAlive, listen, send, type RoomView } from '../../../net/bus'
 import type { BusMsg, RosterEntry } from '../../../net/protocol'
 import { botInput, botTrap } from '../../../game/relais/bots'
-import { NIVEAUX } from '../../../game/relais/level'
+import { MAP_INFO } from '../../../game/relais/textes'
 import { RelaisSim } from '../../../game/relais/sim'
 import type { RelaisEvent, RelaisPick, RelaisResult } from '../../../game/relais/types'
 import { RelaisArena } from '../../../three/relais/RelaisArena'
@@ -39,7 +39,7 @@ export function TvRelais({ room, roster, picks, onOver }: Props) {
   const sim = useMemo(() => {
     const s = new RelaisSim(
       roster.map((r, i) => ({ name: r.name, color: r.color, char: picks[i].char, team: picks[i].team, bot: !!r.bot, slot: r.slot })),
-      { order: NIVEAUX[room.relais.niveau] },
+      { map: room.relais.jouee, niveau: room.relais.niveau },
     )
     if (import.meta.env.DEV) (window as unknown as { __relais?: RelaisSim }).__relais = s
     return s
@@ -149,7 +149,7 @@ export function TvRelais({ room, roster, picks, onOver }: Props) {
       <div className={styles.canvas}>
         <RelaisArena sim={sim} fx={fx} before={before} onReady={() => setReady(true)} />
       </div>
-      <ArenaCurtain mode="relais" arena={`${sim.order.length} sections`} image="/lobby/relais.jpg" ready={ready} />
+      <ArenaCurtain mode="relais" arena={MAP_INFO[sim.map].name} image={MAP_INFO[sim.map].image} ready={ready} />
       <RelaisHud
         sim={sim}
         who={(p) => ({

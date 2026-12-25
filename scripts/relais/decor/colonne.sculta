@@ -1,0 +1,6 @@
+# Colonne de blocs moussus, 0,95 m de côté, 13 m de haut, chapiteau. Pied à z = 0.
+b = [box(0.95 - 0.05 * rand(i, 1), 0.95 - 0.05 * rand(i, 2), 1.04, at=(0.03 * rand(i, 3), 0, 0.55 + 1.07 * i)) | bevel(all, 0.07) for i in range(7)] | mat("stone_warm")
+cap = box(1.4, 1.4, 0.4, at=(0, 0, 7.75)) | bevel(all, 0.06) | mat("stone_warm")
+foot = box(1.35, 1.35, 0.4, at=(0, 0, 0.1)) | bevel(all, 0.07) | mat("stone_warm")
+moss = [sphere(0.3, segs=9, rings=6) | scale(1.1, 0.5, 0.8) | move(-0.35 + 0.7 * rand(i, 1), -0.42, 0.3 + 1.4 * i) for i in range(5)] | mat("stone_moss")
+top = box(0.9, 0.9, 5.4, at=(0, 0, 10.6)) | mat("wood")

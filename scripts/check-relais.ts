@@ -2,9 +2,9 @@
 import { botInput, botTrap } from '../src/game/relais/bots'
 import { changerEquipe, choisir, repartir, verrouiller } from '../src/game/relais/choix'
 import { R } from '../src/game/relais/config'
-import { NIVEAUX, SECTIONS } from '../src/game/relais/level'
+import { dessus, NIVEAUX, SECTIONS, sectionDe } from '../src/game/relais/level'
 import { RelaisSim } from '../src/game/relais/sim'
-import type { RelaisPick, RelaisSpec } from '../src/game/relais/types'
+import { RELAIS_MAPS, type RelaisPick, type RelaisSpec } from '../src/game/relais/types'
 
 /** `N=6` : trois contre trois, un joueur au repos par section. */
 const total = Number(process.env.N ?? 4)
@@ -54,8 +54,12 @@ const spec = (n: number): RelaisSpec => ({ name: `J${n}`, color: '#fff', char: '
 let bad = 0
 const verbose = process.env.V
 const only = process.env.S
-const order = only ? [Number(only) - 1] : NIVEAUX[9]
-for (const [n, l] of Object.entries(NIVEAUX)) if (l.length !== Number(n) || l.length % 2 === 0 || l.length < 5 || l.length > 9 || l[l.length - 1] !== 2 || new Set(l).size !== l.length) throw new Error(`niveau ${n} mal formé`)
+/** Un niveau par map ; les sections empruntées sont jouées une fois, avec le Crépuscule. `M=neige` : une seule map. */
+const orders = only ? [[Number(only) - 1]] : RELAIS_MAPS.filter((m) => !process.env.M || m === process.env.M).map((m) => NIVEAUX[m][m === 'crepuscule' ? 9 : 5])
+for (const m of RELAIS_MAPS)
+  for (const [n, l] of Object.entries(NIVEAUX[m])) if (l.length !== Number(n) || l.length % 2 === 0 || l.length < 5 || l.length > 9 || !SECTIONS[l[l.length - 1]].gong || l.slice(0, -1).some((k) => SECTIONS[k].gong) || new Set(l).size !== l.length) throw new Error(`niveau ${m} ${n} mal formé`)
+if (SECTIONS.some((s, k) => s.n !== k + 1 || sectionDe(s.start) !== k)) throw new Error('catalogue décalé')
+for (const order of orders)
 for (const seed of [0, 1, 2])
   for (const fps of (process.env.FPS ?? '60,37').split(',').map(Number)) {
     const sim = new RelaisSim(Array.from({ length: total }, (_, n) => spec(n)), { order })
@@ -76,7 +80,7 @@ for (const seed of [0, 1, 2])
         stretch = Math.max(stretch, Math.hypot(h.x - k.pivot[0], h.y + R.waist - k.pivot[1]) + Math.hypot(p.x - k.pivot[0], p.y + R.waist - k.pivot[1]) - k.len)
       }
       for (const p of sim.duo) {
-        for (const q of sim.solids) if (q.on && !q.thin && p.state !== 'climb' && p.x + 0.2 > q.x0 && p.x - 0.2 < q.x1 && p.y < q.top - 0.1 && p.y + 1.6 > q.bottom) still++
+        for (const q of sim.solids) if (q.on && !q.thin && p.state !== 'climb' && p.x + 0.2 > q.x0 && p.x - 0.2 < q.x1 && p.y < dessus(q, p.x) - 0.1 && p.y + 1.6 > q.bottom) still++
         if (!Number.isFinite(p.x + p.y + p.vx + p.vy)) throw new Error('position perdue')
       }
     }

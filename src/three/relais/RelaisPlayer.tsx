@@ -8,13 +8,14 @@ import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { R } from '../../game/relais/config'
 import { hauteur } from '../../game/relais/level'
+import { dessus } from '../../game/relais/terrain'
 import type { RelaisSim, Runner } from '../../game/relais/sim'
 import type { ChaseCharId } from '../../game/chase/types'
 import { useChaseRig, type ChaseRig } from '../chase/chaseRig'
 import { setHand } from '../chase/doigts'
 import { keep, reachArm, restore } from '../chase/tenue'
 import { cap, monde } from './chemin'
-import { crankPhase, leverAngle, TEAM_COLOR, type BodyPoints, type RelaisFx } from './scene'
+import { crankPhase, leverAngle, TEAM_COLOR, TREUIL, treuilAngle, type BodyPoints, type RelaisFx } from './scene'
 
 const url = (id: ChaseCharId) => `${import.meta.env.BASE_URL}models/relais/${id}.glb`
 
@@ -27,12 +28,20 @@ interface Pick {
 }
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
 
-function pick(sim: RelaisSim, p: Runner, size: number): Pick {
+/** Appuis qui bougent sous les pieds. */
+const MOUVANT = ['radeau', 'baquet', 'cran', 'lame']
+const auTreuil = (p: Runner) => !!p.post?.treuil && (p.state === 'plant' || p.state === 'pull')
+
+function pick(sim: RelaisSim, p: Runner, size: number, fx: RelaisFx): Pick {
   const u = p.dur > 0 ? clamp(p.t / p.dur) : 1
+  if (auTreuil(p)) return { clip: 'r:winch', mode: 'timed', u: fx.treuil, fade: 0.16 }
   switch (p.state) {
     case 'run': {
       const v = Math.abs(p.vx)
+      // Sur la neige, sans pousser ou à contresens : il se laisse glisser
+      if (p.grounded?.glisse && v > 1.1 && sim.inputs[p.idx].x * p.vx <= 0) return { clip: 'r:slide', mode: 'loop', rate: 1, fade: 0.14 }
       if (p.landT > 0 && v > 1.5) return { clip: 'land', mode: 'timed', u: 1 - p.landT / 0.25, fade: 0.06 }
+      if (v < 0.5 && p.grounded && MOUVANT.includes(p.grounded.kind)) return { clip: 'r:balance', mode: 'loop', rate: 1, fade: 0.2 }
       if (v < 0.5) return { clip: 'idle', mode: 'loop', rate: 1, fade: 0.18 }
       const clip = v < 3 ? 'jog' : v < 5.1 ? 'run' : 'sprint'
       return { clip, mode: 'loop', rate: clamp(v / ({ jog: 3, run: 4.6, sprint: 6 }[clip] * size), 0.5, 1.7) }
@@ -66,6 +75,8 @@ function pick(sim: RelaisSim, p: Runner, size: number): Pick {
     case 'tug':
       return { clip: `r:${p.state}`, mode: 'loop', rate: 1, fade: 0.14 }
     case 'fall':
+      // Au-dessus de l'eau, sous le niveau d'où il vient : il se voit tomber dedans
+      if (sim.eau > -50 && p.y < p.floorY - 0.5 && p.y < sim.eau + 2) return { clip: 'r:plouf', mode: 'timed', u: clamp(p.t / 0.6), fade: 0.1 }
       return { clip: 'fall', mode: 'timed', u: clamp(p.t / 0.6), fade: 0.16 }
     default:
       return { clip: 'idle', mode: 'loop', rate: 1 }
@@ -106,7 +117,7 @@ function Body({ sim, fx, idx, rig, extra }: { sim: RelaisSim; fx: RelaisFx; idx:
     const watch = p.state === 'watch'
 
     // ── Geste ──
-    const c = pick(sim, p, rig.size)
+    const c = pick(sim, p, rig.size, fx)
     const act = (n: string) => (n.startsWith('r:') ? extra[n.slice(2)] : rig.actions[n as keyof ChaseRig['actions']]) ?? rig.actions.idle!
     const next = act(c.clip)
     if (s.cur !== c.clip) {
@@ -186,9 +197,17 @@ function Body({ sim, fx, idx, rig, extra }: { sim: RelaisSim; fx: RelaisFx; idx:
         vL.copy(v1).addScaledVector(dir, da * rig.size)
         s.off.multiplyScalar(0.8)
       }
+      const treuil = auTreuil(p)
+      if (treuil) {
+        // Une main sur le levier, l'autre guide la corde
+        const a = treuilAngle(fx)
+        monde(p.post!.x + TREUIL.dx + TREUIL.bras * Math.sin(a), p.y + TREUIL.y + TREUIL.bras * Math.cos(a), TREUIL.z + 0.02, vL)
+        vR.copy(v1).addScaledVector(vD.subVectors(to, v1).normalize(), 0.34 * rig.size)
+      }
       palmTo(rig, 'L', vL, s.hold)
       palmTo(rig, 'R', vR, s.hold)
-      s.pts.hands.push(...(vL.distanceTo(to) < vR.distanceTo(to) ? [vL.clone(), vR.clone()] : [vR.clone(), vL.clone()]))
+      if (treuil) s.pts.hands.push(vR.clone())
+      else s.pts.hands.push(...(vL.distanceTo(to) < vR.distanceTo(to) ? [vL.clone(), vR.clone()] : [vR.clone(), vL.clone()]))
       curl = 0.95
     } else {
       s.off.multiplyScalar(Math.exp(-dt * 14))
@@ -253,7 +272,7 @@ function Body({ sim, fx, idx, rig, extra }: { sim: RelaisSim; fx: RelaisFx; idx:
     if (m) {
       m.visible = !watch && sim.phase !== 'RESULT'
       // Rappel de la hauteur : l'anneau reste au sol quand il saute
-      const under = sim.solids.reduce((b, q) => (q.on && p.x > q.x0 && p.x < q.x1 && q.top <= p.y + 0.05 ? Math.max(b, q.top) : b), -99)
+      const under = sim.solids.reduce((b, q) => (q.on && p.x > q.x0 && p.x < q.x1 && dessus(q, p.x) <= p.y + 0.05 ? Math.max(b, dessus(q, p.x)) : b), -99)
       if (under < -50) m.visible = false
       m.position.y = under + 0.025 - g.position.y
       ;(m.material as THREE.MeshBasicMaterial).opacity = 0.75 / (1 + (p.y - under) * 0.5)

@@ -5,6 +5,7 @@
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { R } from '../../game/relais/config'
 import { hauteur, ile, sectionDe, SECTIONS, SOLIDS } from '../../game/relais/level'
 import type { RelaisSim } from '../../game/relais/sim'
 import { canvasTex, rng } from '../chase/envKit'
@@ -13,10 +14,12 @@ import { BASE_MATS } from '../chase/props'
 import { Sky } from '../chase/scenery'
 import { Static } from '../chase/Static'
 import { cap, monde } from './chemin'
+import { Bassin, Chute, Vapeur } from './Eau'
+import { HABITS } from './habits'
+import { NeigeToits } from './Neige'
 import { Fixe, type Pose } from './Pieces'
 import type { RelaisFx } from './scene'
-
-export const BRUME = '#b98aa0'
+import { THEMES, type Theme } from './themes'
 
 /** Boîtes et sections d'une île. */
 const DE = (k: number) => {
@@ -40,7 +43,7 @@ const suivre = (p: Pose): Pose => {
 function terrain(k0: number): Pose[] {
   const R = rng(11 + k0)
   const out: Pose[] = []
-  const { solids: SOL, sols: SOLS, sections } = DE(k0)
+  const { solids: SOL, sols: SOLS } = DE(k0)
   const busy = occupes(k0)
   const voids = poulies(k0)
   const [xa, xb] = [SOLS[0].x0, SOLS[SOLS.length - 1].x1]
@@ -77,7 +80,14 @@ function terrain(k0: number): Pose[] {
     const u = ((x - xa) / 7.6) % 1
     out.push({ id: 'lanterne', at: [x, h + 4.5 - 3 * u * (1 - u), -3.9], s: 0.92 + 0.2 * R() })
   }
-  for (const x of voids) out.push({ id: 'portique', at: [x, 0, -1.65] }, { id: 'lanterne', at: [x - 3.6, 6.1, -1.65] }, { id: 'lanterne', at: [x + 3.6, 6.1, -1.65] })
+  return out.concat(engins(k0)).map(suivre)
+}
+
+/** Partie fixe des mécanismes : bâtis, cadres, poteaux. La même sur toutes les maps. */
+function engins(k0: number): Pose[] {
+  const out: Pose[] = []
+  const { solids: SOL, sections } = DE(k0)
+  for (const x of poulies(k0)) out.push({ id: 'portique', at: [x, 0, -1.65] }, { id: 'lanterne', at: [x - 3.6, 6.1, -1.65] }, { id: 'lanterne', at: [x + 3.6, 6.1, -1.65] })
   for (const s of SOL) {
     const x = (s.x0 + s.x1) / 2
     if (s.kind === 'porte') out.push({ id: 'porte', at: [x, s.bottom, 0] })
@@ -89,10 +99,14 @@ function terrain(k0: number): Pose[] {
     if (s.lever) out.push({ id: 'levier', at: [s.lever, hauteur(s.lever), 0] })
     for (const x of s.plates ?? []) out.push({ id: 'dalle', at: [x, hauteur(x), 0] })
     // Poteau dans le dos de celui qui s'y plante
-    for (const p of s.posts) out.push({ id: 'poteau', at: [p.x + 0.62 * Math.sign(p.x - (p.pulley?.[0] ?? p.x - 5)), hauteur(p.x), -0.55] })
+    for (const p of s.posts)
+      if (p.treuil) out.push({ id: 'treuil', at: [p.x - 0.62, hauteur(p.x), -0.85] })
+      else out.push({ id: 'poteau', at: [p.x + 0.62 * Math.sign(p.x - (p.pulley?.[0] ?? p.x - 5)), hauteur(p.x), -0.55] })
+    for (const w of s.roues ?? []) out.push({ id: 'pilier_moussu', at: [w.at[0], w.at[1] + 0.75, -3.2], s: [0.7, 1, 0.8] })
+    for (const x of s.glacons ?? []) out.push({ id: 'auvent', at: [x, hauteur(x) + R.icicle.height + 1.08, 0], s: [1, 1.2, 1] })
     if (s.gong) out.push({ id: 'gong_cadre', at: [s.gong, 3.4, 0] })
   }
-  return out.map(suivre)
+  return out
 }
 
 function lointain(): Pose[] {
@@ -168,20 +182,49 @@ function bosquets(k: number): [number, number, boolean][] {
   return out
 }
 
+const PICS: Record<string, string[]> = { neige: ['#8fa6d6', '#a9bfe8', '#7f98cc'], canyon: ['#a8c8a4', '#bcd8b8', '#94b8a0'] }
+/** Horizon des autres maps : des pics tout autour, sauf dans la grotte. */
+function horizon(k: number, map: string): Pose[] {
+  const tints = PICS[map]
+  if (!tints) return []
+  const H = rng(150 + k)
+  const s = SECTIONS[k]
+  const c = monde((s.start + (s.gong ?? s.end)) / 2, 0, 0)
+  return Array.from({ length: 45 }, (_, i) => {
+    const a = ((i * 8 + H() * 4) * Math.PI) / 180
+    const d = [50, 64, 80][i % 3] + H() * 5
+    return { id: 'pic', at: [c.x + Math.cos(a) * d, -11 - H() * 2, c.z + Math.sin(a) * d], s: [1.5 + H() * 0.9, 0.5 + H() * 0.45 + (i % 3) * 0.16, 1.4], ry: H() * 6, tint: tints[i % 3] }
+  })
+}
+/** Dans un virage, le fond d'un bout du parcours ne doit pas tomber sur l'autre bout. */
+function degager(poses: Pose[], k: number): Pose[] {
+  const { sols } = DE(k)
+  const way: [number, number, number][] = []
+  for (let x = sols[0].x0; x < sols[sols.length - 1].x1; x += 1) {
+    const p = monde(x, 0, 0)
+    way.push([x, p.x, p.z])
+  }
+  return poses.filter((p) => {
+    const q = monde(...p.at)
+    const room = Math.min(7, Math.abs(p.at[2]) * 0.75)
+    return !way.some(([x, wx, wz]) => Math.abs(x - p.at[0]) > 4 && Math.hypot(wx - q.x, wz - q.z) < room)
+  })
+}
+
 /** Nappes de brume au pied des falaises, et mer de nuages au loin. */
-function Brume({ fx }: { fx: RelaisFx }) {
+function Brume({ fx, T }: { fx: RelaisFx; T: Theme }) {
   const ref = useRef<THREE.Group>(null)
   const tex = useMemo(
     () =>
       canvasTex(128, (g, s) => {
         const k = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2)
-        k.addColorStop(0, 'rgba(255,214,206,0.62)')
-        k.addColorStop(0.5, 'rgba(236,186,200,0.26)')
-        k.addColorStop(1, 'rgba(220,170,196,0)')
+        k.addColorStop(0, `rgba(${T.nappes[0]},0.62)`)
+        k.addColorStop(0.5, `rgba(${T.nappes[1]},0.26)`)
+        k.addColorStop(1, `rgba(${T.nappes[1]},0)`)
         g.fillStyle = k
         g.fillRect(0, 0, s, s)
       }),
-    [],
+    [T],
   )
   const puffs = useMemo(() => {
     const R = rng(3)
@@ -203,21 +246,22 @@ function Brume({ fx }: { fx: RelaisFx }) {
     <group ref={ref}>
       {puffs.map((p, i) => (
         <sprite key={i} scale={[p.s, p.s * 0.36, 1]}>
-          <spriteMaterial map={tex} depthWrite={false} fog={false} opacity={0.75} />
+          <spriteMaterial map={tex} depthWrite={false} fog={false} opacity={T.nappes[2]} />
         </sprite>
       ))}
     </group>
   )
 }
 
-/** Pétales qui dérivent ; la rafale du piège les emporte vers la gauche. */
-function Petales({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
-  const N = 150
+/** Pétales, flocons ou feuilles qui dérivent ; la rafale du piège les emporte vers la gauche. */
+function Vol({ sim, fx, T }: { sim: RelaisSim; fx: RelaisFx; T: Theme }) {
+  const V = T.vol
+  const N = V.n
   const ref = useRef<THREE.InstancedMesh>(null)
   const st = useMemo(() => {
     const R = rng(9)
     return { gust: 0, o: new THREE.Object3D(), list: Array.from({ length: N }, () => ({ x: R() * 30 - 15, y: R() * 9 - 2, z: R() * 9 - 6.5, a: R() * 6, v: 0.6 + R() * 0.8 })) }
-  }, [])
+  }, [N])
   useFrame(({ clock }, raw) => {
     const m = ref.current
     if (!m) return
@@ -228,15 +272,16 @@ function Petales({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
     const want = t.id === 'vent' ? (t.step === 'on' ? 1 : t.step === 'warn' ? 0.35 : 0) : 0
     st.gust += (want - st.gust) * Math.min(1, dt * 5)
     st.list.forEach((p, i) => {
-      p.x += (-0.5 - st.gust * 17 * p.v + Math.sin(clock.elapsedTime + p.a) * 0.3) * dt
-      p.y += (-0.45 * p.v * (1 - st.gust) + Math.sin(clock.elapsedTime * 1.7 + p.a) * 0.25) * dt
+      p.x += (-V.drift - st.gust * 17 * p.v + Math.sin(clock.elapsedTime + p.a) * 0.3) * dt
+      p.y += (-V.fall * p.v * (1 - st.gust) + Math.sin(clock.elapsedTime * 1.7 + p.a) * 0.25) * dt
       const rx = ((((p.x - fx.s + 16) % 32) + 32) % 32) - 16
       const ry = ((((p.y - fx.focus.y + 5) % 10) + 10) % 10) - 5
       p.x = fx.s + rx
       p.y = fx.focus.y + ry
       st.o.position.set(rx, p.y, p.z)
-      st.o.rotation.set(clock.elapsedTime * p.v + p.a, p.a, clock.elapsedTime * 0.8 * p.v)
-      st.o.scale.set(1 + st.gust * 2.2, 1, 1)
+      if (!V.rond) st.o.rotation.set(clock.elapsedTime * p.v + p.a, p.a, clock.elapsedTime * 0.8 * p.v)
+      const size = V.rond ? (0.45 + p.v * 0.75) * (1 - 0.35 * fx.plat) : 1
+      st.o.scale.set(size * (1 + st.gust * 2.2), size, 1)
       st.o.updateMatrix()
       m.setMatrixAt(i, st.o.matrix)
     })
@@ -244,8 +289,8 @@ function Petales({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
   })
   return (
     <instancedMesh ref={ref} args={[undefined, undefined, N]} frustumCulled={false}>
-      <planeGeometry args={[0.085, 0.06]} />
-      <meshBasicMaterial color="#ffc2d2" side={THREE.DoubleSide} toneMapped={false} transparent opacity={0.9} />
+      {V.rond ? <circleGeometry args={[V.size[0] / 2, 8]} /> : <planeGeometry args={V.size} />}
+      <meshBasicMaterial color={V.color} side={THREE.DoubleSide} toneMapped={false} transparent opacity={0.9} />
     </instancedMesh>
   )
 }
@@ -253,22 +298,34 @@ function Petales({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
 /** Direction du soleil : au bout du virage, il se découvre en tournant. */
 const couchant = (s: (typeof SECTIONS)[number]) => cap(s.gong ?? s.end) + 0.1
 
-/** Soleil bas, dans la brume, et son halo : suivent la caméra comme un astre lointain. */
-function Soleil({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
+/** Couleur du disque et de son halo : [part du rayon, rgba]. */
+const ASTRES: Record<Theme['astre'], [number, string][]> = {
+  soleil: [[0, 'rgba(255,226,170,0.95)'], [0.13, 'rgba(255,206,150,0.9)'], [0.16, 'rgba(255,178,128,0.42)'], [0.5, 'rgba(255,150,120,0.13)'], [1, 'rgba(255,140,120,0)']],
+  lune: [[0, 'rgba(255,252,236,1)'], [0.19, 'rgba(238,242,255,1)'], [0.205, 'rgba(170,200,255,0.42)'], [0.5, 'rgba(130,170,250,0.13)'], [1, 'rgba(120,160,250,0)']],
+  puits: [[0, 'rgba(220,250,240,0.5)'], [0.5, 'rgba(150,220,215,0.14)'], [1, 'rgba(150,220,215,0)']],
+  halo: [[0, 'rgba(255,255,236,0.95)'], [0.25, 'rgba(255,252,214,0.5)'], [0.6, 'rgba(246,250,210,0.16)'], [1, 'rgba(240,250,210,0)']],
+}
+/** Astre bas dans la brume, et son halo : suivent la caméra de loin. */
+function Astre({ sim, fx, T }: { sim: RelaisSim; fx: RelaisFx; T: Theme }) {
   const ref = useRef<THREE.Group>(null)
   const halo = useMemo(
     () =>
       canvasTex(256, (g, s) => {
         const k = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2)
-        k.addColorStop(0, 'rgba(255,226,170,0.95)')
-        k.addColorStop(0.13, 'rgba(255,206,150,0.9)')
-        k.addColorStop(0.16, 'rgba(255,178,128,0.42)')
-        k.addColorStop(0.5, 'rgba(255,150,120,0.13)')
-        k.addColorStop(1, 'rgba(255,140,120,0)')
+        for (const [at, c] of ASTRES[T.astre]) k.addColorStop(at, c)
         g.fillStyle = k
         g.fillRect(0, 0, s, s)
+        // Mers de la lune
+        if (T.astre === 'lune')
+          for (const [x, y, r] of [[0.46, 0.45, 0.035], [0.53, 0.47, 0.03], [0.49, 0.54, 0.04], [0.56, 0.54, 0.02]]) {
+            const m = g.createRadialGradient(x * s, y * s, 0, x * s, y * s, r * s)
+            m.addColorStop(0, 'rgba(150,172,214,0.5)')
+            m.addColorStop(1, 'rgba(150,172,214,0)')
+            g.fillStyle = m
+            g.fillRect(0, 0, s, s)
+          }
       }),
-    [],
+    [T],
   )
   useFrame(() => {
     const g = ref.current
@@ -276,10 +333,11 @@ function Soleil({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
     const e = fx.plat
     const a = couchant(sim.sec)
     const [x, y, z] = [fx.focus.x - Math.sin(a) * 92 + (a < 0.2 ? 14 : 0), 12, fx.focus.z - Math.cos(a) * 92]
+    const side = T.astre === 'lune' ? -5.6 : 5.2
     // Vue plate : ramené dans le cadre, à la taille d'un disque d'estampe
     monde(fx.s, 0, 0, g.position)
     const [c, n] = [Math.cos(fx.cap), Math.sin(fx.cap)]
-    g.position.set(x + (g.position.x + 5.2 * c - 88 * n - x) * e, y + (fx.focus.y + 3 - y) * e, z + (g.position.z - 5.2 * n - 88 * c - z) * e)
+    g.position.set(x + (g.position.x + side * c - 88 * n - x) * e, y + (fx.focus.y + (T.astre === 'lune' ? 2.5 : 3) - y) * e, z + (g.position.z - side * n - 88 * c - z) * e)
     g.scale.setScalar(1 - 0.8 * e)
   })
   return (
@@ -287,6 +345,47 @@ function Soleil({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
       <sprite scale={[62, 62, 1]} renderOrder={-1}>
         <spriteMaterial map={halo} depthWrite={false} fog={false} toneMapped={false} />
       </sprite>
+    </group>
+  )
+}
+
+/** Rais de lumière tombés de la voûte, derrière le passage. */
+function Rais({ fx }: { fx: RelaisFx }) {
+  const ref = useRef<THREE.Group>(null)
+  const tex = useMemo(
+    () =>
+      canvasTex(128, (g, s) => {
+        g.clearRect(0, 0, s, s)
+        for (let x = 0; x < s; x++) {
+          const u = x / s
+          const a = Math.sin(u * Math.PI) ** 2 * (0.55 + 0.45 * Math.sin(u * 23 + 1) * Math.sin(u * 9))
+          const k = g.createLinearGradient(0, 0, 0, s)
+          k.addColorStop(0, `rgba(214,250,240,${0.6 * a})`)
+          k.addColorStop(0.6, `rgba(190,238,230,${0.28 * a})`)
+          k.addColorStop(1, 'rgba(190,238,230,0)')
+          g.fillStyle = k
+          g.fillRect(x, 0, 1, s)
+        }
+      }),
+    [],
+  )
+  useFrame(({ clock }) =>
+    ref.current?.children.forEach((c, i) => {
+      // Un rai tous les 17 m, fixe dans la grotte
+      const x = (Math.round(fx.s / 17) + i - 1) * 17 + 5
+      monde(x, 4.6, -5.6, c.position)
+      c.rotation.set(0, cap(x), -0.24)
+      ;((c as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = (0.5 + 0.08 * Math.sin(clock.elapsedTime * 0.5 + x)) * (1 - 0.6 * fx.plat)
+    }),
+  )
+  return (
+    <group ref={ref}>
+      {[0, 1, 2].map((i) => (
+        <mesh key={i} renderOrder={3}>
+          <planeGeometry args={[6.5, 15]} />
+          <meshBasicMaterial map={tex} transparent depthWrite={false} fog={false} blending={THREE.AdditiveBlending} />
+        </mesh>
+      ))}
     </group>
   )
 }
@@ -300,17 +399,24 @@ const BAMBOUS0: [number, number][] = [[6.5, -1.4], [38.5, -1.4], [49, -1.4], [81
 function Ile({ sim, k }: { sim: RelaisSim; k: number }) {
   const ref = useRef<THREE.Group>(null)
   const d = useMemo(() => {
+    if (sim.map !== 'crepuscule') {
+      const l = DE(k)
+      const h = HABITS[sim.map]({ k, solids: l.solids, sols: l.sols, busy: occupes(k), voids: poulies(k) })
+      const far = degager(h.loin, k).map(suivre).concat(horizon(k, sim.map))
+      return { cherries: [], bamboos: h.bambous ?? [], terrain: h.pres.concat(engins(k)).map(suivre), far, chutes: h.chutes ?? [], sols: l.sols }
+    }
     const wild = k ? bosquets(k) : []
     const cherries: [number, number, number][] = k ? wild.filter((w) => !w[2]).map(([x, y], i) => [x, y, 1.1 + (i % 3) * 0.12]) : ARBRES0
-    const bamboos: [number, number][] = k ? wild.filter((w) => w[2]).map(([x, y]) => [x, y - 0.6]) : BAMBOUS0
+    const bamboos: [number, number, number][] = k ? wild.filter((w) => w[2]).map(([x, y]) => [x, y - 0.6, -4.6]) : BAMBOUS0.map(([x, y]) => [x, y, -4.6])
     const islets = k ? wild.map(([x, y]) => [x, y - 0.05]) : [1.5, 6.5, 13, 33, 38.5, 43.5, 49, 62, 81, 84, 91, 94, 114.5, 117, 122, 126, 140, 147.5].map((x) => [x, x > 119 && x < 131 ? 3 : x > 137 ? 2.5 : -0.75])
-    return { cherries, bamboos, terrain: terrain(k), far: (k ? lointainIle(k) : lointain()).concat(islets.map(([x, y], i) => suivre({ id: 'falaise', at: [x, y, -4.1], s: [1.05, 1.1, 1], ry: i * 1.3, tint: '#d9cbd8' }))) }
-  }, [k])
+    return { cherries, bamboos, chutes: [], sols: [], terrain: terrain(k), far: (k ? lointainIle(k) : lointain()).concat(islets.map(([x, y], i) => suivre({ id: 'falaise', at: [x, y, -4.1], s: [1.05, 1.1, 1], ry: i * 1.3, tint: '#d9cbd8' }))) }
+  }, [k, sim])
   useFrame(() => void (ref.current && (ref.current.visible = ile(sim.section) === k)))
   return (
     <group ref={ref}>
       <Fixe poses={d.terrain} />
       <Fixe poses={d.far} shadow={false} />
+      {sim.map === 'neige' && <NeigeToits sols={d.sols} />}
       {/* Arbres accrochés derrière le passage, jamais devant */}
       <Static
         mats={VEG}
@@ -320,14 +426,19 @@ function Ile({ sim, k }: { sim: RelaisSim; k: number }) {
             const q = monde(x, y, -3.4 - (i % 3) * 0.5)
             cherry(kit, q.x, y, q.z, s, i + 2 + k)
           })
-          d.bamboos.forEach(([x, y], i) =>
-            bambooGrove(kit, x, -4.6, 9, i + 20 + k, 1.2, y, (r, f) => {
+          d.bamboos.forEach(([x, y, z], i) =>
+            bambooGrove(kit, x, z, 9, i + 20 + k, 1.2, y, (r, f) => {
               const q = monde(r, 0, f)
               return [q.x, q.z]
             }),
           )
         }}
       />
+      {d.chutes.map(([x, y, z, w, h]) => (
+        <group key={x} position={monde(x, y - h / 2, z)} rotation-y={cap(x)}>
+          <Chute w={w} h={h} alpha={0.8} />
+        </group>
+      ))}
     </group>
   )
 }
@@ -340,30 +451,27 @@ export function Decor({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
     sky.current?.position.set(fx.focus.x, fx.plat * (fx.focus.y - 1.5), fx.focus.z)
     sky.current?.scale.set(1, 1 - 0.91 * fx.plat, 1)
   })
+  const T = THEMES[sim.map]
   return (
     <>
-      <color attach="background" args={[BRUME]} />
-      <fog attach="fog" args={[BRUME, 20, 92]} />
+      <color attach="background" args={[T.brume]} />
+      <fog attach="fog" args={[T.brume, ...T.fog]} />
       <group ref={sky}>
-        <Sky
-          radius={150}
-          stops={[
-            [0, '#2b2556'],
-            [0.3, '#5a3f7c'],
-            [0.42, '#a9608a'],
-            [0.485, '#ee9a7e'],
-            [0.51, '#ffc792'],
-            [0.56, '#c98fa0'],
-            [1, '#8a6a90'],
-          ]}
-        />
+        <Sky radius={150} stops={T.ciel} />
       </group>
-      <Soleil sim={sim} fx={fx} />
+      <Astre sim={sim} fx={fx} T={T} />
       {iles.map((k) => (
         <Ile key={k} sim={sim} k={k} />
       ))}
-      <Brume fx={fx} />
-      <Petales sim={sim} fx={fx} />
+      {T.vapeur && (
+        <>
+          <Bassin sim={sim} fx={fx} />
+          <Vapeur sim={sim} fx={fx} />
+          <Rais fx={fx} />
+        </>
+      )}
+      <Brume fx={fx} T={T} />
+      <Vol sim={sim} fx={fx} T={T} />
     </>
   )
 }

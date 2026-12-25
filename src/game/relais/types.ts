@@ -58,7 +58,7 @@ export interface RelaisSpec {
 
 export type RelaisEvent =
   | { type: 'phase'; phase: RelaisPhase }
-  | { type: 'jump' | 'land' | 'orb' | 'fall' | 'boost' | 'sync' | 'catch' | 'tug' | 'gong' | 'climb'; who: number }
+  | { type: 'jump' | 'land' | 'orb' | 'fall' | 'boost' | 'sync' | 'catch' | 'tug' | 'gong' | 'climb' | 'splash' | 'glacon'; who: number }
   | { type: 'mech'; id: string; on: boolean }
   | { type: 'trap'; id: TrapId; step: 'warn' | 'on' | 'off' }
 
@@ -67,10 +67,16 @@ export type RelaisEvent =
 /** Nombre de sections : toujours impair. */
 export type RelaisNiveau = 5 | 7 | 9
 export const RELAIS_NIVEAUX: RelaisNiveau[] = [5, 7, 9]
+export type RelaisMap = 'crepuscule' | 'neige' | 'bains' | 'canyon'
+export const RELAIS_MAPS: RelaisMap[] = ['crepuscule', 'neige', 'bains', 'canyon']
 export interface RelaisSettings {
   niveau: RelaisNiveau
+  /** Choix de l'hôte. */
+  map: RelaisMap | 'surprise'
+  /** Map de la partie, tirée au lancement si l'hôte a choisi « Surprise ». */
+  jouee: RelaisMap
 }
-export const DEFAULT_RELAIS_SETTINGS: RelaisSettings = { niveau: 5 }
+export const DEFAULT_RELAIS_SETTINGS: RelaisSettings = { niveau: 5, map: 'crepuscule', jouee: 'crepuscule' }
 
 /** Bots qui complètent les équipes : deux contre deux jusqu'à 4 joueurs, trois contre trois au-delà. */
 export const relaisBots = (humans: number) => (humans <= 4 ? 4 : 6) - humans
