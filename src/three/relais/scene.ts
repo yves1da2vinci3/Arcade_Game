@@ -17,13 +17,15 @@ export interface RelaisFx {
   /** Main droite de celui qui frappe le gong : porte le maillet. */
   gongHand: THREE.Object3D | null
   gongT: number
-  /** Centre du cadre, pour les décors qui suivent la caméra. */
+  /** Centre du cadre, pour les décors qui suivent la caméra ; `s` son abscisse sur le parcours, `cap` la direction qu'il y prend. */
   focus: THREE.Vector3
+  s: number
+  cap: number
   /** Outils de contrôle : caméra posée ici (œil, cible) au lieu de suivre le duo. */
   view?: [THREE.Vector3Tuple, THREE.Vector3Tuple]
 }
 
-export const makeFx = (): RelaisFx => ({ shake: 0, bodies: new Map(), next: new Map(), gongHand: null, gongT: -1, focus: new THREE.Vector3(0, 1, 0) })
+export const makeFx = (): RelaisFx => ({ shake: 0, bodies: new Map(), next: new Map(), gongHand: null, gongT: -1, focus: new THREE.Vector3(0, 1, 0), s: 0, cap: 0 })
 
 export const TEAM_COLOR = { A: '#ff8a3d', B: '#4fc3ff' } as const
 

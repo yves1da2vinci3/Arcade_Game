@@ -6,6 +6,7 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { RelaisSim } from '../../game/relais/sim'
+import { aplat, cap, monde } from './chemin'
 import { matiere } from './materiaux'
 import type { RelaisFx } from './scene'
 
@@ -54,11 +55,14 @@ export function Corde({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
     const k = sim.lock
     if (k) via.push(tmp.c.set(k.pivot[0], k.pivot[1] - (k.pulley ? -0.17 : 0), 0).clone())
     else if (holder?.post?.pulley) via.push(new THREE.Vector3(holder.post.pulley[0], holder.post.pulley[1] + 0.17, 0))
-    const path = [a.waist, ...[...a.hands].reverse(), ...via, ...b.hands, b.waist]
-    fx.next.set(A.idx, (fx.next.get(A.idx) ?? new THREE.Vector3()).copy(via[0] ?? b.hands[0] ?? b.waist))
-    fx.next.set(J.idx, (fx.next.get(J.idx) ?? new THREE.Vector3()).copy(via[0] ?? a.hands[0] ?? a.waist))
+    // Calcul à plat, le long du parcours ; le tube est courbé à la fin, comme le chemin
+    const flat = (r: typeof A) => (v: THREE.Vector3) => aplat(v, r.x, new THREE.Vector3())
+    const path = [a.waist, ...[...a.hands].reverse()].map(flat(A)).concat(via, [...b.hands, b.waist].map(flat(J)))
+    const bent = via[0] && monde(via[0].x, via[0].y, via[0].z)
+    fx.next.set(A.idx, (fx.next.get(A.idx) ?? new THREE.Vector3()).copy(bent ?? b.hands[0] ?? b.waist))
+    fx.next.set(J.idx, (fx.next.get(J.idx) ?? new THREE.Vector3()).copy(bent ?? a.hands[0] ?? a.waist))
     // Personne en face pour tendre : celui qui se plante tient la corde devant lui, un peu vers le bas
-    if (!k && !via.length) for (const r of [A, J]) if (r.state === 'plant') fx.next.get(r.idx)!.set(r.x + r.face * 3, r.y + 0.6, 0)
+    if (!k && !via.length) for (const r of [A, J]) if (r.state === 'plant') monde(r.x + r.face * 3, r.y + 0.6, 0, fx.next.get(r.idx)!)
 
     const seg = path.slice(1).map((v, i) => v.distanceTo(path[i]))
     const total = seg.reduce((x, y) => x + y, 0)
@@ -124,13 +128,16 @@ export function Corde({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
       tmp.n.normalize()
       tmp.b.crossVectors(tmp.t, tmp.n).normalize()
       if (i) run += p[i].distanceTo(prev)
+      const turn = cap(p[i].x)
+      const [tc, ts] = [Math.cos(turn), Math.sin(turn)]
       for (let j = 0; j <= SIDES; j++) {
         const w = (j / SIDES) * Math.PI * 2
         const [c, s] = [Math.cos(w), Math.sin(w)]
         const id = i * (SIDES + 1) + j
         const [nx, ny, nz] = [tmp.n.x * c + tmp.b.x * s, tmp.n.y * c + tmp.b.y * s, tmp.n.z * c + tmp.b.z * s]
-        nor.setXYZ(id, nx, ny, nz)
-        pos.setXYZ(id, p[i].x + nx * RADIUS, p[i].y + ny * RADIUS, p[i].z + nz * RADIUS)
+        nor.setXYZ(id, nx * tc + nz * ts, ny, nz * tc - nx * ts)
+        monde(p[i].x + nx * RADIUS, p[i].y + ny * RADIUS, p[i].z + nz * RADIUS, tmp.a)
+        pos.setXYZ(id, tmp.a.x, tmp.a.y, tmp.a.z)
         uv.setY(id, run * 7)
       }
     }

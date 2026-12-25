@@ -685,6 +685,8 @@ Jeu de plateforme en duo, 2 contre 2, chacun son tour. **Page d'essai seulement*
 - Trois sections : pont mobile, porte et corde, saut du gong. L'équipe A passe, puis l'équipe B ; les rôles Sauteur et Ancre s'échangent à la section suivante.
 - Score : temps cumulé, le plus bas gagne. Orbe −1 s, chute +2 s, 60 s au plus par passage.
 
+La section 3 contourne une grande pagode : la simulation reste sur une ligne, `src/three/relais/chemin.ts` courbe cette ligne à l'affichage (`monde`, `aplat`, `cap`). Caméra par endroit : `PLANS` dans `RelaisArena.tsx`. Premier plan flou : `PremierPlan.tsx`. Les sections 1 et 2 restent droites, pour comparer.
+
 Règles : `src/game/relais/` (`config.ts` pour les réglages, `level.ts` pour le terrain). Affichage : `src/three/relais/`.
 
 - `npm run check:relais` : des bots jouent toutes les sections avec chaque piège, sans affichage.

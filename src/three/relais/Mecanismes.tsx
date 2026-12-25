@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { R } from '../../game/relais/config'
 import { SECTIONS, SOLIDS } from '../../game/relais/level'
 import type { RelaisSim, Solid } from '../../game/relais/sim'
+import { cap, monde } from './chemin'
 import { Piece } from './Pieces'
 import { crankPhase, leverAngle, type RelaisFx } from './scene'
 
@@ -14,6 +15,15 @@ function Mobile({ at, children }: { at: (g: THREE.Group, t: number, dt: number) 
   useFrame(({ clock }, dt) => ref.current && at(ref.current, clock.elapsedTime, Math.min(dt, 0.05)))
   return <group ref={ref}>{children}</group>
 }
+/** Repère du parcours à l'abscisse x : dedans, on place tout à plat, le virage vient d'ici. */
+function Virage({ x, children }: { x: number; children: ReactNode }) {
+  const p = monde(x, 0, 0)
+  return (
+    <group position={[p.x, 0, p.z]} rotation-y={cap(x)}>
+      <group position-x={-x}>{children}</group>
+    </group>
+  )
+}
 const ease = (from: number, to: number, dt: number, k = 10) => from + (to - from) * (1 - Math.exp(-dt * k))
 const tremble = (t: number, a: number) => Math.sin(t * 71) * a
 
@@ -22,6 +32,18 @@ export function Mecanismes({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
   const warn = (id: string) => sim.trap.step === 'warn' && sim.trap.id !== 'vent' && (sim.trap.id === 'bloc' ? sim.sec.trap.block : sim.sec.trap.panel) === id
   const defs = useMemo(() => ({ by: (k: string) => SOLIDS.filter((s) => s.kind === k), blocks: SOLIDS.filter((s) => s.kind === 'pilier') }), [])
   const s1 = SECTIONS[0]
+  const venus = useRef(new Map<string, number>())
+  /** 0 → 1 dès que le duo passe `from` : la pièce vient se mettre en place, et y reste jusqu'au passage suivant. */
+  const venir = (id: string, from: number, dt: number, speed: number) => {
+    const m = venus.current
+    const head = Math.max(sim.duo[0].x, sim.duo[1].x)
+    let v = m.get(id) ?? 0
+    if (sim.section !== 2) v = 1
+    else if (sim.phase === 'INTRO' || sim.phase === 'SABOTAGE_WINDOW') v = head > from ? 1 : Math.max(0, v - dt * 1.5)
+    else if (v > 0 || head > from) v = Math.min(1, v + dt * speed)
+    m.set(id, v)
+    return 1 - (1 - v) ** 3
+  }
   const s3 = SECTIONS[2]
   return (
     <>
@@ -33,37 +55,51 @@ export function Mecanismes({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
         </Mobile>
       ))}
       {defs.by('planche').map((d) => (
+        <Virage key={d.id} x={(d.x0 + d.x1) / 2}>
         <Mobile
-          key={d.id}
-          at={(g, t) => {
+          at={(g, t, dt) => {
             const q = of(d.id)
+            const come = venir(d.id, d.x0 - 9, dt, 2.2)
             const gone = q.t > R.crumble
             const f = Math.max(0, q.t - R.crumble)
             const back = Math.max(0, f - (R.regrow - 0.35)) / 0.35
             const shake = q.t >= 0 && !gone ? q.t / R.crumble : warn(d.id) ? 0.7 : 0
             const trap = q.id === sim.sec.trap.block ? q.open : 0
-            g.position.set((d.x0 + d.x1) / 2 + tremble(t, 0.025 * shake), d.top - (gone && !back ? 11 * f * f : 0) - 0.05 * shake - trap * 0.4, -trap * 3)
-            g.rotation.set(gone && !back ? f * 1.4 : 0, 0, tremble(t + 1, 0.03 * shake) + (gone && !back ? f * 0.9 : 0))
+            g.position.set((d.x0 + d.x1) / 2 + tremble(t, 0.025 * shake), d.top - (gone && !back ? 11 * f * f : 0) - 0.05 * shake - trap * 0.4, -trap * 3 - (1 - come) * 7 + (gone && !back ? 7 * f * f : 0))
+            g.position.y -= (1 - come) * 1.6
+            g.rotation.set((gone && !back ? f * 2.6 : 0) - (1 - come) * 0.5, 0, tremble(t + 1, 0.03 * shake) + (gone && !back ? f * 0.9 : 0))
             g.scale.setScalar(gone ? (back ? back : Math.max(0.001, 1 - f * 0.6)) : 1)
           }}
         >
           <Piece id="planche" />
         </Mobile>
+        </Virage>
       ))}
       {defs.blocks.map((d) => (
-        <Mobile key={d.id} at={(g, t) => g.position.set((d.x0 + d.x1) / 2 + (warn(d.id) ? tremble(t, 0.03) : 0), d.top, -of(d.id).open * 3.2)}>
+        <Virage key={d.id} x={(d.x0 + d.x1) / 2}>
+        <Mobile at={(g, t, dt) => g.position.set((d.x0 + d.x1) / 2 + (warn(d.id) ? tremble(t, 0.03) : 0), d.top - (d.id === 'pilier3' ? 7 * (1 - venir(d.id, 121.5, dt, 1.1)) : 0), -of(d.id).open * 3.2)}>
           <group scale={[(d.x1 - d.x0) / 2.6, 1, d.x1 - d.x0 < 2.3 ? 0.8 : 1]}>
             <Piece id={d.bottom > -1 ? 'marche' : 'pilier'} />
           </group>
         </Mobile>
+        </Virage>
       ))}
       <Mobile at={(g) => g.position.set(55.12, of('porte').open * 3.35, 0)}>
         <Piece id="porte_panneau" />
       </Mobile>
       {defs.by('panneau').map((d) => (
-        <Mobile key={d.id} at={(g, t) => g.position.set((d.x0 + d.x1) / 2, d.bottom - 3.35 * of(d.id).open + (warn(d.id) ? 0.32 + tremble(t, 0.03) : 0), 0)}>
-          <Piece id="panneau" />
-        </Mobile>
+        <Virage key={d.id} x={(d.x0 + d.x1) / 2}>
+          <Mobile
+            at={(g, t) => {
+              const w = warn(d.id) ? 1 : 0
+              // Section 3 : il attend au fond et surgit vers l'écran ; ailleurs il sort du sol
+              if (d.id === 'pan3') g.position.set((d.x0 + d.x1) / 2 + w * tremble(t, 0.03), d.bottom, -4.6 * of(d.id).open + w * 0.7)
+              else g.position.set((d.x0 + d.x1) / 2, d.bottom - 3.35 * of(d.id).open + w * (0.32 + tremble(t, 0.03)), 0)
+            }}
+          >
+            <Piece id="panneau" />
+          </Mobile>
+        </Virage>
       ))}
       <Mobile
         at={(g) => {
@@ -106,6 +142,7 @@ export function Mecanismes({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
           <Piece id="poulie" />
         </Mobile>
       ))}
+      <Virage x={s3.gong!}>
       <Mobile
         at={(g, _, dt) => {
           // Le gong oscille autour de sa traverse
@@ -119,11 +156,12 @@ export function Mecanismes({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
           <Piece id="gong" />
         </group>
       </Mobile>
+      </Virage>
       <Maillet fx={fx} at={[s3.gong! - 0.12, 3.95, 1.05]} />
       {SECTIONS.flatMap((s, k) =>
         s.orbs.map(([x, y], i) => (
+          <Virage key={`${k}-${i}`} x={x}>
           <Mobile
-            key={`${k}-${i}`}
             at={(g, t, dt) => {
               const on = sim.section !== k || sim.orbs[i]
               const v = ease(g.scale.x, on ? 1.25 : 0.001, dt, on ? 6 : 14)
@@ -134,6 +172,7 @@ export function Mecanismes({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
           >
             <Piece id="orbe" shadow={false} />
           </Mobile>
+          </Virage>
         )),
       )}
     </>
@@ -150,8 +189,8 @@ function Maillet({ fx, at }: { fx: RelaisFx; at: [number, number, number] }) {
     if (!g) return
     const h = fx.gongHand
     if (!h) {
-      g.position.set(...at)
-      g.rotation.set(0.25, 0, 0)
+      monde(...at, g.position)
+      g.rotation.set(0.25, cap(at[0]), 0, 'YXZ')
       return
     }
     h.getWorldPosition(tmp.h)

@@ -19,6 +19,7 @@ import { SECTIONS } from '../../game/relais/level'
 import { RelaisSim } from '../../game/relais/sim'
 import { TRAPS, type PadInput, type RelaisSpec, type Role, type Team, type TrapId } from '../../game/relais/types'
 import { RelaisArena } from '../../three/relais/RelaisArena'
+import { cap, monde } from '../../three/relais/chemin'
 import { makeFx, TEAM_COLOR } from '../../three/relais/scene'
 import styles from './DevRelais.module.css'
 
@@ -99,7 +100,7 @@ export function DevRelais() {
   }, [run])
   const fx = useMemo(() => {
     const f = makeFx()
-    ;(window as unknown as { __relaisFx?: typeof f }).__relaisFx = f
+    Object.assign(window, { __relaisFx: f, __relaisMonde: monde, __relaisCap: cap })
     return f
   }, [])
   const [ready, setReady] = useState(false)

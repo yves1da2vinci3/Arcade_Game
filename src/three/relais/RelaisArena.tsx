@@ -8,10 +8,12 @@ import * as THREE from 'three'
 import { SECTIONS, SOLIDS } from '../../game/relais/level'
 import type { RelaisSim } from '../../game/relais/sim'
 import { WarmGate, WarmUp, useWarmGate } from '../WarmUp'
+import { cap, monde } from './chemin'
 import { Corde } from './Corde'
 import { Decor } from './Decor'
 import { Mecanismes } from './Mecanismes'
 import { Fixe } from './Pieces'
+import { PremierPlan } from './PremierPlan'
 import { nacelle, RelaisPlayer } from './RelaisPlayer'
 import type { RelaisFx } from './scene'
 
@@ -27,10 +29,37 @@ function Driver({ sim, before }: { sim: RelaisSim; before?: (dt: number) => void
   return null
 }
 
+/**
+ * Caméra de la section 3, selon l'endroit : biais (degrés, pour voir devant soi), plongée (degrés), recul (× la distance).
+ * Basse et de biais en course, plongeante au-dessus du vide, proche pour la courte échelle, face au soleil devant le gong.
+ */
+const PLANS: [number, number, number, number][] = [
+  [92, 24, 7, 0.92],
+  [97, 20, 20, 0.98],
+  [106, 16, 21, 0.98],
+  [111, 26, 7, 0.95],
+  [116, 22, 5, 0.8],
+  [118.5, 14, 14, 0.95],
+  [122, 28, 6, 0.9],
+  [128, 26, 8, 0.95],
+  [133, 14, 20, 1.2],
+  [138, 16, 10, 1],
+  [143, 20, 3, 0.86],
+  [150, 20, 3, 0.86],
+]
+function plan(x: number) {
+  let i = 0
+  while (i < PLANS.length - 2 && x > PLANS[i + 1][0]) i++
+  const [a, b] = [PLANS[i], PLANS[i + 1]]
+  const u = Math.min(1, Math.max(0, (x - a[0]) / (b[0] - a[0])))
+  const k = u * u * (3 - 2 * u)
+  return [1, 2, 3].map((j) => a[j] + (b[j] - a[j]) * k)
+}
+
 /** Cadre : le milieu du duo, un peu en avance ; recule quand ils s'écartent. Entrée : travelling du but vers le départ. */
 function Camera({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
   const camera = useThree((s) => s.camera)
-  const st = useMemo(() => ({ look: new THREE.Vector3(0, 1, 0), dist: 15, up: 0, key: '' }), [])
+  const st = useMemo(() => ({ look: new THREE.Vector3(0, 1, 0), dist: 15, up: 0, key: '', bias: 0, tilt: 0, flat: { x: 4, y: 1.3 } }), [])
   useFrame((_, raw) => {
     const dt = Math.min(raw, 0.05)
     fx.shake = Math.max(0, fx.shake - dt * 2.4)
@@ -61,6 +90,9 @@ function Camera({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
     }
     // Panneau du bas de l'écran : le duo remonte dans le cadre
     if (sim.phase !== 'ACTING' && sim.phase !== 'INTRO') ty -= want * 0.075
+    const virage = sim.section === 2
+    const [bias, tilt, near] = virage ? plan(st.look.x) : [0, 0, 1]
+    want *= near
     const key = `${sim.section}${sim.teamTurn}`
     const cut = st.key !== key
     st.key = key
@@ -68,18 +100,31 @@ function Camera({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
     st.look.x += (tx - st.look.x) * f
     st.look.y += (ty - st.look.y) * f * 0.8
     st.dist += (want - st.dist) * (cut ? 1 : 1 - Math.exp(-dt * 2.4))
-    fx.focus.copy(st.look)
+    fx.s = st.look.x
+    fx.cap = cap(fx.s)
+    monde(st.look.x, st.look.y, 0, fx.focus)
     // Nacelle de l'équipe qui attend : au fond, du côté où l'on va
-    nacelle.x += (st.look.x + st.dist * 0.22 - nacelle.x) * (cut ? 1 : 1 - Math.exp(-dt * 1.6))
-    const under = SOLIDS.reduce((h, q) => (q.kind === 'sol' && nacelle.x > q.x0 - 2.5 && nacelle.x < q.x1 + 2.5 ? Math.max(h, q.top) : h), 0)
-    nacelle.y += (Math.max(under + 2.5, st.look.y + st.dist * 0.075 + 0.3) - nacelle.y) * (cut ? 1 : 1 - Math.exp(-dt * 1.6))
-    nacelle.z = -2.7
+    st.flat.x += (st.look.x + st.dist * 0.22 - st.flat.x) * (cut ? 1 : 1 - Math.exp(-dt * 1.6))
+    const under = SOLIDS.reduce((h, q) => (q.kind === 'sol' && st.flat.x > q.x0 - 2.5 && st.flat.x < q.x1 + 2.5 ? Math.max(h, q.top) : h), 0)
+    st.flat.y += (Math.max(under + 2.5, st.look.y + st.dist * 0.075 + 0.3) - st.flat.y) * (cut ? 1 : 1 - Math.exp(-dt * 1.6))
+    nacelle.cap = cap(st.flat.x)
+    monde(st.flat.x, st.flat.y - (sim.section === 2 ? 0.7 : 0), sim.section === 2 ? -5.2 : -2.7, nacelle.at)
     if (fx.view) {
       camera.position.set(...fx.view[0])
       camera.lookAt(...fx.view[1])
       return
     }
     const q = fx.shake * fx.shake * 0.22
+    if (virage) {
+      const f2 = cut ? 1 : 1 - Math.exp(-dt * 3)
+      st.bias += ((bias * Math.PI) / 180 - st.bias) * f2
+      st.tilt += ((tilt * Math.PI) / 180 - st.tilt) * f2
+      const a = fx.cap - st.bias
+      const h = Math.cos(st.tilt) * st.dist
+      camera.position.set(fx.focus.x + Math.sin(a) * h + (Math.random() - 0.5) * q, fx.focus.y + Math.sin(st.tilt) * st.dist + (Math.random() - 0.5) * q, fx.focus.z + Math.cos(a) * h)
+      camera.lookAt(fx.focus)
+      return
+    }
     camera.position.set(st.look.x - 0.6 + (Math.random() - 0.5) * q, st.look.y + st.dist * 0.13 + (Math.random() - 0.5) * q, st.dist)
     camera.lookAt(st.look.x, st.look.y, 0)
   }, -0.8)
@@ -90,16 +135,24 @@ function Camera({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
 function Lumiere({ fx }: { fx: RelaisFx }) {
   const sun = useRef<THREE.DirectionalLight>(null)
   const warm = useRef<THREE.PointLight>(null)
+  const face = useRef<THREE.DirectionalLight>(null)
+  const rim = useRef<THREE.DirectionalLight>(null)
   const target = useMemo(() => new THREE.Object3D(), [])
   useFrame(() => {
     const l = sun.current
     if (!l) return
     // Par pas d'un mètre : les ombres ne scintillent pas quand la caméra glisse
     const x = Math.round(fx.focus.x)
-    target.position.set(x, 0, 0)
+    const z = Math.round(fx.focus.z)
+    target.position.set(x, 0, z)
     target.updateMatrixWorld()
-    l.position.set(x - 9, 15, 13)
-    warm.current?.position.set(fx.focus.x, fx.focus.y + 2.6, 1.8)
+    // Le soleil tourne à moitié avec le chemin : les visages restent éclairés, les ombres glissent sans qu'on le remarque
+    const a = fx.cap * 0.5
+    l.position.set(x + Math.sin(a) * 13 - Math.cos(a) * 9, 15, z + Math.cos(a) * 13 + Math.sin(a) * 9)
+    const [c, s] = [Math.cos(fx.cap), Math.sin(fx.cap)]
+    face.current?.position.set(x + 3 * c + 16 * s, 4, z + 16 * c - 3 * s)
+    rim.current?.position.set(x + 10 * c - 14 * s, 6, z - 14 * c - 10 * s)
+    if (warm.current) monde(fx.s, fx.focus.y + 2.6, 1.8, warm.current.position)
   })
   return (
     <>
@@ -122,9 +175,9 @@ function Lumiere({ fx }: { fx: RelaisFx }) {
       />
       <primitive object={target} />
       {/* De face, sans ombre : les tenues sombres se détachent du fond */}
-      <directionalLight position={[3, 4, 16]} color="#ffe2cc" intensity={1.1} />
+      <directionalLight ref={face} target={target} color="#ffe2cc" intensity={1.1} />
       {/* Contre-jour du soleil couchant */}
-      <directionalLight position={[10, 6, -14]} color="#ff8e6a" intensity={1.5} />
+      <directionalLight ref={rim} target={target} color="#ff8e6a" intensity={1.5} />
       <pointLight ref={warm} color="#ffb066" intensity={16} distance={13} decay={1.7} />
     </>
   )
@@ -134,8 +187,9 @@ function Lumiere({ fx }: { fx: RelaisFx }) {
 function Nacelle() {
   const ref = useRef<THREE.Group>(null)
   useFrame(({ clock }) => {
-    nacelle.y += Math.sin(clock.elapsedTime * 1.1) * 0.0012
-    ref.current?.position.copy(nacelle)
+    nacelle.at.y += Math.sin(clock.elapsedTime * 1.1) * 0.05
+    ref.current?.position.copy(nacelle.at)
+    if (ref.current) ref.current.rotation.y = nacelle.cap
   }, -0.7)
   return (
     <group ref={ref}>
@@ -177,6 +231,7 @@ function Scene({ sim, fx, before }: { sim: RelaisSim; fx: RelaisFx; before?: (dt
       </Environment>
       <Decor sim={sim} fx={fx} />
       <Mecanismes sim={sim} fx={fx} />
+      <PremierPlan sim={sim} />
       <Nacelle />
       {sim.players.map((p) => (
         <RelaisPlayer key={p.idx} sim={sim} fx={fx} idx={p.idx} char={p.char} />

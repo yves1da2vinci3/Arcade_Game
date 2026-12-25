@@ -12,6 +12,7 @@ import type { ChaseCharId } from '../../game/chase/types'
 import { useChaseRig, type ChaseRig } from '../chase/chaseRig'
 import { setHand } from '../chase/doigts'
 import { keep, reachArm, restore } from '../chase/tenue'
+import { cap, monde } from './chemin'
 import { crankPhase, leverAngle, TEAM_COLOR, type BodyPoints, type RelaisFx } from './scene'
 
 const url = (id: ChaseCharId) => `${import.meta.env.BASE_URL}models/relais/${id}.glb`
@@ -70,6 +71,7 @@ function pick(sim: RelaisSim, p: Runner, size: number): Pick {
   }
 }
 
+const UP = new THREE.Vector3(0, 1, 0)
 const v0 = new THREE.Vector3()
 const v1 = new THREE.Vector3()
 const v2 = new THREE.Vector3()
@@ -88,7 +90,7 @@ function palmTo(rig: ChaseRig, side: 'L' | 'R', at: THREE.Vector3, k: number) {
 }
 
 /** Nacelle des spectateurs : place de l'équipe qui attend, à côté du cadre de l'action. */
-export const nacelle = new THREE.Vector3(4, 1.3, -4.6)
+export const nacelle = { at: new THREE.Vector3(4, 1.3, -2.7), cap: 0 }
 
 function Body({ sim, fx, idx, rig, extra }: { sim: RelaisSim; fx: RelaisFx; idx: number; rig: ChaseRig; extra: Record<string, THREE.AnimationAction> }) {
   const group = useRef<THREE.Group>(null)
@@ -129,16 +131,18 @@ function Body({ sim, fx, idx, rig, extra }: { sim: RelaisSim; fx: RelaisFx; idx:
     const duoUp = p.state === 'offer' || p.state === 'boost' || p.state === 'boosted' || p.state === 'swing' || p.state === 'hoisted' || p.state === 'gong' || p.state === 'lever'
     const lane = watch ? 0 : duoUp ? 0 : p.role === 'sauteur' ? 0.24 : -0.24
     s.z += (lane - s.z) * (1 - Math.exp(-dt * 9))
-    if (watch) g.position.set(nacelle.x + (second ? 0.75 : -0.75), nacelle.y, nacelle.z)
-    else g.position.set(p.x, p.y + p.lift, s.z)
+    const route = watch ? nacelle.cap : cap(p.x)
+    if (watch) g.position.set(second ? 0.75 : -0.75, 0, 0).applyAxisAngle(UP, route).add(nacelle.at)
+    else monde(p.x, p.y + p.lift, s.z, g.position)
     // Mis en place par la simulation (courte échelle, levier, gong) : il y glisse au lieu de sauter
     const jumpX = s.x - p.x
-    if (['boosted', 'lever', 'gong', 'crank'].includes(p.state) && Math.abs(jumpX) > 0.12 && Math.abs(jumpX) < 1.6) s.off.x += jumpX
+    if (['boosted', 'lever', 'gong', 'crank'].includes(p.state) && Math.abs(jumpX) > 0.12 && Math.abs(jumpX) < 1.6) s.off.add(v0.set(jumpX, 0, 0).applyAxisAngle(UP, route))
     s.x = p.x
     // Il se retourne en passant face à la caméra
     const yaw = watch ? -0.35 : p.state === 'cheer' ? 0.25 : p.face > 0 ? Math.PI / 2 : -Math.PI / 2
     s.yaw += (yaw - s.yaw) * (1 - Math.exp(-dt * 15))
-    g.rotation.y = s.yaw
+    const turn = s.yaw + route
+    g.rotation.y = turn
     g.updateMatrixWorld(true)
 
     // ── Mains ──
@@ -154,7 +158,7 @@ function Body({ sim, fx, idx, rig, extra }: { sim: RelaisSim; fx: RelaisFx; idx:
       const chest = rig.bones.chest!.getWorldPosition(v0)
       if (hang) {
         // Pendu : la corde passe dans ses deux mains, au-dessus de la tête, dans l'axe de l'appui
-        v1.set(p.x, p.y + R.waist, s.z)
+        monde(p.x, p.y + R.waist, s.z, v1)
         const dir = vD.subVectors(to, v1)
         const d = dir.length()
         dir.normalize()
@@ -167,13 +171,12 @@ function Body({ sim, fx, idx, rig, extra }: { sim: RelaisSim; fx: RelaisFx; idx:
         v2.copy(vL).add(vR).multiplyScalar(0.5)
         const mid = hands[0]!.getWorldPosition(new THREE.Vector3()).add(hands[1]!.getWorldPosition(v3)).multiplyScalar(0.5)
         s.off.lerp(v2.sub(mid).clampLength(0, 0.55), 1 - Math.exp(-dt * 16))
-        g.position.x += s.off.x
-        g.position.y += s.off.y
+        g.position.add(s.off)
         g.updateMatrixWorld(true)
       } else {
         // Debout : la corde sort du poing avant vers l'appui, et file à la ceinture
         const dir = vD.subVectors(to, chest).normalize()
-        v1.copy(chest).add(v2.set(Math.cos(s.yaw - Math.PI / 2) * 0.1, -0.22 * rig.size, 0))
+        v1.copy(chest).add(v2.set(Math.sin(turn) * 0.1, -0.22 * rig.size, Math.cos(turn) * 0.1))
         const a = p.state === 'pull' ? s.cyc : 0
         const saw = (w: number) => (w < 0.6 ? 0.5 - 0.34 * clamp(w / 0.6) : 0.16 + 0.34 * clamp((w - 0.6) / 0.4))
         const da = p.state === 'pull' ? saw(a) : 0.46
@@ -213,8 +216,10 @@ function Body({ sim, fx, idx, rig, extra }: { sim: RelaisSim; fx: RelaisFx; idx:
         const w = 1 - clamp((p.t - R.boostTime) / 0.06)
         if (foot && w > 0 && FEET.has(sim.mate(p).idx)) {
           v0.copy(FEET.get(sim.mate(p).idx)!).add(v1.set(0, -0.1 * rig.size, 0))
-          palmTo(rig, 'L', vL.copy(v0).add(v1.set(0.02, 0, 0.05)), w * clamp(p.t / 0.06))
-          palmTo(rig, 'R', vR.copy(v0).add(v1.set(0.02, 0, -0.05)), w * clamp(p.t / 0.06))
+          const side = v3.set(0.02, 0, 0.05).applyAxisAngle(UP, route).clone()
+          const other = v3.set(0.02, 0, -0.05).applyAxisAngle(UP, route).clone()
+          palmTo(rig, 'L', vL.copy(v0).add(side), w * clamp(p.t / 0.06))
+          palmTo(rig, 'R', vR.copy(v0).add(other), w * clamp(p.t / 0.06))
         }
         curl = 0.25
       } else if (p.state === 'offer') curl = 0.3
@@ -229,7 +234,7 @@ function Body({ sim, fx, idx, rig, extra }: { sim: RelaisSim; fx: RelaisFx; idx:
 
     // ── Points d'attache de la corde ──
     rig.bones.legL!.getWorldPosition(v0).add(rig.bones.legR!.getWorldPosition(v1)).multiplyScalar(0.5)
-    s.pts.waist.copy(v0).add(v1.set(Math.sin(s.yaw) * 0.13, 0.1, Math.cos(s.yaw) * 0.13))
+    s.pts.waist.copy(v0).add(v1.set(Math.sin(turn) * 0.13, 0.1, Math.cos(turn) * 0.13))
     fx.bodies.set(idx, s.pts)
 
     const m = ring.current
