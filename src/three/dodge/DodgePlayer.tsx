@@ -116,6 +116,25 @@ function incoming(sim: DodgeSim, p: SimPlayer) {
   return best
 }
 
+/** Sous cette hauteur (m), une balle s'attrape en se baissant. */
+const LOW = 0.8
+/** Hauteur de la balle quand elle arrivera à portée de bras (pesanteur et rebonds, comme la simulation). */
+function arrivalHeight(b: DodgeSim['balls'][number], p: SimPlayer) {
+  const d = Math.hypot(p.x - b.x, p.z - b.z)
+  let t = Math.max(0, d - 0.9) / (Math.hypot(b.vx, b.vz) || 1)
+  let y = b.y
+  let vy = b.vy
+  for (; t > 0; t -= 0.02) {
+    y += vy * 0.02
+    vy -= DODGE.gravity * 0.02
+    if (y < DODGE.ballRadius && vy < 0) {
+      y = DODGE.ballRadius
+      vy *= -DODGE.bounce
+    }
+  }
+  return y
+}
+
 /** Gagnant de la manche (pendant `roundEnd`) ou de la partie (pendant `matchEnd`), encore debout. */
 function celebrating(sim: DodgeSim, p: SimPlayer) {
   if (p.state === 'out') return false
@@ -162,6 +181,7 @@ export function DodgePlayer({ idx, launcher }: { idx: number; launcher: Launcher
     fallF: -1,
     fallR: 0,
     receiving: false,
+    low: false,
     fromBack: false,
     hard: false,
     untouched: false,
@@ -209,6 +229,7 @@ export function DodgePlayer({ idx, launcher }: { idx: number; launcher: Launcher
           const show = e.gold ? DODGE.ballShow.gold : DODGE.ballShow.normal
           a.catchPos.set(e.ball[0], e.ball[1] - DODGE.ballRadius + show, e.ball[2])
           a.catchVel.set(e.vx, 0, e.vz)
+          a.low = e.ball[1] < LOW
           a.joltVX += e.vx * 0.11
           a.joltVZ += e.vz * 0.11
         }
@@ -302,6 +323,7 @@ export function DodgePlayer({ idx, launcher }: { idx: number; launcher: Launcher
       a.throwT = 0
       a.windup = Math.max(p.throwAt, DODGE.throwWhip)
     }
+    const entered = a.prev !== p.state
     a.prev = p.state
     a.receiving = p.ball >= 0 && a.catchT < RECEIVE_T
 
@@ -331,6 +353,8 @@ export function DodgePlayer({ idx, launcher }: { idx: number; launcher: Launcher
     const hurt = struck && Math.hypot(p.pushX, p.pushZ) > 0.5
     // Attrape : il fait face à la balle qui arrive, puis le temps de la réception
     const inc = p.state === 'catch' ? incoming(sim, p) : null
+    if (inc) a.low = arrivalHeight(inc, p) < LOW
+    else if (p.state === 'catch' && entered) a.low = false
     const taking = a.receiving && a.catchT < 0.4 && p.state !== 'throw'
     const toBall = inc ? Math.atan2(inc.x - p.x, -(inc.z - p.z)) : taking ? Math.atan2(-a.catchVel.x, a.catchVel.z) : null
     const turned = celeb || hide || a.coverUpT >= 0 || hurt || toBall !== null
@@ -390,7 +414,8 @@ export function DodgePlayer({ idx, launcher }: { idx: number; launcher: Launcher
     }
     // Clignote pendant l'invulnérabilité
     if (bodyWrap.current) bodyWrap.current.visible = !(p.invuln > 0 && p.state !== 'dash' && Math.floor(t * 20) % 2 === 0)
-  })
+    // Avant le corps (composant enfant, calculé sinon le premier) : il lit l'attrape et le choc de cette image, pas de la précédente
+  }, -0.5)
 
   const placeholder = <PlaceholderBody idx={idx} accent={l.accent} trim={l.trim} anim={anim} launcher={launcher} />
   return (
@@ -1386,11 +1411,14 @@ function ModelBody({ idx, launcher, anim }: { idx: number; launcher: LauncherId;
       if (T < 0.75) {
         // Attrape : la balle finit sa course dans les mains, qui la ramènent contre la poitrine, puis passe à droite
         palmWorld(rig.armL, r, palmL).add(palm).multiplyScalar(0.5)
-        const u = clamp01(T / 0.14)
+        // Le gardien monte la balle au visage : ici elle ne remonte pas plus haut qu'elle n'est arrivée
+        palmL.y = Math.min(palmL.y, Math.max(a.catchPos.y, 1.15))
+        const span = a.low ? 0.24 : 0.14
+        const u = clamp01(T / span)
         const u2 = u * u
         const u3 = u2 * u
-        shown.copy(a.catchPos).multiplyScalar(2 * u3 - 3 * u2 + 1).addScaledVector(a.catchVel, (u3 - 2 * u2 + u) * 0.14 * 0.6).addScaledVector(palmL, 3 * u2 - 2 * u3)
-        const k = smooth(clamp01((T - 0.45) / 0.28))
+        shown.copy(a.catchPos).multiplyScalar(2 * u3 - 3 * u2 + 1).addScaledVector(a.catchVel, (u3 - 2 * u2 + u) * span * 0.6).addScaledVector(palmL, 3 * u2 - 2 * u3)
+        const k = a.low ? smooth(clamp01((T - 0.2) / 0.25)) : smooth(clamp01((T - 0.45) / 0.28))
         bothHands(rig, shown, r, c, s, 1 - k)
         if (k > 0) shown.lerp(palmWorld(rig.armR, r, palm), k)
         hands[idx] = palm.copy(shown)

@@ -67,6 +67,8 @@ const PACE = { jog: 3.0, run: 5.65, sprint: 5.85 }
 /** Durées des gestes joués à la vitesse du jeu (s), cf. scripts/dodge/gestes.mjs. */
 export const DODGE_T = 0.5
 export const PICKUP_T = { pickup: 0.55, pickupRun: 0.45 }
+/** Instant le plus bas des deux ramassages (s). */
+const LOW_AT = 0.17
 export const TACKLE_T = 0.42
 /** Un lancer déjà armé ne joue que la fin de l'élan : le bras ne dépasse pas cette cadence. */
 const THROW_RATE = 1.9
@@ -91,6 +93,8 @@ export interface ClipInput {
   /** Réception d'une attrape en cours ; temps depuis la dernière attrape réussie (s). */
   receiving: boolean
   catchT: number
+  /** Balle prise au ras du sol : il se baisse pour la cueillir. */
+  low: boolean
   /** Accroupi contre un abri depuis (s), ou -1 ; depuis le dernier demi-tour (s) ; abri qui s'enfonce depuis (s), ou -1. */
   coverT: number
   coverTurnT: number
@@ -220,6 +224,13 @@ export function pickClip(sim: DodgeSim, p: SimPlayer, a: ClipInput, celebrate: b
   // Attrape (gardien) : mains prêtes devant la poitrine pendant la fenêtre, puis la balle captée est ramenée contre
   // la poitrine ; en course, les jambes gardent la foulée
   const catchW: Weights = { legs: ss(0.5, 1.6, sp), trunk: 0, armL: 0, armR: 0 }
+  if (a.low && (p.state === 'catch' || (a.receiving && p.state !== 'dash'))) {
+    // Balle basse : la plongée du ramassage, tenue en bas jusqu'à la balle, puis il se relève avec elle
+    const clip = sp > 1.6 && run.rate > 0 ? 'pickupRun' : 'pickup'
+    const time = p.state === 'catch' ? Math.min(LOW_AT, p.stateT) : LOW_AT + a.catchT
+    if (time < PICKUP_T[clip]) return { clip, time, yaw: clip === 'pickupRun' ? run.yaw : 0, w: CLIP, fade: 0.1, ease: 30 }
+    return { ...run, w: { ...CLIP, armR: hold }, ease: 12 }
+  }
   if (p.state === 'catch') return { clip: 'catch', time: Math.min(CATCH_CLIP.ready, p.stateT * 2.5), under: run, w: catchW, fade: 0.08, ease: 30 }
   if (a.receiving && p.state !== 'dash') {
     const u = Math.min(1, a.catchT / CATCH_CLIP.receive)
