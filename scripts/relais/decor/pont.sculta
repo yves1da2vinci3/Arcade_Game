@@ -1,0 +1,7 @@
+# Pont coulissant : 4,5 m (x), 2,3 m (y), dessus à z = 0. Lames dans un cadre laqué ferré, bouts de laiton.
+planks = [box(0.4, 2.0, 0.09, at=(-1.99 + i * 0.4425, 0, -0.045)) | bevel(all, 0.014) for i in range(10)] | mat("wood_warm")
+rails = [box(4.5, 0.15, 0.24, at=(0, y, -0.1)) | bevel(all, 0.02) for y in (-1.08, 1.08)] | mat("lacquer")
+under = [box(4.3, 0.12, 0.14, at=(0, y, -0.16)) for y in (-0.5, 0.5)] | mat("wood_dark")
+heads = [box(0.12, 2.36, 0.28, at=(x, 0, -0.11)) | bevel(all, 0.03) for x in (-2.21, 2.21)] | mat("brass")
+bolts = [cyl(0.045, 0.05, segs=8, axis="y", at=(-1.8 + i * 0.6, -1.165, -0.1)) for i in range(7)] | mat("brass")
+lamps = [box(0.16, 0.03, 0.07, at=(-1.5 + i * 0.6, -1.165, -0.1)) for i in range(6)] | mat("glow")

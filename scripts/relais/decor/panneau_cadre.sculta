@@ -1,0 +1,9 @@
+# Fosse et glissières du volet : deux montants bas de part et d'autre du passage.
+posts = [box(0.26, 0.16, 3.4, z0=0, at=(0, y, 0)) | bevel(all, 0.02) for y in (1.36,)] | mat("lacquer")
+stub = box(0.26, 0.16, 0.5, z0=0, at=(0, -1.36, 0)) | bevel(all, 0.02) | mat("wood_dark")
+slot = box(0.3, 2.6, 0.05, at=(0, 0, 0.0)) | mat("iron")
+lamp = box(0.12, 0.05, 0.16, at=(0, -1.45, 0.34)) | mat("glow_red")
+beam = box(0.2, 2.95, 0.2, at=(0, 0, 3.42)) | bevel(all, 0.03) | mat("lacquer")
+roof = box(0.5, 3.2, 0.1, at=(0, 0, 3.57)) | bevel(all, 0.03) | mat("tiles")
+tip = box(0.24, 0.1, 0.24, at=(0, -1.5, 3.42)) | bevel(all, 0.03) | mat("brass")
+sign = box(0.13, 0.04, 0.13, at=(0, -1.56, 3.42)) | mat("glow_red")

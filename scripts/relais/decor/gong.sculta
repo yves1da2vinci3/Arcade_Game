@@ -1,0 +1,4 @@
+# Gong : disque de bronze, normale le long de x, centre à l'origine.
+disc = revolve([(0, -0.03), (0.2, -0.05), (0.3, -0.02), (0.78, -0.02), (0.86, 0.02), (0.9, 0.1), (0.86, 0.1), (0.82, 0.05), (0.76, 0.02), (0.3, 0.02), (0.2, -0.01), (0, 0.01)], segs=44) | rot(0, 90, 0) | mat("bronze")
+boss = sphere(0.17, segs=20, rings=12) | scale(0.6, 1, 1) | move(-0.03, 0, 0) | mat("brass")
+ring = torus(0.52, 0.018, segs=40, rings=6) | rot(0, 90, 0) | move(-0.025, 0, 0) | mat("glow")

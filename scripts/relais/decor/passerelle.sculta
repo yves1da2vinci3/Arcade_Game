@@ -1,0 +1,6 @@
+# Module de passerelle : 2 m de long (x), 3 m de profondeur (y), dessus à z = 0. Planches en travers, longerons ronds dessous.
+planks = [box(0.27, 3.0 + 0.16 * rand(i, 1), 0.07, at=(-0.86 + i * 0.287, 0.08 * (rand(i, 2) - 0.5), -0.035 - 0.012 * rand(i, 3))) | bevel(all, 0.012) for i in range(7)] | mat("wood")
+beams = [cyl(0.11, 2.0, segs=10, axis="x", at=(0, y, -0.18)) for y in (-1.15, 0, 1.15)] | mat("wood_dark")
+cross = box(0.16, 2.9, 0.16, at=(0, 0, -0.33)) | bevel(all, 0.015) | mat("wood_dark")
+ends = [cyl(0.115, 0.05, segs=10, axis="y", at=(0, y, -0.33)) for y in (-1.47, 1.47)] | mat("iron")
+wraps = [torus(0.125, 0.022, segs=10, rings=5) | rot(0, 90, 0) | move(x, -1.15, -0.18) for x in (-0.09, -0.04, 0.01, 0.06)] | mat("rope")

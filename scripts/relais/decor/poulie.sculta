@@ -1,0 +1,5 @@
+# Poulie pendue à la potence du portique, gorge au centre, axe le long de y.
+wheel = revolve([(0.03, -0.05), (0.2, -0.05), (0.16, -0.015), (0.16, 0.015), (0.2, 0.05), (0.03, 0.05), (0.03, -0.05)], segs=26) | rot(90, 0, 0) | mat("brass")
+cheeks = [box(0.13, 0.025, 0.52, at=(0, y, 0.08)) | bevel(all, 0.01) for y in (-0.085, 0.085)] | mat("iron")
+hook = torus(0.06, 0.02, segs=14, rings=6) | rot(90, 0, 0) | move(0, 0, 0.38) | mat("iron")
+glow = [cyl(0.055, 0.03, segs=14, axis="y", at=(0, -0.105, 0))] | mat("glow")

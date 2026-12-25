@@ -675,6 +675,22 @@ Messages réseau :
 
 Outil : `/dev/chase?n=2..4` (bots seuls, à partir de 3 bots : tournoi) ; `?arena=abidjan|dojo|cargo|stade|random` ; `?screen=select` affiche l'écran de choix.
 
+## Le Relais des Lanternes (essai)
+
+Jeu de plateforme en duo, 2 contre 2, chacun son tour. **Page d'essai seulement** : `/dev/relais`, sans salle, téléphone, choix des persos ni podium.
+
+- Adresse : `?joueurs=0|1|2` (humains dans l'équipe A, 1 par défaut ; les bots tiennent les autres places), `?section=1..3` (une seule section).
+- Joueur 1 : ZQSD, action E. Joueur 2 : flèches, action Entrée. À un joueur, Tab change de perso. Pendant le tour adverse : 1, 2 ou 3 choisit le piège, Espace le déclenche. Espace passe aussi l'introduction.
+- L'action, tenue, dépend du lieu : manivelle, courte échelle au pied du mur, sinon se planter pour retenir la corde. Planté : haut tire la corde, bas donne du mou. En balancement, sauter lâche la corde.
+- Trois sections : pont mobile, porte et corde, saut du gong. L'équipe A passe, puis l'équipe B ; les rôles Sauteur et Ancre s'échangent à la section suivante.
+- Score : temps cumulé, le plus bas gagne. Orbe −1 s, chute +2 s, 60 s au plus par passage.
+
+Règles : `src/game/relais/` (`config.ts` pour les réglages, `level.ts` pour le terrain). Affichage : `src/three/relais/`.
+
+- `npm run check:relais` : des bots jouent toutes les sections avec chaque piège, sans affichage.
+- `npm run build:relais` : gestes (`scripts/relais/gestes.mjs`), montés à partir de captures. Le poids du corps de la courte échelle, du hissage, du levier et du gong vient de Cascadeur (`scripts/relais/cascadeur.mjs`, `poids.py`, `poids.json`).
+- `npm run build:relais-decor` : décor modelé avec Sculta (`scripts/relais/decor/*.sculta`), outil de fabrication jamais importé dans `src/`.
+
 ## Son
 
 Les effets sonores et les ambiances du quiz sont synthétisés en direct (WebAudio) : `src/audio/`.

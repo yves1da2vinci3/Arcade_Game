@@ -1,0 +1,7 @@
+# Cadre du gong : deux poteaux, traverse à cornes. Centre du gong à 1,45 m.
+posts = [cyl(0.1, 2.9, segs=14, z0=0, at=(0, y, 0)) for y in (-1.25, 1.25)] | mat("lacquer")
+feet = [box(0.9, 0.3, 0.2, z0=0, at=(0, y, 0)) | bevel(all, 0.04) for y in (-1.25, 1.25)] | mat("stone")
+bar = box(0.2, 3.2, 0.2, at=(0, 0, 2.75)) | bevel(all, 0.03) | mat("lacquer")
+cap = box(0.34, 3.6, 0.1, at=(0, 0, 2.95)) | bevel(all, 0.03) | mat("tiles")
+horns = [box(0.2, 0.3, 0.26, at=(0, y, 2.82)) | bevel(all, 0.03) for y in (-1.6, 1.6)] | mat("brass")
+cords = [tube([(0, y, 2.72), (0, y * 0.94, 2.2)], r=0.02) for y in (-0.55, 0.55)] | mat("rope")

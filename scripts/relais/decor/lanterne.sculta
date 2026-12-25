@@ -1,0 +1,6 @@
+# Lanterne de papier suspendue : globe à nervures, coiffes noires, gland. Point d'attache à l'origine.
+globe = revolve([(0, -0.78), (0.11, -0.78), (0.2, -0.7), (0.25, -0.55), (0.25, -0.42), (0.2, -0.28), (0.11, -0.2), (0, -0.2)], segs=16) | mat("lamp")
+ribs = [torus(r, 0.007, segs=18, rings=4) | move(0, 0, z) for (r, z) in [(0.17, -0.735), (0.225, -0.63), (0.254, -0.5), (0.24, -0.37), (0.17, -0.25)]] | mat("wood_dark")
+caps = [cyl(0.115, 0.05, segs=14, at=(0, 0, z)) for z in (-0.79, -0.19)] | mat("iron")
+cord = cyl(0.01, 0.2, segs=6, at=(0, 0, -0.09)) | mat("rope")
+tassel = cone(0.045, 0.012, 0.2) | move(0, 0, -0.95) | mat("lacquer")

@@ -1,0 +1,9 @@
+# Lanterne de pierre (tōrō), 1,5 m.
+foot = cyl(0.32, 0.16, segs=6, z0=0) | bevel(top_rim, 0.03) | mat("stone")
+shaft = cone(0.14, 0.11, 0.6) | move(0, 0, 0.44) | mat("stone")
+tray = cone(0.16, 0.3, 0.16) | move(0, 0, 0.8) | mat("stone_light")
+fire = box(0.24, 0.24, 0.26, at=(0, 0, 1.0)) | mat("lamp")
+posts_0 = [box(0.07, 0.07, 0.28, at=(a * 0.14, (-1) * 0.14, 1.0)) for a in (-1, 1)] | mat("stone")
+posts_1 = [box(0.07, 0.07, 0.28, at=(a * 0.14, (1) * 0.14, 1.0)) for a in (-1, 1)] | mat("stone")
+roof = loft([(1.12, [(-0.42, -0.42), (0.42, -0.42), (0.42, 0.42), (-0.42, 0.42)]), (1.18, [(-0.38, -0.38), (0.38, -0.38), (0.38, 0.38), (-0.38, 0.38)]), (1.36, [(-0.1, -0.1), (0.1, -0.1), (0.1, 0.1), (-0.1, 0.1)])], segs=16) | mat("stone")
+ball = sphere(0.085, segs=12, at=(0, 0, 1.44)) | mat("stone_light")

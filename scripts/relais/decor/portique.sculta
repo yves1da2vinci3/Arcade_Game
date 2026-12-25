@@ -1,0 +1,10 @@
+# Grand portique du vide : enjambe 12 m (x), linteau à 6,9 m. Pieds à z = 0, y = 1,6 (derrière le passage).
+posts = [cyl(0.24, 7.2, segs=18, z0=0, at=(x, 0, 0)) for x in (-6.4, 6.4)] | mat("lacquer")
+feet = [cyl(0.34, 0.7, segs=18, z0=0, at=(x, 0, 0)) | bevel(top_rim, 0.04) for x in (-6.4, 6.4)] | mat("stone")
+rings_0 = [cyl(0.262, 0.12, segs=18, at=(x, 0, (0.9))) for x in (-6.4, 6.4)] | mat("brass")
+rings_1 = [cyl(0.262, 0.12, segs=18, at=(x, 0, (6.2))) for x in (-6.4, 6.4)] | mat("brass")
+low = box(13.6, 0.26, 0.34, at=(0, 0, 6.25)) | bevel(all, 0.03) | mat("lacquer")
+kasagi = extrude2d([(-7.9, 7.62), (-6.2, 7.3), (-3, 7.16), (3, 7.16), (6.2, 7.3), (7.9, 7.62), (8.0, 7.98), (6.2, 7.62), (3, 7.46), (-3, 7.46), (-6.2, 7.62), (-8.0, 7.98)], -0.26, 0.26) | rot(90, 0, 0) | mat("lacquer")
+crown = extrude2d([(-8.05, 7.99), (-6.2, 7.63), (-3, 7.47), (3, 7.47), (6.2, 7.63), (8.05, 7.99), (8.1, 8.12), (6.2, 7.76), (3, 7.6), (-3, 7.6), (-6.2, 7.76), (-8.1, 8.12)], -0.36, 0.36) | rot(90, 0, 0) | mat("tiles")
+strut = box(0.32, 0.22, 0.8, at=(0, 0, 6.8)) | bevel(all, 0.02) | mat("brass")
+arm = box(0.2, 1.75, 0.2, at=(0, -0.8, 6.62)) | bevel(all, 0.02) | mat("wood_dark")

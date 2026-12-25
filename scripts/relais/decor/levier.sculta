@@ -1,0 +1,5 @@
+# Socle du levier : bâti de pierre fendu, axe à 0,25 m.
+base = box(0.6, 0.62, 0.14, z0=0) | bevel(all, 0.025) | mat("stone")
+cheeks = [box(0.34, 0.1, 0.34, at=(0, y, 0.26)) | bevel(all, 0.03) for y in (-0.15, 0.15)] | mat("stone_light")
+axle = cyl(0.045, 0.46, segs=14, axis="y", at=(0, 0, 0.25)) | mat("brass")
+glow = [box(0.2, 0.02, 0.05, at=(0, -0.312, 0.08))] | mat("glow")

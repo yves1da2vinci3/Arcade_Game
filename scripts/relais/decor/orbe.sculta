@@ -1,0 +1,4 @@
+# Orbe : braise ronde dans une fleur de lotus ouverte.
+core = icosphere(0.13, subdiv=2) | move(0, 0, 0.06) | mat("orb")
+petals = [sphere(0.1, segs=10, rings=6) | scale(0.35, 0.75, 1.25) | rot(0, 34, 0) | move(0.15, 0, -0.03) | rot(0, 0, 60 * i) for i in range(6)] | mat("petal")
+inner = [sphere(0.08, segs=10, rings=6) | scale(0.35, 0.75, 1.2) | rot(0, 14, 0) | move(0.105, 0, 0.0) | rot(0, 0, 30 + 60 * i) for i in range(6)] | mat("petal")

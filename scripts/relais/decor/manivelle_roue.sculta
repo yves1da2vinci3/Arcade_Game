@@ -1,0 +1,6 @@
+# Roue de la manivelle, centrée sur son moyeu, dans le plan x z ; poignée vers −y à 0,24 m du centre.
+rim = torus(0.33, 0.032, segs=28, rings=8) | rot(90, 0, 0) | mat("lacquer")
+spokes = [box(0.05, 0.035, 0.64) | rot(0, 60 * i, 0) for i in range(3)] | mat("lacquer")
+hub = cyl(0.075, 0.14, segs=14, axis="y") | bevel(all, 0.012) | mat("brass")
+grip = cyl(0.026, 0.4, segs=12, axis="y", at=(0, -0.2, 0.24)) | mat("brass")
+sleeve = cyl(0.036, 0.3, segs=12, axis="y", at=(0, -0.24, 0.24)) | bevel(all, 0.008) | mat("wood_warm")

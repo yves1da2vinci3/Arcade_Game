@@ -1,0 +1,4 @@
+# Maillet du gong : manche le long de z depuis la main, tête garnie de tissu.
+stick = cyl(0.018, 0.6, segs=10, at=(0, 0, 0.22)) | mat("wood_warm")
+head = cyl(0.085, 0.19, segs=18, axis="x", at=(0, 0, 0.54)) | bevel(all, 0.025) | mat("paper")
+bands = [cyl(0.088, 0.02, segs=18, axis="x", at=(x, 0, 0.54)) for x in (-0.06, 0.06)] | mat("lacquer")

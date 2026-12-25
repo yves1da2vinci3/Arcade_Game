@@ -1,0 +1,11 @@
+# Planche fragile : 1,8 m (x), 2,4 m (y), dessus à z = 0. Lames inégales, fendues, tenues par des cordes.
+def lame(x, w, d, s) = box(w, d, 0.075, at=(x, 0.1 * (rand(s, 1) - 0.5), -0.05 - 0.02 * rand(s, 2))) | rot(0, 0, 3 * (rand(s, 3) - 0.5)) | bevel(all, 0.012)
+l0 = lame(-0.74, 0.27, 2.25, 1) | mat("wood_pale")
+l1 = lame(-0.44, 0.27, 2.4, 2) | cut(box(0.05, 0.9, 0.3, at=(-0.40, -0.95, 0)) | rot(0, 0, 8)) | mat("wood_pale")
+l2 = lame(-0.14, 0.26, 2.1, 3) | mat("wood_pale")
+l3 = lame(0.16, 0.28, 2.4, 4) | mat("wood_pale")
+l4 = lame(0.46, 0.27, 2.2, 5) | cut(box(0.06, 0.8, 0.3, at=(0.5, -0.9, 0)) | rot(0, 0, -7)) | mat("wood_pale")
+l5 = lame(0.75, 0.26, 2.35, 6) | mat("wood_pale")
+ropes = [cyl(0.035, 1.86, segs=7, axis="x", at=(0, y, -0.11)) for y in (-0.85, 0.85)] | mat("rope")
+knots_0 = [torus(0.05, 0.024, segs=8, rings=5) | rot(90, 0, 0) | move(-0.74 + i * 0.3, (-0.85), -0.07) for i in range(6)] | mat("rope")
+knots_1 = [torus(0.05, 0.024, segs=8, rings=5) | rot(90, 0, 0) | move(-0.74 + i * 0.3, (0.85), -0.07) for i in range(6)] | mat("rope")

@@ -1,0 +1,8 @@
+# Encadrement de la grande porte : poteaux rouges, linteau à cornes, petit toit. Passage le long de x ; le panneau monte dans le linteau.
+posts = [cyl(0.15, 4.1, segs=16, z0=0, at=(0, y, 0)) for y in (-1.45, 1.45)] | mat("lacquer")
+feet = [cyl(0.21, 0.34, segs=16, z0=0, at=(0, y, 0)) | bevel(top_rim, 0.03) for y in (-1.45, 1.45)] | mat("stone")
+lintel = box(0.3, 3.7, 0.34, at=(0, 0, 3.86)) | bevel(all, 0.03) | mat("lacquer")
+beam = box(0.24, 4.3, 0.2, at=(0, 0, 4.35)) | bevel(all, 0.03) | mat("wood_dark")
+roof0 = extrude2d([(-0.95, 4.36), (-0.9, 4.46), (0, 4.98), (0.9, 4.46), (0.95, 4.36), (0, 4.8)], -2.4, 2.4) | rot(90, 0, 0) | mat("tiles")
+ridge = cyl(0.09, 4.9, segs=10, axis="y", at=(0, 0, 4.98)) | mat("tiles")
+plaque = box(0.05, 0.8, 0.3, at=(-0.17, 0, 3.86)) | bevel(all, 0.015) | mat("brass")

@@ -1,0 +1,5 @@
+# Volet du piège : 3,2 m de haut, 2,5 m de large (y), fermé d'un sceau de laiton.
+slats = [box(0.14, 0.38, 3.1, at=(0, -1.02 + 0.408 * i, 1.58)) | bevel(all, 0.015) for i in range(6)] | mat("lacquer")
+bands = [box(0.18, 2.5, 0.14, at=(0, 0, z)) | bevel(all, 0.015) for z in (0.4, 1.6, 2.8)] | mat("iron")
+seal = cyl(0.36, 0.24, segs=24, axis="x", at=(0, 0, 1.6)) | bevel(all, 0.02) | mat("brass")
+eye = cyl(0.2, 0.26, segs=20, axis="x", at=(0, 0, 1.6)) | mat("glow_red")

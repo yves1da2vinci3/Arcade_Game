@@ -1,0 +1,4 @@
+# Plaque mobile de la dalle, dessus à 0,06 m : lotus gravé en laiton.
+plate = box(1.2, 1.4, 0.1, at=(0, 0, 0.01)) | bevel(top_rim, 0.025) | mat("stone_light")
+ring = torus(0.42, 0.025, segs=30, rings=6) | scale(1, 1, 0.6) | move(0, 0, 0.06) | mat("glow")
+petals = [cyl(0.13, 0.03, segs=12) | scale(1.6, 0.6, 1) | move(0.21, 0, 0.06) | rot(0, 0, 60 * i) for i in range(6)] | mat("brass")

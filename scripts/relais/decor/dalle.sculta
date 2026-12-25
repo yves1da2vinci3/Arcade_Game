@@ -1,0 +1,2 @@
+# Cadre de la dalle à pression, affleurant.
+frame = box(1.5, 1.7, 0.08, at=(0, 0, 0.0)) | cut(box(1.24, 1.44, 0.3)) | bevel(top_rim, 0.02) | mat("brass")

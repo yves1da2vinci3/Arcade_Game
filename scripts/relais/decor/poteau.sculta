@@ -1,0 +1,5 @@
+# Poteau d'ancrage : bitte de bois cerclée, corde enroulée, lueur au sommet.
+base = cyl(0.3, 0.12, segs=16, z0=0) | bevel(top_rim, 0.02) | mat("stone")
+post = revolve([(0, 0.1), (0.17, 0.1), (0.15, 0.5), (0.13, 0.86), (0.19, 0.92), (0.2, 1.02), (0.12, 1.08), (0, 1.08)], segs=18) | mat("lacquer")
+coil = [torus(0.165 - 0.004 * i, 0.03, segs=18, rings=6) | move(0.006 * (i % 2), 0, 0.42 + 0.055 * i) for i in range(6)] | mat("rope")
+crown = cyl(0.1, 0.06, segs=14, at=(0, 0, 1.1)) | mat("glow")

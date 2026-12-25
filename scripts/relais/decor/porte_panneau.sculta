@@ -1,0 +1,6 @@
+# Panneau à claire-voie, 3,6 m de haut, 2,6 m de large (y), épaisseur le long de x. Papier éclairé derrière les croisillons.
+paper = box(0.05, 2.5, 3.5, at=(0, 0, 1.8)) | mat("shoji")
+frame = box(0.13, 2.6, 3.6, at=(0, 0, 1.8)) | cut(box(0.4, 2.32, 3.3, at=(0, 0, 1.8))) | bevel(all, 0.012) | mat("wood_dark")
+vert = [box(0.1, 0.045, 3.4, at=(0, -0.87 + 0.58 * i, 1.8)) for i in range(4)] | mat("wood_dark")
+hori = [box(0.1, 2.4, 0.045, at=(0, 0, 0.7 + 0.55 * i)) for i in range(6)] | mat("wood_dark")
+foot = box(0.12, 2.4, 0.46, at=(0, 0, 0.36)) | mat("lacquer")
