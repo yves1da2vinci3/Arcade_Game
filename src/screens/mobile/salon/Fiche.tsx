@@ -1,14 +1,16 @@
 import type { ReactNode } from 'react'
-import { Bot, ChevronRight, Dumbbell, Hourglass, ListChecks, Music, Shuffle } from 'lucide-react'
+import { Bot, ChevronRight, Dumbbell, Hourglass, ListChecks, Music, Shuffle, Timer } from 'lucide-react'
 import { BallSwatch } from '../../../components/BallSwatch'
 import { arenaChoiceOf } from '../../../game/arenaCatalog'
 import { BOT_LEVELS } from '../../../game/config'
 import { ballOf } from '../../../game/dodge/balls'
+import { finDe, JEU_INFO, PAQUET_INFO } from '../../../game/cartes/textes'
 import { hasArenas } from '../../../game/games'
 import { themeOf } from '../../../game/quiz/catalog'
 import { QUIZ_BED_INFO } from '../../../game/quiz/types'
 import { MAP_INFO } from '../../../game/relais/textes'
 import type { RoomView } from '../../../net/bus'
+import { REGLES } from './reglesCartes'
 import type { FeuilleId } from './Feuille'
 import type { VitrineId } from './Vitrine'
 import styles from './Salon.module.css'
@@ -43,6 +45,17 @@ function lignesDe(view: RoomView, bots: number): Ligne[] {
     l.push({ id: 'format', nom: 'Questions', valeur: `${q.count} · ${q.duration}\u00a0s${q.specials ? ' · spéciale' : ''}`, court: `${q.count} questions`, icone: <ListChecks size={26} /> })
     l.push({ id: 'ambiance', nom: 'Ambiance', valeur: QUIZ_BED_INFO.find((b) => b.id === q.bed)?.name ?? '', icone: <Music size={26} /> })
   }
+  if (view.mode === 'cartes') {
+    const c = view.cartes
+    const kems = c.jeu === 'kems'
+    const oui = REGLES[c.jeu].filter((r) => r.on(c)).length
+    l.push({ id: 'jeu', nom: 'Jeu', valeur: JEU_INFO[c.jeu].nom, image: JEU_INFO[c.jeu].image })
+    l.push({ id: 'regles', nom: 'Règles', valeur: oui ? `${pluriel(oui, 'option')} sur ${REGLES[c.jeu].length}` : 'Sans option', icone: <ListChecks size={26} /> })
+    l.push({ id: 'partie', nom: 'Partie', valeur: `${finDe(c)} · ${kems ? (c.kemsRythme ? `${c.kemsRythme}\u00a0s` : 'rythme libre') : `${c.tour}\u00a0s`}`, court: finDe(c), icone: <Timer size={26} /> })
+    if (c.jeu !== 'rush') l.push({ id: 'paquet', nom: 'Paquet', valeur: PAQUET_INFO[c.paquet].nom, image: `/cartes/jeux/${c.paquet}.webp` })
+    // Kem's : les bots complètent les équipes tout seuls
+    if (kems) return l
+  }
   if (view.mode === 'relais') {
     const m = view.relais.map
     l.push({ id: 'map', nom: 'Map', valeur: m === 'surprise' ? 'Surprise' : MAP_INFO[m].name, court: m === 'surprise' ? 'Map surprise' : undefined, image: m === 'surprise' ? undefined : MAP_INFO[m].image, icone: <Shuffle size={26} /> })
@@ -54,7 +67,7 @@ function lignesDe(view: RoomView, bots: number): Ligne[] {
 /** « Plage · Balle éclair · 2 bots » */
 export const resumeDe = (view: RoomView, bots: number) =>
   lignesDe(view, bots)
-    .filter((l) => l.id !== 'ambiance')
+    .filter((l) => l.id !== 'ambiance' && l.id !== 'regles' && l.id !== 'paquet')
     .map((l) => l.court ?? l.valeur)
 
 /** Lignes de la fiche : une par réglage, avec le choix en cours. Boxe : l'entraînement en plus. */

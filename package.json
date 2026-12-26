@@ -11,6 +11,7 @@
     "check:room": "node scripts/check.mjs room",
     "check:kits": "node scripts/check.mjs kits",
     "check:relais": "node scripts/check.mjs relais",
+    "check:cartes": "node scripts/check.mjs cartes",
     "check:motion": "node scripts/check.mjs motion",
     "build:nova": "node scripts/build-nova.mjs && node scripts/fix-skin.mjs nova && npm run build:knockouts",
     "build:kobra": "node scripts/build-kobra-cascadeur.mjs && node scripts/fix-skin.mjs pilot/kobra && node scripts/clear-arms.mjs pilot/kobra --only idle,walk,back,left,right,guard,dash,entrance,kobraElbowUp,kobraElbow,kobraElbowDown,kobraKnee,kobraFlyKnee,kobraClinch,kobraTeep,kobraMiddle,kobraSpin,kobraKick,kobraSpecial && cp public/models/pilot/kobra.glb public/models/kobra.glb && npm run build:knockouts && npm run clear:arms",

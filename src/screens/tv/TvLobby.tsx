@@ -10,6 +10,8 @@ import { BOT_LEVELS, MAX_PLAYERS, PLAYER_PRESETS } from '../../game/config'
 import type { NetStatus, RoomView } from '../../net/bus'
 import { GAMES, gameOf, hasArenas } from '../../game/games'
 import { MAP_INFO } from '../../game/relais/textes'
+import { finDe, JEU_INFO, kemsBots, PAQUET_INFO } from '../../game/cartes/textes'
+import { KEMS_JOUEURS } from '../../game/cartes/types'
 import { relaisBots } from '../../game/relais/types'
 import { themeOf } from '../../game/quiz/catalog'
 import { ScaledStage } from '../../components/ScaledStage'
@@ -24,10 +26,14 @@ const arenaLabel = (view: RoomView) => {
   return !c || c.pick === 'random' ? 'Arène aléatoire' : c.name
 }
 
+/** Kem's : quatre joueurs, les bots complètent. */
+const estKems = (view: RoomView) => view.mode === 'cartes' && view.cartes.jeu === 'kems'
+
 /** Places occupées par les bots dans le salon : les premières couleurs libres. */
 function lobbyBotSlots(view: RoomView) {
-  const ready = view.slots.filter((s) => s?.ready && s.connected).length
-  return view.slots.flatMap((s, i) => (s ? [] : [i])).slice(0, view.mode === 'relais' ? relaisBots(Math.max(1, ready)) : view.bots.count)
+  const ready = Math.max(1, view.slots.filter((s) => s?.ready && s.connected).length)
+  const voulu = view.mode === 'relais' ? relaisBots(ready) : estKems(view) ? kemsBots(ready) : view.bots.count
+  return view.slots.flatMap((s, i) => (s ? [] : [i])).slice(0, voulu)
 }
 
 function useQr(url: string) {
@@ -53,13 +59,17 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
   const host = players.find((s) => s.host)
   const quiz = view.mode === 'quiz'
   const relais = view.mode === 'relais'
-  const botCount = relais && ready.length ? relaisBots(ready.length) : bots.length
-  const fighters = ready.length + botCount
-  const canLaunch = ready.length >= 1 && fighters >= (quiz || relais ? 1 : 2)
+  const cartes = view.mode === 'cartes'
+  const kems = estKems(view)
+  /** Les bots s'ajoutent tout seuls. */
+  const complete = relais || kems
+  const botCount = complete && ready.length ? (relais ? relaisBots(ready.length) : kemsBots(ready.length)) : bots.length
+  const fighters = kems ? Math.min(KEMS_JOUEURS, ready.length + botCount) : ready.length + botCount
+  const canLaunch = ready.length >= 1 && fighters >= (quiz || complete ? 1 : 2)
   const game = gameOf(view.mode)
   const theme = themeOf(view.quiz.theme)
   /** Image du réglage principal, quand elle n'est pas déjà le décor de la carte. */
-  const apercu = quiz ? theme.src : relais && view.relais.map !== 'surprise' ? MAP_INFO[view.relais.map].image : null
+  const apercu = quiz ? theme.src : relais && view.relais.map !== 'surprise' ? MAP_INFO[view.relais.map].image : cartes ? JEU_INFO[view.cartes.jeu].image : null
 
   // L'hôte change de jeu : chaque carte glisse de son ancienne place à la nouvelle
   const jeux = useRef<HTMLElement>(null)
@@ -182,6 +192,15 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
                             </span>
                           </>
                         )}
+                        {cartes && (
+                          <>
+                            <span>{JEU_INFO[view.cartes.jeu].nom}</span>
+                            <span>
+                              <Timer size={18} /> {finDe(view.cartes)}
+                            </span>
+                            {view.cartes.jeu !== 'rush' && <span>Paquet {PAQUET_INFO[view.cartes.paquet].nom.toLowerCase()}</span>}
+                          </>
+                        )}
                       </div>
                       <p>{g.controls}</p>
                     </div>
@@ -201,7 +220,7 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
                   <div className={styles.slotRing}>{s ? s.name[0]?.toUpperCase() : isBot ? <Bot size={40} /> : i + 1}</div>
                   <div className={styles.slotBody}>
                     <div className={styles.slotName}>
-                      {s ? s.name : isBot ? (relais ? 'Bot' : `Bot · ${BOT_LEVELS[view.bots.level].label}`) : 'Place libre'}
+                      {s ? s.name : isBot ? (complete ? 'Bot' : `Bot · ${BOT_LEVELS[view.bots.level].label}`) : 'Place libre'}
                       {s?.host && (
                         <span className={styles.hostChip}>
                           <Crown size={16} /> Hôte
@@ -220,7 +239,7 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
                           <WifiOff size={18} /> Déconnecté · place gardée {s?.graceLeft ?? 0} s
                         </>
                       )}
-                      {state === 'bot' && (relais ? 'Complète les équipes' : 'Ajouté par l’hôte')}
+                      {state === 'bot' && (complete ? 'Complète les équipes' : 'Ajouté par l’hôte')}
                       {state === 'free' && 'En attente d’un téléphone'}
                     </div>
                   </div>
@@ -233,7 +252,7 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
 
         <footer className={`${styles.footer} ${canLaunch ? styles.footerGo : ''}`} style={view.arenaPick ? { visibility: 'hidden' } : undefined}>
           <span className={styles.count}>
-            <b>{fighters}</b> {quiz || relais ? 'joueur' : 'combattant'}{fighters > 1 ? 's' : ''} prêt{fighters > 1 ? 's' : ''}
+            <b>{fighters}</b> {quiz || relais || cartes ? 'joueur' : 'combattant'}{fighters > 1 ? 's' : ''} prêt{fighters > 1 ? 's' : ''}
             {botCount > 0 && (
               <em>
                 {' '}

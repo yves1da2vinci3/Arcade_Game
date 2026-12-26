@@ -1,0 +1,266 @@
+.tete {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+}
+.corps {
+  position: absolute;
+  inset: 0;
+}
+.corps img,
+.fantome img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #fff;
+}
+.calque {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.calque * {
+  transform-box: view-box;
+}
+
+/* ───── Signes du Kem's ───── */
+.corps[data-geste='penche'] {
+  animation: penche 1.5s ease-in-out;
+}
+.corps[data-geste='hoche'] {
+  animation: hoche 1.5s ease-in-out;
+}
+.corps[data-geste='saute'] {
+  animation: saute 1.4s ease-in-out;
+}
+.corps[data-geste='tourne'] {
+  animation: tourne 1.3s cubic-bezier(0.5, 0, 0.3, 1);
+}
+@keyframes penche {
+  15%, 35% { transform: rotate(-26deg); }
+  50% { transform: rotate(0); }
+  65%, 85% { transform: rotate(-26deg); }
+}
+@keyframes hoche {
+  15%, 47%, 78% { transform: translateY(16%) scaleY(0.9); }
+  0%, 31%, 63%, 100% { transform: none; }
+}
+@keyframes saute {
+  0%, 10%, 50%, 60%, 100% { transform: scale(1.1, 0.86) translateY(7%); }
+  30%, 80% { transform: translateY(-42%) scale(0.95, 1.06); }
+}
+@keyframes tourne {
+  to { transform: rotate(360deg); }
+}
+.paupiere {
+  animation: clin 1.4s;
+}
+@keyframes clin {
+  0%, 8%, 42%, 56%, 92%, 100% { transform: scaleY(0); }
+  14%, 36%, 62%, 86% { transform: scaleY(1); }
+}
+
+/* ───── Réactions ───── */
+.tombe {
+  animation: tombe 0.75s cubic-bezier(0.4, 0, 0.7, 1) backwards;
+}
+@keyframes tombe {
+  0% { transform: translateY(-130px) rotate(-14deg); }
+  62% { transform: translateY(0) rotate(0); }
+  76% { transform: translateY(-9px) rotate(3deg); }
+}
+.boom {
+  transform-origin: 50px 50px;
+  animation: boom 0.5s 0.55s cubic-bezier(0.2, 1.7, 0.4, 1) backwards, tremble 0.14s 1.05s linear infinite;
+}
+@keyframes boom {
+  from { transform: scale(0); }
+}
+@keyframes tremble {
+  50% { transform: scale(1.04) rotate(2deg); }
+}
+.filet {
+  animation: filet 0.5s ease-in-out infinite alternate;
+  transform-origin: 50px 50px;
+}
+@keyframes filet {
+  to { opacity: 0.65; }
+}
+.jet {
+  animation: jet 0.95s var(--d, 0ms) linear infinite;
+}
+@keyframes jet {
+  0% { transform: translate(0, 0) scale(0.5); }
+  35% { transform: translate(calc(var(--x) * 0.55), var(--h)); }
+  100% { transform: translate(calc(var(--x) * 1.4), 58px); opacity: 0.2; }
+}
+.sueur {
+  animation: sueur 0.9s var(--d, 0ms) ease-in infinite;
+}
+@keyframes sueur {
+  0% { transform: scale(0); }
+  30% { transform: scale(1.5); }
+  100% { transform: translateY(22px) scale(1.5); opacity: 0; }
+}
+.flamme {
+  animation: flamme 0.42s var(--d) ease-in-out infinite alternate;
+}
+@keyframes flamme {
+  from { transform: scale(0.8, 0.65) skewX(-6deg); }
+  to { transform: scale(1.05, 1.15) skewX(7deg); }
+}
+.pouls {
+  stroke-dasharray: 38 100;
+  animation: pouls 0.95s linear infinite;
+  filter: drop-shadow(0 0 3px #ff4d6a);
+}
+@keyframes pouls {
+  from { stroke-dashoffset: 38; }
+  to { stroke-dashoffset: -100; }
+}
+.tete[data-effet='coeur'] .corps {
+  animation: bat 0.95s ease-in-out infinite;
+}
+@keyframes bat {
+  12%, 40% { transform: scale(1.12); }
+  26%, 60% { transform: scale(1); }
+}
+.roue {
+  animation: tourne 1s steps(9) infinite;
+}
+.klaxon {
+  animation: klaxon 0.55s ease-in-out 2;
+}
+@keyframes klaxon {
+  0%, 100% { transform: none; }
+  30% { transform: translate(-5px, 3px) scale(1.12); }
+}
+.onde {
+  animation: onde 0.55s var(--d) ease-out 3 backwards;
+}
+@keyframes onde {
+  from { opacity: 0; transform: translateX(-9px); }
+}
+.tete[data-effet='klaxon'] .corps {
+  animation: secoue 0.11s linear 12;
+}
+@keyframes secoue {
+  25% { transform: translate(-4%, 2%) rotate(-3deg); }
+  75% { transform: translate(4%, -2%) rotate(3deg); }
+}
+.gonfle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: boom 0.35s var(--d) cubic-bezier(0.2, 2, 0.4, 1) backwards;
+}
+.calque .gonfle {
+  transform-box: fill-box;
+}
+.rayon {
+  animation: rayon 0.35s 0.25s ease-out backwards, vibre 0.09s linear infinite;
+}
+@keyframes rayon {
+  from { transform: scaleX(0); }
+}
+@keyframes vibre {
+  50% { opacity: 0.82; }
+}
+.lueur {
+  animation: vibre 0.12s linear infinite;
+  filter: blur(1.5px);
+}
+.soleil {
+  transform-origin: 50px 50px;
+  animation: tourne 9s linear infinite;
+}
+.piece {
+  animation: piece 1.4s var(--d) linear infinite;
+}
+@keyframes piece {
+  0% { transform: translateY(0) scaleX(1); opacity: 0; }
+  10% { opacity: 1; }
+  25%, 75% { transform: translateY(50px) scaleX(0.15); }
+  50% { transform: translateY(75px) scaleX(1); }
+  100% { transform: translateY(165px) scaleX(1); opacity: 0; }
+}
+.tete[data-effet='gris'] .corps img,
+.tete[data-effet='fissure'] .corps img,
+.tete[data-effet='fantome'] .corps img {
+  filter: grayscale(1) brightness(0.72) contrast(1.05);
+  transition: filter 0.5s;
+}
+.tete[data-effet='gris'] .corps {
+  animation: affaisse 1s ease-out forwards;
+}
+@keyframes affaisse {
+  to { transform: translateY(5%) rotate(-5deg) scaleY(0.95); }
+}
+.nuage {
+  animation: nuage 0.6s ease-out backwards;
+}
+@keyframes nuage {
+  from { transform: translate(60px, -20px); opacity: 0; }
+}
+.pluie {
+  animation: pluie 0.62s var(--d) linear infinite;
+}
+@keyframes pluie {
+  to { transform: translate(-22px, 88px); opacity: 0.3; }
+}
+.fissure {
+  stroke-dasharray: 100;
+  animation: fissure 0.6s 0.25s steps(5) backwards;
+}
+@keyframes fissure {
+  from { stroke-dashoffset: 100; }
+}
+.tete[data-effet='fissure'] .corps {
+  animation: secoue 0.12s 0.2s linear 6;
+}
+.fantome {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  animation: fantome 1.9s 0.15s ease-out infinite;
+}
+.fantome img {
+  filter: brightness(1.7) saturate(0.35);
+}
+.fantome i {
+  position: absolute;
+  left: 25%;
+  top: -16%;
+  width: 50%;
+  height: 14%;
+  border: 0.3em solid #ffe27a;
+  border-radius: 50%;
+  box-shadow: 0 0 0.8em #ffe27a;
+}
+@keyframes fantome {
+  0% { transform: scale(0.9); opacity: 0; }
+  20% { opacity: 0.75; }
+  50% { transform: translate(9%, -55%) scale(0.95) rotate(6deg); }
+  100% { transform: translate(-8%, -120%) scale(0.85) rotate(-8deg); opacity: 0; }
+}
+.projecteur {
+  animation: projecteur 0.7s ease-out backwards;
+  transform-origin: 50px -150px;
+}
+@keyframes projecteur {
+  0% { transform: rotate(28deg); opacity: 0; }
+  40% { transform: rotate(-14deg); opacity: 1; }
+  70% { transform: rotate(7deg); }
+}
+.barreaux {
+  animation: barreaux 0.45s cubic-bezier(0.5, 0, 0.8, 1) backwards;
+}
+@keyframes barreaux {
+  0% { transform: translateY(-190px); }
+  75% { transform: none; }
+  88% { transform: translateY(-5px); }
+}

@@ -177,9 +177,9 @@
 }
 
 .gameCard {
-  --police: 23px;
+  --police: 19px;
   flex: none;
-  width: 158px;
+  width: 128px;
   opacity: 0.55;
   transition: opacity 0.35s;
 }

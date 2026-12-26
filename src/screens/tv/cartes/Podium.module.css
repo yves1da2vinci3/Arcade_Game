@@ -1,0 +1,104 @@
+.root {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  font-family: var(--font-display);
+  color: var(--text);
+  background:
+    radial-gradient(ellipse 55% 60% at 26% 60%, #ffcf5c26, transparent 70%),
+    linear-gradient(110deg, #131b40, #26123f 60%, #2b1147);
+  --logo-bg: linear-gradient(145deg, #ffe29a, #f0a52a);
+  --logo-ink: #3b2403;
+  --logo-glow: #ffcf5c80;
+  --kicker: #ffcf5c;
+  --title-glow: #ffcf5c60;
+}
+.portrait {
+  width: 190px;
+  padding: 6px;
+  border-radius: 50%;
+  background: var(--c);
+}
+.vignette {
+  flex: none;
+  width: 44px;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--c);
+}
+.duos {
+  position: absolute;
+  inset: 180px 64px 250px;
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 40px;
+}
+.duos section {
+  display: flex;
+  flex-direction: column;
+  border-radius: 34px;
+  border: 4px solid color-mix(in srgb, var(--c) 50%, #241a48);
+  background: color-mix(in srgb, var(--c) 9%, #1b1240);
+}
+.duos section[data-win] {
+  border-color: #ffcf5c;
+  box-shadow: 0 0 70px #ffcf5c50;
+}
+.duos header {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 40px 0;
+  color: var(--c);
+  font-size: 54px;
+}
+.duos header svg {
+  color: #ffcf5c;
+}
+.duos header strong {
+  margin-left: auto;
+  font-size: 110px;
+  line-height: 1;
+}
+.duos section > div {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+}
+.duos figure {
+  width: 210px;
+  margin: 0;
+  text-align: center;
+}
+.duos section[data-win] figure {
+  width: 260px;
+}
+.duos figure > div {
+  outline: 7px solid var(--c);
+  border-radius: 50%;
+}
+.duos figcaption {
+  position: relative;
+  z-index: 1;
+  margin: 24px -40px 0;
+}
+.duos figcaption b {
+  font-size: 40px;
+}
+.duos figcaption small {
+  display: block;
+  font-size: 24px;
+  color: #cdbff0;
+}
+.titres {
+  position: absolute;
+  left: 64px;
+  right: 64px;
+  bottom: 142px;
+}
+.titres > div {
+  grid-template-columns: repeat(4, 1fr);
+}

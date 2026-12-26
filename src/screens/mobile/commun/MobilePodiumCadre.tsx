@@ -19,17 +19,20 @@ interface Props {
   titles: { label: string; slot: number }[]
   /** Pour les joueurs qui ne sont pas l'hôte. */
   note?: string
+  /** Hôte : choix en plus au-dessus de « Rejouer » (changer de jeu de cartes), et le texte du bouton. */
+  autre?: ReactNode
+  rejouer?: string
   /** Hôte : « Rejouer » en attente, et la dernière erreur. */
   busy?: string
   error?: string | null
 }
 
 /** Fin de partie sur le téléphone, pour tous les jeux : rang et stats ; l'hôte choisit Rejouer ou Retour au salon. */
-export function MobilePodiumCadre({ view, player, place, won, lead, picture, char, stats, titles, note = 'L’hôte choisit la suite : rejouer ou revenir au salon.', busy, error }: Props) {
+export function MobilePodiumCadre({ view, player, place, won, lead, picture, char, stats, titles, note = 'L’hôte choisit la suite : rejouer ou revenir au salon.', autre, rejouer = 'Rejouer', busy, error }: Props) {
   const mine = titles.filter((t) => t.slot === player.slot)
   return (
     <div className={styles.root} style={{ ['--c' as string]: player.color }}>
-      <div className={styles.podium}>
+      <div className={styles.podium} data-dense={!!autre || undefined}>
         <section className={styles.rankBox}>
           {picture}
           <div className={`${styles.rankBig} ${won ? styles.rankGold : ''}`}>
@@ -62,6 +65,7 @@ export function MobilePodiumCadre({ view, player, place, won, lead, picture, cha
           {view.slots[player.slot]?.host ? (
             <div className={styles.hostBtns}>
               {error && <p className={styles.genError}>{error}</p>}
+              {autre}
               <button
                 type="button"
                 className={styles.cta}
@@ -71,7 +75,7 @@ export function MobilePodiumCadre({ view, player, place, won, lead, picture, cha
                   send({ t: 'host', cmd: 'rejouer' })
                 }}
               >
-                <RotateCcw size={22} /> {busy ?? 'Rejouer'}
+                <RotateCcw size={22} /> {busy ?? rejouer}
               </button>
               <button
                 type="button"

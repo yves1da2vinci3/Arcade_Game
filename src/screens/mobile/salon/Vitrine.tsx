@@ -4,6 +4,8 @@ import { BallSwatch } from '../../../components/BallSwatch'
 import { arenaChoices, arenaPickMsg, arenaPickOf } from '../../../game/arenaCatalog'
 import { BALLS } from '../../../game/dodge/balls'
 import { BALL_IDS } from '../../../game/dodge/types'
+import { JEU_INFO, PAQUET_INFO } from '../../../game/cartes/textes'
+import { CARTES_CHOIX, type JeuCartes } from '../../../game/cartes/types'
 import { THEMES } from '../../../game/quiz/catalog'
 import { CUSTOM_THEME_MAX } from '../../../game/quiz/types'
 import { MAP_INFO } from '../../../game/relais/textes'
@@ -13,7 +15,7 @@ import { Carrousel, Points } from './Carrousel'
 import styles from './Salon.module.css'
 
 /** Réglages qui se choisissent en image, un écran chacun. */
-export type VitrineId = 'arene' | 'map' | 'balle' | 'theme'
+export type VitrineId = 'arene' | 'map' | 'balle' | 'theme' | 'jeu' | 'paquet'
 
 interface Choix {
   id: string
@@ -48,6 +50,18 @@ const LISTES: Record<VitrineId, { titre: string; choix: (v: RoomView) => Choix[]
     choix: () => BALL_IDS.map((id) => ({ id, nom: BALLS[id].name, texte: `${BALLS[id].tagline} · ${BALLS[id].effect}`, accent: id === 'classic' ? '#ff9a2e' : BALLS[id].accent, visuel: <BallSwatch id={id} size={132} /> })),
     pris: (v) => v.dodge.ball,
     prend: (_, id) => send({ t: 'dodge:settings', s: { ball: id as RoomView['dodge']['ball'] } }),
+  },
+  jeu: {
+    titre: 'Jeu',
+    choix: () => (Object.keys(JEU_INFO) as JeuCartes[]).map((id) => ({ id, nom: JEU_INFO[id].nom, texte: `${JEU_INFO[id].joueurs} · ${JEU_INFO[id].texte}`, accent: JEU_INFO[id].accent, image: JEU_INFO[id].image })),
+    pris: (v) => v.cartes.jeu,
+    prend: (_, id) => send({ t: 'cartes:settings', s: { jeu: id as JeuCartes } }),
+  },
+  paquet: {
+    titre: 'Paquet',
+    choix: () => CARTES_CHOIX.paquet.map((id) => ({ id, nom: PAQUET_INFO[id].nom, texte: PAQUET_INFO[id].texte, accent: '#ffc94d', image: `/cartes/jeux/${id}.webp` })),
+    pris: (v) => v.cartes.paquet,
+    prend: (_, id) => send({ t: 'cartes:settings', s: { paquet: id as RoomView['cartes']['paquet'] } }),
   },
   theme: {
     titre: 'Thème',

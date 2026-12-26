@@ -66,6 +66,15 @@ export const GAMES: GameInfo[] = [
     accent: '#ff8a3d',
     controls: 'Paysage • Joystick',
   },
+  {
+    id: 'cartes',
+    carte: carte('cartes'),
+    name: 'Jeux de cartes',
+    tagline: 'Card Rush, 8 Américain ou Kem’s : la TV est la table',
+    players: '2–6 J',
+    accent: '#ffc94d',
+    controls: 'Portrait • Votre main',
+  },
 ]
 
 /** Ce jeu propose-t-il plusieurs arènes ? */

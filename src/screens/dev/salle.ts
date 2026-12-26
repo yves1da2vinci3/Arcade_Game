@@ -1,6 +1,7 @@
 import type { RoomView } from '../../net/bus'
 import { DEFAULT_BOXE_SETTINGS } from '../../game/boxe/arenas'
 import { DEFAULT_CHASE_SETTINGS } from '../../game/chase/types'
+import { DEFAULT_CARTES_SETTINGS } from '../../game/cartes/types'
 import { DEFAULT_DODGE_SETTINGS } from '../../game/dodge/types'
 import { DEFAULT_QUIZ_SETTINGS } from '../../game/quiz/types'
 
@@ -15,6 +16,7 @@ export const salleFictive = (v: Partial<RoomView>): RoomView => ({
   dodge: DEFAULT_DODGE_SETTINGS,
   chase: DEFAULT_CHASE_SETTINGS,
   relais: { niveau: 5, map: 'crepuscule', jouee: 'crepuscule' },
+  cartes: DEFAULT_CARTES_SETTINGS,
   slots: Array(6).fill(null),
   bots: { count: 0, level: 'normal' },
   roster: [],
@@ -28,6 +30,7 @@ export const salleFictive = (v: Partial<RoomView>): RoomView => ({
   dodgeResult: null,
   chaseResult: null,
   relaisResult: null,
+  cartesResult: null,
   quizGenerating: false,
   quizGenError: null,
   ...v,

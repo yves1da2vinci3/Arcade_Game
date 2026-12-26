@@ -245,6 +245,32 @@
   }
 }
 
+/* Un choix de plus pour l'hôte (jeux de cartes) : portrait et rang côte à côte, tout tient sans défiler */
+@media (orientation: portrait) {
+  .podium[data-dense] {
+    align-content: space-evenly;
+  }
+
+  .podium[data-dense] .rankBox {
+    flex-flow: row wrap;
+    justify-content: center;
+    column-gap: 22px;
+  }
+
+  .podium[data-dense] .rankBig {
+    font-size: min(27vw, 14dvh);
+  }
+
+  .podium[data-dense] :is(.lead, .charName) {
+    flex: 1 0 100%;
+  }
+
+  .podium[data-dense] .hostBtns {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
 .rankBox {
   display: flex;
   flex-direction: column;

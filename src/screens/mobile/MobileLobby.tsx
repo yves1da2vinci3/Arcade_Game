@@ -4,6 +4,8 @@ import { CarteJeu, depuis } from '../../components/CarteJeu'
 import { arenaChoiceOf } from '../../game/arenaCatalog'
 import { MAX_PLAYERS, type BotLevel } from '../../game/config'
 import { GAMES, gameOf } from '../../game/games'
+import { kemsBots } from '../../game/cartes/textes'
+import { KEMS_JOUEURS } from '../../game/cartes/types'
 import { relaisBots } from '../../game/relais/types'
 import { send, type RoomView } from '../../net/bus'
 import { Carrousel, Points } from './salon/Carrousel'
@@ -14,7 +16,7 @@ import { usePadPreload } from './usePadPreload'
 import { vibrate, type PadPlayer } from './useController'
 import styles from './salon/Salon.module.css'
 
-const FEUILLES: ReglageId[] = ['bots', 'format', 'ambiance', 'longueur']
+const FEUILLES: ReglageId[] = ['bots', 'format', 'ambiance', 'longueur', 'regles', 'partie']
 
 /**
  * Salon sur le téléphone. L'hôte choisit le jeu dans un carrousel de cartes en relief, ouvre sa fiche s'il veut régler, un réglage
@@ -41,10 +43,12 @@ export function MobileLobby({ view, player, onEdit }: { view: RoomView; player: 
   const maxBots = MAX_PLAYERS - joueurs.length
   /** Relais : deux équipes complètes, les bots s'ajoutent tout seuls. */
   const relais = jeu.id === 'relais'
-  const bots = relais ? relaisBots(Math.max(1, prets)) : Math.min(view.bots.count, maxBots)
-  const total = prets + bots
+  /** Kem's : quatre joueurs, bots compris ; les premiers arrivés jouent. */
+  const kems = jeu.id === 'cartes' && view.cartes.jeu === 'kems'
+  const bots = relais ? relaisBots(Math.max(1, prets)) : kems ? kemsBots(Math.max(1, prets)) : Math.min(view.bots.count, maxBots)
+  const total = kems ? Math.min(KEMS_JOUEURS, prets + bots) : prets + bots
   const libreVide = jeu.id === 'quiz' && view.quiz.theme === 'custom' && !view.quiz.customTheme.trim()
-  const assez = prets >= 1 && total >= (jeu.id === 'quiz' || relais ? 1 : 2)
+  const assez = prets >= 1 && total >= (jeu.id === 'quiz' || relais || kems ? 1 : 2)
   const peut = assez && !view.quizGenerating && !libreVide
 
   // Persos du jeu en cours chargés en fond (choix du perso sans modèle en blocs)
@@ -173,7 +177,7 @@ export function MobileLobby({ view, player, onEdit }: { view: RoomView; player: 
                   vibrate([20, 30, 40])
                   send({ t: 'host', cmd: 'entrainement' })
                 }}
-                note={relais ? `${total >= 6 ? '3 contre 3' : '2 contre 2'}${bots > 0 ? ` · ${bots} bot${bots > 1 ? 's' : ''} pour compléter` : ''}` : undefined}
+                note={relais ? `${total >= 6 ? '3 contre 3' : '2 contre 2'}${bots > 0 ? ` · ${bots} bot${bots > 1 ? 's' : ''} pour compléter` : ''}` : kems ? (prets > KEMS_JOUEURS ? 'Les quatre premiers arrivés jouent, les autres regardent' : bots > 0 ? `${bots} bot${bots > 1 ? 's' : ''} pour compléter les équipes` : 'Deux contre deux') : undefined}
               />
             </>
           ) : (

@@ -9,6 +9,7 @@ Party games en local : TV = console, téléphones = manettes (même Wi‑Fi). L'
 | **Dodgeball Royale** | [`docs/dodgeball.md`](docs/dodgeball.md) | [`docs/cahier_de_charges_dodgeball.md`](docs/cahier_de_charges_dodgeball.md), ajouts [`../docs/cahier_de_charges_dodgeball_ajouts.md`](../docs/cahier_de_charges_dodgeball_ajouts.md) |
 | **Chat & Souris** | [`docs/chat-souris.md`](docs/chat-souris.md) | [`docs/cahier_de_charges_chase.md`](docs/cahier_de_charges_chase.md) |
 | **Le Relais des Lanternes** | [`docs/relais.md`](docs/relais.md) | — |
+| **Jeux de cartes** (Card Rush, 8 Américain, Kem's) | [`docs/cartes.md`](docs/cartes.md) | [`docs/cahier_de_charges_cartes.md`](docs/cahier_de_charges_cartes.md) |
 
 Aussi : [salon et chargement](docs/salon.md), [modèles 3D](docs/modeles-3d.md), [son](docs/son.md).
 
@@ -46,7 +47,7 @@ Chaque onglet `/play` est un joueur différent.
 | `/` | Accueil : ouvrir la console ou rejoindre |
 | `/tv` | Console (TV) : salon, choix du boxeur, tutoriel, ring 3D, podium |
 | `/play?room=1234` | Manette (téléphone) : rejoindre, prêt, choix, tutoriel, commandes, podium |
-| `/dev/train`, `/dev/dodge`, `/dev/chase`, `/dev/relais` | Une partie sans salle ni téléphone (développement uniquement) |
+| `/dev/train`, `/dev/dodge`, `/dev/chase`, `/dev/relais`, `/dev/table` | Une partie sans salle ni téléphone (développement uniquement) |
 | `/dev/model`, `/dev/arena`, `/dev/cartes` | Poses des persos, salon et choix de l'arène, sujets des cartes de jeu (développement uniquement) |
 
 ## Réseau
@@ -75,13 +76,14 @@ npm run check:kits   # coups et combos des 9 boxeurs : portée, endurance, recha
 npm run check:arms   # bras dans le corps : échoue pour Lotus au-delà de 1,5 cm, liste les autres persos
 npm run check:motion # fluidité des coups de pied et des combos (vrais modèles, sans navigateur) : coupures, membres qui sautent, tête, corps loin de sa place, appuis entre deux coups
 npm run check:relais # règles, niveaux et bots du Relais des Lanternes
+npm run check:cartes # règles, options et bots des trois jeux de cartes
 ```
 
 Les commandes `npm run build:<nom>` refont les modèles et les animations : [`docs/modeles-3d.md`](docs/modeles-3d.md).
 
 ## Structure
 
-Un dossier par jeu (`boxe/`, `quiz/`, `dodge/`, `chase/`, `relais/`), et `commun/` pour ce que plusieurs jeux partagent.
+Un dossier par jeu (`boxe/`, `quiz/`, `dodge/`, `chase/`, `relais/`, `cartes/`), et `commun/` pour ce que plusieurs jeux partagent.
 
 - `server/` : serveur de salle. Logique (`room.ts`), branchement Socket.io dans Vite (`plugin.ts`), compteur de salles (`stats.ts`), questions générées (`quiz-gen.ts`).
 - `src/net/` : protocole (`protocol.ts`), client réseau (`bus.ts`), liaison directe (`direct.ts`), tri des ordres reçus (`inbox.ts`).

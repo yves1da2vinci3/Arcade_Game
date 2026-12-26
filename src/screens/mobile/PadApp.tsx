@@ -32,6 +32,11 @@ const MobileChasePodium = lazy(() => import('./chase/MobileChasePodium').then((m
 const MobileRelaisSelect = lazy(() => import('./relais/MobileRelaisSelect').then((m) => ({ default: m.MobileRelaisSelect })))
 const MobileRelaisPad = lazy(() => import('./relais/MobileRelaisPad').then((m) => ({ default: m.MobileRelaisPad })))
 const MobileRelaisPodium = lazy(() => import('./relais/MobileRelaisPodium').then((m) => ({ default: m.MobileRelaisPodium })))
+// Jeux de cartes
+const MobileCartesChoix = lazy(() => import('./cartes/MobileCartesChoix').then((m) => ({ default: m.MobileCartesChoix })))
+const MobileDefausse = lazy(() => import('./cartes/MobileDefausse').then((m) => ({ default: m.MobileDefausse })))
+const MobileKems = lazy(() => import('./cartes/MobileKems').then((m) => ({ default: m.MobileKems })))
+const MobileCartesPodium = lazy(() => import('./cartes/MobileCartesPodium').then((m) => ({ default: m.MobileCartesPodium })))
 
 /** Garde l'écran allumé pendant la soirée : la veille est la première cause de déconnexion. */
 function useWakeLock(on: boolean) {
@@ -123,6 +128,11 @@ export function PadApp() {
     if (view.stage === 'choix') screen = <MobileRelaisSelect key={view.game} player={player} />
     else if (view.stage === 'podium') screen = <MobileRelaisPodium view={view} player={player} />
     else screen = <MobileRelaisPad key={view.game} player={player} />
+  } else if (view.mode === 'cartes') {
+    if (view.stage === 'choix') screen = <MobileCartesChoix key={view.game} player={player} />
+    else if (view.stage === 'podium') screen = <MobileCartesPodium view={view} player={player} />
+    else if (view.cartes.jeu === 'kems') screen = <MobileKems key={view.game} view={view} player={player} />
+    else screen = <MobileDefausse key={view.game} view={view} player={player} />
   } else if (view.stage === 'choix') screen = <MobileSelect key={view.game} player={player} />
   else if (view.stage === 'tutoriel') screen = <MobileTutorial player={player} />
   else if (view.stage === 'combat') screen = <MobileController key={view.game} player={player} />

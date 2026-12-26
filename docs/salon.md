@@ -5,13 +5,13 @@
 L'hôte choisit le jeu dans un **carrousel de cartes en relief**, sur son téléphone. La TV montre les mêmes cartes : celle de l'hôte grandit, ses réglages à côté.
 
 - **Carte** (`src/components/CarteJeu.tsx`) : décor, halo, sujet détouré qui dépasse du cadre, reflet, titre. Chaque couche se décale quand la carte bascule sous le doigt, ou avec l'inclinaison du téléphone (Android en HTTPS seulement). Aucun moteur 3D : des transformations CSS, écrites sans rendu React.
-- **Carrousel** (`src/screens/mobile/salon/Carrousel.tsx`) : sert aux jeux, arènes, maps, balles et thèmes. Le choix part au serveur quand le carrousel s'arrête (180 ms), pas pendant le geste.
-- **Fiche du jeu** (toucher la carte ou « Régler ») : une ligne par réglage (`Fiche.tsx`), un seul réglage par écran. Choix en image : `Vitrine.tsx`. Choix courts (bots, questions, ambiance, longueur) : `Feuille.tsx`. « Prêt » et « Lancer » restent en bas : on peut lancer sans rien régler.
+- **Carrousel** (`src/screens/mobile/salon/Carrousel.tsx`) : sert aux jeux, arènes, maps, balles, thèmes, jeux et paquets de cartes. Le choix part au serveur quand le carrousel s'arrête (180 ms), pas pendant le geste.
+- **Fiche du jeu** (toucher la carte ou « Régler ») : une ligne par réglage (`Fiche.tsx`), un seul réglage par écran. Choix en image : `Vitrine.tsx`. Choix courts (bots, questions, ambiance, longueur, règles et partie des jeux de cartes) : `Feuille.tsx`. « Prêt » et « Lancer » restent en bas : on peut lancer sans rien régler.
 - **Autres joueurs** : la carte du jeu choisi, le résumé des réglages et le bouton Prêt.
 
-Images : `public/lobby/cartes/{jeu}-{fond,sujet}.webp`, environ 370 Ko pour les dix. Pour les refaire, capturer les sujets sur `/dev/cartes` (fond transparent), puis lancer `node scripts/build-cartes.mjs <dossier des captures>`.
+Images : `public/lobby/cartes/{jeu}-{fond,sujet}.webp`, environ 480 Ko pour les douze. Pour les refaire, capturer les sujets sur `/dev/cartes` (fond transparent), puis lancer `node scripts/build-cartes.mjs <dossier des captures> [jeu…]`.
 
-Nouveau jeu : ses deux images, une entrée dans `src/game/games.ts`, ses lignes dans `Fiche.tsx`. Outil sans salle : `/dev/arena?screen=salon|invite|tvsalon&game=boxe|quiz|dodge|chase|relais`.
+Nouveau jeu : ses deux images, une entrée dans `src/game/games.ts`, ses lignes dans `Fiche.tsx`. Outil sans salle : `/dev/arena?screen=salon|invite|tvsalon&game=boxe|quiz|dodge|chase|relais|cartes`.
 
 ## Écran de choix de l'arène (tous les jeux à arènes)
 
@@ -21,6 +21,6 @@ Un nouveau jeu à arènes : `arenas: true` dans `src/game/games.ts`, une entrée
 
 ## Chargement
 
-- **TV** : à l'ouverture de `/tv`, l'écran « Chargement de la soirée » (`TvBoot`, `src/screens/tv/preload.ts`) charge le code des écrans des 5 jeux, et avec lui tous les modèles 3D (`useGLTF.preload` en tête des modules), les images et les voix. La salle s'ouvre en même temps ; le salon s'affiche à la fin (au plus tard après 25 s). Aucun perso n'apparaît plus en blocs (modèle de repli tant que son glb charge).
+- **TV** : à l'ouverture de `/tv`, l'écran « Chargement de la soirée » (`TvBoot`, `src/screens/tv/preload.ts`) charge le code des écrans des 6 jeux, et avec lui tous les modèles 3D (`useGLTF.preload` en tête des modules), les images et les voix. La salle s'ouvre en même temps ; le salon s'affiche à la fin (au plus tard après 25 s). Aucun perso n'apparaît plus en blocs (modèle de repli tant que son glb charge).
 - **Téléphones** : au salon, les persos du jeu en cours chargent en fond (`usePadPreload`), avec un fin trait de progression au-dessus des boutons. Un seul jeu à la fois. Chez l'hôte, le chargement attend 1,2 s sur le même jeu, ou l'ouverture de sa fiche : balayer le carrousel ne charge donc rien.
 - **Rideau « Préparation de l'arène »** (`ArenaCurtain`, `src/three/commun/WarmUp.tsx`) : au début de chaque partie de Boxe Royale, Dodgeball et Chat & Souris, il cache la scène le temps de compiler ses shaders (`compileAsync`) et de rendre quelques images, puis s'ouvre. La simulation n'avance qu'à ce moment (`WarmGate`) : entrées, plan large et décompte ne sont jamais coupés par un gel.

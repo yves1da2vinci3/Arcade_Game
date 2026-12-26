@@ -23,7 +23,7 @@ interface Classe extends Joueur {
 }
 
 /** Cadre des podiums : fond, en-tête, contenu, et la suite, que l'hôte choisit sur son téléphone. */
-export function TvPodiumCadre({ view, css = styles, className = ecran.root, dots, canvas, kicker, title, children }: { view: RoomView; css?: Css; className?: string; dots?: string; canvas?: ReactNode; kicker: string; title: string; children: ReactNode }) {
+export function TvPodiumCadre({ view, css = styles, className = ecran.root, dots, canvas, kicker, title, suite, children }: { view: RoomView; css?: Css; className?: string; dots?: string; canvas?: ReactNode; kicker: string; title: string; suite?: string; children: ReactNode }) {
   const host = view.slots.find((s) => s?.host)
   return (
     <div className={className}>
@@ -35,7 +35,7 @@ export function TvPodiumCadre({ view, css = styles, className = ecran.root, dots
         <footer className={css.footer}>
           {host ? (
             <>
-              <Crown size={26} /> {host.name} choisit sur son téléphone : <b>Rejouer</b> ou <b>Retour au salon</b>
+              <Crown size={26} /> {host.name} choisit sur son téléphone : {suite ? <b>{suite}</b> : <b>Rejouer</b>} ou <b>Retour au salon</b>
             </>
           ) : (
             'En attente de l’hôte…'
@@ -102,6 +102,8 @@ interface Props<E extends Classe> {
   dots?: string
   canvas?: ReactNode
   kicker: string
+  /** Pied de page, à la place de « Rejouer » (jeux de cartes : un autre jeu est choisi). */
+  suite?: string
   /** Fin de la phrase du titre : « Awa remporte la partie ! ». */
   wins: string
   /** Couleur d'un titre sans joueur connu. */

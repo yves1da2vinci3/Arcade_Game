@@ -27,6 +27,7 @@ const DEFAULT_IDS = {
   lotus: 'MF3mGyEYCl7XYWbV9V6O', // Elli — claire, précise (Wing Chun)
   jinsoo: 'pNInz6obpgDQGcFmaJgB', // Adam — masculin, un peu grave (ivresse)
   zumbi: 'VR6AewLTigWG4xSOukaG', // Arnold — masculin, posé, chaleureux (capoeira)
+  cartes: 'IKne3meq5aSn9XLyUdCD', // Charlie — annonceur des jeux de cartes
 }
 
 /**
@@ -99,6 +100,19 @@ const LINES = {
     win: 'La roda est à moi.',
     ko: "La danse s'arrête.",
   },
+  // Annonceur des jeux de cartes (src/audio/cartes.ts) ; « Kemss » : le s se prononce
+  cartes: {
+    derniere: 'Dernière carte !',
+    oubli: 'Oubli !',
+    kems: 'Kemss !',
+    double: 'Double Kemss !',
+    contre: 'Contre Kemss !',
+    rate: 'Raté !',
+    grille: 'Grillé !',
+    renvoi: 'Renvoyé !',
+    encaisse: 'Aïe, aïe, aïe !',
+    manche: 'Manche gagnée !',
+  },
 }
 
 /** Réglages de voix : répliques (lecture posée) et cris (kiai : plus instables, plus expressifs). */
@@ -140,7 +154,7 @@ async function ensureLine(apiKey, voiceId, id, line, text) {
   const file = join(dir, `${line}.mp3`)
   if (existsSync(file)) return
   console.log(id, line, '…')
-  const mp3 = await speak(apiKey, voiceId, text, line.startsWith('kiai') ? SHOUT : SPOKEN)
+  const mp3 = await speak(apiKey, voiceId, text, line.startsWith('kiai') || id === 'cartes' ? SHOUT : SPOKEN)
   writeFileSync(file, mp3)
   console.log(id, line, mp3.length)
 }

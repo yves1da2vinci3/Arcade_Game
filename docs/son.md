@@ -46,6 +46,8 @@ Les répliques des boxeurs (entrée, spéciale, victoire, K.O.) sont des mp3 dan
 - 4 kiai (`kiai1` à `kiai4`), joués sur ses techniques et ses coups lourds ou finaux de combo : variante au hasard, jamais deux fois la même d'affilée, un cri au plus toutes les 0,6 s (`KIAI` et `speakKiai`, `src/audio/voices.ts`) ;
 - `sweep` (« Au sol ! »), en réserve : il n'a plus de balayage depuis son kit capturé.
 
+Les jeux de cartes ont un annonceur : dix mots dans `public/voices/cartes/` (`src/audio/cartes.ts`). Leur musique et leurs bruits sont synthétisés.
+
 Zumbi a aussi une réplique `sweep` (rasteira), dans `public/voices/zumbi/`.
 Le navigateur bloque le son jusqu'au premier geste : sur la TV, cliquer la pastille « Cliquez pour activer le son ».
 Touche **M** ou la même pastille pour couper / remettre le son (choix mémorisé).

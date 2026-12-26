@@ -343,6 +343,54 @@ assert(tv2.last('welcome')!.code === code && tv2.view().stage === 'salon' && tv2
   assert(con.view().relais.map === 'surprise' && con.view().relais.jouee !== first, '« Surprise » : autre map à « Rejouer »')
 }
 
+// ── Jeux de cartes : main privée, Kem's toujours à 4, changement de jeu au podium ──
+{
+  const con = new FakePeer('cartes-tv')
+  con.say({ t: 'hello-console' })
+  const room = con.last('welcome')!.code
+  const pads = Array.from({ length: 6 }, (_, i) => {
+    const p = new FakePeer(`cartes-${i}`)
+    p.say({ t: 'hello-pad', room })
+    p.say({ t: 'join', name: `C${i}`, slot: i })
+    p.say({ t: 'ready', ready: true })
+    return p
+  })
+  const [host, second] = pads
+  host.say({ t: 'mode', mode: 'cartes' })
+  assert(con.view().mode === 'cartes', 'mode cartes accepté')
+  second.say({ t: 'cartes:settings', s: { jeu: 'rush' } })
+  assert(con.view().cartes.jeu === 'huit', 'réglages réservés à l’hôte')
+  host.say({ t: 'cartes:settings', s: { jeu: 'poker', tour: 1, kemsScore: 5 } as never })
+  assert(con.view().cartes.jeu === 'huit' && con.view().cartes.tour === 20 && con.view().cartes.kemsScore === 5, 'valeurs inconnues refusées, les bonnes gardées')
+  host.say({ t: 'cartes:settings', s: { jeu: 'kems' } })
+  host.say({ t: 'host', cmd: 'lancer' })
+  assert(con.view().stage === 'choix' && con.view().roster.map((r) => r.slot).join() === '0,1,2,3', 'Kem’s à six téléphones : les quatre premiers arrivés jouent')
+  con.say({ t: 'advance', from: 'choix' })
+  assert(con.view().stage === 'combat', 'choix → partie, sans tutoriel')
+  pads.forEach((p) => (p.inbox = []))
+  con.say({ t: 'cartes:main', p: 1, m: { slot: 1 } as never })
+  assert(second.last('cartes:main') && pads.every((p) => p === second || !p.last('cartes:main')), 'une main n’arrive que sur le téléphone de son joueur')
+  second.say({ t: 'cartes:main', p: 0, m: { slot: 0 } as never })
+  assert(!host.last('cartes:main') && !con.last('cartes:main'), 'un téléphone n’envoie pas de main')
+  second.say({ t: 'cartes:act', p: 4, a: { k: 'renouveler' } })
+  assert(con.last('cartes:act')?.p === 1, 'coup relayé, place vérifiée')
+  con.say({ t: 'advance', from: 'combat' })
+  hub.disconnect(pads[1])
+  hub.disconnect(pads[4])
+  hub.disconnect(pads[5])
+  clock += 31
+  hub.tick()
+  host.say({ t: 'host', cmd: 'rejouer' })
+  assert(con.view().stage === 'choix' && con.view().roster.length === 4 && con.view().roster.filter((r) => r.bot).length === 1, '« Rejouer » au Kem’s : toujours quatre')
+  con.say({ t: 'advance', from: 'choix' })
+  con.say({ t: 'advance', from: 'combat' })
+  second.say({ t: 'cartes:settings', s: { jeu: 'huit' } })
+  host.say({ t: 'cartes:settings', s: { jeu: 'rush', tour: 30 } })
+  assert(con.view().stage === 'podium' && con.view().cartes.jeu === 'rush' && con.view().cartes.tour === 20, 'au podium, l’hôte change de jeu, et rien d’autre')
+  host.say({ t: 'host', cmd: 'rejouer' })
+  assert(con.view().stage === 'choix' && con.view().cartesResult === null && con.view().roster.length >= 3, 'autre jeu lancé sans repasser par le salon')
+}
+
 // ── Compteur de l'accueil : salles créées et salles en ligne ──
 {
   const [made, live] = [created, hub.online()]

@@ -1,6 +1,6 @@
 /**
  * Lance un test de scripts/ (check-<nom>.ts) avec la résolution de modules de Vite.
- * Usage : npm run check:room | check:kits | check:motion | check:relais (`node scripts/check.mjs <nom>`)
+ * Usage : npm run check:room | check:kits | check:motion | check:relais | check:cartes (`node scripts/check.mjs <nom>`)
  *
  * Le cache de Vite va dans un dossier temporaire, effacé à la sortie.
  */
@@ -11,7 +11,7 @@ import { createServer } from 'vite'
 
 const nom = process.argv[2]
 if (!/^[a-z]+$/.test(nom ?? '') || !existsSync(`scripts/check-${nom}.ts`)) {
-  console.error('Usage : node scripts/check.mjs room | kits | motion | relais')
+  console.error('Usage : node scripts/check.mjs room | kits | motion | relais | cartes')
   process.exit(1)
 }
 

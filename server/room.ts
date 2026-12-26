@@ -8,6 +8,7 @@ import { BOXE_ARENA_PICKS, DEFAULT_BOXE_SETTINGS, type BoxeSettings } from '../s
 import { BALL_IDS, DEFAULT_DODGE_SETTINGS, DODGE_ARENA_PICKS, type DodgeResult, type DodgeSettings } from '../src/game/dodge/types.ts'
 import { CHASE_ARENA_PICKS, DEFAULT_CHASE_SETTINGS, type ChaseResult, type ChaseSettings } from '../src/game/chase/types.ts'
 import { DEFAULT_RELAIS_SETTINGS, RELAIS_MAPS, RELAIS_NIVEAUX, relaisBots, type RelaisResult, type RelaisSettings } from '../src/game/relais/types.ts'
+import { CARTES_CHOIX, DEFAULT_CARTES_SETTINGS, KEMS_JOUEURS, type CartesResult, type CartesSettings } from '../src/game/cartes/types.ts'
 import {
   CUSTOM_THEME_MAX,
   DEFAULT_QUIZ_SETTINGS,
@@ -21,6 +22,7 @@ import {
 } from '../src/game/quiz/types.ts'
 import {
   CONSOLE_BROADCAST,
+  CONSOLE_TO_SLOT,
   type GameMode,
   PAD_TO_CONSOLE,
   type BusMsg,
@@ -66,10 +68,12 @@ interface Room {
   dodge: DodgeSettings
   chase: ChaseSettings
   relais: RelaisSettings
+  cartes: CartesSettings
   quizResult: QuizResult | null
   dodgeResult: DodgeResult | null
   chaseResult: ChaseResult | null
   relaisResult: RelaisResult | null
+  cartesResult: CartesResult | null
   /** Pack généré (thème custom) — hors RoomView. */
   quizQuestions: QuizQuestion[] | null
   quizGenerating: boolean
@@ -216,10 +220,12 @@ export class Hub {
       dodge: { ...DEFAULT_DODGE_SETTINGS },
       chase: { ...DEFAULT_CHASE_SETTINGS },
       relais: { ...DEFAULT_RELAIS_SETTINGS },
+      cartes: { ...DEFAULT_CARTES_SETTINGS },
       quizResult: null,
       dodgeResult: null,
       chaseResult: null,
       relaisResult: null,
+      cartesResult: null,
       quizQuestions: null,
       quizGenerating: false,
       quizGenError: null,
@@ -241,8 +247,8 @@ export class Hub {
   private fromConsole(room: Room, peer: Peer, msg: BusMsg) {
     if (CONSOLE_BROADCAST.has(msg.t)) {
       for (const { peer } of room.pads.values()) peer.send(msg)
-    } else if (msg.t === 'event' || msg.t === 'rtc' || msg.t === 'pong') {
-      room.slots[msg.p]?.peer?.send(msg)
+    } else if (CONSOLE_TO_SLOT.has(msg.t)) {
+      room.slots[(msg as { p: number }).p]?.peer?.send(msg)
     } else if (msg.t === 'result') {
       room.result = msg.r
       this.broadcastRoom(room)
@@ -258,9 +264,12 @@ export class Hub {
     } else if (msg.t === 'relais:result') {
       room.relaisResult = msg.r
       this.broadcastRoom(room)
+    } else if (msg.t === 'cartes:result') {
+      room.cartesResult = msg.r
+      this.broadcastRoom(room)
     } else if (msg.t === 'advance') {
       if (room.stage !== msg.from) return
-      if (room.stage === 'choix') room.stage = room.mode === 'quiz' ? 'quiz' : room.quick || room.training || room.mode === 'relais' ? 'combat' : 'tutoriel'
+      if (room.stage === 'choix') room.stage = room.mode === 'quiz' ? 'quiz' : room.quick || room.training || room.mode === 'relais' || room.mode === 'cartes' ? 'combat' : 'tutoriel'
       else if (room.stage === 'quiz') room.stage = 'podium'
       else if (room.stage === 'tutoriel') room.stage = 'combat'
       else if (room.stage === 'combat') room.stage = 'podium'
@@ -335,7 +344,7 @@ export class Hub {
         return this.hostCmd(room, msg.cmd)
       case 'mode':
         if (!this.isHost(room, slotIdx) || room.stage !== 'salon') return
-        room.mode = msg.mode === 'quiz' || msg.mode === 'dodge' || msg.mode === 'chase' || msg.mode === 'relais' ? msg.mode : 'boxe'
+        room.mode = (['quiz', 'dodge', 'chase', 'relais', 'cartes'] as const).find((m) => m === msg.mode) ?? 'boxe'
         room.arenaPick = null
         return this.broadcastRoom(room)
       case 'arena:screen':
@@ -376,6 +385,16 @@ export class Hub {
         if (!this.isHost(room, slotIdx) || room.stage !== 'salon' || !msg.s || typeof msg.s !== 'object') return
         if (RELAIS_NIVEAUX.includes(msg.s.niveau as never)) room.relais.niveau = msg.s.niveau!
         if (msg.s.map === 'surprise' || RELAIS_MAPS.includes(msg.s.map as never)) room.relais.map = msg.s.map!
+        return this.broadcastRoom(room)
+      }
+      case 'cartes:settings': {
+        if (!this.isHost(room, slotIdx) || !msg.s || typeof msg.s !== 'object') return
+        if (room.stage !== 'salon' && !(room.stage === 'podium' && room.mode === 'cartes')) return
+        for (const k of Object.keys(CARTES_CHOIX) as (keyof CartesSettings)[]) {
+          // Au podium, seul le jeu change
+          if (room.stage === 'podium' && k !== 'jeu') continue
+          if ((CARTES_CHOIX[k] as readonly unknown[]).includes(msg.s[k])) Object.assign(room.cartes, { [k]: msg.s[k] })
+        }
         return this.broadcastRoom(room)
       }
       case 'skip':
@@ -436,7 +455,8 @@ export class Hub {
     if (cmd === 'lancer') {
       if (room.stage !== 'salon' || !this.canLaunch(room)) return
       const humans = this.readyPlayers(room)
-      room.roster = [...humans.map((i) => this.entryOf(room, i)), ...this.botEntries(room, humans)]
+      if (room.mode === 'cartes') room.roster = this.cartesRoster(room, [])
+      else room.roster = [...humans.map((i) => this.entryOf(room, i)), ...this.botEntries(room, humans)]
       room.quick = false
       room.training = false
     } else if (cmd === 'entrainement') {
@@ -451,7 +471,8 @@ export class Hub {
     } else if (cmd === 'rejouer') {
       if (room.stage !== 'podium') return
       // Mêmes joueurs, sans ceux qui sont partis entre-temps
-      room.roster = room.roster.filter((r) => r.bot || room.slots[r.slot]).map((r) => (r.bot ? r : this.entryOf(room, r.slot)))
+      if (room.mode === 'cartes') room.roster = this.cartesRoster(room, room.roster)
+      else room.roster = room.roster.filter((r) => r.bot || room.slots[r.slot]).map((r) => (r.bot ? r : this.entryOf(room, r.slot)))
       if (room.mode === 'relais' && room.roster.some((r) => !r.bot)) {
         // Équipes de nouveau complètes si quelqu'un est parti
         const humans = room.roster.filter((r) => !r.bot)
@@ -478,6 +499,7 @@ export class Hub {
       room.dodgeResult = null
       room.chaseResult = null
       room.relaisResult = null
+      room.cartesResult = null
       room.game += 1
       room.quizGenerating = false
       room.quizGenError = null
@@ -528,6 +550,7 @@ export class Hub {
     room.dodgeResult = null
     room.chaseResult = null
     room.relaisResult = null
+    room.cartesResult = null
     room.quizQuestions = null
     room.quizGenerating = false
     room.quizGenError = null
@@ -568,9 +591,9 @@ export class Hub {
     return MAX_PLAYERS - room.slots.filter(Boolean).length
   }
 
-  /** Boxe : 2 combattants au moins. Quiz : un joueur seul peut jouer (cahier quiz § 4.3). Relais : les bots complètent. */
+  /** Boxe : 2 combattants au moins. Quiz : un joueur seul peut jouer (cahier quiz § 4.3). Relais et Kem's : les bots complètent. */
   private minFighters(room: Room) {
-    return room.mode === 'quiz' || room.mode === 'relais' ? 1 : 2
+    return room.mode === 'quiz' || room.mode === 'relais' || (room.mode === 'cartes' && room.cartes.jeu === 'kems') ? 1 : 2
   }
 
   /** Il faut au moins un joueur prêt, et assez de participants en comptant les bots. */
@@ -592,14 +615,35 @@ export class Hub {
     return { slot: i, name: room.slots[i]!.name, color: PLAYER_PRESETS[i].color }
   }
 
-  /** Les bots prennent les couleurs libres. */
-  private botEntries(room: Room, humans: number[]): RosterEntry[] {
+  /**
+   * Joueurs d'une partie de cartes. `avant` : ceux de la partie précédente ; un spectateur prêt entre dès qu'il y a de la place.
+   * Kem's : toujours 4, les premiers arrivés, complétés par des bots ; les autres jeux gardent le réglage des bots, avec 2 joueurs au moins.
+   */
+  private cartesRoster(room: Room, avant: RosterEntry[]): RosterEntry[] {
+    const kems = room.cartes.jeu === 'kems'
+    const humans = room.slots
+      .flatMap((s, i) => (s && ((s.ready && s.peer) || avant.some((r) => r.slot === i && !r.bot)) ? [i] : []))
+      .sort((a, b) => room.slots[a]!.order - room.slots[b]!.order)
+      .slice(0, kems ? KEMS_JOUEURS : MAX_PLAYERS)
+      .sort((a, b) => a - b)
+    if (!humans.length) return []
+    const count = kems ? KEMS_JOUEURS - humans.length : Math.max(room.bots.count, 2 - humans.length)
+    const gardes = avant.filter((r) => r.bot && !room.slots[r.slot]).slice(0, count)
+    const pris = [...humans, ...gardes.map((r) => r.slot)]
+    return [...humans.map((i) => this.entryOf(room, i)), ...gardes, ...this.botEntries(room, pris, count - gardes.length)]
+  }
+
+  /** Les bots prennent les couleurs libres. `cartes` : nombre de bots voulu par un jeu de cartes. */
+  private botEntries(room: Room, humans: number[], cartes = 0): RosterEntry[] {
     const free = room.slots.flatMap((s, i) => (s || humans.includes(i) ? [] : [i]))
     let count = room.bots.count
     if (room.mode === 'relais') {
       // Équipes toujours complètes : au besoin, un bot joue à la couleur d'un joueur pas encore prêt
       count = relaisBots(humans.length)
       free.push(...room.slots.flatMap((s, i) => (s && !humans.includes(i) ? [i] : [])))
+    } else if (room.mode === 'cartes') {
+      count = cartes
+      if (room.cartes.jeu === 'kems') free.push(...room.slots.flatMap((s, i) => (s && !humans.includes(i) ? [i] : [])))
     }
     const names = [...BOT_NAMES].sort(() => Math.random() - 0.5)
     return free.slice(0, count).map((slot, k) => ({ slot, name: `Bot ${names[k % names.length]}`, color: PLAYER_PRESETS[slot].color, bot: room.bots.level }))
@@ -631,6 +675,7 @@ export class Hub {
       dodge: room.dodge,
       chase: room.chase,
       relais: room.relais,
+      cartes: room.cartes,
       slots,
       bots: room.bots,
       roster: room.roster,
@@ -644,6 +689,7 @@ export class Hub {
       dodgeResult: room.dodgeResult,
       chaseResult: room.chaseResult,
       relaisResult: room.relaisResult,
+      cartesResult: room.cartesResult,
       quizGenerating: room.quizGenerating,
       quizGenError: room.quizGenError,
     }

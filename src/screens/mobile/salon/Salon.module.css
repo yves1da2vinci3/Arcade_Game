@@ -793,6 +793,17 @@
     min-height: 64px;
   }
 
+  /* Cinq réglages (jeux de cartes) : tous visibles sans défiler */
+  .lignes:has(> :nth-child(5)) {
+    gap: 7px;
+  }
+
+  .lignes > .ligne:nth-last-child(n + 5),
+  .ligne:nth-last-child(n + 5) ~ .ligne {
+    min-height: 56px;
+    padding-block: 5px;
+  }
+
   .vignette {
     width: 72px;
     height: 48px;

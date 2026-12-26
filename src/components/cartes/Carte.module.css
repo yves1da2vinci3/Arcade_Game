@@ -1,0 +1,19 @@
+.carte {
+  display: block;
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  border-radius: 7.4% / 5.3%;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.chiffre {
+  font-family: 'Nunito', sans-serif;
+  font-weight: 800;
+}
+
+.rush {
+  font-family: 'Fredoka', sans-serif;
+  font-weight: 700;
+  font-style: italic;
+}

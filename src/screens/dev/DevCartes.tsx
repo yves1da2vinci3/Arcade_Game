@@ -1,6 +1,9 @@
 /**
- * Outil de développement : sujets détourés des cartes du salon (/dev/cartes?sujet=boxe|quiz|dodge|chase|relais).
+ * Outil de développement : sujets détourés des cartes du salon (/dev/cartes?sujet=boxe|quiz|dodge|chase|relais|cartes).
  * Fond transparent, une pose figée par jeu, même lumière partout. Images livrées : public/lobby/cartes/{jeu}-sujet.webp.
+ * `?sujet=figure&qui=titan` : buste d'un perso, pour les figures du paquet Arcade (scripts/cartes/figures.mjs).
+ * `?sujet=dos&qui=rush` : dos d'un paquet de cartes. `?sujet=paquet&qui=neon` : toutes les faces d'un paquet.
+ * `?sujet=cartes` : l'éventail des jeux de cartes ; avec `&qui=rush|huit|kems`, l'image d'un des trois jeux.
  * Réglages d'essai : &qui=, &clip=, &t= (s), &yaw=, &cam=x,y,z, &vers=x,y,z, &fov=.
  */
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
@@ -18,7 +21,12 @@ import { BallMesh } from '../../three/dodge/BallMesh'
 import { palmWorld, useLauncherRig } from '../../three/dodge/launcherRig'
 import { useChaseRig } from '../../three/chase/chaseRig'
 import { gripBall, setHand } from '../../three/commun/doigts'
+import { Carte, type Dos } from '../../components/cartes/Carte'
+import { paquet52, paquetRush } from '../../game/cartes/paquets'
+import type { Paquet } from '../../game/cartes/types'
+import { DosCarte } from './dos'
 import { Posed } from './DevModel'
+import { SujetCartes } from './SujetCartes'
 
 type V3 = [number, number, number]
 interface Plan {
@@ -31,7 +39,9 @@ interface Plan {
   fov: number
 }
 /** Pose et cadrage retenus pour chaque carte. */
-const PLANS: Record<GameMode, Plan> = {
+type EnScene = Exclude<GameMode, 'cartes'> | 'figure'
+const PLANS: Record<EnScene, Plan> = {
+  figure: { qui: 'titan', clip: '', t: 0.4, yaw: 0.3, cam: [0, 1.5, 3.1], vers: [0, 1.38, 0], fov: 24 },
   boxe: { qui: 'titan', clip: 'jab', t: 0, yaw: 0.25, cam: [0.45, 1.05, 2.65], vers: [0.1, 1.2, 0], fov: 38 },
   quiz: { qui: '', clip: '', t: 0, yaw: 0, cam: [0, 0.3, 8.6], vers: [0, 0.35, 0], fov: 32 },
   dodge: { qui: 'vortex', clip: 'throw_blaze', t: 1.3, yaw: 0, cam: [0.4, 1.0, 3.0], vers: [0.05, 1.32, 0], fov: 38 },
@@ -177,15 +187,34 @@ function Cube({ l, c, at, r, s }: (typeof CUBES)[number]) {
   )
 }
 
+/** Toutes les faces d'un paquet, pour les juger d'un coup d'œil. */
+function Planche({ qui }: { qui: string }) {
+  const faces = qui === 'rush' ? paquetRush().filter((c, i, l) => l.findIndex((x) => x.v === c.v && x.c === c.c) === i) : paquet52()
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(13, 1fr)', gap: 8, padding: 8, background: '#1c5a3c' }}>
+      {faces.map((c) => (
+        <Carte key={c.id} carte={c} paquet={qui as Paquet} />
+      ))}
+      <Carte dos={qui as Dos} />
+    </div>
+  )
+}
+
 export function DevCartes() {
+  const q = new URLSearchParams(location.search)
+  const qui = q.get('qui') ?? 'classique'
+  return q.get('sujet') === 'dos' ? <DosCarte id={qui as Dos} /> : q.get('sujet') === 'paquet' ? <Planche qui={qui} /> : q.get('sujet') === 'cartes' ? <SujetCartes qui={qui} /> : <Sujet />
+}
+
+function Sujet() {
   const plan = useMemo(() => {
     const q = new URLSearchParams(location.search)
-    const base = PLANS[(q.get('sujet') as GameMode) ?? 'boxe']
+    const base = PLANS[(q.get('sujet') as EnScene) ?? 'boxe']
     const n = (k: 't' | 'yaw' | 'fov') => (q.has(k) ? Number(q.get(k)) : base[k])
     const v = (k: 'cam' | 'vers') => (q.has(k) ? (q.get(k)!.split(',').map(Number) as V3) : base[k])
     return { qui: q.get('qui') ?? base.qui, clip: q.get('clip') ?? base.clip, t: n('t'), yaw: n('yaw'), fov: n('fov'), cam: v('cam'), vers: v('vers') }
   }, [])
-  const jeu = (new URLSearchParams(location.search).get('sujet') as GameMode) ?? 'boxe'
+  const jeu = (new URLSearchParams(location.search).get('sujet') as EnScene) ?? 'boxe'
   useEffect(() => {
     for (const e of [document.documentElement, document.body, document.getElementById('root')!]) e.style.background = 'transparent'
   }, [])
@@ -193,10 +222,16 @@ export function DevCartes() {
     <div style={{ position: 'fixed', inset: 0 }}>
       <Canvas dpr={2} gl={{ alpha: true, antialias: true, preserveDrawingBuffer: true }}>
         <Oeil plan={plan} />
-        <Lumiere accent={gameOf(jeu).accent} />
+        <Lumiere accent={jeu === 'figure' ? '#ffd08a' : gameOf(jeu).accent} />
         <Suspense fallback={null}>
           {jeu === 'boxe' ? (
             <Posed charId={plan.qui as CharacterId} pose={{ label: 'carte', state: 'move', t: 0, move: KITS[plan.qui as CharacterId].moves[plan.clip] ?? Object.values(KITS[plan.qui as CharacterId].moves)[Number(plan.clip) || 0], at: plan.t || undefined }} x={0} yaw={plan.yaw} bind={false} phase="hit" />
+          ) : jeu === 'figure' ? (
+            plan.qui in KITS && plan.qui !== 'zumbi' ? (
+              <Posed charId={plan.qui as CharacterId} pose={{ label: 'figure', state: plan.clip ? 'move' : 'idle', t: plan.t, move: KITS[plan.qui as CharacterId].moves[plan.clip] }} x={0} yaw={plan.yaw} bind={false} phase={plan.clip ? 'hit' : null} />
+            ) : (
+              <Coureur plan={{ ...plan, clip: 'idle' }} />
+            )
           ) : jeu === 'dodge' ? (
             <Lanceur plan={plan} />
           ) : jeu === 'quiz' ? (

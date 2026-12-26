@@ -7,6 +7,8 @@ import { LAUNCHER_IDS, type LauncherId } from '../../game/dodge/types'
 import { CHASE_CHAR_IDS, type ChaseCharId } from '../../game/chase/types'
 import { repartir } from '../../game/relais/choix'
 import type { RelaisPick } from '../../game/relais/types'
+import { depart } from '../../game/cartes/equipes'
+import type { CartesPick } from '../../game/cartes/types'
 import { TvLobby } from './TvLobby'
 import { TvBoot } from './TvBoot'
 import styles from './TvLobby.module.css'
@@ -34,6 +36,10 @@ const TvChasePodium = lazy(() => import('./chase/TvChasePodium').then((m) => ({ 
 const TvRelaisSelect = lazy(() => import('./relais/TvRelaisSelect').then((m) => ({ default: m.TvRelaisSelect })))
 const TvRelais = lazy(() => import('./relais/TvRelais').then((m) => ({ default: m.TvRelais })))
 const TvRelaisPodium = lazy(() => import('./relais/TvRelaisPodium').then((m) => ({ default: m.TvRelaisPodium })))
+// Jeux de cartes : écrans 2D, sans Three.js
+const TvCartesChoix = lazy(() => import('./cartes/TvCartesChoix').then((m) => ({ default: m.TvCartesChoix })))
+const TvCartes = lazy(() => import('./cartes/TvCartes').then((m) => ({ default: m.TvCartes })))
+const TvCartesPodium = lazy(() => import('./cartes/TvCartesPodium').then((m) => ({ default: m.TvCartesPodium })))
 
 function Waiting({ text }: { text: string }) {
   return (
@@ -69,6 +75,9 @@ export function TvConsole() {
   /** Persos et équipes du Relais, par partie, et dernier choix de chaque place. */
   const [duos, setDuos] = useState<{ game: number; picks: RelaisPick[] } | null>(null)
   const lastDuo = useRef(new Map<number, RelaisPick>())
+  /** Mascottes et équipes des jeux de cartes, par partie, et dernier choix de chaque place. */
+  const [mains, setMains] = useState<{ game: number; picks: CartesPick[] } | null>(null)
+  const lastMain = useRef(new Map<number, CartesPick>())
 
   useEffect(() => connectConsole(), [])
 
@@ -210,6 +219,40 @@ export function TvConsole() {
           picks={duos?.game === game ? duos.picks : repartir(roster, last)}
           onOver={(r) => {
             send({ t: 'relais:result', r })
+            send({ t: 'advance', from: 'combat' })
+          }}
+        />
+      )
+    return <Suspense fallback={<Waiting text="Chargement…" />}>{screen}</Suspense>
+  }
+
+  if (view.mode === 'cartes' && view.stage !== 'salon') {
+    const last = roster.map((r) => lastMain.current.get(r.slot))
+    if (view.stage === 'choix')
+      screen = (
+        <TvCartesChoix
+          key={game}
+          roster={roster}
+          reglages={view.cartes}
+          initial={view.quick ? last : undefined}
+          onDone={(picks) => {
+            picks.forEach((p) => lastMain.current.set(p.slot, p))
+            setMains({ game, picks })
+            send({ t: 'advance', from: 'choix' })
+          }}
+        />
+      )
+    else if (view.stage === 'podium') screen = <TvCartesPodium view={view} />
+    else
+      screen = (
+        <TvCartes
+          key={game}
+          room={view}
+          roster={roster}
+          // Console rechargée en plein choix : mascottes et équipes par défaut
+          picks={mains?.game === game ? mains.picks : depart(roster, last)}
+          onOver={(r) => {
+            send({ t: 'cartes:result', r })
             send({ t: 'advance', from: 'combat' })
           }}
         />

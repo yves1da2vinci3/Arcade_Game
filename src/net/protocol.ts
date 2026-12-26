@@ -11,10 +11,11 @@ import type { CharacterId } from '../game/boxe/characters'
 import type { AvatarId, QuizAvatarPick, QuizQuestion, QuizResult, QuizSettings, QuizStateMsg } from '../game/quiz/types'
 import type { DodgePick, DodgeResult, DodgeSettings, DodgeSnapshot, GhostAct, LauncherId } from '../game/dodge/types'
 import type { ChaseAct, ChaseCharId, ChasePick, ChaseResult, ChaseSettings, ChaseSnapshot } from '../game/chase/types'
+import type { CartesActe, CartesEtat, CartesMain, CartesPick, CartesResult, CartesSettings } from '../game/cartes/types'
 import type { RelaisPick, RelaisResult, RelaisSettings, RelaisSnapshot, TrapId } from '../game/relais/types'
 
 /** Jeu choisi par l'hôte au salon. */
-export type GameMode = 'boxe' | 'quiz' | 'dodge' | 'chase' | 'relais'
+export type GameMode = 'boxe' | 'quiz' | 'dodge' | 'chase' | 'relais' | 'cartes'
 
 /** Étape de la soirée : la console et chaque manette affichent l'écran de leur rôle pour cette étape. */
 export type Stage = 'salon' | 'choix' | 'tutoriel' | 'combat' | 'quiz' | 'podium'
@@ -62,7 +63,7 @@ export interface RoomView {
   /** Adresse à ouvrir sur le téléphone (IP du PC sur le Wi-Fi). */
   joinUrl: string
   stage: Stage
-  /** Jeu de la soirée (Boxe Royale, Quiz Éclair, Dodgeball Royale, Chat & Souris ou Le Relais des Lanternes). */
+  /** Jeu de la soirée (Boxe Royale, Quiz Éclair, Dodgeball Royale, Chat & Souris, Le Relais des Lanternes ou Jeux de cartes). */
   mode: GameMode
   /** Réglages de Boxe Royale (arène, ou « Aléatoire » à chaque partie). */
   boxe: BoxeSettings
@@ -73,6 +74,8 @@ export interface RoomView {
   chase: ChaseSettings
   /** Réglages du Relais des Lanternes (nombre de sections). */
   relais: RelaisSettings
+  /** Réglages des jeux de cartes (Card Rush, 8 Américain ou Kem's, et leurs règles). */
+  cartes: CartesSettings
   slots: (SlotInfo | null)[]
   bots: { count: number; level: BotLevel }
   /** Combattants de la partie en cours (vide au salon). */
@@ -91,6 +94,7 @@ export interface RoomView {
   dodgeResult: DodgeResult | null
   chaseResult: ChaseResult | null
   relaisResult: RelaisResult | null
+  cartesResult: CartesResult | null
   /** Génération Anthropic en cours (thème libre). */
   quizGenerating: boolean
   /** Dernière erreur de génération (salon). */
@@ -171,6 +175,8 @@ export type BusMsg =
   | { t: 'dodge:settings'; s: Partial<DodgeSettings> }
   | { t: 'chase:settings'; s: Partial<ChaseSettings> }
   | { t: 'relais:settings'; s: Partial<RelaisSettings> }
+  /** Au podium aussi, pour le seul réglage `jeu` : changer de jeu de cartes sans repasser au salon. */
+  | { t: 'cartes:settings'; s: Partial<CartesSettings> }
   /** Hôte, au salon : ouvre ou ferme l'écran de choix de l'arène (jeu à arènes seulement). */
   | { t: 'arena:screen'; open: boolean }
   // Manette → console (le serveur remplace `p` par la place réelle du téléphone)
@@ -213,6 +219,10 @@ export type BusMsg =
   | { t: 'relais:btn'; p: number; jump: boolean; act: boolean }
   /** Équipe qui attend : choisir le piège (`id`), ou le déclencher (sans `id`). */
   | { t: 'relais:trap'; p: number; id?: TrapId }
+  | { t: 'cartes:pick'; p: number; avatar: AvatarId; locked: boolean }
+  /** Kem's : demander à changer d'équipe ; `melange` : l'hôte tire de nouveaux duos. */
+  | { t: 'cartes:equipe'; p: number; melange?: boolean }
+  | { t: 'cartes:act'; p: number; a: CartesActe }
   // Console → serveur
   /** `resume` : même page, reconnectée après une coupure réseau (la partie en cours continue). */
   | { t: 'hello-console'; token?: string; resume?: boolean }
@@ -222,6 +232,7 @@ export type BusMsg =
   | { t: 'dodge:result'; r: DodgeResult }
   | { t: 'chase:result'; r: ChaseResult }
   | { t: 'relais:result'; r: RelaisResult }
+  | { t: 'cartes:result'; r: CartesResult }
   /** Console : demande le pack généré (thème custom) après montage de TvQuiz. */
   | { t: 'quiz:need-pack' }
   // Console → manettes
@@ -235,6 +246,10 @@ export type BusMsg =
   | { t: 'chase:state'; s: ChaseSnapshot }
   | { t: 'relais:select'; picks: RelaisPick[]; timeLeft: number; done: boolean }
   | { t: 'relais:state'; s: RelaisSnapshot }
+  | { t: 'cartes:select'; jeu: CartesSettings['jeu']; picks: CartesPick[]; timeLeft: number; done: boolean }
+  | { t: 'cartes:etat'; s: CartesEtat }
+  /** La main d'un joueur : le serveur ne l'envoie qu'au téléphone de la place `p`. */
+  | { t: 'cartes:main'; p: number; m: CartesMain }
   | { t: 'event'; p: number; kind: 'hit-dealt' | 'hit-taken' | 'hit-strong' | 'ko' | 'bonus' | 'catch' | 'caught' | 'charged' | 'tackle' | 'tackled' | 'struggle' | 'grabbed' | 'riposte' | 'dodged' | 'dodge-tip' | 'tagged' | 'tag' | 'escaped' | 'stumble' | 'hunt' | 'jammed'; bonus?: BonusType }
   // Manette ↔ console, relayés par le serveur : mise en relation directe, puis mesure de l'aller-retour
   | { t: 'rtc'; p: number; id: string; d: { type: 'offer' | 'answer'; sdp: string } }
@@ -251,6 +266,8 @@ export type BusMsg =
   | { t: 'quiz:pack'; questions: QuizQuestion[] }
 
 /** Ordres d'une manette relayés vers la console. */
-export const PAD_TO_CONSOLE = new Set<BusMsg['t']>(['input', 'action', 'dash', 'grab', 'emote', 'force', 'pick', 'quiz:pick', 'quiz:answer', 'dodge:pick', 'dodge:catch', 'dodge:throw', 'dodge:kick', 'dodge:ghost', 'chase:pick', 'chase:act', 'chase:vote', 'chase:cheer', 'relais:pick', 'relais:team', 'relais:btn', 'relais:trap'])
+export const PAD_TO_CONSOLE = new Set<BusMsg['t']>(['input', 'action', 'dash', 'grab', 'emote', 'force', 'pick', 'quiz:pick', 'quiz:answer', 'dodge:pick', 'dodge:catch', 'dodge:throw', 'dodge:kick', 'dodge:ghost', 'chase:pick', 'chase:act', 'chase:vote', 'chase:cheer', 'relais:pick', 'relais:team', 'relais:btn', 'relais:trap', 'cartes:pick', 'cartes:equipe', 'cartes:act'])
 /** Diffusions de la console vers toutes les manettes de la salle. */
-export const CONSOLE_BROADCAST = new Set<BusMsg['t']>(['state', 'select', 'quiz:avatars', 'quiz:state', 'dodge:select', 'dodge:state', 'chase:select', 'chase:state', 'relais:select', 'relais:state'])
+export const CONSOLE_BROADCAST = new Set<BusMsg['t']>(['state', 'select', 'quiz:avatars', 'quiz:state', 'dodge:select', 'dodge:state', 'chase:select', 'chase:state', 'relais:select', 'relais:state', 'cartes:select', 'cartes:etat'])
+/** Messages de la console pour un seul téléphone, celui de la place `p`. */
+export const CONSOLE_TO_SLOT = new Set<BusMsg['t']>(['event', 'rtc', 'pong', 'cartes:main'])

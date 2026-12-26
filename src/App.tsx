@@ -14,6 +14,7 @@ const DEV: [path: string, Page: ComponentType][] = import.meta.env.DEV
       ['chase', lazy(() => import('./screens/dev/DevChase').then((m) => ({ default: m.DevChase })))],
       ['relais', lazy(() => import('./screens/dev/DevRelais').then((m) => ({ default: m.DevRelais })))],
       ['cartes', lazy(() => import('./screens/dev/DevCartes').then((m) => ({ default: m.DevCartes })))],
+      ['table', lazy(() => import('./screens/dev/DevTable').then((m) => ({ default: m.DevTable })))],
       ['train', lazy(() => import('./screens/dev/DevTrain').then((m) => ({ default: m.DevTrain })))],
       ['arena', lazy(() => import('./screens/dev/DevArena').then((m) => ({ default: m.DevArena })))],
     ]

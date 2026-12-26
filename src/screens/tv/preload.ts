@@ -1,7 +1,7 @@
 /**
  * Chargement de la console à l'ouverture de /tv (écran TvBoot) : tout ce dont les jeux auront besoin, pour qu'aucun
  * perso n'apparaisse en blocs (modèle de repli tant que son glb charge) et qu'aucun écran n'attende son code.
- *   - le code des écrans des 5 jeux : leurs modules lancent, en tête, le chargement de tous les glb
+ *   - le code des écrans des 6 jeux : leurs modules lancent, en tête, le chargement de tous les glb
  *     (`useGLTF.preload` : boxeurs et patin, lanceurs, balles, bonus, coureurs), suivi par le gestionnaire de
  *     chargement de three (`useProgress` de drei) ;
  *   - les images (cartes des jeux, vignettes d'arène, thèmes et mascottes du quiz, portraits des lanceurs) ;
@@ -14,6 +14,8 @@ import { GAMES } from '../../game/games'
 import { arenaChoices } from '../../game/arenaCatalog'
 import { AVATARS, THEMES } from '../../game/quiz/catalog'
 import { LAUNCHERS } from '../../game/dodge/launchers'
+import { JEU_INFO } from '../../game/cartes/textes'
+import { MOTS_CARTES, urlMot } from '../../audio/cartes'
 import { voiceUrls } from '../../audio/voices'
 
 export interface BootProgress {
@@ -43,6 +45,9 @@ const SCREENS: [string, () => Promise<unknown>][] = [
   ['Quiz Éclair', () => import('./quiz/TvQuizAvatars')],
   ['Quiz Éclair', () => import('./quiz/TvQuiz')],
   ['Quiz Éclair', () => import('./quiz/TvQuizPodium')],
+  ['Jeux de cartes', () => import('./cartes/TvCartesChoix')],
+  ['Jeux de cartes', () => import('./cartes/TvCartes')],
+  ['Jeux de cartes', () => import('./cartes/TvCartesPodium')],
 ]
 
 function images(): string[] {
@@ -52,6 +57,9 @@ function images(): string[] {
     ...GAMES.flatMap((g) => arenaChoices(g.id).flatMap((c) => (c.image ? [c.image] : []))),
     ...THEMES.map((t) => t.src),
     ...AVATARS.map((a) => a.src),
+    ...Object.values(JEU_INFO).map((j) => j.image),
+    ...['huit', 'kems'].flatMap((t) => [`/cartes/tables/${t}.webp`, `/cartes/tables/${t}-neon.webp`]),
+    ...['classique', 'arcade', 'neon', 'rush'].map((d) => `/cartes/dos/${d}.webp`),
     ...Object.values(LAUNCHERS).map((l) => l.portrait),
   ]
   return [...new Set(list.filter(Boolean))]
@@ -75,7 +83,7 @@ const fetchQuiet = (url: string) =>
 /** Lance tout le chargement ; `onProgress` à chaque étape. Se résout quand tout est là. */
 export async function preloadTv(onProgress: (p: BootProgress) => void): Promise<void> {
   const imgs = images()
-  const voices = CHARACTER_IDS.flatMap(voiceUrls)
+  const voices = [...CHARACTER_IDS.flatMap(voiceUrls), ...MOTS_CARTES.map(urlMot)]
   let done = 0
   let label = 'Écrans des jeux'
   let best = 0

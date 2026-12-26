@@ -1,14 +1,14 @@
 /**
  * Images des cartes du salon : public/lobby/cartes/{jeu}-fond.webp et {jeu}-sujet.webp.
  *
- * node scripts/build-cartes.mjs <dossier>
+ * node scripts/build-cartes.mjs <dossier> [jeu…]   (sans jeu : tous)
  * Le dossier contient les captures : {jeu}.png (page /dev/cartes?sujet={jeu}, 450 × 600 à l'échelle 2, fond transparent) et
  * relais-decor.png (page /dev/relais?section=3, sans l'interface, 1280 × 720 à l'échelle 2, vers 6 s de jeu). Les autres fonds viennent des images d'arènes du jeu.
  */
 import { mkdirSync, statSync } from 'node:fs'
 import sharp from 'sharp'
 
-const dir = process.argv[2]
+const [dir, ...voulus] = process.argv.slice(2)
 if (!dir) throw new Error('dossier des captures manquant')
 const out = 'public/lobby/cartes'
 mkdirSync(out, { recursive: true })
@@ -21,6 +21,8 @@ const JEUX = {
   dodge: { accent: '#3fc8ff', src: 'public/dodge/arenas/gymnase.jpg', zone: [0.3, 0, 0.42, 1] },
   chase: { accent: '#ff2a4b', src: 'public/chase/arenas/stade.jpg', zone: [0.28, 0, 0.42, 1] },
   relais: { accent: '#ff8a3d', src: `${dir}/relais-decor.png`, zone: [0.3, 0, 0.238, 0.562] },
+  // cartes-decor.png : fait par scripts/cartes/jeux.mjs
+  cartes: { accent: '#ffc94d', src: `${dir}/cartes-decor.png`, zone: [0.03, 0.14, 0.34, 0.8] },
 }
 
 const rayons = Array.from({ length: 18 }, (_, i) => {
@@ -38,6 +40,7 @@ const voile = (c) =>
 
 let total = 0
 for (const [jeu, { accent, src, zone }] of Object.entries(JEUX)) {
+  if (voulus.length && !voulus.includes(jeu)) continue
   let fond = sharp(src ?? Buffer.from(PLATEAU))
   if (zone) {
     const m = await fond.metadata()

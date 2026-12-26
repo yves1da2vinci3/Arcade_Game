@@ -11,7 +11,7 @@ import { audio, midi, noise, tone, type Out } from './engine'
 import type { QuizBed } from '../game/quiz/types'
 import { ONE_SHOT, trackUrl, type ArenaTrack, type FileTrack } from './tracks'
 
-type TrackName = 'select' | 'fight' | 'victory'
+type TrackName = 'select' | 'fight' | 'victory' | 'cartes'
 type QuizMood = 'salon' | 'question' | 'rush' | 'reveal' | 'podium'
 
 type PlayName = TrackName | `quiz_${QuizBed}`
@@ -147,6 +147,38 @@ const TRACKS: Record<TrackName, Track> = {
       if (s === 0 || s === 6 || s === 10) bass(v.out, t, root, sixteenth * 3, 420, 0.28)
       if (s % 2 === 0) pluck(v.send, t, chord[ARP[s]] + 12, 0.045, 'triangle')
       if (s === 0) pad(v.out, t, chord, sixteenth * 16, 0.04)
+    },
+  },
+  /** Jeux de cartes : trio de salon, contrebasse qui marche, balais, piano posé. */
+  cartes: {
+    bpm: 112,
+    loop: true,
+    // ii–V–I, puis le tour qui ramène au début
+    chords: [
+      [62, 65, 69, 72, 76],
+      [55, 59, 65, 69, 76],
+      [60, 64, 67, 71, 74],
+      [57, 61, 67, 70, 77],
+    ],
+    step(v, bar, s, t) {
+      const chord = this.chords[bar % this.chords.length]
+      const sixteenth = 60 / this.bpm / 4
+      // Croches ternaires
+      const swing = s % 4 === 2 ? sixteenth * 0.62 : 0
+      const next = this.chords[(bar + 1) % this.chords.length][0]
+      if (s % 4 === 0) {
+        const marche = [chord[0], chord[1], chord[2], next + (bar % 2 ? 1 : -1)][s / 4]
+        const n = marche - 24 + (marche > 66 ? -12 : 0)
+        tone(v.out, t, { type: 'triangle', freq: midi(n), peak: 0.5, attack: 0.008, decay: sixteenth * 3.6 })
+        tone(v.out, t, { type: 'sine', freq: midi(n + 12), peak: 0.1, decay: 0.09 })
+      }
+      if (s % 4 === 0 || s === 6 || s === 14) hat(v.out, t + swing, false, s === 4 || s === 12 ? 0.085 : 0.045)
+      if (s === 4 || s === 12) noise(v.out, t, { filter: 'bandpass', freq: 3200, q: 0.6, peak: 0.07, attack: 0.03, decay: 0.16 })
+      // Accords à contretemps, jamais les mêmes deux mesures de suite
+      const appuis = [[0, 6], [6, 14], [2, 10], [6, 12]][bar % 4]
+      if (appuis.includes(s)) for (const n of chord.slice(1)) tone(v.send, t + swing, { type: 'triangle', freq: midi(n), peak: 0.045, attack: 0.006, decay: s === 0 ? 0.9 : 0.34 })
+      // Une réponse aiguë toutes les quatre mesures
+      if (bar % 8 === 3 && s % 2 === 0 && s < 12) pluck(v.send, t + swing, [81, 79, 76, 77, 74, 72][s / 2], 0.045, 'triangle')
     },
   },
   victory: {
