@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { ArrowLeftRight, CheckCircle2, ChevronLeft, ChevronRight, FastForward, Lock } from 'lucide-react'
-import { listen, send } from '../../../net/bus'
+import { listen, send, type RoomView } from '../../../net/bus'
 import { CHASE_CHARS } from '../../../game/chase/chars'
 import { CHASE_CHAR_IDS, type ChaseCharId } from '../../../game/chase/types'
 import { TEAM_COLOR, TEAM_NAME } from '../../../game/relais/textes'
 import type { RelaisPick } from '../../../game/relais/types'
 import { ChasePortrait3D } from '../../../three/chase/ChasePortrait3D'
 import { sfx } from '../../../audio/sfx'
+import { BoutonRegles } from '../salon/ReglesPopup'
 import { vibrate, type PadPlayer } from '../useController'
 import d from '../commun/Manette.module.css'
 import styles from './MobileRelais.module.css'
@@ -16,7 +17,7 @@ import { PortraitCanvas } from '../../../three/commun/PortraitCanvas'
 const TRUST = 700
 
 /** Choix du perso et de l'équipe. La TV décide : l'écran suit ce qu'elle renvoie. */
-export function MobileRelaisSelect({ player }: { player: PadPlayer }) {
+export function MobileRelaisSelect({ view, player }: { view: RoomView; player: PadPlayer }) {
   const [picks, setPicks] = useState<RelaisPick[]>([])
   const [time, setTime] = useState<number | null>(null)
   const [mineNow, setMineNow] = useState<{ char: ChaseCharId; until: number } | null>(null)
@@ -76,6 +77,7 @@ export function MobileRelaisSelect({ player }: { player: PadPlayer }) {
             {TEAM_NAME[me.team]}
           </span>
         )}
+        <BoutonRegles view={view} court />
         <span className={d.selTime}>{time !== null ? `${String(time).padStart(2, '0')} s` : ''}</span>
       </header>
       <main className={d.selMain} onPointerDown={down} onPointerUp={up}>

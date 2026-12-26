@@ -25,6 +25,7 @@ export function BoutonRegles({ view, court = false }: { view: RoomView; court?: 
       <button
         type="button"
         className={styles.bouton}
+        data-court={court || undefined}
         aria-label="Règles du jeu"
         onClick={() => {
           vibrate(12)

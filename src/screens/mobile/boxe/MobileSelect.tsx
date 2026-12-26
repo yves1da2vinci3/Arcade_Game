@@ -2,10 +2,11 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { CheckCircle2, ChevronLeft, ChevronRight, Lock, Zap } from 'lucide-react'
 import { KITS, kitNames, seqLabel } from '../../../game/boxe/kits'
 import { CHARACTERS, CHARACTER_IDS } from '../../../game/boxe/characters'
-import { listen, send } from '../../../net/bus'
+import { listen, send, type RoomView } from '../../../net/bus'
 import { Portrait } from '../../../three/boxe/Portrait'
 import { sfx } from '../../../audio/sfx'
 import { RotateHint } from '../RotateHint'
+import { BoutonRegles } from '../salon/ReglesPopup'
 import { vibrate, type PadPlayer } from '../useController'
 import styles from './MobileSelect.module.css'
 import { PortraitCanvas } from '../../../three/commun/PortraitCanvas'
@@ -14,7 +15,7 @@ import { PortraitCanvas } from '../../../three/commun/PortraitCanvas'
 const THUMB_COLS = Math.ceil(Math.sqrt(CHARACTER_IDS.length))
 
 /** Choix du boxeur sur le téléphone (paysage). La TV tient le chrono et passe à l'étape suivante. */
-export function MobileSelect({ player }: { player: PadPlayer }) {
+export function MobileSelect({ view, player }: { view: RoomView; player: PadPlayer }) {
   const idx = player.slot
   const [cur, setCur] = useState(0)
   const [locked, setLocked] = useState(false)
@@ -97,6 +98,7 @@ export function MobileSelect({ player }: { player: PadPlayer }) {
           {player.name}
         </span>
         <span className={styles.heading}>Choisissez votre boxeur</span>
+        <BoutonRegles view={view} court />
         <span className={styles.timer}>{tvTime === null ? '—' : <b key={tvTime}>{tvTime}</b>} s</span>
       </header>
 

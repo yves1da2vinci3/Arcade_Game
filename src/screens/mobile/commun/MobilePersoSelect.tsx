@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { CheckCircle2, ChevronLeft, ChevronRight, FastForward, Lock } from 'lucide-react'
-import { listen, send, type BusMsg } from '../../../net/bus'
+import { listen, send, type BusMsg, type RoomView } from '../../../net/bus'
 import { sfx } from '../../../audio/sfx'
+import { BoutonRegles } from '../salon/ReglesPopup'
 import { vibrate, type PadPlayer } from '../useController'
 import styles from './Manette.module.css'
 
 interface Props<T extends string> {
+  view: RoomView
   player: PadPlayer
   ids: readonly T[]
   persos: Record<T, { name: string; tagline: string; perk: string; accent: string }>
@@ -21,7 +23,7 @@ interface Props<T extends string> {
 }
 
 /** Choix du perso sur le téléphone : défiler (flèches ou glisser), puis verrouiller. La TV tient le chrono. */
-export function MobilePersoSelect<T extends string>({ player, ids, persos, pick, read, canvas, portrait, bars }: Props<T>) {
+export function MobilePersoSelect<T extends string>({ view, player, ids, persos, pick, read, canvas, portrait, bars }: Props<T>) {
   const [cur, setCur] = useState(0)
   const [locked, setLocked] = useState(false)
   const [tvTime, setTvTime] = useState<number | null>(null)
@@ -92,6 +94,7 @@ export function MobilePersoSelect<T extends string>({ player, ids, persos, pick,
         <span className={styles.who}>
           J{player.slot + 1} • {player.name}
         </span>
+        <BoutonRegles view={view} court />
         <span className={styles.selTime}>{tvTime !== null ? `${String(tvTime).padStart(2, '0')} s` : ''}</span>
       </header>
       <main className={styles.selMain} onPointerDown={down} onPointerUp={up}>

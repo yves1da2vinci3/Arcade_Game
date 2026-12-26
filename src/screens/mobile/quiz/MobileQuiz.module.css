@@ -95,6 +95,13 @@
   font-weight: 700;
 }
 
+/* Petit écran : la grille suffit, la grande mascotte couvrirait l'en-tête */
+@media (orientation: portrait) and (max-height: 780px) {
+  .avatarHero {
+    display: none;
+  }
+}
+
 @keyframes pop {
   from {
     transform: scale(0.85);

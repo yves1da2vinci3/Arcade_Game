@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react'
 import { CheckCircle2, FastForward, Lock } from 'lucide-react'
-import { listen, send } from '../../../net/bus'
+import { listen, send, type RoomView } from '../../../net/bus'
 import { AVATARS, avatarOf } from '../../../game/quiz/catalog'
 import { AVATAR_IDS, type AvatarId } from '../../../game/quiz/types'
 import { sfx } from '../../../audio/sfx'
+import { BoutonRegles } from '../salon/ReglesPopup'
 import { vibrate, type PadPlayer } from '../useController'
 import styles from './MobileQuiz.module.css'
 
 /** Choix de la mascotte sur le téléphone. La TV tient le chrono et verrouille à 0. */
-export function MobileQuizAvatar({ player }: { player: PadPlayer }) {
+export function MobileQuizAvatar({ view, player }: { view: RoomView; player: PadPlayer }) {
   const [avatar, setAvatar] = useState<AvatarId>('fox')
   const [locked, setLocked] = useState(false)
   const [tvTime, setTvTime] = useState<number | null>(null)
@@ -66,6 +67,7 @@ export function MobileQuizAvatar({ player }: { player: PadPlayer }) {
         <span className={styles.chip}>
           J{player.slot + 1} • {player.name}
         </span>
+        <BoutonRegles view={view} court />
         <span className={styles.headRight}>{tvTime !== null ? `${String(tvTime).padStart(2, '0')} s` : ''}</span>
       </header>
 

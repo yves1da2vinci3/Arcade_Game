@@ -22,6 +22,12 @@
   transform: scale(0.98);
 }
 
+/* Dans un en-tête : large sous le doigt, sans l'épaissir */
+.bouton[data-court] {
+  min-height: 40px;
+  margin: -6px 0;
+}
+
 .popup {
   width: min(400px, calc(100vw - 32px));
   max-width: none;

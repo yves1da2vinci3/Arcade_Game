@@ -120,9 +120,9 @@ export function Feuille({ id, view, bots, maxBots, onBots, onFerme }: { id: Feui
       ) : (
         <>
           {c.jeu === 'rush' ? (
-            <Touches nom="Manches à gagner" choix={[1, 3, 5, 200] as const} pris={c.rushFin} texte={parManches} onPrend={(rushFin) => cartes({ rushFin })} />
+            <Touches nom="Manches à jouer" choix={[1, 3, 5, 200] as const} pris={c.rushFin} texte={parManches} onPrend={(rushFin) => cartes({ rushFin })} />
           ) : (
-            <Touches nom="Manches à gagner" choix={[1, 3, 5] as const} pris={c.huitFin} texte={parManches} onPrend={(huitFin) => cartes({ huitFin })} />
+            <Touches nom="Manches à jouer" choix={[1, 3, 5] as const} pris={c.huitFin} texte={parManches} onPrend={(huitFin) => cartes({ huitFin })} />
           )}
           <Touches nom="Temps par tour" choix={[15, 20, 30] as const} pris={c.tour} texte={(n) => `${n} s`} onPrend={(tour) => cartes({ tour })} />
         </>

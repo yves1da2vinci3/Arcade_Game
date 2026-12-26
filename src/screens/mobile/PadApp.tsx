@@ -111,21 +111,21 @@ export function PadApp() {
       <PadMessage title="Partie en cours" text="Vous jouerez la prochaine ! Restez sur cette page." icon={<Tv size={40} />} color={player.color} />
     )
   else if (view.mode === 'quiz') {
-    if (view.stage === 'choix') screen = <MobileQuizAvatar key={view.game} player={player} />
+    if (view.stage === 'choix') screen = <MobileQuizAvatar key={view.game} view={view} player={player} />
     else if (view.stage === 'podium') screen = <MobileQuizPodium view={view} player={player} />
     else screen = <MobileQuizPad key={view.game} player={player} />
   } else if (view.mode === 'dodge') {
-    if (view.stage === 'choix') screen = <MobileDodgeSelect key={view.game} player={player} ball={view.dodge.ball} />
+    if (view.stage === 'choix') screen = <MobileDodgeSelect key={view.game} view={view} player={player} />
     else if (view.stage === 'tutoriel') screen = <MobileDodgeTutorial player={player} />
     else if (view.stage === 'podium') screen = <MobileDodgePodium view={view} player={player} />
     else screen = <MobileDodgePad key={view.game} player={player} />
   } else if (view.mode === 'chase') {
-    if (view.stage === 'choix') screen = <MobileChaseSelect key={view.game} player={player} />
+    if (view.stage === 'choix') screen = <MobileChaseSelect key={view.game} view={view} player={player} />
     else if (view.stage === 'tutoriel') screen = <MobileChaseTutorial player={player} />
     else if (view.stage === 'podium') screen = <MobileChasePodium view={view} player={player} />
     else screen = <MobileChasePad key={view.game} player={player} />
   } else if (view.mode === 'relais') {
-    if (view.stage === 'choix') screen = <MobileRelaisSelect key={view.game} player={player} />
+    if (view.stage === 'choix') screen = <MobileRelaisSelect key={view.game} view={view} player={player} />
     else if (view.stage === 'podium') screen = <MobileRelaisPodium view={view} player={player} />
     else screen = <MobileRelaisPad key={view.game} player={player} />
   } else if (view.mode === 'cartes') {
@@ -133,7 +133,7 @@ export function PadApp() {
     else if (view.stage === 'podium') screen = <MobileCartesPodium view={view} player={player} />
     else if (view.cartes.jeu === 'kems') screen = <MobileKems key={view.game} view={view} player={player} />
     else screen = <MobileDefausse key={view.game} view={view} player={player} />
-  } else if (view.stage === 'choix') screen = <MobileSelect key={view.game} player={player} />
+  } else if (view.stage === 'choix') screen = <MobileSelect key={view.game} view={view} player={player} />
   else if (view.stage === 'tutoriel') screen = <MobileTutorial player={player} />
   else if (view.stage === 'combat') screen = <MobileController key={view.game} player={player} />
   else screen = <MobilePodium view={view} player={player} />
