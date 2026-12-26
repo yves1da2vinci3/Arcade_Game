@@ -3,6 +3,7 @@ import { Bot, Check, Clock3, Flame, Swords, X, Zap } from 'lucide-react'
 import { listen, send, type RosterEntry } from '../../../net/bus'
 import { ANSWER_STYLES, avatarOf, themeOf } from '../../../game/quiz/catalog'
 import { loadQuestions } from '../../../game/quiz/packs'
+import { remember, seen } from '../../../game/quiz/memory'
 import { botPlan, buildResult, draw, pickSpecial, points, rank, VOL_BONUS, type QuizPlayer } from '../../../game/quiz/engine'
 import type { AvatarId, QuizPhase, QuizQuestion, QuizResult, QuizSettings, QuizStateMsg, SpecialKind } from '../../../game/quiz/types'
 import { QuizShape } from '../../../components/QuizShape'
@@ -122,6 +123,7 @@ export function TvQuiz({ roster, settings, quick, onOver }: Props) {
     s.gained = new Map()
     s.volWinner = null
     s.bots = new Map(s.players.filter((p) => p.bot).map((p) => [p.slot, botPlan(p.bot!, duration, s.questions[q].correct)]))
+    remember(s.questions[q].id)
     setPhase('question', q)
     music.quiz(settings.bed, 'question')
     if (s.special?.index === q) sfx.quizSpecial()
@@ -171,7 +173,7 @@ export function TvQuiz({ roster, settings, quick, onOver }: Props) {
     const begin = (pool: QuizQuestion[]) => {
       if (!alive) return
       const s = g.current
-      s.questions = settings.theme === 'custom' ? draw(pool, Math.min(settings.count, pool.length)) : draw(pool, settings.count)
+      s.questions = draw(pool, settings.count, Math.random, seen())
       s.special = pickSpecial(s.questions.length, settings.specials)
       if (!s.questions.length) setPhase('empty')
       else if (quick) setPhase('transition', -1)
@@ -300,6 +302,7 @@ export function TvQuiz({ roster, settings, quick, onOver }: Props) {
               <>
                 <p className={styles.introSub}>
                   {total} questions · {duration} s par question
+                  {settings.theme === 'custom' && s.questions.length > 0 && s.questions.length < settings.count && ' · seules les questions vérifiées sont posées'}
                 </p>
                 <div className={styles.introReady}>
                   {s.phase === 'intro' ? (t < INTRO - 1 ? 'Prêts ?' : 'C’est parti !') : settings.theme === 'custom' ? 'Préparation…' : 'Chargement…'}

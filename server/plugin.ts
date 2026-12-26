@@ -14,6 +14,7 @@ import { Server } from 'socket.io'
 import type { BusMsg } from '../src/net/protocol.ts'
 import { Hub } from './room.ts'
 import { RoomCount } from './stats.ts'
+import { AskedQuestions } from './asked.ts'
 
 /** IPv4 du PC sur le réseau local, pour que le QR code ne pointe pas vers localhost. */
 function lanAddress(): string {
@@ -43,7 +44,7 @@ function attach(httpServer: HttpServer | null | undefined, middlewares: Connect.
   // STUN_URL (facultatif, séparé par des virgules) : liaison directe entre réseaux différents. Vide : aucun service tiers.
   const ice = (process.env.STUN_URL ?? '').split(',').map((s) => s.trim()).filter(Boolean)
   const count = new RoomCount()
-  const hub = new Hub({ baseUrl, ice, onRoom: () => count.add() })
+  const hub = new Hub({ baseUrl, ice, onRoom: () => count.add(), asked: new AskedQuestions() })
   // Accueil : deux nombres, aucun code de salle ni pseudo
   middlewares.use('/api/stats', (_, res) => {
     res.setHeader('content-type', 'application/json')
@@ -69,6 +70,12 @@ function attach(httpServer: HttpServer | null | undefined, middlewares: Connect.
 }
 
 export function roomServer(): Plugin {
+  // Clés du serveur (ANTHROPIC_API_KEY) lues dans `.env`, s'il existe. Une variable déjà définie (Coolify) garde la main.
+  try {
+    process.loadEnvFile()
+  } catch {
+    // Pas de .env : en ligne, les variables viennent de l'hébergeur
+  }
   return {
     name: 'arcade-room-server',
     configureServer(server) {

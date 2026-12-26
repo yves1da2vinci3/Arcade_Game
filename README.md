@@ -67,11 +67,18 @@ Le serveur de salle tourne dans le même process que Vite (`server/plugin.ts`, S
 - **Coupures** : une connexion perdue est vue en 10 s au plus (ping de 5 s) et reprise dès le réveil du téléphone ou le retour du réseau. Le même onglet reprend sa place même si le serveur croit encore l'ancienne connexion vivante ; un deuxième onglet est un nouveau joueur. Un coup fait pendant une coupure attend 0,25 s, puis est abandonné, et la manette affiche « Réseau : appui perdu ».
 - **Pastille** (`LinkDot`) : aller-retour jusqu'à la console, sur la manette et près du nom à la TV. Verte jusqu'à 60 ms, orange jusqu'à 130 ms, rouge au-delà.
 
+## Quiz à thème libre
+
+- Variable `ANTHROPIC_API_KEY` sur le serveur (Coolify, ou `.env` en local), et **recherche web activée** dans la console Anthropic.
+- Coût : environ 7 à 9 centimes de dollar par quiz (recherches web et modèle). Attente : 60 à 90 s avant la partie.
+- Les questions déjà posées sont gardées dans `DATA_DIR/questions.json` (même stockage permanent que ci-dessus).
+
 ## Commandes
 
 ```bash
 npm run build        # typage puis build de production
 npm run check:room   # scénarios de la salle : pairing, solo, rejouer, reconnexion, libération à 30 s, relais des boutons, liaison directe, appuis en double
+npm run check:quiz   # packs du quiz (300 par thème, doublons), aucune répétition dans un salon, thème libre avec une API simulée
 npm run check:kits   # coups et combos des 9 boxeurs : portée, endurance, recharges, suites garanties, garde, saisie, contres, cordes, bots, frames
 npm run check:arms   # bras dans le corps : échoue pour Lotus au-delà de 1,5 cm, liste les autres persos
 npm run check:motion # fluidité des coups de pied et des combos (vrais modèles, sans navigateur) : coupures, membres qui sautent, tête, corps loin de sa place, appuis entre deux coups
@@ -85,7 +92,7 @@ Les commandes `npm run build:<nom>` refont les modèles et les animations : [`do
 
 Un dossier par jeu (`boxe/`, `quiz/`, `dodge/`, `chase/`, `relais/`, `cartes/`), et `commun/` pour ce que plusieurs jeux partagent.
 
-- `server/` : serveur de salle. Logique (`room.ts`), branchement Socket.io dans Vite (`plugin.ts`), compteur de salles (`stats.ts`), questions générées (`quiz-gen.ts`).
+- `server/` : serveur de salle. Logique (`room.ts`), branchement Socket.io dans Vite (`plugin.ts`), compteur de salles (`stats.ts`), thème libre du quiz (`quiz-gen.ts`) et questions déjà posées (`asked.ts`).
 - `src/net/` : protocole (`protocol.ts`), client réseau (`bus.ts`), liaison directe (`direct.ts`), tri des ordres reçus (`inbox.ts`).
 - `src/game/<jeu>/` : règles et simulation, sans affichage. À la racine, ce qui est commun : liste des jeux (`games.ts`), joueurs et bots (`config.ts`), choix d'arène (`arenaCatalog.ts`), petits calculs (`math.ts`).
 - `src/three/<jeu>/` : scènes 3D. `boxe/boxer/` anime les boxeurs ; `commun/` a les outils de décor (`kit.ts`, `paint.ts`, `scenery.tsx`, `japan.ts`), les mains (`doigts.ts`, `tenue.ts`) et le rideau de chargement (`WarmUp.tsx`).

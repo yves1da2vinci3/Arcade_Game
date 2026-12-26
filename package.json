@@ -9,6 +9,7 @@
     "start": "vite build && vite preview --host --port ${PORT:-5173}",
     "preview": "vite preview --host --port ${PORT:-5173}",
     "check:room": "node scripts/check.mjs room",
+    "check:quiz": "node scripts/check.mjs quiz",
     "check:kits": "node scripts/check.mjs kits",
     "check:relais": "node scripts/check.mjs relais",
     "check:cartes": "node scripts/check.mjs cartes",
@@ -33,6 +34,7 @@
     "build:voices": "node scripts/build-voices.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@fontsource/fredoka": "^5.3.1",
     "@fontsource/jetbrains-mono": "^5.3.1",
     "@fontsource/nunito": "^5.3.1",

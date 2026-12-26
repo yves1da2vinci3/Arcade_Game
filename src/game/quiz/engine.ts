@@ -1,5 +1,6 @@
 /** Règles du Quiz Éclair, sans React : pioche, barème, bots, classement (cahier quiz § 4.5 et § 5). */
 import type { BotLevel } from '../config'
+import { normalise } from './dedupe'
 import type { AvatarId, QuizQuestion, QuizResult, SpecialKind } from './types'
 
 type Rng = () => number
@@ -17,16 +18,31 @@ function shuffle<T>(list: T[], rng: Rng): T[] {
   return a
 }
 
-/** Tire `count` questions sans répétition, et mélange l'ordre des propositions. */
-export function draw(pool: QuizQuestion[], count: number, rng: Rng = Math.random): QuizQuestion[] {
-  const seen = new Set<string>()
-  const unique = pool.filter((q) => (seen.has(q.id) ? false : (seen.add(q.id), true)))
-  return shuffle(unique, rng)
-    .slice(0, count)
-    .map((q) => {
-      const order = shuffle([0, 1, 2, 3], rng)
-      return { ...q, choices: order.map((k) => q.choices[k]) as QuizQuestion['choices'], correct: order.indexOf(q.correct) }
-    })
+/**
+ * Tire `count` questions : d'abord les jamais vues, puis les plus anciennes (`seen` : ids, la plus ancienne en tête).
+ * Deux questions d'une partie n'ont pas la même bonne réponse. L'ordre des propositions est mélangé.
+ */
+export function draw(pool: QuizQuestion[], count: number, rng: Rng = Math.random, seen: string[] = []): QuizQuestion[] {
+  const ids = new Set<string>()
+  const unique = pool.filter((q) => (ids.has(q.id) ? false : (ids.add(q.id), true)))
+  const age = new Map(seen.map((id, i) => [id, i]))
+  const sorted = shuffle(unique, rng).sort((a, b) => (age.get(a.id) ?? -1) - (age.get(b.id) ?? -1))
+  const answers = new Set<string>()
+  const picked: QuizQuestion[] = []
+  const skipped: QuizQuestion[] = []
+  for (const q of sorted) {
+    if (picked.length >= count) break
+    const answer = normalise(q.choices[q.correct])
+    if (answers.has(answer)) skipped.push(q)
+    else {
+      answers.add(answer)
+      picked.push(q)
+    }
+  }
+  return shuffle([...picked, ...skipped.slice(0, count - picked.length)], rng).map((q) => {
+    const order = shuffle([0, 1, 2, 3], rng)
+    return { ...q, choices: order.map((k) => q.choices[k]) as QuizQuestion['choices'], correct: order.indexOf(q.correct) }
+  })
 }
 
 /** La question spéciale de la partie (jamais la première), ou rien. */

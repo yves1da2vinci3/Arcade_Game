@@ -35,6 +35,7 @@ import {
 } from '../src/net/protocol.ts'
 import { hasArenas } from '../src/game/games.ts'
 import { generateQuiz } from './quiz-gen.ts'
+import type { AskedQuestions } from './asked.ts'
 
 export interface Peer {
   id: string
@@ -112,6 +113,8 @@ export class Hub {
       ice?: string[]
       /** Une salle vient d'être créée. */
       onRoom?: () => void
+      /** Questions déjà écrites par thème libre, à ne pas reposer. */
+      asked?: AskedQuestions
     },
   ) {}
 
@@ -518,8 +521,9 @@ export class Hub {
       room.quizGenerating = true
       room.quizGenError = null
       this.broadcastRoom(room)
-      void generateQuiz(theme, room.quiz.count)
+      void generateQuiz(theme, room.quiz.count, this.opts.asked?.list(theme))
         .then((questions) => {
+          this.opts.asked?.add(theme, questions)
           if (!this.rooms.has(room.code)) return
           room.quizQuestions = questions
           start()

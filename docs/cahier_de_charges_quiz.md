@@ -89,24 +89,28 @@ L’hôte choisit un thème au salon (ou juste après le lancement, avant les av
 | tech | Tech |
 | mix | Mix |
 
-**Mix** pioche dans tous les packs disponibles, sans répéter une question déjà tirée dans la partie.
+**Mix** pioche dans tous les packs disponibles.
+
+**Répétitions** : la TV retient les questions déjà posées (mémoire du navigateur, commune aux thèmes et à Mix). Une partie prend d’abord les questions jamais vues, puis les plus anciennes, et jamais deux questions avec la même bonne réponse.
 
 Assets bannières : `public/quiz/themes/{id}.jpg`.
 
-Les questions ne sont **pas** générées en live pendant la soirée. Elles viennent de **packs locaux** (JSON embarqués ou sous `public/quiz/packs/`), pour rester offline sur le Wi-Fi local, comme le reste d’Arcade Party.
+Les thèmes fixes viennent de **packs locaux** (`public/quiz/packs/`, 300 questions par thème) et se jouent sans Internet. `npm run check:quiz` les contrôle.
 
 Un pack contient au minimum :
 
 * `id`, `theme` (référence au thème), `locale` (ex. `fr`) ;
 * liste de questions : `id`, `prompt`, `choices` (4 libellés A–D), `correct` (index 0–3), `difficulty` optionnelle (`easy` | `normal` | `hard`).
 
-Hors scope de cette livraison : génération IA en live, thèmes libres saisis le soir même. Un outil hors-partie pour pré-générer / réviser un pack avant de l’embarquer reste possible plus tard, sans changer le runtime.
+#### Thème libre (Internet requis)
+
+L’hôte écrit un thème. Le serveur (`server/quiz-gen.ts`, Claude Haiku 5.5) cherche des faits sur le web, écrit les questions à partir de ces seuls faits, puis les fait vérifier par un appel séparé. Un fait sans source dans les résultats, ou une question à la réponse douteuse, est retiré. La partie peut donc être plus courte que demandé ; sous 4 questions sûres, elle n’est pas lancée. Les questions déjà écrites pour un thème sont gardées (`DATA_DIR/questions.json`) pour ne pas les reposer.
 
 ### 4.3. Paramètres de partie (hôte)
 
 | Paramètre | Valeurs | Défaut |
 | --- | --- | --- |
-| Thème | un des 10 thèmes | Mix |
+| Thème | un des 10 thèmes, ou thème libre | Mix |
 | Nombre de questions | 8, 10 ou 12 | 10 |
 | Durée par question | 12 s, 15 s ou 18 s | 15 s |
 | Bots | 0–5 (places libres) | 1 si solo, 0 sinon |
@@ -215,8 +219,7 @@ Le contenu textuel des packs (rédaction / relecture) est une livraison séparé
 
 ## 8. Hors de cette version
 
-* Génération de questions par IA pendant la partie.
-* Saisie libre d’un thème custom le soir même.
+* Génération de questions au milieu d’une partie (le thème libre est préparé avant).
 * Questions à réponse libre (texte) ou image / audio imposés (pouvant venir plus tard comme types de question additionnels).
 * Classement en ligne, comptes, parties hors Wi-Fi.
 * Rail shooter et autres modes.

@@ -90,7 +90,7 @@ export function MobileLobby({ view, player, onEdit }: { view: RoomView; player: 
   const arene = arenaChoiceOf(v)?.image
   const resume = resumeDe(v, bots)
   const note = view.quizGenerating
-    ? 'Création des questions…'
+    ? 'Recherche et vérification…'
     : hote && jeu.id === 'quiz' && view.quizGenError
       ? view.quizGenError
       : charge !== null
