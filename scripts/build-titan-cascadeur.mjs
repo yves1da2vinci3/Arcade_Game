@@ -7,7 +7,7 @@
  * Les impacts des coups sont calés sur CLIP_AT (src/game/boxe/kits.ts).
  *
  * Sources : Titan/cascadeur/tc*.glb (squelette seul), faites par Titan/cascadeur/outils (LISEZMOI.txt) à partir des
- * captures Mixamo de New_Titan/ et du haymaker de Kobra, avec le poids du bassin calculé par Cascadeur.
+ * captures Mixamo de New_Titan/ et du lancer de Throw_animation/ (Coup de Tonnerre), avec le poids du bassin calculé par Cascadeur.
  *
  * Usage : npm run build:titan (ce script, bras sortis du corps, installation, K.O. et réactions communs)
  */

@@ -41,10 +41,10 @@ Le body slam : `grab` (1,25 s) enchaîne la prise (1,25 → 1,85 s du clip sourc
 
 `stateClip` choisit la réaction selon `Fighter.hitZone` et `hitSide`, et la relance à chaque touche. Pendant une saisie, la simulation place les deux corps et les deux clips suivent l'horloge du lanceur. Pour les contrôler : `/dev/model?c=titan&react=tete` (ou `corps`, `jambe`, `lourd`, `grab`, `held`).
 
-**Titan** (`scripts/build-titan-cascadeur.mjs`, `npm run build:titan`). Part de `Titan/titan_before_cascadeur.glb` (modèle d'avant, jamais modifié), y remplace garde, pas, pivots, blocage, esquives, coups, entrée, étourdissement et coups reçus (tête, corps) par les clips de `Titan/cascadeur/`, écrit `public/models/pilot/titan.glb`, sort les bras du corps, puis l'installe. Sources : les captures Mixamo de `New_Titan/` (à côté du projet), et le haymaker de Kobra pour le Coup de Tonnerre.
+**Titan** (`scripts/build-titan-cascadeur.mjs`, `npm run build:titan`). Part de `Titan/titan_before_cascadeur.glb` (modèle d'avant, jamais modifié), y remplace garde, pas, pivots, blocage, esquives, coups, entrée, étourdissement et coups reçus (tête, corps) par les clips de `Titan/cascadeur/`, écrit `public/models/pilot/titan.glb`, sort les bras du corps, puis l'installe. Sources : les captures Mixamo de `New_Titan/` (à côté du projet), et le lancer `Throw_animation/Baseball Pitching.fbx` pour le Coup de Tonnerre : un overhand, le gant passe par-dessus la tête puis s'abat.
 - Coups (`Titan/cascadeur/outils/coups.py`) : une image de clip = une image de jeu, impact compris. Chaque coup d'un combo commence là où le jeu coupe le précédent (jab, direct, crochet, uppercut). Si les images (`f`), la fente (`lunge`) ou `CLIP_AT` d'un coup changent, relancer `coups.py`.
 - La fente vient de la simulation : le clip la retire de ses pieds, qui restent donc posés au sol.
-- Cascadeur : raccords du jab et du crochet (intercalage ; celui de l'uppercut ajoutait des à-coups, il est écarté), poids du bassin des six coups. Les esquives n'en gardent rien : 1,4 m en 0,18 s, sa physique y voit une chute.
+- Cascadeur : raccords du jab et du crochet (intercalage ; ceux de l'uppercut et du Tonnerre ajoutaient des à-coups, ils sont écartés), poids du bassin des six coups. Les esquives n'en gardent rien : 1,4 m en 0,18 s, sa physique y voit une chute.
 - `hitHead` et `hitBody` (et leurs miroirs) sont à lui : `build-fight-anims.mjs` ne les remplace pas (`OWN`).
 - Le patin prend la garde et le kit de Titan, pas ses captures (`PATIN_LOOK` dans `animateRig`).
 
@@ -87,6 +87,11 @@ La spéciale (`kenSpecial`, 2,5 s) est montée par `concatClips` (`scripts/model
 **Mantis** (`scripts/build-mantis-cascadeur.mjs`, `npm run build:mantis`). Part de `Mantis/mantis_before_cascadeur.glb` (modèle d'avant, jamais modifié) et y pose les clips de `Mantis/cascadeur/` ; écrit `public/models/pilot/mantis.glb`, sort les bras du corps, puis l'installe. Son style est décrit dans [`boxe.md`](boxe.md).
 
 **Lotus** (`scripts/build-lotus-cascadeur.mjs`, `npm run build:lotus`). Part de `Lotus/lotus_before_cascadeur.glb` (modèle d'avant, jamais modifié), y remplace garde, déplacements, blocage, coups et entrée par les clips de `Lotus/cascadeur/`, et ajoute parade et esquive ; écrit `public/models/pilot/lotus.glb`, sort les bras du corps, puis l'installe. Les gestes viennent d'une combattante filmée (`video-to-motion/output/female_gvhmr`, usage non commercial) ; le fauchage et le double coup de pied partent de Mixamo. Les K.O., la chute et le relevé doivent rester ceux du modèle d'avant : ils servent de source aux autres persos.
+
+Poids de la peau (`scripts/fix-skin.mjs`, calcul dans `scripts/models/skin.mjs`) : le flanc suivait l'os du bras (jusqu'à 90 % sur Titan) et s'étirait en ailes dès que le bras montait. L'influence du bras diminue maintenant avec la distance mesurée sur la peau depuis l'aisselle ; formes, textures et animations ne changent pas.
+- Passe de chaque `build:*`, avant `clear-arms.mjs`, qui lit le volume du tronc sur ces poids. Flash n'a plus de script : son `.glb` est corrigé directement. Koffi n'y gagnait rien : `mantis.glb` et `build:mantis` restent sans cette passe.
+- `node scripts/fix-skin.mjs <perso> --check` mesure l'étirement sans rien écrire. Réglages par perso dans `TUNE`.
+- Le flanc compte désormais comme du tronc dans `check:arms` : à gestes égaux, les chiffres montent (Zumbi surtout).
 
 Bras hors du corps (`scripts/clear-arms.mjs`, `scripts/models/clear.mjs`) : les captures viennent d'autres corps, les avant-bras traversaient le ventre. Dernière passe de `build:lotus` : le coude s'écarte d'abord, la main ne bouge que si elle est dans le corps. Après un `build:knockouts` ou `build:fight-anims` seul, relancer `npm run clear:arms`. Réglages par animation dans `TUNE`.
 
