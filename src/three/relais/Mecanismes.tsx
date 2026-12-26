@@ -33,7 +33,7 @@ const tremble = (t: number, a: number) => Math.sin(t * 71) * a
 
 /** Mécanismes de toutes les sections du niveau ; seule l'île en cours est affichée. */
 export function Mecanismes({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
-  const list = useMemo(() => SECTIONS.map((_, k) => k).filter((k) => sim.order.some((o) => ile(o) === ile(k))), [sim])
+  const list = useMemo(() => SECTIONS.map((_, k) => k).filter((k) => sim.rangs.some((o) => ile(o) === ile(k))), [sim])
   return (
     <>
       {list.map((k) => (
@@ -187,7 +187,7 @@ function DeSection({ sim, fx, k }: { sim: RelaisSim; fx: RelaisFx; k: number }) 
           </group>
         )),
       )}
-      {sim.map !== 'crepuscule' && !S.gong && <Arrivee sim={sim} k={k} />}
+      {sim.map !== 'crepuscule' && !S.gong && <Arrivee sim={sim} fx={fx} k={k} />}
       {(S.glacons ?? []).map((x, n) => (
         <Virage key={x} x={x}>
           <Mobile
@@ -340,17 +340,18 @@ const ANNEAU = blanc(new THREE.TorusGeometry(0.52, 0.05, 10, 40))
 const SOCLE = blanc(new THREE.TorusGeometry(0.72, 0.035, 8, 40).rotateX(Math.PI / 2))
 
 /** Anneau d'or au bout de la section : là où le duo doit arriver, juste derrière le passage. */
-function Arrivee({ sim, k }: { sim: RelaisSim; k: number }) {
+function Arrivee({ sim, fx, k }: { sim: RelaisSim; fx: RelaisFx; k: number }) {
   const x = SECTIONS[k].end
   const ref = useRef<THREE.Group>(null)
   const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#ffd070', transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide }), [])
   useFrame(({ clock }) => {
     const g = ref.current
     if (!g) return
-    const near = sim.section === k && sim.phase === 'ACTING' ? Math.max(0, 1 - Math.abs(Math.max(sim.duo[0].x, sim.duo[1].x) - x) / 8) : 0
+    const near = sim.section === k && sim.joue ? Math.max(0, 1 - Math.abs(Math.max(sim.duo[0].x, sim.duo[1].x) - x) / 8) : 0
     g.children[0].position.y = 1.35 + 0.08 * Math.sin(clock.elapsedTime * 1.8)
     g.children[0].rotation.y = clock.elapsedTime * (0.7 + 2 * near)
-    mat.opacity = 0.12 + 0.16 * near
+    // De profil, en vue plate, la colonne de lumière ne serait qu'un rectangle
+    mat.opacity = (0.12 + 0.16 * near) * (1 - fx.plat)
   })
   return (
     <group ref={ref} position={monde(x, hauteur(x), -1)} rotation-y={cap(x)}>

@@ -26,14 +26,23 @@ export const R = {
   /** Bord attrapé : hauteur au-dessus des pieds. */
   ledgeMin: 0.45,
   ledgeMax: 1.95,
-  climbLow: 0.5,
-  climbHigh: 0.75,
+  climbLow: 0.55,
+  climbHigh: 0.85,
 
-  ropeMax: 24,
+  /** Une chute n'est retenue que jusqu'à cette distance de l'appui. */
+  ropeCatch: 12,
   /** Mou affiché quand la corde est libre. */
   slack: 1.1,
-  pullSpeed: 2.1,
-  payOut: 2.4,
+  /** Corde tirée du haut d'un mur : durée d'une traction, vitesse moyenne ; plus vite quand celui qui monte marche sur la paroi. */
+  stroke: 0.62,
+  strokeHelp: 0.5,
+  pullSpeed: 1.2,
+  pullHelp: 2.2,
+  /** Action relâchée : la corde file sans lâcher celui qui pend. */
+  letOut: 1.7,
+  /** Prise de la corde avant de quitter le sol ; elle doit pendre à cette distance de lui. */
+  grabTime: 0.36,
+  grabReach: 1.8,
   swingPump: 5.5,
   tugSpeed: 4.2,
   /** Corde libre après un lâcher volontaire. */
@@ -44,9 +53,14 @@ export const R = {
   leverTime: 0.7,
   crumble: 0.75,
   regrow: 2.6,
-  boostTime: 0.32,
-  boostSpeed: 8.9,
+  /** Courte échelle : le pied se pose, l'Ancre plie, puis pousse. */
+  boostStep: 0.24,
+  boostDip: 0.16,
+  boostPush: 0.26,
   boostLift: 0.85,
+  /** Distance à laquelle le Sauteur prend appui, et sa place devant l'Ancre. */
+  boostReach: 1.25,
+  boostGap: 0.68,
   syncWait: 0.9,
   syncVx: 7.6,
   syncVy: 8.6,
@@ -56,7 +70,9 @@ export const R = {
   iceAccel: 15,
   iceBrake: 9,
   glide: 7,
-  winch: 1.7,
+  /** Treuil : descente et remontée (m/s). */
+  winchDown: 4,
+  winchUp: 3.4,
   /** Un joueur sous l'eau de cette hauteur est perdu. */
   drown: 0.9,
   tubSink: 0.6,
@@ -72,6 +88,9 @@ export const R = {
   blockTime: 2.6,
   panelTime: 2.6,
 
+  /** Salle d'essai : durée la plus longue par équipe, puis un instant pour fêter. */
+  essaiTime: 25,
+  essaiBravo: 1.8,
   introTime: 5,
   sabotageTime: 4,
   resultTime: 4,

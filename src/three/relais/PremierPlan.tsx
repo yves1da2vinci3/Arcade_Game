@@ -89,7 +89,7 @@ function dessins({ tige, feuilles, pilier: bois }: Theme['devant']): Record<Sort
 }
 
 export function PremierPlan({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
-  const list = useMemo(() => sim.order.map((k) => [k, semer(k)] as const).filter(([, l]) => l.length), [sim])
+  const list = useMemo(() => sim.rangs.map((k) => [k, semer(k)] as const).filter(([, l]) => l.length), [sim])
   const tex = useMemo(() => dessins(THEMES[sim.map].devant), [sim])
   return (
     <>

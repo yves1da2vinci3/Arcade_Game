@@ -64,11 +64,13 @@ function terrain(k0: number): Pose[] {
     // Falaises : assez serrées pour ne pas laisser de jour, chacune tournée et étirée à sa façon
     // La roche reste en retrait du bord : celui qui se hisse passe devant, pas dedans
     const inset = s.top > 1 ? 0.75 : 0.35
-    const rock = w - 2 * inset
+    // Au pied d'un mur qu'on gravit, la paroi est là où les pieds marchent
+    const gauche = SOLS.some((q) => Math.abs(q.x1 - s.x0) < 0.05 && q.top < s.top - 2) ? 0.34 : inset
+    const rock = w - gauche - inset
     const c = Math.max(1, Math.round(rock / 3.1))
     for (let i = 0; i < c; i++) {
       const cw = rock / c
-      out.push({ id: 'falaise', at: [s.x0 + inset + (i + 0.5) * cw, s.top - 0.36, -0.1], ry: i % 2 ? Math.PI : 0, s: [Math.min(1.05, (cw + 0.3) / 4), 0.9 + R() * 0.35, 0.92], tint: ['#ffffff', '#f3e4e0', '#e6e0ee'][Math.floor(R() * 3)] })
+      out.push({ id: 'falaise', at: [s.x0 + gauche + (i + 0.5) * cw, s.top - 0.36, -0.1], ry: i % 2 ? Math.PI : 0, s: [Math.min(1.05, (cw + 0.3) / 4), 0.9 + R() * 0.35, 0.92], tint: ['#ffffff', '#f3e4e0', '#e6e0ee'][Math.floor(R() * 3)] })
     }
     // Lanternes de pierre au bord du fond
     for (let x = s.x0 + 1.6; x < s.x1 - 1; x += 6.3) if (!near(x, busy, 1.4)) out.push({ id: 'lanterne_pierre', at: [x, s.top, -1.12], s: 0.82, ry: 0.4 })
@@ -444,7 +446,7 @@ function Ile({ sim, k }: { sim: RelaisSim; k: number }) {
 }
 
 export function Decor({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
-  const iles = useMemo(() => [...new Set(sim.order.map(ile))], [sim])
+  const iles = useMemo(() => [...new Set(sim.rangs.map(ile))], [sim])
   const sky = useRef<THREE.Group>(null)
   useFrame(() => {
     // Vue plate : la caméra ne voit qu'une fente de ciel, le dégradé est tassé pour y tenir en entier

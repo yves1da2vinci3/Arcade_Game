@@ -112,11 +112,11 @@ const SECTIONS0: Section[] = [
   {
     n: 3,
     name: 'Le saut du gong',
-    hint: { ancre: 'Offrez la courte échelle au pied du mur', sauteur: 'Montez, plantez-vous et hissez l’Ancre' },
+    hint: { ancre: 'Offrez la courte échelle au pied du mur', sauteur: 'Montez, puis tirez l’Ancre' },
     start: 92,
     end: 999,
     checkpoints: [[92, 0], [109.8, 0], [119.5, 3.8], [138.4, 3.4]],
-    orbs: [[100, 1.5], [104, 1.7], [115, 1.7], [124, 5.4], [134.3, 6.3]],
+    orbs: [[100, 1.5], [104, 1.7], [115, 1.7], [118.2, 5.7], [134.3, 6.3]],
     posts: [{ x: 120.6 }],
     boosts: [116.9],
     vues: [[92, '2.5D']],
@@ -164,7 +164,7 @@ const SECTIONS0: Section[] = [
   {
     n: 7,
     name: 'Le monte-charge',
-    hint: { ancre: 'Tournez la manivelle, puis montez sur le plateau', sauteur: 'Montez, plantez-vous et hissez l’Ancre' },
+    hint: { ancre: 'Tournez la manivelle, puis montez sur le plateau', sauteur: 'Montez, puis tirez l’Ancre' },
     start: 496,
     end: 533,
     checkpoints: [[496, 0], [510.6, 5], [522.5, 5.3], [527, 5]],
@@ -177,11 +177,11 @@ const SECTIONS0: Section[] = [
   {
     n: 8,
     name: 'Le mur',
-    hint: { ancre: 'Offrez la courte échelle au pied de chaque mur', sauteur: 'Montez, plantez-vous et hissez l’Ancre' },
+    hint: { ancre: 'Offrez la courte échelle au pied de chaque mur', sauteur: 'Montez, puis tirez l’Ancre' },
     start: 592,
     end: 632,
     checkpoints: [[592, 0], [605.4, 3.8], [615.4, 7.6], [624.8, 7.6]],
-    orbs: [[596, 2.7], [601, 1.7], [609, 5.5], [618, 9.3], [622.3, 9.6]],
+    orbs: [[596, 2.7], [601, 1.7], [604.2, 5.7], [614.2, 9.5], [622.3, 9.6]],
     posts: [{ x: 606.6 }, { x: 616.6 }],
     boosts: [602.9, 612.9],
     vues: [[592, '2D']],
@@ -203,9 +203,26 @@ const SECTIONS0: Section[] = [
   },
 ]
 
-export const SOLIDS: SolidDef[] = [...CREPUSCULE, ...NEIGE.solids, ...BAINS.solids, ...CANYON.solids]
-/** Rangs : 0 à 8 Crépuscule, 9 à 13 Neige, 14 à 18 Bains, 19 à 23 Canyon. */
-export const SECTIONS: Section[] = [...SECTIONS0, ...NEIGE.sections, ...BAINS.sections, ...CANYON.sections]
+/** Salle d'essai : deux murs, les rôles s'échangent entre les deux. Hors des niveaux, habillée comme la map choisie. */
+const SALLE: SolidDef[] = [sol('es_a', 2290, 2308), sol('es_b', 2308, 2318, 3.8), sol('es_c', 2318, 2336, 7.6)]
+const ESSAI_SECTION: Section = {
+  n: 25,
+  name: 'Salle d’essai',
+  hint: { ancre: 'Tenez Action au pied du mur : vous offrez vos mains', sauteur: 'Courez dans les mains de l’Ancre' },
+  start: 2300,
+  end: 2323,
+  checkpoints: [[2300, 0], [2309.4, 3.8], [2319.4, 7.6]],
+  orbs: [],
+  posts: [{ x: 2310.6 }, { x: 2320.6 }],
+  boosts: [2306.9, 2316.9],
+  vues: [[2300, '2D']],
+  trap: { gust: [0, 0], block: '', panel: '' },
+}
+
+export const SOLIDS: SolidDef[] = [...CREPUSCULE, ...NEIGE.solids, ...BAINS.solids, ...CANYON.solids, ...SALLE]
+/** Rangs : 0 à 8 Crépuscule, 9 à 13 Neige, 14 à 18 Bains, 19 à 23 Canyon, 24 salle d'essai. */
+export const SECTIONS: Section[] = [...SECTIONS0, ...NEIGE.sections, ...BAINS.sections, ...CANYON.sections, ESSAI_SECTION]
+export const ESSAI = SECTIONS.length - 1
 
 /**
  * Niveaux de 5, 7 et 9 sections de chaque map (rangs dans SECTIONS). 2D et 2.5D s'y suivent ; un gong ferme toujours la marche.

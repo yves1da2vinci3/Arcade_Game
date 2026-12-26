@@ -38,7 +38,6 @@ const SCREENS: [string, () => Promise<unknown>][] = [
   ['Chat & Souris', () => import('./chase/TvChase')],
   ['Chat & Souris', () => import('./chase/TvChasePodium')],
   ['Relais des Lanternes', () => import('./relais/TvRelaisSelect')],
-  ['Relais des Lanternes', () => import('./relais/TvRelaisTutorial')],
   ['Relais des Lanternes', () => import('./relais/TvRelais')],
   ['Relais des Lanternes', () => import('./relais/TvRelaisPodium')],
   ['Quiz Éclair', () => import('./quiz/TvQuizAvatars')],

@@ -3,9 +3,12 @@
  *
  * Corde : libre, elle se déroule sans retenir. Elle se bloque (`lock`) dès qu'un équipier part au bout d'une poulie tenue,
  * ou tombe plus bas que l'autre. Celui qui tient doit alors être planté, sinon il est entraîné vers le bord (`tug`).
+ *
+ * Gestes à deux : personne n'est déplacé d'un coup. Action tenue, le joueur marche jusqu'à sa place (`va`), puis fait le geste.
  */
 import { R } from './config'
-import { dessus, ile, NIVEAUX, sectionDe, SECTIONS, SOLIDS, type Post, type Section, type SolidDef } from './level'
+import { ESSAI, dessus, ile, NIVEAUX, sectionDe, SECTIONS, SOLIDS, type Post, type Section, type SolidDef } from './level'
+import { consigne } from './guide'
 import { TRAPS, type PadInput, type RelaisAct, type RelaisEvent, type RelaisJump, type RelaisMap, type RelaisPhase, type RelaisResult, type RelaisSnapshot, type RelaisSpec, type RelaisState, type Role, type Team, type TrapId } from './types'
 
 export interface Solid extends SolidDef {
@@ -53,6 +56,7 @@ export interface Runner extends RelaisSpec {
   fromX: number
   fromY: number
   topY: number
+  edgeX: number
   grip: Solid | null
   orbs: number
   falls: number
@@ -63,6 +67,23 @@ export interface Runner extends RelaisSpec {
   big: boolean
   /** Courte échelle : hauteur déjà gagnée dans les mains du partenaire, ajoutée à `y` pour l'affichage. */
   lift: number
+  /** Marche vers la place d'un geste demandé avec Action. */
+  va: Va | null
+  vaT: number
+  /** Courte échelle : Sauter pressé pendant la poussée, donc envol plus haut ; `vol` : lancé vers le bord, sans avoir à viser. */
+  haut: boolean
+  vol: boolean
+  /** Appui sans effet : la raison, affichée un instant. */
+  refus: string | null
+  refusT: number
+}
+
+/** Geste demandé avec Action et la place où il se fait. */
+export interface Va {
+  but: 'manivelle' | 'levier' | 'echelle' | 'gong' | 'hisser' | 'treuil' | 'planter'
+  x: number
+  post: Post | null
+  face: number
 }
 
 export interface Lock {
@@ -73,6 +94,14 @@ export interface Lock {
   len: number
   pivot: [number, number]
   pulley: boolean
+  /** De quel côté de l'arête se trouve la paroi, vue de l'équipier pendu : fixé à la prise, celui qui tient peut dépasser du bord. */
+  cote: number
+  /** Corde tirée : vitesse, avancée de la traction en cours (0 à 1), équipier qui aide en marchant sur la paroi. */
+  v: number
+  phase: number
+  /** Tractions faites : une main, puis l'autre. */
+  tour: number
+  aide: boolean
 }
 
 const IDLE: PadInput = { x: 0, y: 0, jump: false, act: false }
@@ -83,7 +112,10 @@ const smooth = (u: number) => {
 }
 
 /** Montée dans les mains du partenaire pendant la courte échelle (même loi dans scripts/relais/gestes.mjs). */
-const boostLift = (t: number) => R.boostLift * smooth((t - 0.08) / (R.boostTime - 0.08))
+export const BOOST_TIME = R.boostStep + R.boostDip + R.boostPush
+const boostLift = (t: number) => R.boostLift * smooth((t - R.boostStep - R.boostDip) / R.boostPush)
+/** Vitesse d'une traction, de moyenne 1 : effort, puis les mains changent de place ; la corde ne s'arrête jamais tout à fait. */
+const traction = (u: number) => 0.4 + (u < 0.7 ? (0.6 * (1 - Math.cos((u / 0.7) * Math.PI * 2))) / 0.7 : 0)
 
 export interface TurnResult {
   section: number
@@ -100,6 +132,12 @@ export class RelaisSim {
   phaseT = 0
   /** Rangs des sections du niveau, dans SECTIONS, et place de la section en cours dans cette liste. */
   readonly order: number[]
+  /** Équipes qui passent encore par la salle d'essai ; rôles échangés après le premier mur ; les deux murs passés. */
+  private essais: Team[]
+  echange = false
+  bravo = false
+  /** Toutes les sections à préparer dans la scène, salle d'essai comprise. */
+  readonly rangs: number[]
   /** Décor de la partie. */
   readonly map: RelaisMap
   turn = 0
@@ -128,20 +166,30 @@ export class RelaisSim {
   private acc = 0
   private subs = new Set<(e: RelaisEvent) => void>()
 
-  constructor(specs: RelaisSpec[], opts: { order?: number[]; map?: RelaisMap; niveau?: number } = {}) {
+  constructor(specs: RelaisSpec[], opts: { order?: number[]; map?: RelaisMap; niveau?: number; essai?: Team[] } = {}) {
     this.map = opts.map ?? 'crepuscule'
     this.order = opts.order ?? NIVEAUX[this.map][opts.niveau ?? 5] ?? NIVEAUX[this.map][5]
     this.players = specs.map((s, idx) => ({
       ...s, idx, role: 'sauteur', rest: false, allOrbs: 0, allFalls: 0, x: 0, y: 0, vx: 0, vy: 0, face: 1, state: 'watch', t: 0, dur: 0, grounded: null, coyote: 0, buffer: 0,
-      jumpHeld: false, actHeld: false, actFresh: false, landT: 0, floorY: 0, checkpoint: 0, post: null, fromX: 0, fromY: 0, topY: 0, grip: null, orbs: 0, falls: 0, big: false, lift: 0,
+      jumpHeld: false, actHeld: false, actFresh: false, landT: 0, floorY: 0, checkpoint: 0, post: null, fromX: 0, fromY: 0, topY: 0, edgeX: 0, grip: null, orbs: 0, falls: 0, big: false, lift: 0, va: null, vaT: 0, haut: false, vol: false, refus: null, refusT: 0,
     }))
     this.inputs = specs.map(() => ({ ...IDLE }))
+    this.essais = [...(opts.essai ?? [])]
+    this.rangs = this.essais.length ? [ESSAI, ...this.order] : this.order
+    if (this.essais.length) {
+      this.phase = 'ESSAI'
+      this.teamTurn = this.essais.shift()!
+    }
     this.setTurn()
   }
 
   /** Rang dans SECTIONS. */
   get section() {
-    return this.order[this.turn]
+    return this.phase === 'ESSAI' ? ESSAI : this.order[this.turn]
+  }
+  /** Le duo a la main : section en cours, ou salle d'essai. */
+  get joue() {
+    return this.phase === 'ACTING' || (this.phase === 'ESSAI' && !this.bravo)
   }
   get sec(): Section {
     return SECTIONS[this.section]
@@ -172,21 +220,19 @@ export class RelaisSim {
   /** Ce que feraient les deux boutons maintenant (mêmes conditions que `act` et `move`), pour les manettes. */
   boutons(p: Runner): { act: RelaisAct | null; jump: RelaisJump | null } {
     const s = this.sec
-    if (this.phase !== 'ACTING' || p.rest || p.team !== this.teamTurn) return { act: null, jump: null }
+    if (!this.joue || p.rest || p.team !== this.teamTurn) return { act: null, jump: null }
     const m = this.mate(p)
-    if (p.state === 'plant' || p.state === 'pull') return { act: 'tenir', jump: 'tirer' }
+    if (p.state === 'plant' || p.state === 'pull') return { act: p.post?.treuil ? 'treuil' : p.post?.pulley || !this.aHisser(p) ? 'tenir' : 'hisser', jump: null }
     if (p.state === 'swing') return { act: null, jump: 'lacher' }
-    if (p.state === 'tug') return { act: p.role === 'ancre' ? 'retenir' : null, jump: null }
+    if (p.state === 'tug') return { act: 'retenir', jump: null }
     if (p.state === 'crank') return { act: 'manivelle', jump: null }
     if (p.state === 'offer') return { act: 'echelle', jump: null }
+    if (p.state === 'boosted') return { act: null, jump: 'haut' }
+    if (p.va) return { act: p.va.but, jump: null }
     if (p.state !== 'run' || !p.grounded) return { act: null, jump: null }
     const both = s.sync && [p, m].every((q) => q.grounded && q.x > s.sync![0] && q.x < s.sync![1])
-    const jump: RelaisJump | null = both ? 'deux' : p.role === 'sauteur' && m.state === 'offer' && Math.abs(m.x - p.x) < 1.5 ? 'monter' : null
-    let act: RelaisAct | null = p.role === 'ancre' || s.posts.some((q) => this.near(p, q.x, 0.9)) ? 'planter' : null
-    if (this.near(p, s.crank) && !this.leverDown) act = 'manivelle'
-    else if (this.near(p, s.lever) && !this.leverDown) act = 'levier'
-    else if (p.role === 'ancre' && s.boosts?.some((x) => this.near(p, x, 1))) act = 'echelle'
-    else if (this.near(p, s.gong, 1.3) && Math.abs(m.x - s.gong!) < 6 && m.grounded) act = 'gong'
+    const jump: RelaisJump | null = both ? 'deux' : null
+    const act: RelaisAct | null = this.intention(p)?.but ?? null
     return { act, jump }
   }
 
@@ -200,7 +246,7 @@ export class RelaisSim {
       hint: this.sec.hint,
       clock: this.clock,
       trap: { id: this.trap.id, step: this.trap.step },
-      players: this.players.map((p) => ({ slot: p.slot ?? p.idx, name: p.name, char: p.char, team: p.team, role: p.role, rest: p.rest, ...this.boutons(p) })),
+      players: this.players.map((p) => ({ slot: p.slot ?? p.idx, name: p.name, char: p.char, team: p.team, role: p.role, rest: p.rest, ...this.boutons(p), consigne: consigne(this, p), refus: p.refus })),
     }
   }
 
@@ -238,6 +284,7 @@ export class RelaisSim {
     this.gongHits = 0
     this.lock = null
     this.free = this.clock = 0
+    this.echange = this.bravo = false
     this.trap = { id: null, step: 'ready', t: 0 }
     for (const p of this.players) {
       // À chaque section, les rôles tournent dans l'équipe ; à trois, l'un des joueurs se repose
@@ -245,7 +292,7 @@ export class RelaisSim {
       const place = (team.indexOf(p) - (this.turn % team.length) + team.length) % team.length
       p.role = place === 0 ? 'sauteur' : 'ancre'
       p.rest = place > 1
-      Object.assign(p, { vx: 0, vy: 0, face: 1, t: 0, dur: 0, grounded: null, post: null, checkpoint: 0, floorY: 0, orbs: 0, falls: 0, landT: 0, y: 0, lift: 0, big: false, coyote: 0, buffer: 0 })
+      Object.assign(p, { vx: 0, vy: 0, face: 1, t: 0, dur: 0, grounded: null, post: null, checkpoint: 0, floorY: 0, orbs: 0, falls: 0, landT: 0, y: 0, lift: 0, big: false, coyote: 0, buffer: 0, va: null, vaT: 0, haut: false, vol: false, refus: null })
       p.x = s.start + (p.role === 'sauteur' ? 0.7 : -0.7)
       p.state = p.team === this.teamTurn && !p.rest ? 'run' : 'watch'
     }
@@ -279,6 +326,34 @@ export class RelaisSim {
     this.teamTurn = this.teamTurn === 'A' ? 'B' : 'A'
     this.setTurn()
     this.go(this.teamTurn === 'A' ? 'INTRO' : 'SABOTAGE_WINDOW')
+  }
+  /** Salle d'essai : les rôles s'échangent en haut du premier mur ; après le second, ou le temps écoulé, à la suite. */
+  private stepEssai(dt: number) {
+    const duo = this.duo
+    if (this.bravo) {
+      for (const p of duo) this.move(p, IDLE, dt)
+      if (this.phaseT > R.essaiBravo) this.finEssai()
+      return
+    }
+    const libres = !this.lock && duo.every((p) => p.state === 'run' && p.grounded)
+    if (!this.echange && libres && duo.every((p) => p.x > this.sec.boosts![0] + 1.4)) {
+      this.echange = true
+      for (const p of duo) p.role = p.role === 'ancre' ? 'sauteur' : 'ancre'
+      this.emit({ type: 'essai', etape: 'echange' })
+    }
+    if (libres && duo.every((p) => p.x > this.sec.end)) {
+      this.bravo = true
+      this.phaseT = 0
+      for (const p of duo) this.set(p, 'cheer')
+      this.emit({ type: 'essai', etape: 'bravo' })
+    } else if (this.phaseT > R.essaiTime) this.finEssai()
+  }
+  private finEssai() {
+    const next = this.essais.shift()
+    this.phase = next ? 'ESSAI' : 'INTRO'
+    this.teamTurn = next ?? 'A'
+    this.setTurn()
+    this.go(this.phase)
   }
   skip() {
     if (this.phase !== 'ACTING' && this.phase !== 'OVER') this.phaseT = 99
@@ -338,8 +413,10 @@ export class RelaisSim {
     for (const p of this.players) {
       p.t += dt
       p.landT = Math.max(0, p.landT - dt)
+      if (p.refus && (p.refusT -= dt) < 0) p.refus = null
     }
-    if (this.phase !== 'ACTING') {
+    if (!this.joue) {
+      if (this.phase === 'ESSAI') return this.stepEssai(dt)
       if (this.phase === 'RESULT') for (const p of this.duo) this.move(p, IDLE, dt)
       return
     }
@@ -359,6 +436,7 @@ export class RelaisSim {
     }
     this.stepRope(dt)
     for (const p of duo) this.touch(p)
+    if (this.phase === 'ESSAI') return this.stepEssai(dt)
     const s = this.sec
     if (s.gong ? this.gongHits >= 1 && duo.every((p) => p.state !== 'gong') : duo.every((p) => p.x > s.end && p.grounded)) this.endTurn(true)
     else if (this.clock >= R.cap) this.endTurn(false)
@@ -494,17 +572,84 @@ export class RelaisSim {
     return this.players.find((q) => q.team === p.team && q !== p && !q.rest)!
   }
 
-  /** Action tenue : le mécanisme à portée, sinon se planter (l'Ancre partout, le Sauteur à un poteau). */
-  private act(p: Runner, i: PadInput, dt: number) {
+  /** Mur à franchir par la courte échelle, devant l'Ancre postée en `foot`. */
+  private mur(p: Runner, foot: number) {
+    return this.solids.filter((q) => q.on && q.x0 > foot && q.x0 < foot + 2.5 && dessus(q, q.x0) > p.y + 2).sort((a, b) => a.x0 - b.x0)[0]
+  }
+  /** Bord du terrain sous ses pieds, d'un côté : marches et toits qui se touchent ne font qu'un. */
+  private arete(g: Solid, side: number): [number, number] {
+    let x = side < 0 ? g.x0 : g.x1
+    let y = dessus(g, x)
+    for (let n = 0; n < 6; n++) {
+      const q = this.solids.find((o) => o.on && (o.kind === 'sol' || o.kind === 'pilier') && (side < 0 ? o.x0 < x - 0.05 && o.x1 > x - 0.05 : o.x1 > x + 0.05 && o.x0 < x + 0.05) && Math.abs(dessus(o, x) - y) < 1.3)
+      if (!q) break
+      x = side < 0 ? q.x0 : q.x1
+      y = dessus(q, x)
+    }
+    return [x, y]
+  }
+  /** Bord au-dessus de l'équipier resté en bas : là où passe la corde pour le hisser. */
+  aHisser(p: Runner): { edge: number; side: number } | null {
+    const m = this.mate(p)
+    const g = p.grounded
+    if (!g || p.y - m.y < 1.2) return null
+    const side = m.x < p.x ? -1 : 1
+    const [edge] = this.arete(g, side)
+    return (m.x - edge) * side > -0.05 && Math.abs(m.x - edge) < 5 && Math.abs(p.x - edge) < 6 ? { edge, side } : null
+  }
+  /** Ce que ferait Action ici : le mécanisme à portée, l'équipier à hisser, sinon se planter (l'Ancre partout, le Sauteur à un poteau). */
+  intention(p: Runner): Va | null {
     const s = this.sec
     const m = this.mate(p)
-    if ((p.state === 'plant' || p.state === 'pull') && (!i.act || !p.grounded)) {
+    if (this.near(p, s.crank, 1.3) && !this.leverDown) return { but: 'manivelle', x: s.crank! - 0.55, post: null, face: 1 }
+    if (this.near(p, s.lever, 1.3) && !this.leverDown) return { but: 'levier', x: s.lever! - 0.5, post: null, face: 1 }
+    const foot = s.boosts?.find((x) => this.near(p, x, 2.4) && this.mur(p, x))
+    // Le Sauteur est déjà en haut : c'est à lui de hisser, rien à tenir ici
+    if (m.y - p.y > 1.2 && Math.abs(m.x - p.x) < 9) return null
+    if (p.role === 'ancre' && foot !== undefined) return { but: 'echelle', x: foot, post: null, face: -1 }
+    if (this.near(p, s.gong, 2.2) && Math.abs(m.x - s.gong!) < 6 && m.grounded) return { but: 'gong', x: s.gong! - 1.12, post: null, face: 1 }
+    const post = s.posts.find((q) => this.near(p, q.x, 1.4) && (q.pulley || q.treuil)) ?? null
+    if (post) return { but: post.treuil ? 'treuil' : 'planter', x: post.x, post, face: Math.sign((post.pulley?.[0] ?? post.x + 5) - post.x) }
+    const h = this.aHisser(p)
+    if (h) {
+      const g = p.grounded!
+      const at = s.posts.find((q) => !q.pulley && !q.treuil && q.x > g.x0 && q.x < g.x1 && Math.abs(q.x - h.edge) < 4) ?? null
+      const mid = (g.x0 + g.x1) / 2
+      const x = at?.x ?? (g.x1 - g.x0 < 2.6 ? mid : h.edge - h.side * 1.6)
+      return { but: 'hisser', x, post: at, face: h.side }
+    }
+    return p.role === 'ancre' ? { but: 'planter', x: p.x, post: null, face: Math.sign(m.x - p.x) || 1 } : null
+  }
+
+  /** Action n'a rien à faire ici : dit pourquoi. */
+  private pourquoi(p: Runner) {
+    const s = this.sec
+    const m = this.mate(p)
+    if (m.y - p.y > 1.2) return 'C’est à lui de vous tirer : collez-vous au mur'
+    if (s.boosts?.some((x) => this.near(p, x, 3)) && p.role === 'sauteur') return 'C’est l’Ancre qui offre ses mains'
+    if (s.gong && this.near(p, s.gong, 3)) return 'Le gong attend vos deux joueurs'
+    if (this.near(p, s.crank ?? s.lever, 3)) return 'Rapprochez-vous'
+    return 'Rien à tenir ici : suivez la marque au sol'
+  }
+
+  /** Action : marche jusqu'à la place du geste, puis le fait. Levier et gong : un appui suffit. */
+  private act(p: Runner, i: PadInput, dt: number) {
+    const m = this.mate(p)
+    const holds = this.lock?.holder === p.idx
+    // Relâcher avec quelqu'un au bout de la corde : elle file (`stepRope`), il ne tombe pas
+    if ((p.state === 'plant' || p.state === 'pull') && ((!i.act && !holds) || !p.grounded)) {
       p.post = null
       this.set(p, p.grounded ? 'run' : 'fall')
     }
-    if ((p.state === 'crank' || p.state === 'offer') && !i.act) this.set(p, 'run')
-    if (p.state === 'tug' && this.lock?.holder !== p.idx) this.set(p, p.grounded ? 'run' : 'fall')
-    if (p.state === 'tug' && p.actFresh && p.role === 'ancre') {
+    // Corde libérée, Action toujours tenue : il reprend le mécanisme à portée
+    if ((p.state === 'plant' || p.state === 'pull') && !holds) {
+      const w = this.intention(p)
+      if (!w || w.but === 'manivelle' || w.but === 'echelle') this.set(p, 'run')
+      else if (p.state === 'pull') this.set(p, 'plant')
+    }
+    if ((p.state === 'crank' || p.state === 'offer') && (!i.act || (p.state === 'offer' && m.y - p.y > 1.2))) this.set(p, 'run')
+    if (p.state === 'tug' && !holds) this.set(p, p.grounded ? 'run' : 'fall')
+    if (p.state === 'tug' && p.actFresh) {
       this.set(p, 'plant')
       p.vx = 0
       this.emit({ type: 'catch', who: p.idx })
@@ -530,40 +675,36 @@ export class RelaisSim {
         this.emit({ type: 'sync', who: p.idx })
       } else if (p.t > R.syncWait) this.set(p, 'run')
     }
-    if (p.state !== 'run' || !p.grounded) return
-    if (i.act) {
-      if (this.near(p, s.crank) && !this.leverDown) {
-        p.x = approach(p.x, s.crank! - 0.55, 3 * dt)
-        p.face = 1
-        if (Math.abs(p.x - s.crank! + 0.55) < 0.02) this.set(p, 'crank')
-        else p.vx = 0
-        return
-      }
-      if (p.actFresh && this.near(p, s.lever) && !this.leverDown) {
-        p.x = s.lever! - 0.5
-        p.face = 1
-        return this.set(p, 'lever', R.leverTime)
-      }
-      const foot = s.boosts?.find((x) => this.near(p, x, 1))
-      if (p.role === 'ancre' && foot !== undefined) {
-        p.x = foot
-        p.face = -1
-        return this.set(p, 'offer')
-      }
-      if (p.actFresh && this.near(p, s.gong, 1.3) && Math.abs(m.x - s.gong!) < 6 && m.grounded) {
-        p.x = s.gong! - 1.12
-        p.face = 1
-        return this.set(p, 'gong', R.gongTime)
-      }
-      const post = s.posts.find((q) => this.near(p, q.x, 0.9)) ?? null
-      if (post || p.role === 'ancre') {
-        p.post = post
-        if (post) {
-          p.x = post.x
-          p.face = Math.sign((post.pulley?.[0] ?? post.x + (post.treuil ? 5 : -5)) - post.x)
-        } else p.face = Math.sign(m.x - p.x) || 1
-        return this.set(p, 'plant')
-      }
+    if (p.state !== 'run' || !p.grounded) {
+      p.va = null
+      return
+    }
+    const once = p.va && (p.va.but === 'levier' || p.va.but === 'gong')
+    if (once) {
+      p.vaT += dt
+      if (p.vaT > 1.2 || (p.va!.but === 'levier' && this.leverDown)) p.va = null
+    } else {
+      const w = i.act ? this.intention(p) : null
+      p.va = w && (p.actFresh || (w.but !== 'levier' && w.but !== 'gong')) ? w : null
+      p.vaT = 0
+    }
+    if (p.actFresh && !p.va) {
+      p.refus = this.pourquoi(p)
+      p.refusT = 1.6
+      this.emit({ type: 'refus', who: p.idx })
+    }
+    const w = p.va
+    if (!w || Math.abs(p.x - w.x) > 0.05 || Math.abs(p.vx) > 0.7) return
+    p.va = null
+    p.face = w.face
+    p.vx = 0
+    if (w.but === 'levier') this.set(p, 'lever', R.leverTime)
+    else if (w.but === 'gong') this.set(p, 'gong', R.gongTime)
+    else if (w.but === 'manivelle') this.set(p, 'crank')
+    else if (w.but === 'echelle') this.set(p, 'offer')
+    else {
+      p.post = w.post
+      this.set(p, 'plant')
     }
   }
 
@@ -571,7 +712,7 @@ export class RelaisSim {
     p.vy = vy
     p.grounded = null
     p.coyote = p.buffer = 0
-    p.big = false
+    p.big = p.vol = false
     this.set(p, 'jump')
   }
 
@@ -580,12 +721,15 @@ export class RelaisSim {
       // Bord d'une plateforme mobile : il emporte celui qui s'y hisse
       if (p.grip) {
         p.fromX += p.grip.moved
+        p.edgeX += p.grip.moved
         p.fromY += p.grip.rose
         p.topY += p.grip.rose
       }
       const u = p.t / p.dur
       p.y = p.fromY + (p.topY - p.fromY) * smooth(u / 0.75)
-      p.x = p.fromX + p.face * 0.82 * smooth((u - 0.45) / 0.55)
+      // D'abord calé devant le bord, puis par-dessus
+      const near = p.edgeX - p.face * 0.42
+      p.x = p.fromX + (near - p.fromX) * smooth(u / 0.25) + p.face * 0.82 * smooth((u - 0.45) / 0.55)
       if (u >= 1) {
         p.vx = p.face * 1.5
         p.vy = 0
@@ -596,19 +740,29 @@ export class RelaisSim {
     }
     const s = this.sec
     const m = this.mate(p)
-    const active = this.phase === 'ACTING'
+    const active = this.joue
+    if (p.state === 'hoisted') return // porté par la corde (`stepRope`)
+    if (p.state === 'attrape' || p.state === 'boosted') return this.porte(p, m)
     const air = !p.grounded
     const held = this.lock?.hung === p.idx
-    const busy = !['run', 'jump', 'fall', 'swing', 'hoisted', 'boosted'].includes(p.state)
-    const x = busy || !active ? 0 : i.x
+    const busy = !['run', 'jump', 'fall', 'swing'].includes(p.state)
+    const va = p.va
+    const x = busy || !active ? 0 : p.vol ? p.face : i.x
     const top = R.run[p.role]
-    if (p.state === 'tug') p.vx = Math.sign((this.lock?.pivot[0] ?? p.x) - p.x) * R.tugSpeed
+    if (va && !air) {
+      // Marche vers la place du geste
+      const d = va.x - p.x
+      p.vx = approach(p.vx, Math.max(-top, Math.min(top, d * 9)), R.brake * 1.4 * dt)
+      if (Math.abs(d) > 0.25) p.face = Math.sign(d)
+    } else if (p.state === 'tug') p.vx = Math.sign((this.lock?.pivot[0] ?? p.x) - p.x) * R.tugSpeed
     else if (!air) {
       const g = p.grounded!
       const push = x && Math.sign(x) === Math.sign(p.vx || x)
       if (g.glisse && !busy) p.vx = approach(p.vx, x * top - ((g.pente ?? 0) / (g.x1 - g.x0)) * R.glide, (push ? R.iceAccel : R.iceBrake) * dt)
       else p.vx = approach(p.vx, x * top, (push ? R.accel : R.brake) * dt)
       if (x && !busy) p.face = Math.sign(x)
+    } else if (p.vol) {
+      // Lancé par l'Ancre : la trajectoire mène au bord
     } else if (!held && x) {
       // Un grand élan n'est pas freiné par la vitesse de course
       const want = x * Math.max(top, p.big ? Math.abs(p.vx) : 0)
@@ -632,15 +786,10 @@ export class RelaisSim {
         p.buffer = p.vx = 0
         p.face = 1
         this.set(p, 'prime')
-      } else if (p.role === 'sauteur' && m.state === 'offer' && Math.abs(m.x - p.x) < 1.5 && p.grounded) {
-        // Courte échelle : le pied dans les mains, puis la poussée
-        p.buffer = 0
-        p.x = m.x - 0.68
-        p.vx = 0
-        p.face = 1
-        this.set(p, 'boosted', R.boostTime)
-        this.set(m, 'boost', R.boostTime + 0.35)
-      } else if (held && this.lock!.hung === p.idx && p.state !== 'hoisted') {
+      } else if (this.appui(p, m)) {
+        this.monter(p, m)
+        return
+      } else if (held && this.lock!.hung === p.idx) {
         // Lâcher en balancement : la corde se libère, petit élan vers le haut
         this.lock = null
         this.free = R.freeTime
@@ -653,14 +802,8 @@ export class RelaisSim {
         this.emit({ type: 'jump', who: p.idx })
       }
     }
-    p.lift = p.state === 'boosted' ? boostLift(p.t) : 0
-    if (p.state === 'boosted' && p.grounded && p.t > p.dur) {
-      p.y += R.boostLift
-      p.lift = 0
-      this.leap(p, R.boostSpeed)
-      p.big = true
-      this.emit({ type: 'boost', who: p.idx })
-    }
+    // Courte échelle : il suffit de courir vers les mains de l'Ancre
+    if (active && !busy && x > 0.2 && this.appui(p, m)) return this.monter(p, m)
     if (!p.grounded) {
       if (p.state === 'jump' && !p.big && p.vy > 0 && !i.jump) p.vy -= p.vy * R.jumpCut * Math.min(1, dt * 60)
       p.vy = Math.max(-R.maxFall, p.vy - (p.vy > 0 || held ? R.gravity : R.fallGravity) * dt)
@@ -669,6 +812,46 @@ export class RelaisSim {
     }
     this.collide(p, dt)
     if (!p.grounded) this.ledge(p, held ? Math.sign(p.vx) || p.face : x)
+  }
+
+  /** Le Sauteur arrive sur les mains offertes. */
+  private appui(p: Runner, m: Runner) {
+    return p.role === 'sauteur' && m.state === 'offer' && !!p.grounded && m.x - p.x > 0.3 && m.x - p.x < R.boostReach && Math.abs(m.y - p.y) < 0.2
+  }
+  private monter(p: Runner, m: Runner) {
+    p.buffer = p.vx = 0
+    p.fromX = p.x
+    p.face = 1
+    p.haut = false
+    this.set(p, 'boosted', BOOST_TIME)
+    this.set(m, 'boost', BOOST_TIME + 0.42)
+    this.emit({ type: 'grab', who: p.idx })
+  }
+  /** Gestes où le partenaire décide de la place : prise de la corde, puis pied dans les mains et envol. */
+  private porte(p: Runner, m: Runner) {
+    if (p.state === 'attrape') {
+      if (m.state !== 'plant' && m.state !== 'pull') return this.set(p, 'run')
+      p.x = p.fromX + (p.edgeX - p.fromX) * smooth(p.t / (p.dur * 0.8))
+      if (p.grounded) p.y = dessus(p.grounded, p.x)
+      return
+    }
+    const u = Math.min(1, p.t / R.boostStep)
+    p.x = p.fromX + (m.x - R.boostGap - p.fromX) * (1 - (1 - u) ** 2)
+    if (p.buffer > 0 && p.t > R.boostStep) p.haut = true
+    p.lift = boostLift(p.t)
+    if (p.t < p.dur) return
+    const wall = this.mur(p, m.x)
+    p.y += R.boostLift
+    p.lift = 0
+    const rise = (wall ? dessus(wall, wall.x0) : p.y + 3) - p.y
+    // Envol réglé sur le mur : les mains arrivent au bord ; avec Sauter, les pieds passent au-dessus
+    const vy = Math.sqrt(2 * R.gravity * (p.haut ? rise + 0.4 : rise - 1.3))
+    this.leap(p, vy)
+    const reach = (wall ? wall.x0 : p.x + 1.8) - R.half - p.x
+    const at = p.haut ? (vy - Math.sqrt(Math.max(0, vy * vy - 2 * R.gravity * (rise + 0.08)))) / R.gravity : vy / R.gravity
+    p.vx = (reach - 0.02) / at
+    p.big = p.vol = true
+    this.emit({ type: 'boost', who: p.idx })
   }
 
   private hitsX(p: Runner, q: Solid) {
@@ -727,7 +910,7 @@ export class RelaisSim {
           p.grounded = q
           p.landT = 0.25
           p.vy = 0
-          p.big = false
+          p.big = p.vol = false
           if (this.lock?.hung === p.idx) this.lock = null
           this.set(p, 'run')
           this.emit({ type: 'land', who: p.idx })
@@ -743,7 +926,7 @@ export class RelaisSim {
   /** Bord à portée de mains devant : se hisser. */
   private ledge(p: Runner, dir: number) {
     const d = Math.sign(dir)
-    if (!d || p.vy > 0.8 || this.phase !== 'ACTING') return
+    if (!d || (p.vy > 0.8 && p.state !== 'hoisted') || !this.joue) return
     for (const q of this.solids) {
       if (!q.on || (q.kind !== 'sol' && q.kind !== 'pilier' && q.kind !== 'pont' && q.kind !== 'radeau' && q.kind !== 'baquet' && q.kind !== 'cran')) continue
       const edge = d > 0 ? q.x0 : q.x1
@@ -757,11 +940,13 @@ export class RelaisSim {
       if (this.lock?.hung === p.idx) this.lock = null
       this.free = Math.max(this.free, 0.4)
       p.face = d
-      p.fromX = edge - d * 0.42
+      p.fromX = p.x
+      p.edgeX = edge
       p.fromY = p.y
       p.topY = top
       p.grip = q
       p.vx = p.vy = 0
+      p.vol = false
       this.set(p, 'climb', h > 1.35 ? R.climbHigh : R.climbLow)
       this.emit({ type: 'climb', who: p.idx })
       return
@@ -771,13 +956,16 @@ export class RelaisSim {
   // ───────────── Corde ─────────────
 
   /** Appui de la corde : poulie du poteau, sinon l'arête du sol de celui qui tient. */
-  private pivot(h: Runner, p: Runner): { at: [number, number]; pulley: boolean } | null {
-    if (h.post?.pulley && (h.state === 'plant' || h.state === 'pull')) return { at: h.post.pulley, pulley: true }
+  private pivot(h: Runner, p: Runner): { at: [number, number]; pulley: boolean; cote: number } | null {
+    if (h.post?.pulley && (h.state === 'plant' || h.state === 'pull')) return { at: h.post.pulley, pulley: true, cote: 1 }
     const g = h.grounded
     if (!g) return null
-    // Sols bout à bout : l'arête est celle du bloc sous ses pieds
-    const right = p.x > h.x
-    return { at: [right ? g.x1 : g.x0, dessus(g, right ? g.x1 : g.x0) + 0.05], pulley: false }
+    const [x, y] = this.arete(g, p.x > h.x ? 1 : -1)
+    return { at: [x, y + 0.05], pulley: false, cote: p.x > h.x ? -1 : 1 }
+  }
+  /** Sol sous les pieds à moins de `d` mètres. */
+  private dessous(p: Runner, d: number) {
+    return this.solids.find((q) => q.on && this.hitsX(p, q) && dessus(q, p.x) <= p.y + 0.02 && dessus(q, p.x) > p.y - d) ?? null
   }
   private stepRope(dt: number) {
     const duo = this.duo
@@ -785,22 +973,35 @@ export class RelaisSim {
     if (!this.lock && this.free <= 0)
       for (const h of duo) {
         const p = this.mate(h)
-        if (!h.grounded || p.state === 'climb') continue
+        if (!h.grounded || p.state === 'climb' || p.state === 'boosted' || p.vol) continue
         const v = this.pivot(h, p)
         if (!v) continue
+        const i = this.inputs[h.idx]
         const holds = h.state === 'plant' || h.state === 'pull'
-        const swing = v.pulley && !p.grounded && Math.abs(p.x - v.at[0]) < 6
-        const below = !p.grounded && p.vy < 0 && p.y < Math.min(h.y, p.floorY) - 0.7 && (p.x > h.grounded.x1 || p.x < h.grounded.x0)
-        const lift = !v.pulley && holds && this.inputs[h.idx].jump && h.y - p.y > 1.2 && Math.abs(p.x - v.at[0]) < 2.5 && p.state !== 'boosted'
-        if (!swing && !below && !lift) continue
+        // Au-dessus du vide seulement : un petit saut près du poteau ne tend pas la corde
+        const swing = v.pulley && !p.grounded && Math.abs(p.x - v.at[0]) < 6 && p.t > 0.06 && !this.dessous(p, 3)
+        const below = !p.grounded && p.vy < 0 && p.y < Math.min(h.y, p.floorY) - 0.7 && (p.x - v.at[0]) * (p.x > h.x ? 1 : -1) > 0 && Math.abs(p.x - v.at[0]) < R.ropeCatch
+        const side = Math.sign(v.at[0] - p.x) || 1
+        const lift = !v.pulley && holds && i.act && (!h.post?.treuil || i.y > 0.3) && h.y - p.y > 1.2 && (v.at[0] - p.x) * (h.x > p.x ? 1 : -1) > -0.05 && Math.abs(p.x - v.at[0]) < R.grabReach
+        if (lift && p.grounded) {
+          // Il prend d'abord la corde en main, au pied du mur
+          if (p.state === 'run') {
+            p.fromX = p.x
+            p.edgeX = v.at[0] - side * (R.half + 0.02)
+            p.face = side
+            p.vx = 0
+            p.va = null
+            this.set(p, 'attrape', R.grabTime + 0.12 * Math.abs(p.edgeX - p.x))
+            this.emit({ type: 'grab', who: p.idx })
+          }
+          if (p.state !== 'attrape' || p.t < p.dur) continue
+          p.grounded = null
+          p.vx = p.vy = 0
+        } else if (!swing && !below) continue
         const w = waist(p)
         const hw = waist(h)
-        this.lock = { holder: h.idx, hung: p.idx, pivot: v.at, pulley: v.pulley, len: Math.hypot(hw[0] - v.at[0], hw[1] - v.at[1]) + Math.hypot(w[0] - v.at[0], w[1] - v.at[1]) }
-        if (lift) {
-          p.grounded = null
-          p.x = v.at[0] - Math.sign(v.at[0] - p.x || 1) * (R.half + 0.02)
-        }
-        this.set(p, lift ? 'hoisted' : 'swing')
+        this.lock = { holder: h.idx, hung: p.idx, pivot: v.at, pulley: v.pulley, cote: v.cote, len: Math.hypot(hw[0] - v.at[0], hw[1] - v.at[1]) + Math.hypot(w[0] - v.at[0], w[1] - v.at[1]), v: 0, phase: 0, tour: 0, aide: false }
+        this.set(p, holds && !v.pulley ? 'hoisted' : 'swing')
         if (!holds) {
           this.set(h, 'tug')
           this.emit({ type: 'tug', who: h.idx })
@@ -817,17 +1018,63 @@ export class RelaisSim {
       if (h.state === 'tug') this.set(h, h.grounded ? 'run' : 'fall')
       return
     }
+    // Au-dessus d'une rive : il lâche et se reçoit, sans avoir à viser
+    if (k.pulley && p.state === 'swing' && p.t > 0.25 && this.dessous(p, 2.6)) {
+      this.lock = null
+      this.free = R.freeTime
+      this.set(p, 'fall')
+      return
+    }
     const i = this.inputs[h.idx]
     if (holds) {
-      const pull = i.jump
-      const fast = h.post?.treuil ? R.winch : 1
-      if (pull) k.len -= R.pullSpeed * fast * dt
-      else if (i.y < 0) k.len += R.payOut * fast * dt
+      const winch = !!h.post?.treuil
+      const pull = i.act && !k.pulley && (winch ? i.y > 0.3 : i.y > -0.3)
+      const down = !i.act || (!k.pulley && i.y < -0.3)
+      // Il marche sur la paroi : la corde monte deux fois plus vite
+      const j = this.inputs[p.idx]
+      k.aide = pull && !winch && (j.x * (k.pivot[0] - p.x) > 0.05 || j.y > 0.3)
+      if (pull && !winch) {
+        const before = k.phase
+        k.phase = (k.phase + dt / (k.aide ? R.strokeHelp : R.stroke)) % 1
+        if (k.phase < before) k.tour++
+        if (k.phase < before || h.state !== 'pull') this.emit({ type: 'stroke', who: h.idx })
+        k.v = -(k.aide ? R.pullHelp : R.pullSpeed) * traction(k.phase)
+      } else k.v = approach(k.v, pull ? -R.winchUp : down ? (winch && i.act ? R.winchDown : R.letOut) : 0, 14 * dt)
+      k.len += k.v * dt
       if (pull !== (h.state === 'pull')) this.set(h, pull ? 'pull' : 'plant')
-      if (pull && !k.pulley && p.state !== 'hoisted') this.set(p, 'hoisted')
-      if (!pull && p.state === 'hoisted') this.set(p, 'swing')
+      if (!k.pulley && p.state !== 'hoisted') this.set(p, 'hoisted')
     } else if (h.state !== 'tug') this.set(h, 'tug')
     if (p.state !== 'swing' && p.state !== 'hoisted') this.set(p, 'swing')
+    if (p.state === 'hoisted') {
+      // Contre la paroi : la longueur de corde donne sa hauteur, sans balancement
+      const side = k.cote
+      const r = Math.max(0.35, k.len - Math.hypot(h.x - k.pivot[0], h.y + R.waist - k.pivot[1]))
+      const x0 = p.x
+      p.vx = approach(p.vx, Math.max(-4, Math.min(4, (k.pivot[0] - side * (R.half + 0.02) - p.x) * 9)), 40 * dt)
+      p.x += p.vx * dt
+      p.face = side
+      const gx = Math.min(r, Math.abs(p.x - k.pivot[0]))
+      const y = k.pivot[1] - Math.sqrt(r * r - gx * gx) - R.waist
+      p.vx = (p.x - x0) / dt
+      // Corde molle : il descend jusqu'à la tendre ; trop courte : elle le ramène sans à-coup
+      p.vy = y < p.y ? Math.max((y - p.y) / dt, Math.min(0, p.vy) - R.gravity * dt) : Math.min((y - p.y) / dt, Math.max(p.vy, 0) + 60 * dt, 6)
+      p.y += p.vy * dt
+      // On ne tire pas plus de corde que le corps n'en rend
+      k.len = Math.max(k.len, Math.hypot(h.x - k.pivot[0], h.y + R.waist - k.pivot[1]) + Math.hypot(p.x - k.pivot[0], p.y + R.waist - k.pivot[1]) - 0.2)
+      const floor = p.vy < 0 ? this.solids.find((q) => q.on && this.hitsX(p, q) && p.y <= dessus(q, p.x) && p.y > dessus(q, p.x) - 0.3) : null
+      if (floor) {
+        p.y = dessus(floor, p.x)
+        p.grounded = floor
+        p.vy = 0
+        this.lock = null
+        this.set(p, 'run')
+        this.emit({ type: 'land', who: p.idx })
+        return
+      }
+      // Descendu au treuil, il ne s'accroche pas au bord : seulement s'il remonte, ou s'il pousse vers la paroi
+      const monte = !h.post?.treuil || h.state === 'pull' || this.inputs[p.idx].x * side > 0.3
+      return monte ? this.ledge(p, side) : undefined
+    }
     const hw = waist(h)
     const r = Math.max(0.35, k.len - Math.hypot(hw[0] - k.pivot[0], hw[1] - k.pivot[1]))
     const [wx, wy] = waist(p)
@@ -866,7 +1113,6 @@ export class RelaisSim {
       p.vx *= 1 - 0.12 * dt
       p.vy *= 1 - 0.12 * dt
     }
-    if (p.state === 'hoisted') this.ledge(p, Math.sign(h.x - p.x))
   }
 
   /** Orbes, points de reprise, chutes. */

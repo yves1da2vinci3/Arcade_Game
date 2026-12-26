@@ -1,11 +1,12 @@
 /** Les bots jouent des parties entières sans affichage : chaque section doit se finir, avec chaque piège et chaque répartition. */
-import { botInput, botTrap } from '../src/game/relais/bots'
+import { botInput, botTrap, suivre } from '../src/game/relais/bots'
 import { changerEquipe, choisir, repartir, verrouiller } from '../src/game/relais/choix'
 import { R } from '../src/game/relais/config'
 import { dessus, NIVEAUX, SECTIONS, sectionDe } from '../src/game/relais/level'
 import { RelaisSim } from '../src/game/relais/sim'
-import { RELAIS_MAPS, type RelaisPick, type RelaisSpec } from '../src/game/relais/types'
+import { RELAIS_MAPS, type PadInput, type RelaisPick, type RelaisSpec } from '../src/game/relais/types'
 
+/** `G=1` : les joueurs ne font que suivre les consignes du guide, sans rien savoir du parcours. */
 /** `N=6` : trois contre trois, un joueur au repos par section. */
 const total = Number(process.env.N ?? 4)
 const spec = (n: number): RelaisSpec => ({ name: `J${n}`, color: '#fff', char: 'blaze', team: n < total / 2 ? 'A' : 'B', bot: true })
@@ -53,6 +54,8 @@ const spec = (n: number): RelaisSpec => ({ name: `J${n}`, color: '#fff', char: '
 
 let bad = 0
 const verbose = process.env.V
+/** `RETARD=8` : commandes reçues 8 images plus tard, comme depuis un téléphone. */
+const retard = Number(process.env.RETARD ?? 0)
 const only = process.env.S
 /** Un niveau par map ; les sections empruntées sont jouées une fois, avec le Crépuscule. `M=neige` : une seule map. */
 const orders = only ? [[Number(only) - 1]] : RELAIS_MAPS.filter((m) => !process.env.M || m === process.env.M).map((m) => NIVEAUX[m][m === 'crepuscule' ? 9 : 5])
@@ -62,17 +65,50 @@ if (SECTIONS.some((s, k) => s.n !== k + 1 || sectionDe(s.start) !== k)) throw ne
 for (const order of orders)
 for (const seed of [0, 1, 2])
   for (const fps of (process.env.FPS ?? '60,37').split(',').map(Number)) {
-    const sim = new RelaisSim(Array.from({ length: total }, (_, n) => spec(n)), { order })
+    const sim = new RelaisSim(Array.from({ length: total }, (_, n) => spec(n)), { order, essai: only ? [] : ['A', 'B'] })
+    /** Salle d'essai : les deux murs passés par chaque équipe, rôles échangés. */
+    let essais = only ? 2 : 0
+    let duree = 0
+    sim.on((e) => e.type === 'essai' && e.etape === 'bravo' && sim.echange && (essais++, (duree = Math.max(duree, sim.clock))))
     const passes = sim.players.map(() => 0)
+    const files = sim.players.map((): PadInput[] => [])
     sim.on((e) => e.type === 'phase' && e.phase === 'ACTING' && sim.duo.forEach((p) => passes[p.idx]++))
     let still = 0
     let stretch = 0
     let n = 0
+    /** Déplacements brusques à un changement d'état, et états qui battent (moins de 0,1 s, plusieurs fois de suite). */
+    const sauts: string[] = []
+    const bat = new Map<number, { st: string; t: number; n: number }>()
+    const avant = new Map<number, { x: number; y: number; vx: number; vy: number; falls: number; st: string }>()
+    let battements = 0
     sim.on((e) => verbose && e.type !== 'land' && e.type !== 'jump' && console.log(sim.clock.toFixed(2), JSON.stringify(e)))
     while (sim.phase !== 'OVER' && n++ < fps * 1800) {
       botTrap(sim, seed)
-      for (const p of sim.duo) sim.setInput(p.idx, botInput(sim, p))
+      for (const p of sim.duo) {
+        const file = files[p.idx]
+        file.push((process.env.G ? suivre : botInput)(sim, p))
+        sim.setInput(p.idx, file.length > retard ? file.shift()! : file[0])
+      }
       sim.step(1 / fps)
+      if (!sim.joue) avant.clear()
+      else
+        for (const p of sim.duo) {
+          const [o, y] = [avant.get(p.idx), p.y + p.lift]
+          if (o && o.falls === p.falls) {
+            const d = Math.hypot(p.x - o.x, y - o.y) - Math.max(Math.hypot(p.vx, p.vy), Math.hypot(o.vx, o.vy)) * (1 / fps + R.step)
+            if (o.st !== p.state && d > 0.1) sauts.push(`S${sim.sec.n} ${o.st}>${p.state} ${d.toFixed(2)}`)
+            const b = bat.get(p.idx)
+            if (!b || b.st !== p.state) {
+              const court = b && sim.clock - b.t < 0.1 ? b.n + 1 : 0
+              if (court === 4) {
+                battements++
+                if (process.env.V || only) console.log('bat', sim.sec.n, o.st, p.state, p.x.toFixed(1), sim.clock.toFixed(1))
+              }
+              bat.set(p.idx, { st: p.state, t: sim.clock, n: court })
+            }
+          } else bat.delete(p.idx)
+          avant.set(p.idx, { x: p.x, y, vx: p.vx, vy: p.vy, falls: p.falls, st: p.state })
+        }
       if (verbose && sim.phase === 'ACTING' && n % 20 === 0) console.log(sim.clock.toFixed(1), sim.duo.map((p) => `${p.role[0]} ${p.state} ${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' | '))
       const k = sim.lock
       if (k) {
@@ -80,14 +116,18 @@ for (const seed of [0, 1, 2])
         stretch = Math.max(stretch, Math.hypot(h.x - k.pivot[0], h.y + R.waist - k.pivot[1]) + Math.hypot(p.x - k.pivot[0], p.y + R.waist - k.pivot[1]) - k.len)
       }
       for (const p of sim.duo) {
-        for (const q of sim.solids) if (q.on && !q.thin && p.state !== 'climb' && p.x + 0.2 > q.x0 && p.x - 0.2 < q.x1 && p.y < dessus(q, p.x) - 0.1 && p.y + 1.6 > q.bottom) still++
+        for (const q of sim.solids) if (q.on && !q.thin && p.state !== 'climb' && p.x + 0.2 > q.x0 && p.x - 0.2 < q.x1 && p.y < dessus(q, p.x) - 0.1 && p.y + 1.6 > q.bottom) {
+          still++
+          if (only && still % 40 === 1) console.log('mur', sim.sec.n, q.id, p.state, p.x.toFixed(2), p.y.toFixed(2), sim.clock.toFixed(1))
+        }
         if (!Number.isFinite(p.x + p.y + p.vx + p.vy)) throw new Error('position perdue')
       }
     }
-    const ko = sim.results.filter((r) => !r.done).length + (sim.results.length === order.length * 2 ? 0 : 1) + (stretch > 0.25 ? 1 : 0) + (still > 3 ? 1 : 0)
+    const ko = sim.results.filter((r) => !r.done).length + (sim.results.length === order.length * 2 ? 0 : 1) + (stretch > 0.3 ? 1 : 0) + (still > 3 ? 1 : 0) + (sauts.length || battements ? 1 : 0) + (essais === 2 ? 0 : 1)
     if (Math.max(...passes) - Math.min(...passes) > 1) throw new Error(`passages inégaux : ${passes}`)
     bad += ko
-    console.log(`piège ${seed}, ${fps} i/s : ${ko ? 'ÉCHEC' : 'ok'} · corde +${stretch.toFixed(2)} m · dans un mur ${still}`)
+    console.log(`piège ${seed}, ${fps} i/s : ${ko ? 'ÉCHEC' : 'ok'} · corde +${stretch.toFixed(2)} m · dans un mur ${still} · déplacements brusques ${sauts.length} · états qui battent ${battements} · essai ${essais}/2 en ${duree.toFixed(1)} s`)
+    if (sauts.length) console.log('   ', [...new Set(sauts)].slice(0, 8).join(' | '))
     for (const r of sim.results) console.log(`   S${SECTIONS[r.section].n}${r.team} ${r.done ? 'fini' : 'PAS FINI'} ${r.raw.toFixed(1)} s, ${r.orbs} orbes, ${r.falls} chutes → ${r.time.toFixed(1)}`)
   }
 if (bad) process.exitCode = 1

@@ -1,6 +1,7 @@
 /** Équipiers et adversaires automatiques : chacun suit la marche de la section selon son rôle. */
 import { R } from './config'
 import { dessus } from './terrain'
+import { consigne, pret, sec } from './guide'
 import { TRAPS, type PadInput } from './types'
 import type { RelaisSim, Runner, Solid } from './sim'
 
@@ -9,7 +10,7 @@ const top = (sim: RelaisSim, x: number, y: number): Solid | null => {
   let at = 0
   for (const q of sim.solids) {
     const t = q.kind === 'baquet' && q.top < sim.eau - 0.2 ? -99 : dessus(q, x)
-    if (!q.on || x <= q.x0 || x >= q.x1 || t >= y + 0.8 || t <= y - 1.6 || (best && t <= at)) continue
+    if (!q.on || x <= q.x0 || x >= q.x1 || t >= y + 0.8 || t <= y - 1.9 || (best && t <= at)) continue
     best = q
     at = t
   }
@@ -45,6 +46,8 @@ function goTo(sim: RelaisSim, p: Runner, to: number, i: PadInput) {
       const q = top(sim, p.x + d * k, p.y)
       if (q && !(q.kind === 'planche' && q.t > R.crumble - 0.55)) ok = true
     }
+    // Rebord plus haut, à portée de saut et de mains : tombé sur le pilier du gong, on n'y reste pas
+    ok ||= sim.solids.some((q) => q.on && q.kind === 'sol' && q.top > p.y + 0.8 && q.top < p.y + R.ledgeMax - 0.25 && (d > 0 ? q.x0 - p.x > 0 && q.x0 - p.x < 3.2 : p.x - q.x1 > 0 && p.x - q.x1 < 3.2))
     const gust = sim.trap.id === 'vent' && (sim.trap.step === 'warn' || sim.trap.step === 'on') && p.x > sim.sec.trap.gust[0] - 1 && p.x < sim.sec.trap.gust[1]
     const shaky = p.grounded.kind !== 'sol' && p.grounded.kind !== 'pilier' || !!p.grounded.pente
     if (!ok || (gust && !shaky)) i.x = 0
@@ -81,9 +84,8 @@ function mur(sim: RelaisSim, p: Runner, i: PadInput, foot: number, y: number, po
   if (p.y < y - 0.8) {
     if (p.role === 'sauteur') {
       if (!p.grounded) i.x = 1
-      else if (m.state === 'offer') {
-        if (goTo(sim, p, foot - 0.7, i) || Math.abs(p.x - foot + 0.7) < 0.3) i.jump = !p.jumpHeld
-      } else if (p.state === 'run') goTo(sim, p, foot - 1.4, i)
+      else if (m.state === 'offer') i.x = Math.sign(foot - 0.3 - p.x)
+      else if (p.state === 'run') goTo(sim, p, foot - 1.4, i)
     } else if (sim.lock?.hung === p.idx) i.x = 1
     else if (m.y < y - 0.8 && m.state !== 'climb') {
       if (goTo(sim, p, foot, i) || p.state === 'offer') i.act = true
@@ -97,13 +99,8 @@ function mur(sim: RelaisSim, p: Runner, i: PadInput, foot: number, y: number, po
   return true
 }
 function hisser(sim: RelaisSim, p: Runner, i: PadInput, post: number) {
-  if (goTo(sim, p, post, i) || p.state === 'plant' || p.state === 'pull') {
-    i.act = true
-    i.jump = p.state === 'plant' || p.state === 'pull'
-  }
+  if (goTo(sim, p, post, i) || p.state === 'plant' || p.state === 'pull') i.act = true
 }
-/** Attend que les planches de [a, b] aient repoussé avant de s'y lancer. */
-const pret = (sim: RelaisSim, p: Runner, a: number, b: number) => p.role === 'sauteur' || p.x > a || (sim.mate(p).x > b && sim.solids.every((q) => q.kind !== 'planche' || q.x0 < a - 1 || q.x0 > b || q.on))
 
 /** Pont mobile : l'Ancre à la manivelle, le Sauteur attend en `wait` que le pont soit là, traverse et abaisse le levier. */
 function manivelle(sim: RelaisSim, p: Runner, i: PadInput, wait: number) {
@@ -122,23 +119,20 @@ function finale(sim: RelaisSim, p: Runner, i: PadInput, o: number) {
   const m = sim.mate(p)
   const s = sim.sec
   const jumper = p.role === 'sauteur'
-  if (p.y < 3) {
+  if (p.y < 3 && p.x < 130 + o) {
     if (jumper) {
       if (!p.grounded) i.x = 1
-      else if (m.state === 'offer') {
-        if (goTo(sim, p, s.boosts![0] - 0.7, i) || Math.abs(p.x - s.boosts![0] + 0.7) < 0.3) i.jump = !p.jumpHeld
-      } else if (p.state === 'run') goTo(sim, p, s.boosts![0] - 1.4, i)
+      else if (m.state === 'offer') i.x = Math.sign(s.boosts![0] - 0.3 - p.x)
+      else if (p.state === 'run') goTo(sim, p, s.boosts![0] - 1.4, i)
     } else if (sim.lock?.hung === p.idx) i.x = 1
     else if (m.y < 3 && m.state !== 'climb') {
       if (goTo(sim, p, s.boosts![0], i) || p.state === 'offer') i.act = true
     } else goTo(sim, p, s.boosts![0] + 0.5, i)
   } else if (p.x < 131.5 + o) {
-    if (jumper && m.y < 3) {
-      if (goTo(sim, p, s.posts[0].x, i) || p.state === 'plant' || p.state === 'pull') {
-        i.act = true
-        i.jump = p.state === 'plant' || p.state === 'pull'
-      }
-    } else if (p.grounded) {
+    if (jumper && (m.y < 3 || m.x < s.posts[0].x - 2.8)) {
+      hisser(sim, p, i, s.posts[0].x)
+    } else if (p.grounded && m.grounded && m.x > 136 + o) goTo(sim, p, s.gong! - 2, i) // parti seul : le suivre par le pilier
+    else if (p.grounded) {
       if (goTo(sim, p, 130.6 + o - (jumper ? 0 : 0.6), i) || (p.x > 129.5 + o && Math.abs(p.vx) < 0.5)) {
         const ready = m.x > s.sync![0] && m.x < s.sync![1] && !!m.grounded
         i.jump = ready && !p.jumpHeld && p.t > 0.15
@@ -148,7 +142,7 @@ function finale(sim: RelaisSim, p: Runner, i: PadInput, o: number) {
     i.x = 1
     i.jump = true
   } else if (jumper) {
-    if (goTo(sim, p, s.gong! - 0.75, i) && m.x > 138 + o && m.grounded) i.act = !p.actHeld
+    if (goTo(sim, p, s.gong! - 1.1, i) && m.x > 138 + o && m.grounded) i.act = !p.actHeld
   } else goTo(sim, p, s.gong! - 2, i)
   }
 
@@ -205,12 +199,6 @@ function roue(sim: RelaisSim, p: Runner, i: PadInput, n: number, edge: number, l
   }
   return false
 }
-/** Attend devant une chute d'eau qu'il reste `need` secondes sans eau. */
-const sec = (sim: RelaisSim, n: number, need: number) => {
-  const c = sim.sec.cascades![n]
-  const t = sim.clock % c.every
-  return t > c.on && c.every - t > need
-}
 
 const but = (sim: RelaisSim, p: Runner) => sim.sec.end + (p.role === 'sauteur' ? 1.6 : 0.8)
 
@@ -261,12 +249,13 @@ const ILES: Record<number, (sim: RelaisSim, p: Runner, i: PadInput) => void> = {
     const m = sim.mate(p)
     const s = sim.sec
     const jumper = p.role === 'sauteur'
-    if (p.x < 714 && (jumper || (!sim.leverDown && !sim.lock))) return void portique(sim, p, i, 704, false)
+    if (p.x < 714 && (jumper || !sim.leverDown)) return void portique(sim, p, i, 704, false)
     if (jumper && !sim.leverDown) {
       if (goTo(sim, p, s.lever! - 0.5, i) || p.state === 'lever') i.act = !p.actHeld
     } else if (p.x < 728.2) {
       if (!p.grounded) i.x = 1
       else if (!jumper && sim.crank < 0.97 && p.x < 704.2) goTo(sim, p, 702.6, i)
+      else if (m.grounded && m.x > s.sync![1] + 5) goTo(sim, p, s.end, i) // parti seul : le suivre
       else if (goTo(sim, p, 727 - (jumper ? 0 : 0.6), i) || (p.x > 725.9 && Math.abs(p.vx) < 0.5)) {
         const ready = m.x > s.sync![0] && m.x < s.sync![1] && !!m.grounded
         i.jump = ready && !p.jumpHeld && p.t > 0.15
@@ -288,7 +277,10 @@ const ILES: Record<number, (sim: RelaisSim, p: Runner, i: PadInput) => void> = {
     if (sim.leverDown) {
       if (p.y < -3) goTo(sim, p, 906, i)
       else if (m.y < -2) {
-        if (goTo(sim, p, s.posts[0].x, i) || p.state === 'plant' || p.state === 'pull') i.act = i.jump = true
+        if (goTo(sim, p, s.posts[0].x, i) || p.state === 'plant' || p.state === 'pull') {
+          i.act = true
+          i.y = 1
+        }
       } else goTo(sim, p, but(sim, p), i)
     } else if (p.role === 'sauteur') {
       if (p.y < -3) {
@@ -360,15 +352,26 @@ const ILES: Record<number, (sim: RelaisSim, p: Runner, i: PadInput) => void> = {
     else if (p.y > 3 && p.x > 2222) finale(sim, p, i, 2104)
     else roue(sim, p, i, 0, 2213, 2222, 3.8)
   },
+  // Salle d'essai
+  24: (sim, p, i) => {
+    const s = sim.sec
+    if (!sim.echange) mur(sim, p, i, s.boosts![0], 3.8, s.posts[0].x)
+    else if (mur(sim, p, i, s.boosts![1], 7.6, s.posts[1].x)) goTo(sim, p, but(sim, p), i)
+  },
 }
 
 export function botInput(sim: RelaisSim, p: Runner): PadInput {
   const i: PadInput = { x: 0, y: 0, jump: false, act: false }
-  if (sim.phase !== 'ACTING') return i
+  if (!sim.joue) return i
   const m = sim.mate(p)
   const s = sim.sec
   const jumper = p.role === 'sauteur'
-  if (p.state === 'climb') return i
+  if (p.state === 'climb' || p.state === 'attrape') return i
+  if (p.state === 'boosted') {
+    // Un bot sur deux réussit l'envol haut
+    i.jump = p.idx % 2 === 0 && p.t > R.boostStep + 0.1 && !p.jumpHeld
+    return i
+  }
   if (p.state === 'tug') {
     i.act = p.t > 0.18
     return i
@@ -382,7 +385,8 @@ export function botInput(sim: RelaisSim, p: Runner): PadInput {
   // Partenaire pendu sous le bord : le remonter
   const mateHangs = sim.lock?.holder === p.idx && !sim.lock.pulley
   if (mateHangs && (p.state === 'plant' || p.state === 'pull')) {
-    i.act = i.jump = true
+    i.act = true
+    i.y = p.post?.treuil ? 1 : 0
     return i
   }
   if (held && !sim.lock!.pulley) {
@@ -428,6 +432,30 @@ export function botInput(sim: RelaisSim, p: Runner): PadInput {
       else goTo(sim, p, 96, i)
     } else finale(sim, p, i, 0)
   } else ILES[sim.section](sim, p, i)
+  return i
+}
+
+/** Joueur qui ne fait que suivre les consignes du guide, pour les essais. */
+export function suivre(sim: RelaisSim, p: Runner): PadInput {
+  const i: PadInput = { x: 0, y: 0, jump: false, act: false }
+  const c = consigne(sim, p)
+  if (!c) return i
+  if (c.roue) {
+    roue(sim, p, i, ...c.roue)
+    return i
+  }
+  if (c.joyY) i.y = c.joyY
+  const near = c.x === undefined || Math.abs(p.x - c.x) < 0.3 || (c.bouton === 'act' && Math.abs(p.x - c.x) < 0.9)
+  const busy = p.state !== 'run' && p.state !== 'jump' && p.state !== 'fall'
+  if (c.bord) {
+    i.x = 1
+    i.jump = p.grounded ? p.x > c.bord - 0.5 && !p.jumpHeld : true
+    return i
+  }
+  if (!busy && c.x !== undefined && !(c.bouton === 'act' && near)) goTo(sim, p, c.x, i)
+  if (near && c.joy) i.x = c.joy
+  if (c.bouton === 'act' && (near || busy)) i.act = c.tenir ? true : !p.actHeld
+  if (c.bouton === 'jump' && near) i.jump = !p.jumpHeld
   return i
 }
 

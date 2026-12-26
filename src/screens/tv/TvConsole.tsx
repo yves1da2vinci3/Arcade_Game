@@ -32,7 +32,6 @@ const TvChase = lazy(() => import('./chase/TvChase').then((m) => ({ default: m.T
 const TvChasePodium = lazy(() => import('./chase/TvChasePodium').then((m) => ({ default: m.TvChasePodium })))
 // Le Relais des Lanternes
 const TvRelaisSelect = lazy(() => import('./relais/TvRelaisSelect').then((m) => ({ default: m.TvRelaisSelect })))
-const TvRelaisTutorial = lazy(() => import('./relais/TvRelaisTutorial').then((m) => ({ default: m.TvRelaisTutorial })))
 const TvRelais = lazy(() => import('./relais/TvRelais').then((m) => ({ default: m.TvRelais })))
 const TvRelaisPodium = lazy(() => import('./relais/TvRelaisPodium').then((m) => ({ default: m.TvRelaisPodium })))
 
@@ -200,7 +199,6 @@ export function TvConsole() {
           }}
         />
       )
-    else if (view.stage === 'tutoriel') screen = <TvRelaisTutorial key={game} roster={roster} onDone={() => send({ t: 'advance', from: 'tutoriel' })} />
     else if (view.stage === 'podium') screen = <TvRelaisPodium view={view} />
     else
       screen = (

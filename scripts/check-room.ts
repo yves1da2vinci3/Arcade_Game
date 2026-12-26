@@ -331,7 +331,9 @@ assert(tv2.last('welcome')!.code === code && tv2.view().stage === 'salon' && tv2
   second.say({ t: 'relais:trap', p: 4, id: 'vent' })
   assert(con.last('relais:trap')?.p === 1, 'piège relayé')
   const first = con.view().relais.jouee
-  for (const from of ['choix', 'tutoriel', 'combat'] as const) con.say({ t: 'advance', from })
+  con.say({ t: 'advance', from: 'choix' })
+  assert(con.view().stage === 'combat' && !con.view().quick, 'pas de cartes : la salle d’essai se joue dans la partie')
+  con.say({ t: 'advance', from: 'combat' })
   assert(con.view().stage === 'podium', 'podium après la partie')
   hub.disconnect(pads[5])
   clock += 31

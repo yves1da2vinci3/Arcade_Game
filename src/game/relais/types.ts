@@ -6,7 +6,8 @@ import type { ChaseCharId } from '../chase/types'
 
 export type Team = 'A' | 'B'
 export type Role = 'sauteur' | 'ancre'
-export type RelaisPhase = 'INTRO' | 'SABOTAGE_WINDOW' | 'ACTING' | 'RESULT' | 'OVER'
+/** `ESSAI` : salle d'essai avant la première section, sans chrono ni score. */
+export type RelaisPhase = 'ESSAI' | 'INTRO' | 'SABOTAGE_WINDOW' | 'ACTING' | 'RESULT' | 'OVER'
 /** Piège léger de l'équipe qui attend : rafale, bloc qui recule, panneau qui se ferme. */
 export type TrapId = 'vent' | 'bloc' | 'panneau'
 export const TRAPS: TrapId[] = ['vent', 'bloc', 'panneau']
@@ -19,7 +20,9 @@ export type RelaisState =
   | 'climb'
   /** Au bout de la corde tendue. */
   | 'swing'
-  /** Tiré par le partenaire. */
+  /** Prend la corde en main au pied du mur. */
+  | 'attrape'
+  /** Tiré par le partenaire, ou descendu par lui. */
   | 'hoisted'
   /** Planté, corde retenue. */
   | 'plant'
@@ -58,8 +61,10 @@ export interface RelaisSpec {
 
 export type RelaisEvent =
   | { type: 'phase'; phase: RelaisPhase }
-  | { type: 'jump' | 'land' | 'orb' | 'fall' | 'boost' | 'sync' | 'catch' | 'tug' | 'gong' | 'climb' | 'splash' | 'glacon'; who: number }
+  | { type: 'jump' | 'land' | 'orb' | 'fall' | 'boost' | 'grab' | 'stroke' | 'sync' | 'catch' | 'tug' | 'gong' | 'climb' | 'splash' | 'glacon'; who: number }
   | { type: 'mech'; id: string; on: boolean }
+  | { type: 'refus'; who: number }
+  | { type: 'essai'; etape: 'echange' | 'bravo' }
   | { type: 'trap'; id: TrapId; step: 'warn' | 'on' | 'off' }
 
 // ───────────── Salon, choix, téléphones ─────────────
@@ -92,8 +97,26 @@ export interface RelaisPick {
 }
 
 /** Ce que fait le bouton Action à cet endroit, et le bouton Sauter quand il ne saute pas simplement. */
-export type RelaisAct = 'manivelle' | 'levier' | 'echelle' | 'gong' | 'planter' | 'retenir' | 'tenir'
-export type RelaisJump = 'deux' | 'monter' | 'lacher' | 'tirer'
+export type RelaisAct = 'manivelle' | 'levier' | 'echelle' | 'gong' | 'hisser' | 'treuil' | 'planter' | 'retenir' | 'tenir'
+export type RelaisJump = 'deux' | 'haut' | 'lacher'
+
+/** Prochaine chose à faire pour un joueur (guide.ts). */
+export interface Consigne {
+  texte: string
+  /** Où aller. */
+  x?: number
+  bouton?: 'act' | 'jump'
+  /** Garder le bouton appuyé. */
+  tenir?: boolean
+  /** Rien à presser : l'équipier agit. */
+  attend?: boolean
+  /** Joystick : gauche ou droite, bas ou haut. */
+  joy?: number
+  joyY?: number
+  /** Pour les essais automatiques : bord d'où sauter ; roue [rang, bord, rive, hauteur]. */
+  bord?: number
+  roue?: [number, number, number, number]
+}
 
 export interface RelaisPlayerSnap {
   slot: number
@@ -105,6 +128,9 @@ export interface RelaisPlayerSnap {
   rest: boolean
   act: RelaisAct | null
   jump: RelaisJump | null
+  consigne: Consigne | null
+  /** Pourquoi le dernier appui n'a rien fait. */
+  refus: string | null
 }
 
 /** Vu par les manettes, 10 fois par seconde. */

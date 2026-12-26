@@ -70,6 +70,8 @@ const TRACES: Record<number, Trace> = {
   21: ile0(21, [[2026, 2037, 0, 40]]),
   22: ile0(22),
   23: ile0(23, [[2201, 2210, 0, 45], [2225, 2238, 45, 105]]),
+  // Salle d'essai
+  24: ile0(24),
 }
 const trace = (x: number) => TRACES[ile(sectionDe(x))]
 

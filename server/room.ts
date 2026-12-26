@@ -260,7 +260,7 @@ export class Hub {
       this.broadcastRoom(room)
     } else if (msg.t === 'advance') {
       if (room.stage !== msg.from) return
-      if (room.stage === 'choix') room.stage = room.mode === 'quiz' ? 'quiz' : room.quick || room.training ? 'combat' : 'tutoriel'
+      if (room.stage === 'choix') room.stage = room.mode === 'quiz' ? 'quiz' : room.quick || room.training || room.mode === 'relais' ? 'combat' : 'tutoriel'
       else if (room.stage === 'quiz') room.stage = 'podium'
       else if (room.stage === 'tutoriel') room.stage = 'combat'
       else if (room.stage === 'combat') room.stage = 'podium'

@@ -52,10 +52,15 @@ export function Corde({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
 
     // ── Trajet : ceinture, mains, appuis, mains, ceinture ──
     const holder = [A, J].find((r) => r.state === 'plant' || r.state === 'pull')
+    const prise = [A, J].find((r) => r.state === 'attrape')
     const via: THREE.Vector3[] = []
     const k = sim.lock
     if (k) via.push(tmp.c.set(k.pivot[0], k.pivot[1] - (k.pulley ? -0.17 : 0), 0).clone())
-    else if (holder?.post?.pulley) via.push(new THREE.Vector3(holder.post.pulley[0], holder.post.pulley[1] + 0.17, 0))
+    else if (prise) {
+      // Elle pend déjà le long du mur quand il la prend
+      const haut = sim.mate(prise)
+      via.push(new THREE.Vector3(prise.edgeX + prise.face * 0.3, haut.grounded ? dessus(haut.grounded, prise.edgeX + prise.face * 0.3) + 0.05 : haut.y, 0))
+    } else if (holder?.post?.pulley) via.push(new THREE.Vector3(holder.post.pulley[0], holder.post.pulley[1] + 0.17, 0))
     // Calcul à plat, le long du parcours ; le tube est courbé à la fin, comme le chemin
     const flat = (r: typeof A) => (v: THREE.Vector3) => aplat(v, r.x, new THREE.Vector3())
     const path = [a.waist, ...[...a.hands].reverse()].map(flat(A)).concat(via, [...b.hands, b.waist].map(flat(J)))
@@ -67,11 +72,15 @@ export function Corde({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
 
     const seg = path.slice(1).map((v, i) => v.distanceTo(path[i]))
     const total = seg.reduce((x, y) => x + y, 0)
-    st.tight += ((k ? 1 : 0) - st.tight) * (1 - Math.exp(-dt * 14))
+    // Elle se tend d'un coup, mais mollit peu à peu
+    st.tight += ((k ? 1 : 0) - st.tight) * (1 - Math.exp(-dt * (k ? 14 : 3.5)))
     const want = total * (1 + 0.1 * (1 - st.tight)) + 0.35 * (1 - st.tight)
     st.len = reset ? want : st.len + (want - st.len) * (1 - Math.exp(-dt * 8))
+    // Quand ils se rapprochent, le mou est repris aussitôt
+    st.len = Math.min(st.len, want * 1.03)
     // Tendue, elle se raidit tout de suite : pas de vagues quand le pendule se rapproche de l'appui
     if (k) st.len = Math.min(st.len, total * (1.004 + 0.3 * (1 - st.tight)))
+    else st.len = Math.min(st.len, total * (1.01 + 0.6 * (1 - st.tight) ** 3))
     // Points tenus (bouts, mains, appuis) : chacun son maillon, même quand deux mains sont plus proches qu'un maillon
     const last = path.length - 1
     const pins: number[] = []
@@ -105,6 +114,8 @@ export function Corde({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
         p[i].addScaledVector(tmp.a, e)
         p[i + 1].addScaledVector(tmp.a, -e)
       }
+      // Une corde ne casse pas en zigzag : chaque point va un peu vers le milieu de ses voisins
+      if (it < 11) for (let i = 1; i < N - 1; i++) p[i].lerp(tmp.a.addVectors(p[i - 1], p[i + 1]).multiplyScalar(0.5), 0.3)
     }
     pins.forEach((i, k) => p[i].copy(path[k]))
     // Posée sur le décor
@@ -143,7 +154,8 @@ export function Corde({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
       }
     }
     // Dorée, plus vive quand elle se tend
-    matiere('corde_or').emissiveIntensity = 1.15 + 0.95 * st.tight
+    const effort = k && holder?.state === 'pull' && k.phase < 0.7 ? Math.sin((k.phase / 0.7) * Math.PI) : 0
+    matiere('corde_or').emissiveIntensity = 1.15 + 0.95 * st.tight + 1.3 * effort
     pos.needsUpdate = nor.needsUpdate = uv.needsUpdate = true
   }, -0.3)
   return <mesh ref={ref} geometry={st.g} material={matiere('corde_or')} frustumCulled={false} castShadow />

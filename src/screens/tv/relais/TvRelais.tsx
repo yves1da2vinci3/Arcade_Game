@@ -39,7 +39,12 @@ export function TvRelais({ room, roster, picks, onOver }: Props) {
   const sim = useMemo(() => {
     const s = new RelaisSim(
       roster.map((r, i) => ({ name: r.name, color: r.color, char: picks[i].char, team: picks[i].team, bot: !!r.bot, slot: r.slot })),
-      { map: room.relais.jouee, niveau: room.relais.niveau },
+      {
+        map: room.relais.jouee,
+        niveau: room.relais.niveau,
+        // « Rejouer » ne repasse pas par la salle d'essai ; une équipe de bots n'y va pas
+        essai: room.quick ? [] : (['A', 'B'] as const).filter((t) => picks.some((p, i) => p.team === t && !roster[i].bot)),
+      },
     )
     if (import.meta.env.DEV) (window as unknown as { __relais?: RelaisSim }).__relais = s
     return s
@@ -110,10 +115,8 @@ export function TvRelais({ room, roster, picks, onOver }: Props) {
           continue
         }
         const pad = pads.current[p.idx]
-        // Planté, le joystick suffit : vers le haut on tire la corde, vers le bas on la déroule
-        const rope = p.state === 'plant' || p.state === 'pull'
         const y = Math.abs(pad.y) > 0.55 ? pad.y : 0
-        sim.setInput(p.idx, { x: Math.abs(pad.x) > 0.2 ? pad.x : 0, y, jump: pad.jump || pad.tapJump || (rope && y > 0), act: pad.act || pad.tapAct })
+        sim.setInput(p.idx, { x: Math.abs(pad.x) > 0.2 ? pad.x : 0, y, jump: pad.jump || pad.tapJump, act: pad.act || pad.tapAct })
         pad.tapJump = pad.tapAct = false
       }
     },
@@ -133,6 +136,9 @@ export function TvRelais({ room, roster, picks, onOver }: Props) {
       if (e.type === 'orb') buzz(e.who, 'bonus')
       else if (e.type === 'fall') buzz(e.who, 'stumble')
       else if (e.type === 'tug') buzz(e.who, 'caught')
+      else if (e.type === 'grab') buzz(e.who, 'grabbed')
+      else if (e.type === 'boost') for (const p of sim.duo) buzz(p.idx, 'charged')
+      else if (e.type === 'climb') buzz(e.who, 'catch')
       else if (e.type === 'gong') for (const p of sim.duo) buzz(p.idx, 'tag')
       else if (e.type === 'trap' && e.step === 'warn') for (const p of sim.duo) buzz(p.idx, 'jammed')
       else if (e.type === 'phase' && e.phase === 'OVER') timer = window.setTimeout(finish, OVER_TIME)

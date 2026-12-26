@@ -48,6 +48,24 @@ const plantes = (p, zL, zR, large = 0.15, y = 0.1) => {
   return p.pointes()
 }
 
+/**
+ * Entrée d'un geste tenu : de l'attente à sa première image, un pas après l'autre, sans que les pieds glissent.
+ * Joué à l'envers pour en sortir.
+ */
+const entree = (b, but, dur) => {
+  const p = surPlace(droit(b.tenir('Idle', 0, dur).recentrer(0)))
+  const pieds = Object.fromEntries(['footL', 'footR'].map((f) => [f, [p.os(0, f).clone(), but.os(0, f).clone()]]))
+  p.fondre(but.couper(0, 1 / 60).etendre(dur), (t) => doux(t, 0, dur))
+  for (const [f, a, c] of [['footR', 0, 0.55], ['footL', 0.3, 0.95]])
+    p.atteindre(f, (i) => {
+      const u = doux(i / 60 / dur, a, c)
+      const q = pieds[f][0].clone().lerp(pieds[f][1], u)
+      q.y += 0.07 * Math.sin(Math.PI * u)
+      return q
+    })
+  return p.pointes()
+}
+
 export function gestes(b) {
   const G = {}
 
@@ -62,17 +80,22 @@ export function gestes(b) {
     G.plant = p
   }
 
-  // ── Tirer la corde main après main : toute la boucle de traction, le bassin recule et revient ──
+  // ── Tirer la corde main après main : deux tractions par tour. Effort des jambes et du dos (70 % du temps), puis la main libre repart devant ──
   {
-    const T = 1.1
+    const T = 1.24
     const p = surPlace(droit(boucle(b, 'Pull Heavy Object', T).recentrer(0)))
-    p.pencher(Array.from({ length: 13 }, (_, i) => [(T * i) / 12, [-19 - 9 * Math.sin((4 * Math.PI * i) / 12), 6 * Math.cos((2 * Math.PI * i) / 12), 0]]))
-    p.hauteur(Array.from({ length: 13 }, (_, i) => [(T * i) / 12, 0.655 - 0.025 * Math.sin((4 * Math.PI * i) / 12)]))
+    /** Effort, de 0 à 1, à l'instant u du tour. */
+    const effort = (u) => { const v = (u * 2) % 1; return v < 0.7 ? Math.sin((v / 0.7) * Math.PI) : 0 }
+    const cle = (f) => Array.from({ length: 41 }, (_, i) => [(T * i) / 40, f(i / 40)])
+    p.pencher(cle((u) => [-15 - 17 * effort(u), 9 * Math.cos(2 * Math.PI * (u - 0.17)), 0]))
+    p.hauteur(cle((u) => 0.67 - 0.06 * effort(u)))
+    p.decaler(cle((u) => [0, 0, -0.07 * effort(u)]))
     plantes(p, 0.42, -0.02)
-    const passe = (u) => (u < 0.6 ? 0.66 - 0.46 * doux(u, 0, 0.6) : 0.2 + 0.46 * doux(u, 0.6, 1))
+    // Même loi que `main` dans RelaisPlayer.tsx
+    const passe = (u) => (u < 0.35 ? 0.66 - 0.46 * doux(u, 0, 0.35) : u < 0.85 ? 0.2 : 0.2 + 0.46 * doux(u, 0.85, 1))
     for (const [c, s] of COTES)
-      p.atteindre(`hand${c}`, (i) => { const u = (i / 60 / T + (s > 0 ? 0 : 0.5)) % 1; return V(0.03 * s, 0.98 + (u > 0.6 ? 0.07 * Math.sin(((u - 0.6) / 0.4) * Math.PI) : 0), passe(u)) }, () => 1, { pole: coude(s), garder: false })
-    G.pull = peser(p, 'pull')
+      p.atteindre(`hand${c}`, (i) => { const u = (i / 60 / T + (s > 0 ? 0 : 0.5)) % 1; return V(0.03 * s, 0.98 + (u > 0.85 ? 0.1 * Math.sin(((u - 0.85) / 0.15) * Math.PI) : 0), passe(u)) }, () => 1, { pole: coude(s), garder: false })
+    G.pull = p
   }
 
   // ── Entraîné vers le bord : même capture, corps emporté vers l'avant, talons qui raclent ──
@@ -124,7 +147,32 @@ export function gestes(b) {
     G.hoisted = p
   }
 
-  // ── Courte échelle, celui qui porte : accroupi, mains en coupe ; puis poussée des jambes et des bras ──
+  // ── Prendre la corde au pied du mur : il plie, lève les deux mains et s'étire ──
+  {
+    const T = 0.36
+    const p = surPlace(droit(b.prendre('Idle To Braced Hang', 0, 0, { reps: [[0, 0.18], [0.13, 0.33], [T, 0.54]] }).recentrer(0)))
+    p.hauteur([[0, 0.79], [0.13, 0.7], [T, 0.87]])
+    plantes(p, 0.12, -0.12, 0.14)
+    for (const [c, s] of COTES) p.atteindre(`hand${c}`, () => V(0.03 * s, c === 'L' ? 1.62 : 1.86, 0.25), (t) => doux(t, 0.08, 0.3), { pole: coude(s, -0.6, 0.1), garder: false })
+    G.attrape = p
+  }
+
+  // ── Pendu à la corde, pieds posés contre la paroi : la prise captée, main au-dessus de l'autre ──
+  {
+    const T = 1.5
+    const p = surPlace(droit(vaEtVient(b, 'Braced Hang', 0.6, 1, T).recentrer(0)))
+    for (const q of p.poses) q.body.y = 0.86
+    p.atteindre('footL', () => V(0.13, 0.42, 0.2))
+    p.atteindre('footR', () => V(-0.14, 0.56, 0.2))
+    for (const [c, s] of COTES) p.atteindre(`hand${c}`, () => V(0.03 * s, c === 'L' ? 1.6 : 1.84, 0.22), () => 1, { pole: coude(s, -0.6, 0.1), garder: false })
+    G.pendu = p
+  }
+
+  /**
+   * Courte échelle, sur une même durée pour les deux (`BOOST_TIME`, src/game/relais/sim.ts) : le pied se pose (0 à 0,24 s), l'Ancre
+   * plie (à 0,40 s), puis pousse des jambes et des bras (à 0,66 s).
+   */
+  const PIED = [[0, 0.55], [0.24, 0.55], [0.4, 0.44], [0.62, 1.38], [0.66, 1.42], [0.78, 1.56], [1.08, 1]]
   {
     const T = 2
     const coupe = (p, w = () => 1) => {
@@ -135,29 +183,75 @@ export function gestes(b) {
     p.hauteur([[0, 0.6], [1, 0.615], [T, 0.6]])
     plantes(p, 0.12, -0.1, 0.19)
     G.offer = coupe(p)
-    const q = surPlace(droit(b.prendre('Lifting Object', 4.62, 4.74).recentrer(0).puis(b.prendre('Idle To Braced Hang', 0, 0, { reps: [[0, 0.3], [0.14, 0.42], [0.34, 0.53]] }), 0.12).etendre(0.68)))
-    q.hauteur([[0, 0.6], [0.1, 0.57], [0.3, 0.84], [0.44, 0.88], [0.68, 0.84]])
+    G.offerIn = entree(b, G.offer, 0.28)
+    const lever = b.prendre('Idle To Braced Hang', 0, 0, { reps: [[0, 0.26], [0.18, 0.36], [0.4, 0.53], [0.78, 0.28]] })
+    const q = surPlace(droit(b.prendre('Lifting Object', 4.62, 5.02).recentrer(0).puis(lever, 0.14).etendre(1.08)))
+    q.hauteur([[0, 0.6], [0.24, 0.6], [0.4, 0.52], [0.66, 0.86], [0.78, 0.88], [1.08, 0.79]])
+    q.pencher([[0, [0, 0, 0]], [0.4, [6, 0, 0]], [0.66, [-6, 0, 0]], [1.08, [0, 0, 0]]])
     plantes(q, 0.12, -0.1, 0.19)
-    const h = (t) => courbe([[0, 0.55], [0.1, 0.52], [0.32, 1.42], [0.44, 1.62], [0.68, 1.35]], t)[0]
-    for (const [c, s] of COTES) q.atteindre(`hand${c}`, (i) => V(0.06 * s, h(i / 60), 0.42), () => 1, { pole: coude(s, -0.3, -0.2), garder: false })
-    G.boost = peser(q, 'boost')
+    for (const [c, s] of COTES) q.atteindre(`hand${c}`, (i) => V(0.06 * s, courbe(PIED, i / 60)[0], 0.42), (t) => 1 - doux(t, 0.8, 1.06), { pole: coude(s, -0.3, -0.2), garder: false })
+    G.boost = q
   }
 
-  // ── Courte échelle, celui qui monte : le pied droit dans les mains, l'autre jambe pousse puis se ramène ──
+  // ── Courte échelle, celui qui monte : le pied droit se pose dans les mains, la jambe pousse, l'autre se ramène ──
   {
-    const T = 0.36
-    const p = surPlace(droit(b.prendre('Vault Over Box', 0, 0, { reps: [[0, 0.24], [0.12, 0.36], [T, 0.55]] }).recentrer(0)))
-    p.hauteur([[0, 0.8], [0.1, 0.84], [0.3, 1.58], [T, 1.7]])
-    p.pencher([[0, [-15, 0, 0]], [T, [-20, 0, 0]]])
+    const T = 0.66
+    const p = surPlace(droit(b.prendre('Vault Over Box', 0, 0, { reps: [[0, 0.16], [0.24, 0.3], [0.4, 0.34], [T, 0.55]] }).recentrer(0)))
+    p.hauteur([[0, 0.79], [0.24, 0.84], [0.4, 0.78], [0.6, 1.62], [T, 1.72]])
+    p.pencher([[0, [2, 0, 0]], [0.24, [-10, 0, 0]], [T, [-18, 0, 0]]])
     for (const q of p.poses) q.body.z -= 0.06
-    const h = (t) => courbe([[0, 0.55], [0.1, 0.52], [0.32, 1.42], [T, 1.5]], t)[0]
-    p.atteindre('footR', (i) => V(-0.02, h(i / 60) + 0.1, 0.25), (t) => doux(t, 0, 0.06), { garder: false })
-    p.atteindre('footL', (i, { P }) => { const q = P.get('footL').clone(); q.y = Math.max(q.y, 0.1); return q }, (t) => 1 - doux(t, 0.1, 0.2))
-    for (const [c, s] of COTES) p.atteindre(`hand${c}`, (i) => V(0.17 * s, 1.18 + 0.28 * doux(i / 60, 0.1, 0.32), 0.6), (t) => creneau(t, 0, 0.05, 0.22, T), { pole: coude(s), garder: false })
+    p.atteindre('footR', (i) => { const t = i / 60; return V(-0.02, courbe(PIED, t)[0] + 0.1 + 0.05 * Math.sin(Math.PI * Math.min(1, t / 0.24)), 0.25) }, (t) => doux(t, 0, 0.22), { garder: false, pole: () => V(-0.25, 0.25, 1) })
+    p.atteindre('footL', () => V(0.09, 0.1, -0.1), (t) => doux(t, 0, 0.1) * (1 - doux(t, 0.42, 0.52)))
+    for (const [c, s] of COTES) p.atteindre(`hand${c}`, (i) => V(0.17 * s, 1.18 + 0.28 * doux(i / 60, 0.4, 0.62), 0.6), (t) => creneau(t, 0.08, 0.22, 0.54, T), { pole: coude(s), garder: false })
     // La simulation porte la montée (`boostLift`, src/game/relais/sim.ts) : elle est retirée du clip
-    const s = (t) => { const u = Math.min(1, Math.max(0, (t - 0.08) / 0.24)); return 0.85 * u * u * (3 - 2 * u) }
+    const s = (t) => { const u = Math.min(1, Math.max(0, (t - 0.4) / 0.26)); return 0.85 * u * u * (3 - 2 * u) }
     p.poses.forEach((q, i) => (q.body.y -= s(i / 60)))
     G.boosted = p
+  }
+
+  // ── Se planter : un pas en arrière, puis il s'assoit contre la corde ──
+  G.plantIn = entree(b, G.plant, 0.32)
+
+  // ── Se hisser sur un bord : la montée captée à bout de bras, un genou puis l'autre, il se relève ──
+  // La simulation porte le trajet (`climb`, src/game/relais/sim.ts) : il est retiré du clip. Bord à z = 0, dessus à y = L
+  const hisser = (T, H, bas, reps) => {
+    const L = 2.22
+    const p = b.prendre('Freehang Climb', 0, 0, { reps })
+    droit(p, 0.75)
+    const s = (u) => { const k = Math.min(1, Math.max(0, u)); return k * k * (3 - 2 * k) }
+    p.poses.forEach((q, i) => {
+      const t = i / 60
+      q.body.x *= 0.5
+      // D'abord pendu plus bas et plus loin de la paroi : les épaules ne sont pas encore au-dessus des mains
+      q.body.y -= bas * (1 - doux(t, 0, T * 0.34))
+      q.body.z -= 0.06 + 0.26 * (1 - doux(t, T * 0.1, T * 0.45))
+    })
+    // Rien ne traverse la paroi : le pied reste devant tant qu'il n'est pas au-dessus du bord
+    for (const f of ['footL', 'footR']) p.atteindre(f, (i, { P }) => { const q = P.get(f).clone(); const k = 1 - doux(q.y, L + 0.04, L + 0.14); q.z = Math.min(q.z, q.z + (-0.2 - q.z) * k); return q })
+    p.poses.forEach((q, i) => {
+      const u = i / 60 / T
+      q.body.y -= L - H + H * s(u / 0.75)
+      q.body.z -= -0.42 + 0.82 * s((u - 0.45) / 0.55)
+    })
+    return p.lisser(0.018)
+  }
+  G.hisse = hisser(0.85, 1.65, 0.8, [[0, 1.74], [0.17, 1.95], [0.31, 2.2], [0.43, 2.6], [0.53, 2.82], [0.65, 3.08], [0.85, 3.72]])
+  G.hisseBas = hisser(0.55, 1, 0.3, [[0, 2.05], [0.12, 2.3], [0.25, 2.62], [0.34, 2.84], [0.43, 3.1], [0.55, 3.62]])
+
+  // ── Freiner net : le demi-tour en course capté, le temps du freinage ──
+  {
+    const p = surPlace(droit(b.prendre('Running Turn 180', 0, 0, { reps: [[0, 0.03], [0.14, 0.19], [0.3, 0.12]] }).recentrer(0), 0.8))
+    p.hauteur([[0, 0.8], [0.14, 0.67], [0.3, 0.77]])
+    G.freine = p.sol({ footL: 0.1, footR: 0.1 }, 0.03)
+  }
+
+  // ── Retombée à l'arrêt : la réception captée, moins profonde ──
+  {
+    const T = 0.42
+    const p = surPlace(droit(b.prendre('Jumping Down', 0, 0, { reps: [[0, 1.6], [0.1, 1.76], [T, 2.24]] }).recentrer(0)))
+    p.hauteur([[0, 0.76], [0.1, 0.62], [T, 0.8]])
+    plantes(p, 0.16, -0.14, 0.15)
+    G.recep = p
   }
 
   // ── Élan à deux : accroupi, prêt à bondir ──

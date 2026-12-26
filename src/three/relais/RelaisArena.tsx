@@ -11,6 +11,7 @@ import { WarmGate, WarmUp, useWarmGate } from '../WarmUp'
 import { cap, monde } from './chemin'
 import { Corde } from './Corde'
 import { Decor } from './Decor'
+import { Marques } from './Marques'
 import { Mecanismes } from './Mecanismes'
 import { Estampe } from './Estampe'
 import { Gerbes } from './Gerbes'
@@ -77,7 +78,7 @@ function Camera({ sim, fx }: { sim: RelaisSim; fx: RelaisFx }) {
       tx -= 1.5
     }
     // Panneau du bas de l'écran : le duo remonte dans le cadre
-    if (sim.phase !== 'ACTING' && sim.phase !== 'INTRO') ty -= want * 0.075
+    if (!sim.joue && sim.phase !== 'INTRO') ty -= want * 0.075
     const [bias, tilt, near] = plan(sim.section, st.look.x)
     want *= near + (1 - near) * st.k
     const key = `${sim.section}${sim.teamTurn}`
@@ -243,6 +244,7 @@ const Scene = memo(function Scene({ sim, fx, before }: { sim: RelaisSim; fx: Rel
       </Environment>
       <Decor sim={sim} fx={fx} />
       <Mecanismes sim={sim} fx={fx} />
+      <Marques sim={sim} />
       <Gerbes sim={sim} />
       <PremierPlan sim={sim} fx={fx} />
       <Nacelle />

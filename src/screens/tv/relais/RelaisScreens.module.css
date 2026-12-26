@@ -75,11 +75,6 @@
   color: #1a1130;
 }
 
-/* Trois cartes par ligne : phrases lisibles de loin */
-.tuto {
-  grid-template-columns: repeat(3, 1fr);
-}
-
 .podium {
   position: absolute;
   top: 178px;

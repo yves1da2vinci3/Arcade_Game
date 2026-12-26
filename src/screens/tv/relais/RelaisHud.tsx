@@ -6,9 +6,10 @@ import { sfx } from '../../../audio/sfx'
 import { chaseTrack } from '../../../audio/tracks'
 import { ScaledStage } from '../../../components/ScaledStage'
 import { R } from '../../../game/relais/config'
+import { consigne } from '../../../game/relais/guide'
 import type { RelaisSim, Runner } from '../../../game/relais/sim'
 import { ROLE_NAME, TEAM_COLOR, TEAM_NAME, TRAP_INFO } from '../../../game/relais/textes'
-import { TRAPS, type Role, type Team, type TrapId } from '../../../game/relais/types'
+import { TRAPS, type Consigne, type Role, type Team, type TrapId } from '../../../game/relais/types'
 import styles from './RelaisHud.module.css'
 
 export const TRAP_ICON: Record<TrapId, LucideIcon> = { vent: Wind, bloc: Blocks, panneau: DoorClosed }
@@ -82,18 +83,46 @@ function TeamCard({ sim, team, who, trapKey }: { sim: RelaisSim; team: Team; who
   )
 }
 
-/** Un seul conseil à la fois : le saut à deux quand ils y sont, sinon celui de chaque rôle, tour à tour, au départ. */
-function Conseil({ sim }: { sim: RelaisSim }) {
-  if (sim.phase !== 'ACTING') return null
-  const sync = sim.sec.sync
-  const ensemble = sync && sim.duo.every((p) => p.x > sync[0] - 2 && p.x < sync[1] && p.grounded)
-  const role: Role | null = sim.clock < 5 ? 'sauteur' : sim.clock < 10 ? 'ancre' : null
-  if (!ensemble && !role) return null
-  const Icon = ensemble ? ChevronsUp : ROLE_ICON[role!]
+/** Avancée du duo : si rien ne bouge ici, quelqu'un est bloqué. */
+const avancee = (sim: RelaisSim) => Math.round(sim.duo[0].x * 1.2) * 1e4 + Math.round(sim.duo[1].x * 1.2) + Math.round(sim.crank * 20) * 1e9 + Math.round((sim.lock?.len ?? 0) * 3) * 1e11 + (sim.leverDown ? 1e13 : 0)
+
+/**
+ * Un seul conseil à la fois, pour le joueur que l'équipe attend : à la première rencontre d'un geste, ou après 3 s sans progrès.
+ * En salle d'essai, toujours.
+ */
+function Conseil({ sim, who }: { sim: RelaisSim; who: Props['who'] }) {
+  const st = useRef({ vus: new Map<string, number>(), avance: 0, t: 0, montre: null as null | { idx: number; c: Consigne; fin: number } })
+  const s = st.current
+  const now = sim.time
+  if (!sim.joue) {
+    s.montre = null
+    s.t = now
+    return null
+  }
+  const a = avancee(sim)
+  if (a !== s.avance) {
+    s.avance = a
+    s.t = now
+  }
+  const bloque = now - s.t > 3
+  const nouveau = (c: Consigne) => !!c.bouton && now - (s.vus.get(c.texte) ?? now) < 3.5
+  const l = sim.duo.filter((p) => !p.bot).flatMap((p) => {
+    const c = consigne(sim, p)
+    return c && !c.attend ? [{ idx: p.idx, c }] : []
+  })
+  const next = l.find((q) => nouveau(q.c)) ?? (bloque || sim.phase === 'ESSAI' ? l.find((q) => q.c.bouton) ?? l[0] : undefined)
+  if (next && next.c.bouton && !s.vus.has(next.c.texte)) s.vus.set(next.c.texte, now)
+  // Une phrase affichée reste le temps d'être lue, sauf si elle n'a plus cours
+  const tenu = s.montre && now < s.montre.fin && l.some((q) => q.idx === s.montre!.idx && q.c.texte === s.montre!.c.texte)
+  if (!tenu) s.montre = next ? { ...next, fin: s.montre?.c.texte === next.c.texte ? s.montre.fin : now + 1.5 } : null
+  if (!s.montre) return null
+  const { idx, c } = s.montre
+  const p = sim.players[idx]
   return (
-    <div className={styles.hint} key={ensemble ? 'sync' : role}>
-      <Icon size={38} strokeWidth={2.6} />
-      {ensemble ? 'Sautez ensemble !' : sim.sec.hint[role!]}
+    <div className={styles.hint} key={`${idx}${c.texte}`} style={{ ['--c' as string]: p.color }}>
+      <em>{who(p).name}</em>
+      {c.texte}
+      {c.bouton && <kbd>{c.bouton === 'act' ? (c.tenir ? 'Tenir Action' : 'Action') : 'Sauter'}</kbd>}
     </div>
   )
 }
@@ -115,15 +144,20 @@ interface Props {
 export function RelaisHud({ sim, who, trapKeys, overNote, noHint, children }: Props) {
   const sec = sim.sec
   const last = sim.results[sim.results.length - 1]
+  const echangeT = useRef(0)
+  if (!sim.echange) echangeT.current = sim.time
   const trapTeam: Team = sim.teamTurn === 'A' ? 'B' : 'A'
+  const essai = sim.phase === 'ESSAI'
+  /** Orbes, temps et piège : expliqués une fois, quand ils arrivent. */
+  const debut = sim.turn === 0 && sim.order.length > 1
 
   return (
     <ScaledStage className={styles.hud}>
       <div className={styles.top}>
         <TeamCard sim={sim} team="A" who={who} trapKey={trapKeys?.[3]} />
         <div className={styles.center}>
-          <small>{sim.order.length > 1 ? `Section ${sim.turn + 1} / ${sim.order.length}` : `Section ${sec.n}`}</small>
-          <Clock sim={sim} />
+          <small>{essai ? 'Sans chrono' : sim.order.length > 1 ? `Section ${sim.turn + 1} / ${sim.order.length}` : `Section ${sec.n}`}</small>
+          {essai ? <b className={styles.essai}>Salle d’essai</b> : <Clock sim={sim} />}
           <div className={styles.orbs}>
             {sim.orbs.map((o, i) => (
               <Sparkles key={i} size={24} data-got={!o || undefined} />
@@ -137,12 +171,14 @@ export function RelaisHud({ sim, who, trapKeys, overNote, noHint, children }: Pr
         <div className={styles.title}>
           <small>Section {sim.order.length > 1 ? sim.turn + 1 : sec.n}</small>
           <b>{sec.name}</b>
+          {debut && <span>Le temps le plus bas gagne. Une orbe retire {R.orbBonus} s, une chute ajoute {R.fallPenalty} s.</span>}
         </div>
       )}
 
       {sim.phase === 'SABOTAGE_WINDOW' && (
         <div className={styles.sabotage} style={{ ['--c' as string]: TEAM_COLOR[trapTeam] }}>
           <h2>{TEAM_NAME[trapTeam]} choisit un piège</h2>
+          {debut && <p>Un seul par passage : à déclencher au bon moment, sur le téléphone.</p>}
           <div>
             {TRAPS.map((id, i) => {
               const Icon = TRAP_ICON[id]
@@ -160,9 +196,15 @@ export function RelaisHud({ sim, who, trapKeys, overNote, noHint, children }: Pr
         </div>
       )}
 
-      {!noHint && <Conseil sim={sim} />}
+      {!noHint && <Conseil sim={sim} who={who} />}
 
       {children}
+
+      {essai && (sim.bravo || (sim.echange && sim.time - echangeT.current < 2.4)) && (
+        <div className={styles.title}>
+          <b className={styles.court}>{sim.bravo ? 'Bravo !' : 'On échange les rôles'}</b>
+        </div>
+      )}
 
       {sim.phase === 'RESULT' && last && (
         <div className={styles.result} style={{ ['--c' as string]: TEAM_COLOR[last.team] }}>
@@ -197,13 +239,16 @@ export function useRelaisSons(sim: RelaisSim) {
         else if (e.phase === 'RESULT') sfx.cheer()
         else if (e.phase === 'OVER') music.play('victory')
       } else if (e.type === 'jump' || e.type === 'boost') sfx.swing(e.type === 'boost')
+      else if (e.type === 'stroke') sfx.swing(false)
+      else if (e.type === 'refus') sfx.click()
+      else if (e.type === 'essai') e.etape === 'bravo' ? sfx.cheer() : sfx.bonusPick()
       else if (e.type === 'orb') sfx.bonusPick()
       else if (e.type === 'fall') sfx.stun()
       else if (e.type === 'splash') sfx.whoosh()
       else if (e.type === 'glacon') sfx.lock()
       else if (e.type === 'gong') sfx.gong()
       else if (e.type === 'sync') sfx.dash()
-      else if (e.type === 'catch' || e.type === 'tug') sfx.grab()
+      else if (e.type === 'catch' || e.type === 'tug' || e.type === 'grab') sfx.grab()
       else if (e.type === 'mech') sfx.lock()
       else if (e.type === 'trap') e.step === 'warn' ? sfx.beep(2) : e.step === 'on' && sfx.whoosh()
     })

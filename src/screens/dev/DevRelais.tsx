@@ -4,6 +4,7 @@
  * ?joueurs=0|1|2 : humains au clavier (1 par défaut) ; les bots tiennent les autres places.
  * ?niveau=5|7|9 : nombre de sections du niveau, toujours impair (5 par défaut).
  * ?section=1..9 : une seule section du catalogue, un passage par équipe.
+ * ?essai=1 : commence par la salle d'essai.
  * ?persos=zumbi,blaze : persos de l'équipe A.
  *
  * L'humain est dans l'équipe A. Touches repérées par leur place sur le clavier : ZQSD en AZERTY, WASD en QWERTY.
@@ -13,6 +14,7 @@ import { Bot } from 'lucide-react'
 import { CHASE_CHARS } from '../../game/chase/chars'
 import type { ChaseCharId } from '../../game/chase/types'
 import { botInput, botTrap } from '../../game/relais/bots'
+import { consigne } from '../../game/relais/guide'
 import { NIVEAUX, SECTIONS } from '../../game/relais/level'
 import { RELAIS_MAPS } from '../../game/relais/types'
 import { RelaisSim } from '../../game/relais/sim'
@@ -47,7 +49,7 @@ export function DevRelais() {
     return SPECS.map((s, i) => (CHASE_CHARS[chars[i]] ? { ...s, char: chars[i] } : s))
   }, [q])
   const sim = useMemo(() => {
-    const s = new RelaisSim(specs, { map: carte(q.get('map'), only - 1), niveau: Number(q.get('niveau')) || 5, order: SECTIONS[only - 1] ? [only - 1] : undefined })
+    const s = new RelaisSim(specs, { map: carte(q.get('map'), only - 1), niveau: Number(q.get('niveau')) || 5, order: SECTIONS[only - 1] ? [only - 1] : undefined, essai: q.get('essai') ? ['A', 'B'] : [] })
     ;(window as unknown as { __relais?: RelaisSim }).__relais = s
     return s
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -137,11 +139,11 @@ export function DevRelais() {
         overNote=" · Espace pour rejouer"
         noHint={humansN > 0}
       >
-        {(sim.phase === 'ACTING' || sim.phase === 'SABOTAGE_WINDOW') && sim.teamTurn === 'A' && humansN > 0 && (
+        {(sim.joue || sim.phase === 'SABOTAGE_WINDOW') && sim.teamTurn === 'A' && humansN > 0 && (
           <div className={styles.help}>
             {[...humans].map(([idx, h]) => (
               <span key={idx}>
-                <b>J{h + 1}</b> {sim.sec.hint[sim.players[idx].role]} <small>{KEY_NAMES[h]}</small>
+                <b>J{h + 1}</b> {sim.players[idx].refus ?? consigne(sim, sim.players[idx])?.texte ?? sim.sec.hint[sim.players[idx].role]} <small>{KEY_NAMES[h]}</small>
               </span>
             ))}
             {humansN === 1 && (

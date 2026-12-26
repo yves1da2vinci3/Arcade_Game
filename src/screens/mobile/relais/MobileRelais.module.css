@@ -54,13 +54,49 @@
 .btn[data-idle] {
   opacity: 0.45;
 }
-.hint {
-  padding: 0 16px 2dvh;
-  text-align: center;
-  font-family: var(--font-body);
-  font-weight: 800;
-  font-size: clamp(12px, 3.6dvh, 16px);
+/* Consigne du moment : deux lignes réservées, le joystick ne bouge pas quand elle change */
+.consigne {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 17dvh;
+  margin: 1.4dvh 14px 0;
+  padding: 0.8dvh 14px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--c) 24%, #17151d);
   color: #fff;
+  text-align: center;
+  font-size: clamp(17px, 6.4dvh, 28px);
+  font-weight: 700;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.consigne svg {
+  flex: none;
+  color: #ffd21f;
+}
+.consigne[data-attend] {
+  background: #221c30;
+  color: #cfc6e2;
+}
+.consigne[data-refus] {
+  background: #5c2436;
+}
+/* Le pouce passe au travers du voile et trouve le joystick dessous */
+.voile {
+  pointer-events: none;
+}
+.voile button {
+  pointer-events: auto;
+}
+.passer {
+  display: flex;
+  justify-content: center;
+  padding-bottom: 1.6dvh;
+}
+.passer button {
+  margin: 0;
 }
 
 /* Équipe qui attend */
