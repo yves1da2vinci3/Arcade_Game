@@ -20,7 +20,7 @@ import { ENTRANCE_TIME } from '../../game/sim'
 
 const BONUS_TYPES: BonusType[] = ['gold', 'drink', 'boots']
 
-type Pose = {
+export type Pose = {
   label: string
   state: FighterState
   t: number
@@ -88,7 +88,7 @@ const movesOf = (c: CharacterId): Pose[] => Object.values(KITS[c].moves).map((m)
 const STRIKE_BONE: Record<MoveDef['kind'], string> = { punch: 'hand', kick: 'foot', sweep: 'foot', elbow: 'el', knee: 'knee', slash: 'el' }
 const probe = new THREE.Vector3()
 
-function Posed({ charId, pose, x, yaw, bind, phase, measure }: { charId: keyof typeof CHARACTERS; pose: Pose; x: number; yaw: number; bind: boolean; phase: number | 'hit' | null; measure?: boolean }) {
+export function Posed({ charId, pose, x, yaw, bind, phase, measure }: { charId: keyof typeof CHARACTERS; pose: Pose; x: number; yaw: number; bind: boolean; phase: number | 'hit' | null; measure?: boolean }) {
   const base = CHARACTERS[charId]
   const character = useMemo(() => (pose.model ? { ...base, look: { ...base.look, model: pose.model } } : base), [base, pose.model])
   const rig = useBoxerRig()

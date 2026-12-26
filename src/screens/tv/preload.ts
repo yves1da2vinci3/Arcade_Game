@@ -4,7 +4,7 @@
  *   - le code des écrans des 5 jeux : leurs modules lancent, en tête, le chargement de tous les glb
  *     (`useGLTF.preload` : boxeurs et patin, lanceurs, balles, bonus, coureurs), suivi par le gestionnaire de
  *     chargement de three (`useProgress` de drei) ;
- *   - les images (jaquettes, vignettes d'arène, thèmes et mascottes du quiz, portraits des lanceurs) ;
+ *   - les images (cartes des jeux, vignettes d'arène, thèmes et mascottes du quiz, portraits des lanceurs) ;
  *   - les voix des boxeurs, mises en cache HTTP (décodées au moment de jouer : il faut un AudioContext).
  * Un fichier en erreur compte comme fait : le chargement ne bloque jamais la soirée.
  */
@@ -48,7 +48,7 @@ const SCREENS: [string, () => Promise<unknown>][] = [
 function images(): string[] {
   const list = [
     '/logo.jpg',
-    ...GAMES.map((g) => g.cover),
+    ...GAMES.flatMap((g) => [g.carte.fond, g.carte.sujet]),
     ...GAMES.flatMap((g) => arenaChoices(g.id).flatMap((c) => (c.image ? [c.image] : []))),
     ...THEMES.map((t) => t.src),
     ...AVATARS.map((a) => a.src),

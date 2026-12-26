@@ -1,14 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
 import { Bot, Check, Crown, Heart, MapPin, Smartphone, Sparkles, Timer, Users, WifiOff } from 'lucide-react'
-import { GameIcon } from '../../components/GameIcon'
+import { CarteJeu, depuis } from '../../components/CarteJeu'
 import { BallSwatch } from '../../components/BallSwatch'
 import { ballOf } from '../../game/dodge/balls'
 import { arenaChoiceOf } from '../../game/arenaCatalog'
 import { TvArenaPick } from './TvArenaPick'
 import { BOT_LEVELS, MAX_PLAYERS, PLAYER_PRESETS } from '../../game/config'
 import type { NetStatus, RoomView } from '../../net/bus'
-import { GAMES, gameOf } from '../../game/games'
+import { GAMES, gameOf, hasArenas } from '../../game/games'
 import { MAP_INFO } from '../../game/relais/textes'
 import { relaisBots } from '../../game/relais/types'
 import { themeOf } from '../../game/quiz/catalog'
@@ -58,6 +58,19 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
   const canLaunch = ready.length >= 1 && fighters >= (quiz || relais ? 1 : 2)
   const game = gameOf(view.mode)
   const theme = themeOf(view.quiz.theme)
+  /** Image du réglage principal, quand elle n'est pas déjà le décor de la carte. */
+  const apercu = quiz ? theme.src : relais && view.relais.map !== 'surprise' ? MAP_INFO[view.relais.map].image : null
+
+  // L'hôte change de jeu : chaque carte glisse de son ancienne place à la nouvelle
+  const jeux = useRef<HTMLElement>(null)
+  const places = useRef<DOMRect[]>([])
+  useLayoutEffect(() => {
+    const cartes = [...(jeux.current?.children ?? [])].map((a) => a.children[0])
+    const avant = places.current
+    places.current = cartes.map((c) => c.getBoundingClientRect())
+    // La scène de la TV est mise à l'échelle : les écarts mesurés à l'écran se ramènent à ses unités
+    cartes.forEach((c, i) => depuis(c, avant[i] ?? null, places.current[i].width / (c as HTMLElement).offsetWidth))
+  }, [view.mode])
 
   useEffect(() => {
     if (quiz) music.quiz(view.quiz.bed, 'salon')
@@ -126,73 +139,60 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
           </section>
 
           <div className={styles.side}>
-          <section className={styles.games}>
+          <section ref={jeux} className={styles.games}>
             {GAMES.map((g) => {
               const on = g.id === view.mode
               return (
                 <article key={g.id} className={`${styles.game} ${on ? styles.gameOn : ''}`} style={{ ['--a' as string]: g.accent }}>
-                  <div className={styles.gameCover}>
-                    <img src={on && relais && view.relais.map !== 'surprise' ? MAP_INFO[view.relais.map].image : g.cover} alt="" />
-                    <span className={styles.gameCoverIcon}>
-                      <GameIcon id={g.id} size={28} />
-                    </span>
-                    {on && <span className={styles.gameChip}>Sélectionné</span>}
+                  <div className={styles.gameCard}>
+                    <CarteJeu game={g} actif={on && !view.arenaPick} fond={on ? arenaChoiceOf(view)?.image : null} />
                   </div>
-                  <div className={styles.gameBody}>
-                    <div className={styles.gameName}>{g.name}</div>
-                    <div className={styles.gameMeta}>
-                      <span>{g.players}</span>
-                      <span>{g.controls}</span>
+                  {on && (
+                    <div className={styles.gameInfo}>
+                      {apercu ? <img key={apercu} src={apercu} alt="" /> : <p>{g.tagline}</p>}
+                      <div className={styles.gameSettings}>
+                        {quiz && (
+                          <>
+                            <span>
+                              <Sparkles size={18} />
+                              {view.quiz.theme === 'custom' && view.quiz.customTheme.trim() ? view.quiz.customTheme.trim() : theme.name}
+                            </span>
+                            <span>{view.quiz.count} questions</span>
+                            <span>
+                              <Timer size={18} /> {view.quiz.duration} s
+                            </span>
+                          </>
+                        )}
+                        {hasArenas(g.id) && (
+                          <span>
+                            <MapPin size={18} /> {arenaLabel(view)}
+                          </span>
+                        )}
+                        {g.id === 'dodge' && (
+                          <>
+                            <span>
+                              <BallSwatch id={view.dodge.ball} size={20} /> {ballOf(view.dodge.ball).name}
+                            </span>
+                            <span>
+                              <Heart size={18} /> 2 vies
+                            </span>
+                          </>
+                        )}
+                        {relais && (
+                          <>
+                            <span>
+                              <MapPin size={18} /> {view.relais.map === 'surprise' ? 'Map surprise' : MAP_INFO[view.relais.map].name}
+                            </span>
+                            <span>{view.relais.niveau} sections</span>
+                            <span>
+                              <Users size={18} /> {fighters === 6 ? '3 contre 3' : '2 contre 2'}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                      <p>{g.controls}</p>
                     </div>
-                    {g.id === 'quiz' && on ? (
-                      <div className={styles.gameSettings}>
-                        <span>
-                          <Sparkles size={16} />{' '}
-                          {view.quiz.theme === 'custom' && view.quiz.customTheme.trim() ? view.quiz.customTheme.trim() : theme.name}
-                        </span>
-                        <span>{view.quiz.count} Q</span>
-                        <span>
-                          <Timer size={16} /> {view.quiz.duration} s
-                        </span>
-                      </div>
-                    ) : g.id === 'boxe' && on ? (
-                      <div className={styles.gameSettings}>
-                        <span>
-                          <MapPin size={16} /> {arenaLabel(view)}
-                        </span>
-                      </div>
-                    ) : g.id === 'dodge' && on ? (
-                      <div className={styles.gameSettings}>
-                        <span>
-                          <Heart size={16} /> 2 vies
-                        </span>
-                        <span>
-                          <BallSwatch id={view.dodge.ball} size={18} /> {ballOf(view.dodge.ball).name}
-                        </span>
-                        <span>
-                          <MapPin size={16} /> {arenaLabel(view)}
-                        </span>
-                      </div>
-                    ) : g.id === 'chase' && on ? (
-                      <div className={styles.gameSettings}>
-                        <span>
-                          <MapPin size={16} /> {arenaLabel(view)}
-                        </span>
-                      </div>
-                    ) : g.id === 'relais' && on ? (
-                      <div className={styles.gameSettings}>
-                        <span>
-                          <MapPin size={16} /> {view.relais.map === 'surprise' ? 'Map surprise' : MAP_INFO[view.relais.map].name}
-                        </span>
-                        <span>{view.relais.niveau} sections</span>
-                        <span>
-                          <Users size={16} /> {fighters === 6 ? '3 contre 3' : '2 contre 2'}
-                        </span>
-                      </div>
-                    ) : on ? (
-                      <div className={styles.gameTag}>{g.tagline}</div>
-                    ) : null}
-                  </div>
+                  )}
                 </article>
               )
             })}

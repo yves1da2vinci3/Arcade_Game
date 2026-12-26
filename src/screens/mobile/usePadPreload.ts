@@ -2,6 +2,7 @@
  * Téléphone, au salon : charge en fond l'écran de choix du jeu en cours et ses modèles 3D (les portraits importent
  * les glb dès leur chargement, `useGLTF.preload`), pour que le choix du perso s'ouvre sans perso en blocs.
  * Un seul jeu à la fois (mémoire du téléphone) ; si l'hôte change de jeu, le nouveau suit.
+ * L'hôte fait défiler les jeux : le chargement attend qu'il se pose (`POSE`), ou part tout de suite s'il ouvre les réglages (`vite`).
  * Renvoie l'avancement (0..1) pendant le chargement, null une fois tout là (ou pour un jeu sans 3D : le quiz).
  */
 import { useEffect, useState } from 'react'
@@ -14,7 +15,10 @@ const SCREENS: Partial<Record<GameMode, () => Promise<unknown>>> = {
   relais: () => import('./relais/MobileRelaisSelect'),
 }
 
-export function usePadPreload(mode: GameMode): number | null {
+/** Temps passé sur un même jeu avant de charger ses persos (ms). */
+const POSE = 1200
+
+export function usePadPreload(mode: GameMode, vite = false): number | null {
   const [ratio, setRatio] = useState<number | null>(null)
   useEffect(() => {
     const load = SCREENS[mode]
@@ -24,8 +28,9 @@ export function usePadPreload(mode: GameMode): number | null {
     }
     let alive = true
     let unsub = () => {}
-    setRatio(0)
-    ;(async () => {
+    setRatio(null)
+    const depart = window.setTimeout(async () => {
+      setRatio(0)
       await load().catch(() => undefined)
       // three n'est téléchargé qu'ici : le salon reste léger
       const { useProgress } = await import('@react-three/drei')
@@ -37,11 +42,12 @@ export function usePadPreload(mode: GameMode): number | null {
       }
       unsub = useProgress.subscribe(update)
       update(useProgress.getState())
-    })()
+    }, vite ? 0 : POSE)
     return () => {
       alive = false
+      window.clearTimeout(depart)
       unsub()
     }
-  }, [mode])
+  }, [mode, vite])
   return ratio
 }

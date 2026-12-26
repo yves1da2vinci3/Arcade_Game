@@ -1,5 +1,5 @@
 import type { RoomView } from '../../net/bus'
-import { hasArenas } from '../../game/games'
+import { GAMES, hasArenas } from '../../game/games'
 import { DEFAULT_BOXE_SETTINGS } from '../../game/arenas'
 import { DEFAULT_QUIZ_SETTINGS } from '../../game/quiz/types'
 import { DEFAULT_DODGE_SETTINGS } from '../../game/dodge/types'
@@ -10,14 +10,15 @@ import { MobileLobby } from '../mobile/MobileLobby'
 import { TvLobby } from '../tv/TvLobby'
 
 /**
- * Outil de développement : écrans de choix de l'arène sans salle ni téléphone (/dev/arena).
- * ?screen=tv|phone|salon : écran de la TV, du téléphone de l'hôte, ou salon du téléphone (ligne « Changer »).
- * ?game=boxe|dodge|chase : jeu ; ?pick=<id d'arène>|random : arène en cours.
+ * Outil de développement : salon et choix de l'arène sans salle ni téléphone (/dev/arena).
+ * ?screen=tv|phone : choix de l'arène, sur la TV ou le téléphone de l'hôte ; ?screen=salon|invite|tvsalon : salon du
+ * téléphone de l'hôte, d'un autre joueur, ou de la TV.
+ * ?game=boxe|quiz|dodge|chase|relais : jeu ; ?pick=<id d'arène>|random : arène en cours.
  */
 export function DevArena() {
   const q = new URLSearchParams(location.search)
   const g = q.get('game') as GameMode | null
-  const mode: GameMode = g && hasArenas(g) ? g : 'boxe'
+  const mode: GameMode = GAMES.some((x) => x.id === g) ? g! : 'boxe'
   const pick = q.get('pick') ?? 'random'
   const screen = q.get('screen') ?? 'tv'
   const slot = (i: number, host = false) => ({ slot: i, name: PLAYER_PRESETS[i].name, color: PLAYER_PRESETS[i].color, ready: i < 2, connected: true, host })
@@ -37,7 +38,7 @@ export function DevArena() {
     game: 0,
     training: false,
     consoleOnline: true,
-    arenaPick: screen !== 'salon',
+    arenaPick: hasArenas(mode) && (screen === 'tv' || screen === 'phone'),
     result: null,
     quizResult: null,
     dodgeResult: null,
@@ -47,6 +48,7 @@ export function DevArena() {
     quizGenerating: false,
     quizGenError: null,
   }
-  if (screen === 'tv') return <TvLobby view={view} status="online" />
-  return <MobileLobby view={view} player={{ slot: 0, name: view.slots[0]!.name, color: view.slots[0]!.color, host: true }} onEdit={() => undefined} />
+  if (screen.startsWith('tv')) return <TvLobby view={view} status="online" />
+  const moi = view.slots[screen === 'invite' ? 1 : 0]!
+  return <MobileLobby view={view} player={{ slot: moi.slot, name: moi.name, color: moi.color, host: moi.host }} onEdit={() => undefined} />
 }
