@@ -17,7 +17,7 @@
  * (models/rigged.mjs), couleur en 1024². Reciblés :
  *   - coups (`look.moveClips`, impacts dans CLIP_AT) : extrait joué une fois, déplacement retiré (`inPlace`) ;
  *   - états (`look.mocap`, BoxerModel.tsx) : garde basse au repos, pas arrière et chassés (ceux de Nova).
- * Puis, sur le glb construit, comme le backfist de Jin-Soo (build-jinsoo.mjs) :
+ * Puis, sur le glb construit, comme le backfist de Jin-Soo :
  *   - les six animations du mannequin Unreal (models/mannequin.mjs) : os renommés en Mixamo, cuites sur le
  *     mannequin (glb temporaire), puis transposées sur Ken (models/transfer.mjs) : crochet, coup de pied
  *     marteau, coup de pied arrière, pied poussé, blocage des deux bras (garde) et esquive en plongeon (dash) ;

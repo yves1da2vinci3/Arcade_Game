@@ -28,7 +28,7 @@ interface Ligne {
 const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`
 
 /** Réglages du jeu en cours, dans l'ordre où on les choisit : une ligne de la fiche chacun. */
-export function lignesDe(view: RoomView, bots: number): Ligne[] {
+function lignesDe(view: RoomView, bots: number): Ligne[] {
   const l: Ligne[] = []
   if (hasArenas(view.mode)) {
     const c = arenaChoiceOf(view)

@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Grab, Hand, Move, Shield, Swords } from 'lucide-react'
-import { TECH_COLORS } from '../game/kits'
+import { TECH_COLORS } from '../game/boxe/kits'
 import styles from './PhoneMock.module.css'
 
 export type MockZone = 'punch' | 'moves' | 'guard' | 'move' | 'bonus' | null

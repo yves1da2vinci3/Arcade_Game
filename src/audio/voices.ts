@@ -2,10 +2,10 @@
  * Répliques des boxeurs (mp3 générés par `npm run build:voices`).
  * Chargées une fois, jouées sur le bus des effets via le même AudioContext.
  */
-import type { CharacterId } from '../game/characters'
+import type { CharacterId } from '../game/boxe/characters'
 import { audio, sfxOut } from './engine'
 
-export type VoiceLine = 'entrance' | 'special' | 'win' | 'ko' | 'sweep' | `kiai${number}`
+type VoiceLine = 'entrance' | 'special' | 'win' | 'ko' | 'sweep' | `kiai${number}`
 
 /** Nombre de cris d'effort (kiai1.mp3, kiai2.mp3…) par boxeur. Ceux qui n'en ont pas restent muets. */
 export const KIAI: Partial<Record<CharacterId, number>> = { ken: 4 }

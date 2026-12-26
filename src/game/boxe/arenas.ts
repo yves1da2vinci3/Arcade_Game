@@ -5,7 +5,7 @@
 
 export type BoxeArenaId = 'cascades' | 'temple' | 'tokyo' | 'metro' | 'neon'
 export const BOXE_ARENA_IDS: BoxeArenaId[] = ['cascades', 'temple', 'tokyo', 'metro', 'neon']
-export type BoxeArenaPick = BoxeArenaId | 'random'
+type BoxeArenaPick = BoxeArenaId | 'random'
 export const BOXE_ARENA_PICKS: BoxeArenaPick[] = ['random', ...BOXE_ARENA_IDS]
 
 /** Réglages de Boxe Royale (salon). */
@@ -14,7 +14,7 @@ export interface BoxeSettings {
 }
 export const DEFAULT_BOXE_SETTINGS: BoxeSettings = { arena: 'random' }
 
-export interface BoxeArenaInfo {
+interface BoxeArenaInfo {
   id: BoxeArenaId
   name: string
   tagline: string

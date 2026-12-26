@@ -6,12 +6,12 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { ChaseRunner, ChaseSim } from '../../game/chase/sim'
-import type { Kit } from './kit'
+import type { Kit } from '../commun/kit'
 
 type V3 = [number, number, number]
 
 /** Profilé en I, d'un point à un autre (horizontal ou vertical). */
-export function ibeam(k: Kit, mat: string, a: V3, b: V3, h: number, w: number, color: string) {
+function ibeam(k: Kit, mat: string, a: V3, b: V3, h: number, w: number, color: string) {
   const A = new THREE.Vector3(...a)
   const B = new THREE.Vector3(...b)
   const dir = B.clone().sub(A)
@@ -61,7 +61,7 @@ export function rigAbidjan(k: Kit) {
 }
 
 /** Barre de fer, brides aux deux bouts. */
-export function ironBar(k: Kit, a: V3, b: V3, color = '#aeb3ba') {
+function ironBar(k: Kit, a: V3, b: V3, color = '#aeb3ba') {
   k.bar('steel', a, b, 0.036, { color, seg: 10 })
   for (const p of [a, b]) k.sphere('steel', p[0], p[1], p[2], 0.075, { color: '#4b4f55', seg: 10 })
 }

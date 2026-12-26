@@ -6,8 +6,9 @@
  */
 import { RULES } from './config'
 import { CHARACTERS, PATIN_LOOK, type CharacterId } from './characters'
+import { smooth } from '../math'
 
-/** Échelle d'affichage des boxeurs (BOXER_SCALE, src/three/Boxer.tsx). */
+/** Échelle d'affichage des boxeurs (BOXER_SCALE, src/three/boxe/Boxer.tsx). */
 const VIEW_SCALE = 1.3
 
 /**
@@ -36,10 +37,6 @@ const FALL_CHEST: [number, number, number][] = [
 /** Plaquée un peu au-delà des mains, pour ne pas tomber dans les genoux du lanceur (unités du modèle). */
 const LAND_BEYOND = 0.3
 
-const smooth = (u: number) => {
-  const k = Math.min(1, Math.max(0, u))
-  return k * k * (3 - 2 * k)
-}
 
 /** Point d'une suite de points répartis également sur 0..1. */
 function along(path: [number, number, number][], u: number): [number, number, number] {
@@ -53,7 +50,7 @@ function along(path: [number, number, number][], u: number): [number, number, nu
 
 const unitOf = (char: CharacterId, dummy?: boolean) => VIEW_SCALE * (dummy ? PATIN_LOOK.scale : CHARACTERS[char].look.scale)
 
-export interface SlamBody {
+interface SlamBody {
   x: number
   z: number
   char: CharacterId

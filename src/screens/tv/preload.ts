@@ -9,7 +9,7 @@
  * Un fichier en erreur compte comme fait : le chargement ne bloque jamais la soirée.
  */
 import { useProgress } from '@react-three/drei'
-import { CHARACTER_IDS } from '../../game/characters'
+import { CHARACTER_IDS } from '../../game/boxe/characters'
 import { GAMES } from '../../game/games'
 import { arenaChoices } from '../../game/arenaCatalog'
 import { AVATARS, THEMES } from '../../game/quiz/catalog'
@@ -25,10 +25,10 @@ export interface BootProgress {
 
 /** Code des écrans 3D et 2D des jeux (mêmes imports que les `lazy` de TvConsole : un seul téléchargement). */
 const SCREENS: [string, () => Promise<unknown>][] = [
-  ['Boxe Royale', () => import('./TvSelect')],
-  ['Boxe Royale', () => import('./TvTutorial')],
-  ['Boxe Royale', () => import('./TvFight')],
-  ['Boxe Royale', () => import('./TvPodium')],
+  ['Boxe Royale', () => import('./boxe/TvSelect')],
+  ['Boxe Royale', () => import('./boxe/TvTutorial')],
+  ['Boxe Royale', () => import('./boxe/TvFight')],
+  ['Boxe Royale', () => import('./boxe/TvPodium')],
   ['Dodgeball Royale', () => import('./dodge/TvDodgeSelect')],
   ['Dodgeball Royale', () => import('./dodge/TvDodgeTutorial')],
   ['Dodgeball Royale', () => import('./dodge/TvDodge')],

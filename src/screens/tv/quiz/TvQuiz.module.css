@@ -1,6 +1,10 @@
 /* Quiz Éclair sur la TV (calque 1920×1080) : mascottes, intro, question, révélation, podium. */
 
 .root {
+  --logo-bg: linear-gradient(145deg, #b18cff, #6b2bff);
+  --logo-ink: #170b28;
+  --logo-glow: rgba(155, 92, 255, 0.5);
+  --title-glow: rgba(155, 92, 255, 0.55);
   position: fixed;
   inset: 0;
   overflow: hidden;
@@ -20,8 +24,7 @@
   mask-image: radial-gradient(ellipse at center, #000 30%, transparent 85%);
 }
 
-/* ───────── En-tête commun ───────── */
-.header,
+/* ───────── En-tête de la question ───────── */
 .qHeader {
   position: absolute;
   top: 40px;
@@ -38,17 +41,6 @@
   gap: 22px;
 }
 
-.logo {
-  width: 76px;
-  height: 76px;
-  border-radius: 22px;
-  display: grid;
-  place-items: center;
-  background: linear-gradient(145deg, #b18cff, #6b2bff);
-  color: #170b28;
-  box-shadow: 0 0 30px rgba(155, 92, 255, 0.5);
-}
-
 .kicker {
   font-family: var(--font-body);
   font-weight: 800;
@@ -56,15 +48,6 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--stamina);
-}
-
-.title {
-  margin: 0;
-  font-size: 62px;
-  line-height: 1.05;
-  font-weight: 700;
-  color: #fff;
-  text-shadow: 0 0 40px rgba(155, 92, 255, 0.55);
 }
 
 .headerRight {
@@ -741,23 +724,6 @@
 }
 
 /* ───────── Podium ───────── */
-.podMain {
-  position: absolute;
-  top: 190px;
-  left: 64px;
-  right: 64px;
-  bottom: 150px;
-  display: grid;
-  grid-template-columns: 1fr 820px;
-  gap: 48px;
-}
-
-.podium {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 24px;
-}
 
 .step {
   width: 280px;
@@ -840,130 +806,4 @@
 
 .step2 .stepBlock {
   height: 180px;
-}
-
-.podSide {
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-  min-height: 0;
-}
-
-.titles {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-.titleRow {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 18px;
-  border-radius: var(--radius-m);
-  border: 2px solid color-mix(in srgb, var(--c) 70%, transparent);
-  background: color-mix(in srgb, var(--c) 12%, #1a0d2c);
-  font-family: var(--font-body);
-  font-weight: 800;
-  font-size: 20px;
-  color: var(--text-dim);
-}
-
-.titleRow svg {
-  color: var(--gold);
-  flex: none;
-}
-
-.titleRow strong {
-  margin-left: auto;
-  color: #fff;
-  font-family: var(--font-display);
-  font-size: 22px;
-}
-
-.table {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 0 8px;
-  font-family: var(--font-body);
-  font-weight: 800;
-  font-size: 22px;
-}
-
-.table th {
-  text-align: left;
-  padding: 0 14px;
-  font-size: 16px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-mute);
-}
-
-.table td {
-  padding: 12px 14px;
-  background: rgba(31, 18, 51, 0.85);
-  color: var(--text);
-}
-
-.table td:first-child {
-  border-radius: 14px 0 0 14px;
-  border-left: 5px solid var(--c);
-}
-
-.table td:last-child {
-  border-radius: 0 14px 14px 0;
-}
-
-.tdRank {
-  font-family: var(--font-mono);
-  color: var(--gold) !important;
-}
-
-.tdName {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-family: var(--font-display);
-  font-size: 24px;
-  color: #fff !important;
-}
-
-.tdName img {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 3px solid var(--c);
-}
-
-.tdName small {
-  font-size: 14px;
-  color: var(--text-mute);
-}
-
-.footer {
-  position: absolute;
-  left: 64px;
-  right: 64px;
-  bottom: 44px;
-  height: 76px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  border-radius: 999px;
-  border: 3px solid var(--panel-border-hi);
-  background: rgba(16, 9, 28, 0.88);
-  font-family: var(--font-body);
-  font-weight: 800;
-  font-size: 26px;
-  color: var(--text-dim);
-}
-
-.footer svg {
-  color: var(--gold);
-}
-
-.footer b {
-  color: #fff;
 }

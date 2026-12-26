@@ -12,7 +12,7 @@ export type * from './protocol'
 
 export type NetStatus = 'connecting' | 'online' | 'offline'
 
-export interface RoomState {
+interface RoomState {
   status: NetStatus
   role: 'console' | 'pad' | null
   view: RoomView | null

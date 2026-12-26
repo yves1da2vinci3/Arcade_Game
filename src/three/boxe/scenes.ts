@@ -1,5 +1,5 @@
 /** Scène de chaque arène de Boxe Royale. */
-import type { BoxeArenaId } from '../../game/arenas'
+import type { BoxeArenaId } from '../../game/boxe/arenas'
 import type { ArenaScene } from './theme'
 import { CASCADES } from './envs/Cascades'
 import { METRO } from './envs/Metro'

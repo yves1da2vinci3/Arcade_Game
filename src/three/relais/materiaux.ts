@@ -1,7 +1,7 @@
 /** Matières des pièces Sculta : textures peintes au canvas, communes avec les décors de Chat & Souris. */
 import * as THREE from 'three'
-import { canvasTex } from '../chase/envKit'
-import { boards, masonry, plaster, roofTiles, speck, type Paint } from '../chase/paint'
+import { canvasTex } from '../commun/envKit'
+import { boards, masonry, plaster, roofTiles, speck, type Paint } from '../commun/paint'
 
 interface Def {
   color: string

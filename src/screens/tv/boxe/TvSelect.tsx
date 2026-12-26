@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { Bot, Lock, Sparkles, Zap } from 'lucide-react'
-import { KITS, kitNames } from '../../game/kits'
-import { CHARACTERS, CHARACTER_IDS, defaultCharacters, type CharacterId } from '../../game/characters'
-import { listen, send, type RosterEntry, type SelectPick } from '../../net/bus'
-import { ScaledStage } from '../../components/ScaledStage'
-import { SoundToggle } from '../../components/SoundToggle'
-import { Portrait, PortraitCanvas } from '../../three/Portrait'
-import { music } from '../../audio/music'
-import { sfx } from '../../audio/sfx'
+import { KITS, kitNames } from '../../../game/boxe/kits'
+import { CHARACTERS, CHARACTER_IDS, defaultCharacters, type CharacterId } from '../../../game/boxe/characters'
+import { listen, send, type RosterEntry, type SelectPick } from '../../../net/bus'
+import { ScaledStage } from '../../../components/ScaledStage'
+import { TvHeader } from '../commun/TvHeader'
+import { Portrait } from '../../../three/boxe/Portrait'
+import { music } from '../../../audio/music'
+import { sfx } from '../../../audio/sfx'
 import styles from './TvSelect.module.css'
+import { PortraitCanvas } from '../../../three/commun/PortraitCanvas'
 
 const SELECT_TIME = 20
 
 function StatBar({ label, value, color }: { label: string; value: number; color: string }) {
   return (
-    <div className={styles.stat}>
+    <div>
       <div className={styles.statHead}>
         <span>{label}</span>
         <b>{value}</b>
@@ -136,27 +137,15 @@ export function TvSelect({ roster, initial, onDone }: Props) {
     <div className={styles.root}>
       <PortraitCanvas />
       <ScaledStage className={styles.stage}>
-        <header className={styles.header}>
-          <div className={styles.brand}>
-            <div className={styles.logo}>
-              <Sparkles size={34} />
-            </div>
-            <div>
-              <div className={styles.kicker}>Boxe Royale • Préparation</div>
-              <h1 className={styles.title}>Choisissez votre Boxeur</h1>
-            </div>
+        <TvHeader icon={<Sparkles size={34} />} kicker="Boxe Royale • Préparation" title="Choisissez votre Boxeur">
+          <div className={`${styles.timer} ${timeLeft <= 5 ? styles.timerHot : ''}`}>
+            <span>
+              {lockedCount} / {n} verrouillés
+            </span>
+            <b key={timeLeft}>{String(timeLeft).padStart(2, '0')}</b>
+            <em>s</em>
           </div>
-          <div className={styles.headerRight}>
-            <SoundToggle inline />
-            <div className={`${styles.timer} ${timeLeft <= 5 ? styles.timerHot : ''}`}>
-              <span>
-                {lockedCount} / {n} verrouillés
-              </span>
-              <b key={timeLeft}>{String(timeLeft).padStart(2, '0')}</b>
-              <em>s</em>
-            </div>
-          </div>
-        </header>
+        </TvHeader>
 
         <main className={styles.cards} style={{ ['--n' as string]: n }}>
           {picks.map((p, i) => {

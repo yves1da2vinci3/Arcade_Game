@@ -22,8 +22,6 @@ export const BASE_MATS: Record<string, MatDef> = {
   dark: { rough: 0.9 },
 }
 
-const YEL = '#e8b21c'
-
 /** Tronc de pyramide posé en y : largeurs du bas et du haut. */
 export function frustum(k: Kit, mat: string, x: number, y: number, z: number, w0: number, d0: number, w1: number, d1: number, h: number, o: PartOpts = {}) {
   const g = new THREE.BoxGeometry(1, h, 1).toNonIndexed()
@@ -134,7 +132,7 @@ function trimmedBox(k: Kit, o: Obstacle, body: string, bodyColor: string, trim: 
   })
 }
 
-export interface ObstacleColors {
+interface ObstacleColors {
   crate?: string
   pallet?: string
   plinth?: string
@@ -262,7 +260,7 @@ function wallPanel(k: Kit, o: Obstacle) {
 // ───────────── Surfaces ─────────────
 
 /** Repère d'une rampe : longueur, largeur, orientation (avance vers le haut), profil. */
-export function rampFrame(s: Surface, steps = 14) {
+function rampFrame(s: Surface, steps = 14) {
   const ax = s.axis === 'x'
   const len = (ax ? s.hw : s.hd) * 2
   const width = (ax ? s.hd : s.hw) * 2
@@ -432,6 +430,3 @@ export const FENCE_MAT: MatDef = {
   rough: 0.5,
   metal: 0.6,
 }
-
-/** Corniche / bandeau jaune de sécurité. */
-export const SAFETY = YEL

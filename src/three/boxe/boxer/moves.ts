@@ -3,7 +3,7 @@
  * Les clips des coups sont dans `clips/` (un fichier par art martial), ceux du spectacle dans `showClips.ts`.
  *
  * Un clip est une suite de poses clés sur un temps normalisé (0 → 1 = durée du coup dans le kit du perso,
- * `game/kits.ts`). La clé d'impact est placée à l'instant `CLIP_AT` du clip : l'extension maximale tombe
+ * `game/boxe/kits.ts`). La clé d'impact est placée à l'instant `CLIP_AT` du clip : l'extension maximale tombe
  * au moment où la simulation compte le coup. Les clés sont interpolées en Catmull-Rom non uniforme
  * (mouvement continu, sans arrêt ni à-coup de vitesse à chaque clé, même espacées inégalement).
  *
@@ -94,10 +94,10 @@ export interface MovePose {
 }
 
 /** Garde de combat (identique à STANCE / garde de `animateRig`). */
-export const ARM_STANCE: ArmPose = { sx: -0.92, sy: 0, inw: 0.24, ex: -1.95 }
+const ARM_STANCE: ArmPose = { sx: -0.92, sy: 0, inw: 0.24, ex: -1.95 }
 export const ARM_GUARD: ArmPose = { sx: -1.2, sy: 0, inw: 0.5, ex: -2.35 }
 /** Genoux légèrement fléchis en garde, cuisse un peu en avant pour garder le pied sous la hanche. */
-export const LEG_STANCE: LegPose = { hx: -0.07, hz: 0, knee: 0.14 }
+const LEG_STANCE: LegPose = { hx: -0.07, hz: 0, knee: 0.14 }
 
 export const BASE_POSE: MovePose = {
   bx: 0,
@@ -118,10 +118,6 @@ export const BASE_POSE: MovePose = {
   armA: { ...ARM_STANCE, g: 1 },
   armB: { ...ARM_STANCE, g: 1 },
 }
-
-/** Membre laissé à la garde du style pendant un coup. */
-export const GUARD_ARM: ArmPose = BASE_POSE.armA
-export const GUARD_LEG: LegPose = BASE_POSE.legA
 
 type Partial2<T> = { [K in keyof T]?: T[K] extends object ? Partial<T[K]> : T[K] }
 /** Pose complète à partir de la garde de base et des seuls canaux qui changent. Un membre cité quitte la garde du style (g = 0). */

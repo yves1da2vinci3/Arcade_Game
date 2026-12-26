@@ -2,7 +2,7 @@
  * Style complet de Kobra (muay-thaï), écrit en PILOTE.
  *
  * Part du modèle d'avant (Kobra/kobra_before_cascadeur.glb, jamais modifié) et écrit public/models/pilot/kobra.glb,
- * où les clips gardent leurs noms du jeu. Les impacts sont calés sur CLIP_AT (src/game/kits.ts).
+ * où les clips gardent leurs noms du jeu. Les impacts sont calés sur CLIP_AT (src/game/boxe/kits.ts).
  * La victoire (`dance`), les K.O., les réactions et les saisies restent ceux du modèle d'avant.
  *
  * Sources : Kobra/cascadeur/kc*.glb (squelette seul), faites par les scripts de Kobra/cascadeur/outils à partir de

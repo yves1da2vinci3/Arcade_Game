@@ -1,0 +1,118 @@
+/* Tutoriel express sur la TV : cartes et manettes prêtes. */
+
+.kickoff span {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 30px;
+}
+
+.tutoCards {
+  position: absolute;
+  top: 180px;
+  left: 64px;
+  right: 64px;
+  bottom: 150px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+  gap: 24px;
+}
+
+.tutoCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 30px;
+  border-radius: 34px;
+  border: 3px solid color-mix(in srgb, var(--k) 60%, transparent);
+  background: linear-gradient(180deg, #23123a, #1a0d2c);
+  text-align: center;
+  animation: rise 0.5s cubic-bezier(0.2, 1.2, 0.4, 1) backwards;
+  transition: transform 0.35s, box-shadow 0.35s, border-color 0.35s;
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(30px);
+    opacity: 0;
+  }
+}
+
+.tutoFocus {
+  border-color: var(--k);
+  transform: translateY(-8px);
+  box-shadow: 0 0 50px color-mix(in srgb, var(--k) 35%, transparent);
+}
+
+.tutoIcon {
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 5px solid var(--k);
+  background: color-mix(in srgb, var(--k) 22%, #1f1233);
+  color: var(--k);
+  box-shadow: 0 0 40px color-mix(in srgb, var(--k) 40%, transparent);
+}
+
+.tutoCard h2 {
+  margin: 0;
+  font-size: 38px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.tutoCard p {
+  margin: 0;
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 22px;
+  line-height: 1.35;
+  color: var(--text-dim);
+}
+
+.tutoFoot {
+  position: absolute;
+  left: 64px;
+  right: 64px;
+  bottom: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 26px;
+  border-top: 2px solid var(--panel-border);
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 26px;
+  color: var(--text-dim);
+}
+
+.tutoFoot > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pills {
+  display: flex;
+  gap: 14px;
+}
+
+.pills i {
+  padding: 8px 22px;
+  border-radius: 999px;
+  font-style: normal;
+  background: color-mix(in srgb, var(--c) 18%, #1a0d2c);
+  border: 2px dashed color-mix(in srgb, var(--c) 50%, transparent);
+  color: var(--text-dim);
+  font-size: 22px;
+}
+
+.pills .pillOk {
+  border-style: solid;
+  background: color-mix(in srgb, var(--c) 45%, #1a0d2c);
+  color: #fff;
+}

@@ -1,6 +1,6 @@
 /** Effets sonores synthétisés. Chaque recette joue à l'instant `t` sur la sortie `o`. */
-import type { CharacterId } from '../game/characters'
-import type { MoveKind } from '../game/kits'
+import type { CharacterId } from '../game/boxe/characters'
+import type { MoveKind } from '../game/boxe/kits'
 import { audio, midi, noise, sfxOut, tone, type Out } from './engine'
 
 type Recipe = (o: Out, t: number) => void
@@ -82,13 +82,13 @@ const SPECIAL: Record<CharacterId, Recipe> = {
  * Spéciale capoeira (Meia-lua de compasso) : corde du berimbau (note qui plie) + claquement du talon.
  * En réserve pour un futur perso (ancienne spéciale de Ken) : la brancher dans SPECIAL sous son id.
  */
-export const CAPOEIRA_SPECIAL: Recipe = (o, t) => {
+const CAPOEIRA_SPECIAL: Recipe = (o, t) => {
   tone(o, t, { type: 'sawtooth', freq: midi(57), to: midi(59), glide: 0.12, peak: 0.16, decay: 0.45 })
   tone(o, t + 0.16, { type: 'sawtooth', freq: midi(62), to: midi(64), glide: 0.1, peak: 0.13, decay: 0.4 })
   noise(o, t, { filter: 'bandpass', freq: 3000, q: 2, peak: 0.3, decay: 0.06 })
 }
 
-export const RECIPES = {
+const RECIPES = {
   jab: ((o, t) => {
     noise(o, t, { filter: 'bandpass', freq: 2300, q: 0.8, peak: 0.5, decay: 0.05 })
     tone(o, t, { freq: 170, to: 55, peak: 0.9, decay: 0.14 })

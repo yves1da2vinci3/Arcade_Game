@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { canvasTex } from '../chase/envKit'
+import { canvasTex } from '../commun/envKit'
 import { useDodge } from './context'
 
 const GOLD = new THREE.Color('#ffc23a')

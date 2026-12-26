@@ -16,6 +16,7 @@ import { music } from '../../../audio/music'
 import { dodgeTrack } from '../../../audio/tracks'
 import { setCrowd, sfx, stopCrowd } from '../../../audio/sfx'
 import styles from './TvDodge.module.css'
+import { mmss } from '../commun/chrono'
 
 interface Banner {
   id: number
@@ -29,10 +30,6 @@ interface Banner {
   ms: number
 }
 
-const fmt = (s: number) => {
-  const v = Math.ceil(s)
-  return `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`
-}
 
 const initials = (name: string) => name.slice(0, 2).toUpperCase()
 
@@ -391,7 +388,7 @@ export function TvDodge({ room, roster, onOver }: Props) {
             <span>
               Manche {snap.round} / {DODGE.maxRounds}
             </span>
-            <b>{fmt(snap.time)}</b>
+            <b>{mmss(snap.time)}</b>
           </div>
           <div className={styles.side}>
             {right.map((p) => (

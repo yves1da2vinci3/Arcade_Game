@@ -1,7 +1,7 @@
 /** Ce qu'une arène de Boxe Royale fournit à la scène (Arena.tsx) : décor, ring, plan large, effets. */
 import type { ComponentType } from 'react'
 import type * as THREE from 'three'
-import type { Paint } from '../chase/paint'
+import type { Paint } from '../commun/paint'
 
 /** Effets partagés par la caméra, les lumières et les décors. */
 export interface ArenaFx {

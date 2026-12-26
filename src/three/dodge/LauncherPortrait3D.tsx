@@ -9,21 +9,22 @@
  * célébration `dance` au verrouillage et sur le podium. Ici, la balle suit les mains et les doigts se ferment dessus.
  */
 import { Suspense, useEffect, useMemo, useRef, type CSSProperties } from 'react'
-import { Canvas, useFrame } from '@react-three/fiber'
+import { useFrame } from '@react-three/fiber'
 import { PerspectiveCamera, View } from '@react-three/drei'
 import * as THREE from 'three'
 import { launcherOf } from '../../game/dodge/launchers'
 import type { BallId, LauncherId } from '../../game/dodge/types'
 import { LauncherPortrait } from '../../components/LauncherPortrait'
 import { BallMesh } from './BallMesh'
-import { gripBall, setHand } from '../chase/doigts'
-import { layPalm } from '../chase/tenue'
+import { gripBall, setHand } from '../commun/doigts'
+import { layPalm } from '../commun/tenue'
 import { SELECT, useClipPlayer, type BallPlace } from './launcherClips'
 import { palmWorld, useLauncherRig, type LauncherRig } from './launcherRig'
+import { smooth } from '../../game/math'
 
-export type LauncherFraming = 'full' | 'bust'
+type LauncherFraming = 'full' | 'bust'
 /** rest : boucle du lanceur avec sa balle ; win : célébration en boucle (vainqueur). */
-export type LauncherMood = 'rest' | 'win'
+type LauncherMood = 'rest' | 'win'
 
 const FRAMING: Record<LauncherFraming, { pos: [number, number, number]; look: number; fov: number }> = {
   // assez de marge en haut pour la balle brandie
@@ -38,10 +39,6 @@ const CLIP = { legs: 0, trunk: 0, armL: 0, armR: 0 }
 const SIDES = ['L', 'R'] as const
 /** Passage de la balle d'une place à l'autre (s). */
 const PASS = 0.3
-const smooth = (x: number) => {
-  const u = Math.min(1, Math.max(0, x))
-  return u * u * (3 - 2 * u)
-}
 const v1 = new THREE.Vector3()
 const v2 = new THREE.Vector3()
 const v3 = new THREE.Vector3()
@@ -62,7 +59,7 @@ function placeOf(p: BallPlace, rig: LauncherRig, g: THREE.Object3D, r: number, s
   return ahead < min ? out.addScaledVector(face, min - ahead) : out
 }
 
-export function LauncherScene({
+function LauncherScene({
   id,
   framing,
   seed,
@@ -251,16 +248,3 @@ export function LauncherPortrait3D({
   )
 }
 
-/** Canvas plein écran, transparent, AU-DESSUS de l'interface : il ne dessine que les personnages. */
-export function LauncherPortraitCanvas() {
-  return (
-    <Canvas
-      style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', pointerEvents: 'none', zIndex: 30 }}
-      dpr={[1, 2]}
-      gl={{ antialias: true, alpha: true }}
-      eventSource={document.body}
-    >
-      <View.Port />
-    </Canvas>
-  )
-}

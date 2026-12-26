@@ -18,14 +18,14 @@ interface Link {
   kind: LinkKind
 }
 
-export interface NavNode {
+interface NavNode {
   x: number
   y: number
   z: number
   links: Link[]
 }
 
-export interface Field {
+interface Field {
   time: Float32Array
   prev: Int32Array
   kind: (LinkKind | null)[]
@@ -42,7 +42,7 @@ const DIRS = [
   [-1, -1],
 ]
 
-export class Nav {
+class Nav {
   nodes: NavNode[] = []
   /** Temps moyen pour repartir de chaque case vers le reste de l'arène : grand dans les coins et les culs-de-sac. */
   trap: Float32Array

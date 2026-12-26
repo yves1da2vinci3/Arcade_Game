@@ -5,7 +5,7 @@
  */
 import type { BusMsg } from './protocol'
 
-export type Sdp = { type: 'offer' | 'answer'; sdp: string }
+type Sdp = { type: 'offer' | 'answer'; sdp: string }
 
 /** Attente maximale des adresses locales avant d'envoyer l'offre ou la réponse. */
 const GATHER_MAX = 1500

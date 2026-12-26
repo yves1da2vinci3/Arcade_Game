@@ -1,0 +1,75 @@
+/* Fond et chrono des écrans TV de Dodgeball, Chat & Souris et du Relais (calque 1920×1080). */
+
+.root {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 55% 50% at 12% 15%, rgba(63, 200, 255, 0.16), transparent 70%),
+    radial-gradient(ellipse 50% 50% at 90% 90%, rgba(255, 79, 216, 0.12), transparent 70%),
+    linear-gradient(180deg, #160a28, #0c0617);
+  font-family: var(--font-display);
+  color: var(--text);
+}
+
+.bgDots {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(108, 207, 240, 0.1) 1.5px, transparent 1.5px);
+  background-size: 34px 34px;
+  mask-image: radial-gradient(ellipse at center, #000 30%, transparent 85%);
+}
+
+.timer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 34px;
+  border-radius: 999px;
+  border: 3px solid var(--stamina);
+  background: rgba(16, 9, 28, 0.88);
+  box-shadow: 0 0 30px rgba(91, 192, 235, 0.25);
+}
+
+.timer span {
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 24px;
+  color: var(--text);
+}
+
+.timer b {
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: 56px;
+  line-height: 1;
+  color: var(--stamina);
+  animation: tick 0.35s ease-out;
+}
+
+.timer em {
+  font-style: normal;
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: 34px;
+  color: var(--stamina);
+}
+
+.timer svg {
+  color: var(--stamina);
+}
+
+.timerHot {
+  border-color: var(--danger);
+}
+
+.timerHot b,
+.timerHot em {
+  color: #ff8a9a;
+}
+
+@keyframes tick {
+  from {
+    transform: scale(1.3);
+  }
+}

@@ -1,10 +1,8 @@
 import { Flame, Hand, HandMetal, Move, Skull, Timer, Trophy, Volleyball } from 'lucide-react'
-import { useCountdown } from '../../../components/ScaledStage'
 import type { PadPlayer } from '../useController'
-import { RotateHint } from '../RotateHint'
-import styles from './MobileDodge.module.css'
+import { MobileTutoExpress, type LigneTuto } from '../commun/MobileTutoExpress'
 
-const ROWS = [
+const ROWS: LigneTuto[] = [
   { Icon: Trophy, color: '#f7c548', title: 'Balle d’or', text: 'La seule qui enlève une vie' },
   { Icon: Volleyball, color: '#ff9a2e', title: 'Autres balles', text: 'Elles sonnent et font lâcher la balle' },
   { Icon: Move, color: '#6ccff0', title: 'Bouger + Dash', text: 'Pouce gauche · dash dans un adversaire : fauché' },
@@ -15,30 +13,7 @@ const ROWS = [
   { Icon: Skull, color: '#c9a7ff', title: 'Éliminé ?', text: 'Lâchez une balle ou brouillez un joueur' },
 ]
 
-/** Prise en main pendant le tutoriel de la TV (paysage obligatoire). */
+/** Prise en main de Dodgeball Royale, pendant le tutoriel de la TV. */
 export function MobileDodgeTutorial({ player }: { player: PadPlayer }) {
-  const n = useCountdown(9)
-  return (
-    <div className={styles.tutoRoot} style={{ ['--c' as string]: player.color }}>
-      <RotateHint />
-      <header className={styles.selHead}>
-        <span className={styles.who}>{player.name} • OK</span>
-        <span className={styles.selTime}>Coup d’envoi {String(n).padStart(2, '0')}</span>
-      </header>
-      <main className={styles.tutoRows}>
-        {ROWS.map((r) => (
-          <div key={r.title} className={styles.tutoRow} style={{ ['--k' as string]: r.color }}>
-            <span>
-              <r.Icon size={24} />
-            </span>
-            <div>
-              <b>{r.title}</b>
-              <em>{r.text}</em>
-            </div>
-          </div>
-        ))}
-      </main>
-      <footer className={styles.tutoFoot}>Manette prête • regardez le terrain sur la TV</footer>
-    </div>
-  )
+  return <MobileTutoExpress player={player} seconds={9} start="Coup d’envoi" place="le terrain" rows={ROWS} />
 }

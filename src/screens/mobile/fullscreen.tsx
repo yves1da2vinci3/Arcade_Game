@@ -13,7 +13,7 @@ type FsDocument = Document & { webkitFullscreenElement?: Element | null }
 
 const root = () => document.documentElement as FsElement
 
-export const isFullscreen = () => !!(document.fullscreenElement || (document as FsDocument).webkitFullscreenElement)
+const isFullscreen = () => !!(document.fullscreenElement || (document as FsDocument).webkitFullscreenElement)
 
 const canFullscreen = () => !!(root().requestFullscreen || root().webkitRequestFullscreen)
 

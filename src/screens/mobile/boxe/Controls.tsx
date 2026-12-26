@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Move } from 'lucide-react'
-import { vibrate } from './useController'
-import { sfx } from '../../audio/sfx'
+import { vibrate } from '../useController'
+import { sfx } from '../../../audio/sfx'
 import styles from './MobileController.module.css'
 
 /** Poussée sèche : du centre (`low`) au bord (`high`) en moins de `ms`. */

@@ -18,7 +18,7 @@ const TRANSITION = 1.6
 /** Bannière de la question spéciale, au début de la question. */
 const SPECIAL_BANNER = 2.4
 
-export interface QuizRosterEntry extends RosterEntry {
+interface QuizRosterEntry extends RosterEntry {
   avatar: AvatarId
 }
 

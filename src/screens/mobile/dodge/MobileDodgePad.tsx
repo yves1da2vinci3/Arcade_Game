@@ -6,6 +6,7 @@ import { launcherOf } from '../../../game/dodge/launchers'
 import type { DodgePlayerSnap, DodgeSnapshot } from '../../../game/dodge/types'
 import { vibrate, type PadPlayer } from '../useController'
 import { RotateHint } from '../RotateHint'
+import base from '../commun/Manette.module.css'
 import styles from './MobileDodge.module.css'
 
 /** Joystick flottant : il se pose là où le pouce touche, dans tout le panneau gauche. */
@@ -290,7 +291,7 @@ export function MobileDodgePad({ player }: { player: PadPlayer }) {
 
       <section className={styles.left}>
         <header className={styles.leftHead}>
-          <span className={styles.who}>
+          <span className={base.who}>
             J{idx + 1} • {player.name}
           </span>
           <span className={`${styles.hands} ${holding ? styles.handsBall : ''}`}>
@@ -425,7 +426,7 @@ export function MobileDodgePad({ player }: { player: PadPlayer }) {
           {overlay.skip && player.host && (
             <button
               type="button"
-              className={styles.skipBtn}
+              className={base.skipBtn}
               onClick={() => {
                 vibrate(20)
                 send({ t: 'skip', p: idx })

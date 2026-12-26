@@ -1,0 +1,62 @@
+/*
+ * En-tête des écrans TV (calque 1920×1080). Variables, à poser sur la racine de l'écran :
+ * --logo-bg, --logo-ink, --logo-glow, --logo-turn, --title-size, --title-glow, --kicker, --head-top, --head-side.
+ */
+.header {
+  position: absolute;
+  top: var(--head-top, 44px);
+  left: var(--head-side, 64px);
+  right: var(--head-side, 64px);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.logo {
+  width: 78px;
+  height: 78px;
+  border-radius: 22px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--logo-bg, linear-gradient(145deg, #8fe3ff, #2a9fd6));
+  color: var(--logo-ink, #0d1a2a);
+  box-shadow: 0 0 30px var(--logo-glow, rgba(63, 200, 255, 0.45));
+  transform: rotate(var(--logo-turn, 0deg));
+}
+
+.logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.kicker {
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 18px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--kicker, var(--stamina));
+}
+
+.title {
+  margin: 0;
+  font-size: var(--title-size, 62px);
+  line-height: 1.05;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 0 40px var(--title-glow, rgba(63, 200, 255, 0.4));
+}
+
+.right {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}

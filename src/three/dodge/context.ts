@@ -9,7 +9,7 @@ export interface DodgeFx {
   hype: number
 }
 
-export interface DodgeScene {
+interface DodgeScene {
   sim: DodgeSim
   fx: DodgeFx
   /** Balle de la partie (modèle, traînée). */

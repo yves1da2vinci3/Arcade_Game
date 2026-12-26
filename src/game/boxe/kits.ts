@@ -5,7 +5,7 @@
  * Les coups de base s'enchaînent en suites de 3 (« combos ») : la suite G/D choisit les coups joués,
  * et le dernier coup d'une suite complète est majoré (cf. sim.ts).
  *
- * Chaque coup joue un clip d'animation (three/boxer/clips/). `CLIP_AT` donne les instants d'impact
+ * Chaque coup joue un clip d'animation (three/boxe/boxer/clips/). `CLIP_AT` donne les instants d'impact
  * du clip (temps normalisé 0..1) : la simulation compte la touche à cet instant, quelle que soit
  * la durée choisie pour le coup.
  */
@@ -155,9 +155,9 @@ export const CLIP_AT = {
   zumbiChao: [0.53],
   zumbiRasteira2: [0.556],
   // Zui Quan, boxe de l'homme ivre (Jin-Soo) : animations Mixamo de son modèle (look.moveClips), impacts
-  // relevés dans le log de scripts/build-jinsoo.mjs
+  // relevés à la construction du modèle
   jinsooKick: [0.35],
-  // Clips GVHMR (drunken_martialarts_animset, scripts/build-jinsoo-style.mjs) : impacts relevés dans son log
+  // Clips GVHMR (drunken_martialarts_animset) : impacts relevés à la construction
   gvKick: [0.636],
   gvStrike1: [0.59],
   // Style de Jin-Soo : scripts/build-jinsoo-cascadeur.mjs cale chaque clip sur ces impacts
@@ -195,7 +195,7 @@ export const CLIP_AT = {
 
 export type ClipId = keyof typeof CLIP_AT
 
-export interface MoveHit {
+interface MoveHit {
   /** Instant de la touche (secondes depuis le début du coup). */
   at: number
   dmg: number
@@ -294,11 +294,11 @@ export interface Kit {
 }
 
 /** Couleurs des boutons : coups de base, technique 1, technique 2. La spéciale prend la couleur du perso. */
-export const BASIC_COLOR = '#ffd27a'
+const BASIC_COLOR = '#ffd27a'
 export const TECH_COLORS = ['#6fd8a0', '#ff9f6b'] as const
 
 /** Recharge de la spéciale (secondes). Elle démarre chaque manche à moitié chargée. */
-export const SPECIAL_COOLDOWN = 8
+const SPECIAL_COOLDOWN = 8
 
 interface Opts {
   /**
@@ -1019,44 +1019,3 @@ export const seqLabel = (seq: Side[]) => seq.map((s) => (s === 'L' ? 'G' : 'D'))
 
 /** Noms des coups de base et des techniques d'un kit (fiche du perso). */
 export const kitNames = (k: Kit): string[] => [k.L, k.R, ...k.tech].map((id) => k.moves[id].name)
-
-/**
- * Capoeira : coups de pied circulaires, rasteira (balayage) et meia-lua de compasso en spéciale.
- * En réserve pour un futur perso (c'était le kit de Ken avant son passage au karaté) : clips dans
- * three/boxer/clips/capoeira.ts, garde `CAPOEIRA_STYLE` (styles.ts), ginga et danse dans showClips.ts.
- */
-export const CAPOEIRA_KIT: Kit = kit(
-  [
-    move('meialua', 'Meia-lua', 'meiaLua', 'L', 'kick', { dur: 0.58, dmg: 8, range: 1.85, kb: 1.4, lunge: 0.12, sta: 4, cd: 0.36, h: 1.5, label: ['MEIA', 'LUA'] }),
-    move('martelo', 'Martelo', 'martelo', 'R', 'kick', { dur: 0.58, dmg: 10, range: 1.9, kb: 1.8, lunge: 0.15, sta: 5, cd: 0.4, h: 1.55 }),
-    move('bencao', 'Bênção', 'teep', 'R', 'kick', { dur: 0.58, dmg: 11, range: 1.9, kb: 3.5, lunge: 0.2, sta: 6, cd: 0.4, h: 1.1 }),
-    move('queixada', 'Queixada', 'queixada', 'L', 'kick', { dur: 0.58, dmg: 11, range: 1.9, kb: 2, lunge: 0.15, sta: 6, cd: 0.4, h: 1.55 }),
-    move('rasteira', 'Rasteira', 'rasteira', 'L', 'sweep', { dur: 0.5, dmg: 8, range: 1.75, kb: 0.6, lunge: 0.3, sta: 12, cd: 4, sweep: true, word: 'AU TAPIS !', color: T1 }),
-    move('armada', 'Armada', 'armada', 'R', 'kick', { dur: 0.72, dmg: 18, range: 2, kb: 5, lunge: 0.2, sta: 14, cd: 3.2, heavy: true, h: 1.6, word: 'ARMADA !', color: T2 }),
-    move('compasso', 'Meia-lua de compasso', 'compasso', 'R', 'kick', {
-      dur: 0.72,
-      dmg: 30,
-      range: 2.15,
-      kb: 8.5,
-      lunge: 0.6,
-      sta: 25,
-      cd: SPECIAL_COOLDOWN,
-      heavy: true,
-      h: 1.5,
-      word: 'COMPASSO !',
-      special: true,
-      label: ['COMPASSO'],
-    }),
-  ],
-  {
-    L: 'meialua',
-    R: 'martelo',
-    tech: ['rasteira', 'armada'],
-    special: 'compasso',
-    combos: [
-      { name: 'La Roda', seq: ['L', 'R', 'R'], moves: ['meialua', 'martelo', 'armada'] },
-      { name: 'Malandro', seq: ['R', 'L', 'R'], moves: ['martelo', 'queixada', 'bencao'] },
-      { name: 'Au Tapis', seq: ['L', 'L', 'R'], moves: ['meialua', 'bencao', 'rasteira'] },
-    ],
-  },
-)

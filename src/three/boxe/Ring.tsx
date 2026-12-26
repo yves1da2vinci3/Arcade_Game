@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { useSim } from '../game/SimContext'
-import { RULES } from '../game/config'
-import type { RingTheme } from './boxe/theme'
-import { canvasTex } from './chase/envKit'
+import { useSim } from '../../game/boxe/SimContext'
+import { RULES } from '../../game/boxe/config'
+import type { RingTheme } from './theme'
+import { canvasTex } from '../commun/envKit'
 import { RING } from './ringSize'
 
 /** Durée de l'enfoncement dans les cordes (simulation). */

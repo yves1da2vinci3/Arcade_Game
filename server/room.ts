@@ -4,7 +4,7 @@
  * le plugin Socket.io (server/plugin.ts) lui passe des `Peer`.
  */
 import { BOT_NAMES, MAX_PLAYERS, PLAYER_PRESETS, RECONNECT_GRACE, type BotLevel } from '../src/game/config.ts'
-import { BOXE_ARENA_PICKS, DEFAULT_BOXE_SETTINGS, type BoxeSettings } from '../src/game/arenas.ts'
+import { BOXE_ARENA_PICKS, DEFAULT_BOXE_SETTINGS, type BoxeSettings } from '../src/game/boxe/arenas.ts'
 import { BALL_IDS, DEFAULT_DODGE_SETTINGS, DODGE_ARENA_PICKS, type DodgeResult, type DodgeSettings } from '../src/game/dodge/types.ts'
 import { CHASE_ARENA_PICKS, DEFAULT_CHASE_SETTINGS, type ChaseResult, type ChaseSettings } from '../src/game/chase/types.ts'
 import { DEFAULT_RELAIS_SETTINGS, RELAIS_MAPS, RELAIS_NIVEAUX, relaisBots, type RelaisResult, type RelaisSettings } from '../src/game/relais/types.ts'

@@ -2,7 +2,7 @@
  * Partage les K.O. capturés de Lotus avec tous les modèles de boxeurs (public/models/*.glb).
  *
  * Les animations « Knocked Out », « Knocked Out (1) », « Standing Death Left 02 » et « Getting Up » ont été
- * téléchargées sur le rig Mixamo de Lotus et sont cuites dans lotus.glb (build-lotus.mjs) :
+ * téléchargées sur le rig Mixamo de Lotus et sont cuites dans lotus.glb :
  *   koA, koB, koC : chutes K.O. (une tirée au hasard à chaque K.O.) ; fall : chute du balayage ;
  *   getUp : relevé (retour après un K.O. ou un balayage). Cf. `stateClip` dans BoxerModel.tsx.
  *

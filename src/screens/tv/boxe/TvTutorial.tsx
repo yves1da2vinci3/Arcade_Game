@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Flame, Hand, Move, Shield, Smartphone, Timer, Zap } from 'lucide-react'
-import { BONUS_INFO, type BonusType } from '../../game/config'
-import type { RosterEntry } from '../../net/bus'
-import { BonusIcon } from '../../components/BonusIcon'
-import { PhoneMock, type MockZone } from '../../components/PhoneMock'
-import { ScaledStage, useCountdown } from '../../components/ScaledStage'
-import { SoundToggle } from '../../components/SoundToggle'
-import { music } from '../../audio/music'
-import { sfx } from '../../audio/sfx'
+import { BONUS_INFO, type BonusType } from '../../../game/boxe/config'
+import type { RosterEntry } from '../../../net/bus'
+import { BonusIcon } from '../../../components/BonusIcon'
+import { PhoneMock, type MockZone } from '../../../components/PhoneMock'
+import { ScaledStage, useCountdown } from '../../../components/ScaledStage'
+import { TvHeader } from '../commun/TvHeader'
+import { music } from '../../../audio/music'
+import { sfx } from '../../../audio/sfx'
 import styles from './TvTutorial.module.css'
 
 const STEPS: { zone: MockZone; title: string; text: string; color: string; Icon: typeof Hand }[] = [
@@ -47,24 +47,12 @@ export function TvTutorial({ roster, onDone }: { roster: RosterEntry[]; onDone: 
     <div className={styles.root}>
       <div className={styles.bgGrid} />
       <ScaledStage>
-        <header className={styles.header}>
-          <div className={styles.brand}>
-            <div className={styles.logo}>
-              <Hand size={34} />
-            </div>
-            <div>
-              <div className={styles.kicker}>Tutoriel express • Mêlée générale</div>
-              <h1 className={styles.title}>Boxe Royale</h1>
-            </div>
+        <TvHeader icon={<Hand size={34} />} kicker="Tutoriel express • Mêlée générale" title="Boxe Royale">
+          <div className={`${styles.gong} ${count <= 3 ? styles.gongHot : ''}`}>
+            <Timer size={30} />
+            Gong dans <span key={count}>{String(Math.min(count, 99)).padStart(2, '0')}</span>
           </div>
-          <div className={styles.headerRight}>
-            <SoundToggle inline />
-            <div className={`${styles.gong} ${count <= 3 ? styles.gongHot : ''}`}>
-              <Timer size={30} />
-              Gong dans <span key={count}>{String(Math.min(count, 99)).padStart(2, '0')}</span>
-            </div>
-          </div>
-        </header>
+        </TvHeader>
 
         <main className={styles.main}>
           <section className={styles.demo}>

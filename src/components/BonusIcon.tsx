@@ -11,8 +11,8 @@ import { Suspense, useRef } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { Environment, Lightformer } from '@react-three/drei'
 import type * as THREE from 'three'
-import type { BonusType } from '../game/config'
-import { BonusMesh } from '../three/bonusModels'
+import type { BonusType } from '../game/boxe/config'
+import { BonusMesh } from '../three/commun/bonusModels'
 
 /** Inclinaison de départ : les bottes se voient mieux de trois-quarts. */
 const TILT: Record<BonusType, number> = { gold: 0.12, drink: 0.12, boots: 0.3 }

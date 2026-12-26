@@ -2,7 +2,7 @@
 import catalog from './catalog.json'
 import type { AvatarId, ThemeId } from './types'
 
-export interface CatalogItem<Id extends string> {
+interface CatalogItem<Id extends string> {
   id: Id
   name: string
   src: string

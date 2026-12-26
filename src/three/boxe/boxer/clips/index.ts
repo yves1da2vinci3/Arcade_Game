@@ -1,5 +1,5 @@
-/** Registre des clips de coups : un clip par `ClipId` de `game/kits.ts`. */
-import type { ClipId } from '../../../game/kits'
+/** Registre des clips de coups : un clip par `ClipId` de `game/boxe/kits.ts`. */
+import type { ClipId } from '../../../../game/boxe/kits'
 import { evalClip, flattenClip, type FlatKey, type Key, type MovePose } from '../moves'
 import { BOXE } from './boxe'
 import { CAPOEIRA } from './capoeira'

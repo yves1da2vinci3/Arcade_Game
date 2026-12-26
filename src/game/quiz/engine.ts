@@ -2,10 +2,10 @@
 import type { BotLevel } from '../config'
 import type { AvatarId, QuizQuestion, QuizResult, SpecialKind } from './types'
 
-export type Rng = () => number
+type Rng = () => number
 
-export const BASE_POINTS = 1000
-export const MIN_POINTS = 500
+const BASE_POINTS = 1000
+const MIN_POINTS = 500
 export const VOL_BONUS = 250
 
 function shuffle<T>(list: T[], rng: Rng): T[] {

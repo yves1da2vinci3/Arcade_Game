@@ -6,13 +6,15 @@ import { CHASE_CHAR_IDS } from '../../../game/chase/types'
 import { changerEquipe, choisir, repartir, verrouiller } from '../../../game/relais/choix'
 import { TEAM_COLOR, TEAM_NAME } from '../../../game/relais/textes'
 import type { RelaisPick, Team } from '../../../game/relais/types'
-import { ChasePortrait3D, ChasePortraitCanvas } from '../../../three/chase/ChasePortrait3D'
+import { ChasePortrait3D } from '../../../three/chase/ChasePortrait3D'
 import { ScaledStage } from '../../../components/ScaledStage'
-import { SoundToggle } from '../../../components/SoundToggle'
+import { TvHeader } from '../commun/TvHeader'
 import { music } from '../../../audio/music'
 import { sfx } from '../../../audio/sfx'
-import base from '../dodge/TvDodgeScreens.module.css'
+import ecran from '../commun/Ecran.module.css'
+import base from '../commun/TvPersoSelect.module.css'
 import styles from './RelaisScreens.module.css'
+import { PortraitCanvas } from '../../../three/commun/PortraitCanvas'
 
 const PICK_TIME = 25
 
@@ -102,30 +104,18 @@ export function TvRelaisSelect({ roster, initial, onDone }: Props) {
   }, [done])
 
   return (
-    <div className={`${base.root} ${styles.root}`}>
-      <ChasePortraitCanvas />
+    <div className={`${ecran.root} ${styles.root}`}>
+      <PortraitCanvas front />
       <ScaledStage>
-        <header className={base.header}>
-          <div className={base.brand}>
-            <div className={base.logo}>
-              <LampCeiling size={36} />
-            </div>
-            <div>
-              <div className={base.kicker}>Relais des Lanternes • Préparation</div>
-              <h1 className={base.title}>Équipes et persos</h1>
-            </div>
+        <TvHeader icon={<LampCeiling size={36} />} kicker="Relais des Lanternes • Préparation" title="Équipes et persos">
+          <div className={`${ecran.timer} ${timeLeft <= 5 ? ecran.timerHot : ''}`}>
+            <span>
+              {picks.filter((p) => p.locked).length} / {picks.length} verrouillés
+            </span>
+            <b key={timeLeft}>{String(timeLeft).padStart(2, '0')}</b>
+            <em>s</em>
           </div>
-          <div className={base.headerRight}>
-            <SoundToggle inline />
-            <div className={`${base.timer} ${timeLeft <= 5 ? base.timerHot : ''}`}>
-              <span>
-                {picks.filter((p) => p.locked).length} / {picks.length} verrouillés
-              </span>
-              <b key={timeLeft}>{String(timeLeft).padStart(2, '0')}</b>
-              <em>s</em>
-            </div>
-          </div>
-        </header>
+        </TvHeader>
 
         <main className={styles.teams}>
           {(['A', 'B'] as Team[]).map((team) => (

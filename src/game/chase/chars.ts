@@ -23,7 +23,7 @@ export interface ChaseMods {
   missPenalty: number
 }
 
-export interface ChaseChar {
+interface ChaseChar {
   id: ChaseCharId
   name: string
   style: string

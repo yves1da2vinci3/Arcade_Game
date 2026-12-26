@@ -16,7 +16,7 @@
  *     déplacement retiré (`inPlace`), la simulation fait avancer le boxeur (`lunge`) ;
  *   - états (`look.mocap`, BoxerModel.tsx) : garde au repos, pas en arrière / chassés (sur place, en boucle ;
  *     le pas chassé vers la droite est le miroir du gauche), coup encaissé (les K.O. sont communs à
- *     tous les persos : build-lotus.mjs puis build-knockouts.mjs) ;
+ *     tous les persos : build-knockouts.mjs) ;
  *   - danse de victoire (`dance`).
  * Puis le double coup de pied (Kick/Kick_-_double_kick.fbx, capturé sur le mannequin Unreal) : cuit sur le
  * mannequin et transposé sur Nova (models/mannequin.mjs), comme les coups de Ken.

@@ -1,5 +1,5 @@
 /**
- * Doigts des persos (os `dig…`, scripts/add-fingers.mjs ou Studio 3D). Les captures n'ont pas de doigts : leur flexion est réglée
+ * Doigts des persos (os `dig…`, ajoutés par le Studio 3D). Les captures n'ont pas de doigts : leur flexion est réglée
  * ici selon l'action, main par main.
  *
  * Les os n'ont pas de rotation de repos. La main du modèle est au repos à demi ouverte : `curl` 0 la laisse ainsi, 1 ferme le

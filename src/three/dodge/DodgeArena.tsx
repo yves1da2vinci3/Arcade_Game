@@ -2,19 +2,19 @@
  * Arène de Dodgeball Royale : décor (envs/), joueurs, balles, abris, zone, caméra. La simulation avance ici, à chaque
  * image.
  */
-import { WarmGate, WarmUp, useWarmGate } from '../WarmUp'
+import { WarmGate, WarmUp, useWarmGate } from '../commun/WarmUp'
 import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { PerformanceMonitor, Trail } from '@react-three/drei'
 import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
 import * as THREE from 'three'
-import { applyCine } from '../cine'
+import { applyCine } from '../commun/cine'
 import { DODGE } from '../../game/dodge/config'
 import type { DodgeSim } from '../../game/dodge/sim'
-import { BonusMesh } from '../bonusModels'
-import { placeLabel, useDomLabels } from '../domLabels'
-import { Static } from '../chase/Static'
+import { BonusMesh } from '../commun/bonusModels'
+import { placeLabel, useDomLabels } from '../commun/domLabels'
+import { Static } from '../commun/Static'
 import { GOLD_BALL, ballOf } from '../../game/dodge/balls'
 import type { BallId, DodgeArenaId } from '../../game/dodge/types'
 import { view } from '../../game/dodge/view'
@@ -179,7 +179,7 @@ function Ball({ idx }: { idx: number }) {
 /**
  * Balles de la manche : la liste suit le moteur (nouvelle manche, balle réapparue au centre en cours de jeu).
  */
-export function Balls() {
+function Balls() {
   const { sim } = useDodge()
   const [key, setKey] = useState(`${sim.round}:${sim.balls.length}`)
   useFrame(() => {

@@ -17,7 +17,7 @@ import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
-import { CHARACTERS, PATIN_LOOK, type CharacterLook } from '../../game/characters'
+import { CHARACTERS, PATIN_LOOK, type CharacterLook } from '../../../game/boxe/characters'
 import type { BoxerMats, BoxerRig } from './BoxerModel'
 import { applyPose, poseModel } from './modelPose'
 

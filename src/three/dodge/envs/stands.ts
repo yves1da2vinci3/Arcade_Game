@@ -1,7 +1,7 @@
 /** Gradins : marches, allées, garde-corps, et leur public assis. Repère local : le premier rang regarde vers +z. */
-import { rng } from '../../chase/envKit'
-import type { Kit } from '../../chase/kit'
-import type { Fan } from '../../chase/scenery'
+import { rng } from '../../commun/envKit'
+import type { Kit } from '../../commun/kit'
+import type { Fan } from '../../commun/scenery'
 
 export interface Stand {
   /** Milieu du bord avant, orientation du public (0 : vers +z), largeur, nombre de rangs. */

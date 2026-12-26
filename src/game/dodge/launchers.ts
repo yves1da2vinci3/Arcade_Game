@@ -17,7 +17,7 @@ export interface LauncherMods {
   curve: number
 }
 
-export interface Launcher {
+interface Launcher {
   id: LauncherId
   name: string
   style: string
@@ -30,7 +30,7 @@ export interface Launcher {
   trim: string
   /** Portrait illustré (fourni plus tard) : un repli dégradé s'affiche tant qu'il manque. */
   portrait: string
-  /** Modèle glTF riggé (scripts/build-launchers.mjs) ; sans lui, la silhouette provisoire sert. */
+  /** Modèle glTF riggé ; sans lui, la silhouette provisoire sert. */
   model?: string
   /** Animations capturées du lanceur (scripts/build-dodge-anims.mjs), os seuls. */
   anims: string

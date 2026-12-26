@@ -1,13 +1,13 @@
 /**
- * Vérifie les kits de coups (game/kits.ts) et les règles de combo de la simulation, pour chaque perso :
+ * Vérifie les kits de coups (game/boxe/kits.ts) et les règles de combo de la simulation, pour chaque perso :
  * données cohérentes, chaque bouton part / touche / coûte / se recharge, chaque combo s'enchaîne sans
  * riposte possible, la garde casse la suite, pas de boucle infinie, balayage, recharges de l'instantané, bots.
  * Lancer : npm run check:kits
  */
-import { CHARACTER_IDS, type CharacterId } from '../src/game/characters'
-import { ACTION_IDS, CLIP_AT, FRAME, KITS, clipP, buttonMove, chainMove, type ActionId, type MoveDef } from '../src/game/kits'
-import { RULES } from '../src/game/config'
-import { BoxingSim, DOWN_TIME, type SimEvent } from '../src/game/sim'
+import { CHARACTER_IDS, type CharacterId } from '../src/game/boxe/characters'
+import { ACTION_IDS, CLIP_AT, FRAME, KITS, clipP, buttonMove, chainMove, type ActionId, type MoveDef } from '../src/game/boxe/kits'
+import { RULES } from '../src/game/boxe/config'
+import { BoxingSim, DOWN_TIME, type SimEvent } from '../src/game/boxe/sim'
 
 function assert(cond: unknown, msg: string) {
   if (!cond) throw new Error(msg)

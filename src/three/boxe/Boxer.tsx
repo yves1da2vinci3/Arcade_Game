@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { useSim } from '../game/SimContext'
-import { RULES } from '../game/config'
-import { clipP } from '../game/kits'
-import { slamProgress, slamVictim } from '../game/slam'
-import { CHARACTERS, PATIN_LOOK } from '../game/characters'
-import type { Fighter } from '../game/sim'
+import { useSim } from '../../game/boxe/SimContext'
+import { RULES } from '../../game/boxe/config'
+import { clamp, shortAngle } from '../../game/math'
+import { clipP } from '../../game/boxe/kits'
+import { slamProgress, slamVictim } from '../../game/boxe/slam'
+import { CHARACTERS, PATIN_LOOK } from '../../game/boxe/characters'
+import type { Fighter } from '../../game/boxe/sim'
 import { makeFresnelMaterial, makeStarGeometry } from './materials'
 import { makeBlobTexture } from './textures'
-import { placeLabel, useDomLabels } from './domLabels'
+import { placeLabel, useDomLabels } from '../commun/domLabels'
 import { BoxerModel, DASH_TAIL, animateRig, createBoxerMats, updateBoxerMats, useBoxerRig } from './boxer/BoxerModel'
 import { ENTRANCE_WALK, evalDance, evalEntrance } from './boxer/showClips'
 import { bodyShifts, entrancePos, headDrops, spotlightOf } from './spotlight'
@@ -18,10 +19,7 @@ import styles from './Boxer.module.css'
 type G = THREE.Group
 
 const damp = THREE.MathUtils.damp
-const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
 const GHOSTS = 6
-/** Écart d'angle ramené à [-π, π]. */
-const angleDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b))
 const walkPos = { x: 0, z: 0 }
 const flight = { x: 0, y: 0, z: 0, facing: 0 }
 /** Colonne d'énergie du lanceur d'une spéciale : langues de lumière qui partent du sol et s'éteignent en haut. */
@@ -167,7 +165,7 @@ export function Boxer({ idx }: { idx: number }) {
     }
     // Saisie : orientation tenue à l'image près (le lanceur pivote d'un coup à l'impact, comme son animation)
     if (f.state === 'grab' || f.state === 'held') a.yaw = yawTarget
-    else a.yaw += angleDiff(yawTarget, a.yaw) * (1 - Math.exp(-(shown ? 6 : 30) * dt))
+    else a.yaw += shortAngle(yawTarget - a.yaw) * (1 - Math.exp(-(shown ? 6 : 30) * dt))
     r.rotation.y = a.yaw
     // Modèle glTF : chute K.O. et chute du balayage capturées (animateRig), la racine reste debout ;
     // modèle procédural : la racine bascule
@@ -245,7 +243,7 @@ export function Boxer({ idx }: { idx: number }) {
       flash: (f.flash / 0.16) * 0.5,
       power: f.power > 0,
       // Spéciale : les gants s'embrasent pendant l'armé, jusqu'à la touche
-      charge: casting ? 1 : f.state === 'move' && f.move?.special ? clamp01(f.stateT / f.move.hits[0].at) * (f.hitIdx < f.move.hits.length ? 1 : 0.3) : 0,
+      charge: casting ? 1 : f.state === 'move' && f.move?.special ? clamp(f.stateT / f.move.hits[0].at) * (f.hitIdx < f.move.hits.length ? 1 : 0.3) : 0,
       speedBuff: f.speed > 0,
       accent: character.accent,
       t,

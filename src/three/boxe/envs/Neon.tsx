@@ -1,10 +1,10 @@
 /** Salle néon, l'arène d'origine : murs sombres, enseignes, écrans géants, sol miroir, cordes et liserés lumineux. */
 import { Environment, Lightformer, MeshReflectorMaterial, RoundedBox } from '@react-three/drei'
-import { RING_ROT } from '../../../game/config'
-import { Crowd } from '../../Crowd'
-import { RING } from '../../ringSize'
-import { Rig, SIDE_COLORS, Venue } from '../../Stage'
-import { makeMatTexture } from '../../textures'
+import { RING_ROT } from '../../../game/boxe/config'
+import { Crowd } from '../Crowd'
+import { RING } from '../ringSize'
+import { Rig, SIDE_COLORS, Venue } from '../Stage'
+import { makeMatTexture } from '../textures'
 import { Dim, FLOOR_Y } from '../common'
 import type { ArenaFx, ArenaScene } from '../theme'
 

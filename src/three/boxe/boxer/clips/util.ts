@@ -1,5 +1,5 @@
 /** Outils communs aux clips de coups (cf. `../moves.ts` pour le format et les conventions). */
-import { CLIP_AT, type ClipId } from '../../../game/kits'
+import { CLIP_AT, type ClipId } from '../../../../game/boxe/kits'
 import { BASE_POSE, pose, type ArmPose, type Key, type LegPose } from '../moves'
 
 export type P = Parameters<typeof pose>[0]

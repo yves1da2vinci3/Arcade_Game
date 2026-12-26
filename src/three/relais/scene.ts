@@ -34,7 +34,7 @@ export const makeFx = (): RelaisFx => ({ shake: 0, bodies: new Map(), next: new 
 export { TEAM_COLOR } from '../../game/relais/textes'
 
 /** Tours de manivelle pour sortir le pont en entier. */
-export const CRANK_TURNS = 2.5
+const CRANK_TURNS = 2.5
 export const crankPhase = (sim: RelaisSim) => sim.crank * CRANK_TURNS
 
 /** Treuil : axe du levier (vers le fond, hauteur), longueur du bras, et son angle depuis la verticale, vers l'avant. */

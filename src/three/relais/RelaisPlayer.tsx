@@ -12,11 +12,12 @@ import { dessus } from '../../game/relais/terrain'
 import { BOOST_TIME, type RelaisSim, type Runner } from '../../game/relais/sim'
 import type { ChaseCharId } from '../../game/chase/types'
 import { useChaseRig, type ChaseRig } from '../chase/chaseRig'
-import { setHand } from '../chase/doigts'
-import { reachArm } from '../chase/tenue'
+import { setHand } from '../commun/doigts'
+import { reachArm } from '../commun/tenue'
 import { cap, monde } from './chemin'
 import { Raccord } from './raccord'
 import { crankPhase, leverAngle, TEAM_COLOR, TREUIL, treuilAngle, type BodyPoints, type RelaisFx } from './scene'
+import { clamp } from '../../game/math'
 
 const url = (id: ChaseCharId) => `${import.meta.env.BASE_URL}models/relais/${id}.glb`
 
@@ -27,7 +28,6 @@ interface Pick {
   u?: number
   fade?: number
 }
-const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
 
 /** Appuis qui bougent sous les pieds. */
 const MOUVANT = ['radeau', 'baquet', 'cran', 'lame']

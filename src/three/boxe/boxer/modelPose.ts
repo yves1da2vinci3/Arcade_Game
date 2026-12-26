@@ -4,7 +4,7 @@
  * (scripts/check-motion.ts), qui juge ainsi exactement ce qui s'affiche.
  */
 import * as THREE from 'three'
-import type { CharacterLook } from '../../game/characters'
+import type { CharacterLook } from '../../../game/boxe/characters'
 import type { BoxerRig, ModelClip, RigDims } from './BoxerModel'
 
 const DOWN = new THREE.Vector3(0, -1, 0)

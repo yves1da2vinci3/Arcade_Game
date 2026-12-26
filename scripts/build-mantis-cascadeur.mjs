@@ -2,7 +2,7 @@
  * Style complet de Koffi (boxe de la mante, id `mantis`), écrit en PILOTE.
  *
  * Part du modèle d'avant (Mantis/mantis_before_cascadeur.glb, jamais modifié) et écrit public/models/pilot/mantis.glb,
- * où les clips gardent leurs noms du jeu. Les impacts sont calés sur CLIP_AT (src/game/kits.ts).
+ * où les clips gardent leurs noms du jeu. Les impacts sont calés sur CLIP_AT (src/game/boxe/kits.ts).
  * La rafale (`mantisCiseaux`), la victoire (`dance`) et les réactions aux coups restent celles du modèle d'avant.
  *
  * Sources : Mantis/cascadeur/mc*.glb (squelette seul), faites par les scripts de Mantis/cascadeur/outils à partir du

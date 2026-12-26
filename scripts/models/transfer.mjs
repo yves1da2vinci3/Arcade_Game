@@ -1,7 +1,7 @@
 /**
  * Transfert d'animations cuites d'un modèle de boxeur à un autre (même squelette de jeu à 16 os, cf. rigged.mjs).
  * Sert aux K.O. communs (build-knockouts.mjs, cuits sur Lotus) et au backfist de Jin-Soo (cuit sur le
- * mannequin Unreal, build-jinsoo.mjs).
+ * mannequin Unreal).
  *
  * Les squelettes de jeu n'ont pas de rotation de repos, mais leurs poses de repos diffèrent (bras en A plus ou
  * moins ouverts, en T pour Mixamo). Chaque image est donc transposée :

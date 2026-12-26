@@ -18,7 +18,7 @@ import type { LauncherRig } from './launcherRig'
 for (const l of Object.values(LAUNCHERS)) if (l.anims) useGLTF.preload(l.anims)
 
 type ThrowClip = 'throw_blaze' | 'throw_vortex' | 'throw_spark' | 'throw_tank' | 'super' | 'kick' | 'scissor'
-export type LauncherClip = 'idle' | 'jog' | 'run' | 'sprint' | 'dodgeL' | 'dodgeR' | 'roll' | 'hopBack' | 'pickup' | 'pickupRun' | 'hitF' | 'hitB' | 'downF' | 'downB' | 'koF' | 'koF2' | 'koB' | 'koB2' | 'tackle' | 'tug' | 'recul' | 'tired' | 'coverIdle' | 'coverUp' | 'coverTurn' | 'dance' | 'sel' | 'catch' | ThrowClip
+type LauncherClip = 'idle' | 'jog' | 'run' | 'sprint' | 'dodgeL' | 'dodgeR' | 'roll' | 'hopBack' | 'pickup' | 'pickupRun' | 'hitF' | 'hitB' | 'downF' | 'downB' | 'koF' | 'koF2' | 'koB' | 'koB2' | 'tackle' | 'tug' | 'recul' | 'tired' | 'coverIdle' | 'coverUp' | 'coverTurn' | 'dance' | 'sel' | 'catch' | ThrowClip
 
 /**
  * Instants clés des lancers dans les clips cuits (s) : élan armé (fin de la charge, début d'un tir rapide), départ de
@@ -45,7 +45,7 @@ export const SELECT: Record<LauncherId, { dur: number; ball: [number, BallPlace]
 }
 
 /** Poids de la pose codée par groupe d'os (0 : clip seul, 1 : pose codée seule). Jambes : celles de la course (`under`). */
-export interface Weights {
+interface Weights {
   legs: number
   trunk: number
   armL: number
@@ -75,11 +75,11 @@ const CLIP: Weights = { legs: 0, trunk: 0, armL: 0, armR: 0 }
 const PACE = { jog: 3.0, run: 5.65, sprint: 5.85 }
 
 /** Durées des gestes joués à la vitesse du jeu (s), cf. scripts/dodge/gestes.mjs. */
-export const DODGE_T = 0.5
+const DODGE_T = 0.5
 export const PICKUP_T = { pickup: 0.55, pickupRun: 0.45 }
 /** Instant le plus bas des deux ramassages (s). */
 const LOW_AT = 0.17
-export const TACKLE_T = 0.42
+const TACKLE_T = 0.42
 /** Un lancer déjà armé ne joue que la fin de l'élan : le bras ne dépasse pas cette cadence. */
 const THROW_RATE = 1.9
 
@@ -320,7 +320,7 @@ const yawQ = new THREE.Quaternion()
 const Y = new THREE.Vector3(0, 1, 0)
 
 /** Mixeur d'un lanceur : joue le clip voulu, puis fond la pose codée déjà posée sur les os. */
-export class ClipPlayer {
+class ClipPlayer {
   readonly w: Weights = { legs: 0, trunk: 0, armL: 0, armR: 0 }
   yaw = 0
   private mixer: THREE.AnimationMixer

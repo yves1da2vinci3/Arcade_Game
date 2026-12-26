@@ -1,14 +1,13 @@
 import { useEffect, useMemo } from 'react'
-import type { RoomView } from '../../net/bus'
-import { BOXE_ARENA_PICKS } from '../../game/arenas'
-import { DEFAULT_QUIZ_SETTINGS } from '../../game/quiz/types'
-import { DEFAULT_DODGE_SETTINGS } from '../../game/dodge/types'
-import { PLAYER_PRESETS, screenToRing } from '../../game/config'
-import { isCharacterId, type CharacterId } from '../../game/characters'
-import type { ActionId } from '../../game/kits'
-import type { BoxingSim } from '../../game/sim'
+import { BOXE_ARENA_PICKS } from '../../game/boxe/arenas'
+import { PLAYER_PRESETS } from '../../game/config'
+import { screenToRing } from '../../game/boxe/config'
+import { isCharacterId, type CharacterId } from '../../game/boxe/characters'
+import type { ActionId } from '../../game/boxe/kits'
+import type { BoxingSim } from '../../game/boxe/sim'
 import type { TrainDiff } from '../../net/protocol'
-import { TvFight } from '../tv/TvFight'
+import { TvFight } from '../tv/boxe/TvFight'
+import { salleFictive } from './salle'
 
 /**
  * Outil de développement : entraînement de Boxe Royale au clavier, sans salle ni téléphone (/dev/train).
@@ -36,32 +35,12 @@ export function DevTrain() {
     ],
     [char, vs, bot, auto],
   )
-  const room: RoomView = {
-    code: '0000',
-    joinUrl: 'http://localhost:5173/play?room=0000',
-    stage: 'combat',
-    mode: 'boxe',
+  const room = salleFictive({
     boxe: { arena },
-    quiz: DEFAULT_QUIZ_SETTINGS,
-    dodge: DEFAULT_DODGE_SETTINGS,
-    chase: { arena: 'random' },
     slots: [{ slot: 0, name: PLAYER_PRESETS[0].name, color: PLAYER_PRESETS[0].color, ready: true, connected: true, host: true }, null, null, null, null, null],
-    bots: { count: 0, level: 'normal' },
     roster,
-    quick: false,
-    game: 1,
     training: !vs,
-    consoleOnline: true,
-    arenaPick: false,
-    result: null,
-    quizResult: null,
-    dodgeResult: null,
-    chaseResult: null,
-    relais: { niveau: 5, map: 'crepuscule', jouee: 'crepuscule' },
-    relaisResult: null,
-    quizGenerating: false,
-    quizGenError: null,
-  }
+  })
 
   useEffect(() => {
     const sim = () => (window as unknown as { __sim?: BoxingSim }).__sim

@@ -1,4 +1,4 @@
-/* Le Relais des Lanternes sur la TV : choix des persos par équipe, tutoriel, podium. Bases dans TvDodgeScreens.module.css. */
+/* Le Relais des Lanternes sur la TV : choix des persos par équipe, tutoriel, podium. Bases dans ../commun. */
 .root {
   background:
     radial-gradient(ellipse 55% 60% at 10% 90%, rgba(255, 138, 61, 0.24), transparent 70%),

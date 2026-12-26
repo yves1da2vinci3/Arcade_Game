@@ -1,5 +1,5 @@
 /**
- * Balle 3D de Dodgeball Royale (modèle construit par scripts/build-balls.mjs, diamètre 1), mise à
+ * Balle 3D de Dodgeball Royale (modèle glTF, diamètre 1), mise à
  * l'échelle du rayon de jeu. La balle Éclair a une texture émissive qui pulse ; `heat` (0 à 1) la fait
  * rougeoyer (Classique) ou flamber en bleu (Éclair), pour le Super-Tir. La balle d'or luit en permanence.
  */

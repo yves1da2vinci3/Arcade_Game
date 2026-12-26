@@ -10,10 +10,7 @@
 :root {
   /* Surfaces */
   --bg-0: #0c0616;
-  --bg-1: #160b26;
-  --bg-2: #1f1233;
   --panel: rgba(31, 18, 51, 0.82);
-  --panel-solid: #22143a;
   --panel-border: #3d2a5c;
   --panel-border-hi: #5a3f86;
 
@@ -24,12 +21,9 @@
 
   /* Accents */
   --violet: #b18cff;
-  --violet-neon: #9b5cff;
   --orange: #f07b3f;
   --gold: #f7c548;
-  --gold-deep: #e0a526;
   --danger: #e2324b;
-  --danger-deep: #8e1c2e;
   --stamina: #5bc0eb;
   --ok: #6fd8a0;
 

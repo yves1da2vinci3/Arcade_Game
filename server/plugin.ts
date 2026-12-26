@@ -16,7 +16,7 @@ import { Hub } from './room.ts'
 import { RoomCount } from './stats.ts'
 
 /** IPv4 du PC sur le réseau local, pour que le QR code ne pointe pas vers localhost. */
-export function lanAddress(): string {
+function lanAddress(): string {
   // Interfaces virtuelles (Docker, VM, VPN, partage de connexion) : en dernier recours
   const virtual = /^(bridge|docker|veth|vmnet|vboxnet|utun|tun|tap|awdl|llw|vEthernet|br-)/i
   const all = Object.entries(networkInterfaces()).flatMap(([name, list]) =>
@@ -28,7 +28,7 @@ export function lanAddress(): string {
 }
 
 /** URL publique sans slash final. Env `PUBLIC_URL` gagne (Coolify / prod). */
-export function publicBaseUrl(portFallback: number): string {
+function publicBaseUrl(portFallback: number): string {
   const fromEnv = process.env.PUBLIC_URL?.trim().replace(/\/$/, '')
   if (fromEnv) return fromEnv
   return `http://${lanAddress()}:${portFallback}`

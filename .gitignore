@@ -5,34 +5,18 @@ dist
 # Total des salles créées (server/stats.ts)
 /data/
 
-# Sources 3D (lourdes) : gardées en local pour relancer `npm run build:models`, pas dans le dépôt.
+# Sources 3D (lourdes) : gardées en local pour relancer les commandes `npm run build:*`, pas dans le dépôt.
 # Les modèles du jeu générés à partir d'elles sont dans public/models/.
-/Titan/
-new_Nova/
 /Nova/
-/FLash/
-/Kobra_new/
 /Kobra/
-New_Ken/
 /Ken_character/
 /Kick/
-Mantis_Koffi/
 /Mantis/
-LOTUS (Mei-Lin)/
 /Lotus/
 /Zumbi_character/
 /Jinsoo/
-Pantin/
-kai_nakamura/
-Gant_or/
-Canette/
-Botte_eclair/
-Blaze/
-TANK/
-spark/
-Vortex/
-Ball_2/
-ball_lighting/
-/Balle_dor/
 /Throw_animation/
 *.zip
+
+# Modèles en cours d'essai (scripts cascadeur et Studio 3D)
+/public/models/pilot/

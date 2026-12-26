@@ -4,7 +4,7 @@
  * Part du modèle d'avant (Jinsoo/jinsoo_before_cascadeur.glb, jamais modifié) et écrit public/models/pilot/jinsoo.glb,
  * où les clips gardent leurs noms du jeu : la comparaison se fait sans toucher au code, avec
  *   /dev/model?c=jinsoo&combo=0&chars=jinsoo&model=/models/pilot/jinsoo.glb&compare=1
- * Les impacts sont calés sur CLIP_AT (src/game/kits.ts).
+ * Les impacts sont calés sur CLIP_AT (src/game/boxe/kits.ts).
  *
  * Sources : Jinsoo/cascadeur/*.glb (squelette Mixamo seul), scripts dans Jinsoo/cascadeur/outils.
  *   - garde, pied, crochet, chute : travaillés dans Cascadeur (scène .casc au même endroit) ;

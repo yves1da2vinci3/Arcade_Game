@@ -3,7 +3,7 @@
  * sélection et la victoire. Remplacer un morceau = remplacer son fichier MP3, sous le même nom.
  * Fichier absent ou illisible : le lecteur rejoue la piste synthétisée de repli (`fallback`, music.ts).
  */
-import type { BoxeArenaId } from '../game/arenas'
+import type { BoxeArenaId } from '../game/boxe/arenas'
 import type { ChaseArenaId } from '../game/chase/types'
 import type { DodgeArenaId } from '../game/dodge/types'
 

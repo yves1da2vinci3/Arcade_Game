@@ -1,7 +1,7 @@
 /** Repères partagés par la caméra du combat et les boxeurs : ring → monde, boxeur mis en avant. */
 import * as THREE from 'three'
-import { RING_ROT } from '../game/config'
-import type { BoxingSim, Fighter } from '../game/sim'
+import { RING_ROT } from '../../game/boxe/config'
+import type { BoxingSim, Fighter } from '../../game/boxe/sim'
 import { ENTRANCE_WALK } from './boxer/showClips'
 
 /** Position monde d'un point du ring (le ring est tourné de RING_ROT). */

@@ -6,17 +6,17 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Environment, Lightformer } from '@react-three/drei'
 import * as THREE from 'three'
-import { RING_ROT } from '../../../game/config'
-import { canvasTex, rng } from '../../chase/envKit'
-import { JAPAN_MATS, bambooGrove, cherry, leafPaint, rock, stoneLamp, tileRoof, timberWall as wall } from '../../chase/japan'
-import type { Kit } from '../../chase/kit'
-import { boards, flagstones, metal, speck, type Paint } from '../../chase/paint'
-import { Fans, Floor, KeyLight, type Fan, type FloorPen } from '../../chase/scenery'
-import { Static, type MatDef } from '../../chase/Static'
+import { RING_ROT } from '../../../game/boxe/config'
+import { canvasTex, rng } from '../../commun/envKit'
+import { JAPAN_MATS, bambooGrove, cherry, leafPaint, rock, stoneLamp, tileRoof, timberWall as wall } from '../../commun/japan'
+import type { Kit } from '../../commun/kit'
+import { boards, flagstones, metal, speck, type Paint } from '../../commun/paint'
+import { Fans, Floor, KeyLight, type Fan, type FloorPen } from '../../commun/scenery'
+import { Static, type MatDef } from '../../commun/Static'
 import { Backdrop, Dim, FLOOR_Y, Glows, Lift, useHype } from '../common'
 import { Lanterns, type LanternString } from '../Lanterns'
 import { templeMat } from '../mats'
-import { BACK, F, FRONT, H, LEFT, P, RIGHT, eachSide, pad, steps, stool } from '../ringKit'
+import { BACK, F, FRONT, H, LEFT, P, RIGHT, eachSide, facing, pad, steps, stool } from '../ringKit'
 import type { ArenaFx, ArenaScene } from '../theme'
 
 /** Colombages de bois brun-rouge. */
@@ -28,7 +28,6 @@ const RED = '#a8382c'
 const GOLD = '#c2923c'
 const ROPES = [0.45, 0.86, 1.27]
 const NIGHT = '#0f1a38'
-const facing = (x: number, z: number) => Math.atan2(-x, -z)
 
 /** Panneau sculpté de l'estrade : volutes en creux dans un cadre. */
 const carved: Paint = (g, s) => {

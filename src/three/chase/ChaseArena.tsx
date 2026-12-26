@@ -1,14 +1,14 @@
 /**
  * Arène de Chat & Souris : décor de l'arène du duel (envs/), coureurs, caméra en diagonale. La simulation avance ici, à chaque image.
  */
-import { WarmGate, WarmUp, useWarmGate } from '../WarmUp'
+import { WarmGate, WarmUp, useWarmGate } from '../commun/WarmUp'
 import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Environment, Lightformer, PerformanceMonitor } from '@react-three/drei'
 import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
 import * as THREE from 'three'
-import { applyCine } from '../cine'
+import { applyCine } from '../commun/cine'
 import { HALF, SPAWNS } from '../../game/chase/arena'
 import type { ChaseSim } from '../../game/chase/sim'
 import type { ChaseArenaId } from '../../game/chase/types'

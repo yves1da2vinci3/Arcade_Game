@@ -1,6 +1,6 @@
 /** Stade néon : le stade d'origine de Dodgeball Royale (pelouse sombre, lignes et murets lumineux, public dans l'ombre). */
 import { Environment, Lightformer } from '@react-three/drei'
-import { KeyLight } from '../../chase/scenery'
+import { KeyLight } from '../../commun/scenery'
 import { Court, DodgeCrowd } from '../Court'
 
 export function NeonEnv() {

@@ -587,41 +587,10 @@
   font-size: 64px;
 }
 
-.titles {
-  display: flex;
-  gap: 16px;
-  justify-content: center;
-  margin-top: 30px;
-}
-
-.titleChip {
-  display: flex;
-  flex-direction: column;
-  padding: 12px 22px;
-  border-radius: var(--radius-m);
-  background: rgba(16, 9, 28, 0.9);
-  border: 2px solid var(--c);
-  font-size: 18px;
-  color: var(--text-dim);
-  animation: chip-in 0.6s 0.4s both cubic-bezier(0.2, 1.5, 0.4, 1);
-}
-
-.titleChip strong {
-  font-size: 28px;
-  color: var(--c);
-}
-
 @keyframes banner-in {
   from {
     opacity: 0;
     transform: translate(-50%, -50%) scale(0.4);
-  }
-}
-
-@keyframes chip-in {
-  from {
-    opacity: 0;
-    transform: translateY(20px) scale(0.8);
   }
 }
 

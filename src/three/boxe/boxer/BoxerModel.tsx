@@ -5,11 +5,12 @@
 import { Suspense, useMemo, useRef, type RefObject } from 'react'
 import { RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
-import { CHARACTERS, type CharacterId, type CharacterLook } from '../../game/characters'
-import type { ClipId } from '../../game/kits'
-import { RULES } from '../../game/config'
-import { slamProgress } from '../../game/slam'
-import { DRUNK_PERIOD, type FighterState, type HitZone, type Side } from '../../game/sim'
+import { CHARACTERS, type CharacterId, type CharacterLook } from '../../../game/boxe/characters'
+import type { ClipId } from '../../../game/boxe/kits'
+import { RULES } from '../../../game/boxe/config'
+import { slamProgress } from '../../../game/boxe/slam'
+import { clamp, shortAngle, smooth } from '../../../game/math'
+import { DRUNK_PERIOD, type FighterState, type HitZone, type Side } from '../../../game/boxe/sim'
 import { GltfBoxer } from './GltfBoxer'
 import { BASE_POSE, type ArmPose, type LegPose, type MovePose } from './moves'
 import { evalMove } from './clips'
@@ -83,7 +84,7 @@ const GOLD = new THREE.Color('#ffc233')
 const CYAN = new THREE.Color('#3fd0ff')
 const tmp = new THREE.Color()
 
-export interface MatFx {
+interface MatFx {
   flash: number
   power: boolean
   charge: number
@@ -301,13 +302,6 @@ function follow(o: THREE.Euler | THREE.Vector3, axis: 'x' | 'y' | 'z', target: n
   o[axis] = target + (d + k * dt) * e
   v[axis] = (v[axis] - w * k * dt) * e
 }
-const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
-const smooth = (v: number) => {
-  const x = clamp01(v)
-  return x * x * (3 - 2 * x)
-}
-/** Écart d'angle ramené au plus court (-π..π). */
-const short = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 const mixLeg = (a: LegPose, b: LegPose, t: number): LegPose => ({
   hx: a.hx + (b.hx - a.hx) * t,
   hz: a.hz + (b.hz - a.hz) * t,
@@ -452,7 +446,7 @@ function guardsOf(rig: BoxerRig, char: CharacterId) {
   return next
 }
 
-export interface RigInput {
+interface RigInput {
   state: FighterState
   stateT: number
   side: Side
@@ -584,7 +578,7 @@ interface DashSig {
 
 function dashSig(id: DashId, s: number, p: number, st: (typeof STYLES)[CharacterId], gd: { lead: ArmPose; rear: ArmPose; block: ArmPose; blockR: ArmPose }): DashSig {
   const planted = { L: { ...st.legLead, plant: 1 }, R: { ...st.legRear, plant: 1 } }
-  const bell = Math.sin(Math.PI * clamp01(p))
+  const bell = Math.sin(Math.PI * clamp(p))
   switch (id) {
     case 'titan':
       // Pas chassé lourd : il reste bas et compact, épaules montées derrière les deux gants, menton rentré
@@ -726,7 +720,7 @@ const BLOCK_RECOIL = { time: 0.3, lean: 0.2 }
  */
 const GRAB_LEN = 1.25
 const SLAM_END_LEN = 0.71
-const span = (t: number, t0: number, t1: number, a: number, b: number) => a + (b - a) * clamp01((t - t0) / (t1 - t0))
+const span = (t: number, t0: number, t1: number, a: number, b: number) => a + (b - a) * clamp((t - t0) / (t1 - t0))
 function grabTime(t: number, holding: boolean) {
   const g = RULES.grab
   if (!holding) return t < g.startup ? span(t, 0, g.startup, 0, 0.2) : t < g.startup + 0.1 ? span(t, g.startup, g.startup + 0.1, 0.2, 0.32) : span(t, g.startup + 0.1, g.startup + g.whiff, 0.32, 0)
@@ -750,13 +744,13 @@ function stateClip(f: RigInput, look: CharacterLook, mem: BoxerRig['koMem']['cur
   const entrance = m?.entrance
   if (entrance && f.entrance !== undefined) {
     const from = entrance.from ?? 0
-    return { key: 'entrance', name: entrance.clip, rate: 1, p: () => clamp01(((f.entrance ?? 1) - from) / (1 - from)) }
+    return { key: 'entrance', name: entrance.clip, rate: 1, p: () => clamp(((f.entrance ?? 1) - from) / (1 - from)) }
   }
   if (m?.entranceIdle !== undefined && f.entrance !== undefined && f.entrance >= m.entranceIdle) return { key: 'idle', name: m.idle, rate: 1, fade: ENTRANCE_IDLE_FADE }
   // Esquive capturée (roulade de Jin-Soo) : jouée une fois depuis le début du dash, réception comprise
   if (m?.dash && mem.roll !== null && !f.show) {
     const d = m.dash
-    return { key: 'dash', name: d.clip, rate: 1, p: () => clamp01((mem.roll ?? d.dur) / d.dur) }
+    return { key: 'dash', name: d.clip, rate: 1, p: () => clamp((mem.roll ?? d.dur) / d.dur) }
   }
   if (f.show || f.dash) return null
   if (look.model) {
@@ -767,7 +761,7 @@ function stateClip(f: RigInput, look: CharacterLook, mem: BoxerRig['koMem']['cur
       const zone = f.hitZone ?? 'corps'
       // Un coup de la droite arrive sur le côté gauche : la jambe gauche cède, la tête part vers la droite
       const name = HIT_CLIPS[zone] + ((f.hitSide === 'L') !== (zone === 'tete') ? 'M' : '')
-      return { key: `hit${f.hitSeq ?? 0}`, name, rate: 1, fade: HIT_FADE, p: () => HIT_START + (1 - HIT_START) * Math.pow(clamp01(f.stateT / len), 0.75) }
+      return { key: `hit${f.hitSeq ?? 0}`, name, rate: 1, fade: HIT_FADE, p: () => HIT_START + (1 - HIT_START) * Math.pow(clamp(f.stateT / len), 0.75) }
     }
     if (f.state === 'grab') {
       // Après l'impact : clip suivant, sans fondu (la racine vient de pivoter)
@@ -776,16 +770,16 @@ function stateClip(f: RigInput, look: CharacterLook, mem: BoxerRig['koMem']['cur
     }
     if (f.state === 'held') {
       const u = slamProgress(f.heldT ?? 0)
-      if (u < 0) return { key: 'held', name: 'held', rate: 1, fade: 0.08, p: () => clamp01((f.heldT ?? 0) / RULES.grab.tech) * HELD_STRUGGLE }
-      return { key: 'slamFall', name: FALL_CLIP.clip, rate: 1, fade: 0.06, p: () => clamp01(slamProgress(f.heldT ?? 0)) }
+      if (u < 0) return { key: 'held', name: 'held', rate: 1, fade: 0.08, p: () => clamp((f.heldT ?? 0) / RULES.grab.tech) * HELD_STRUGGLE }
+      return { key: 'slamFall', name: FALL_CLIP.clip, rate: 1, fade: 0.06, p: () => clamp(slamProgress(f.heldT ?? 0)) }
     }
     if (f.state === 'ko') {
       // Chute jouée une fois, puis figée au sol
       const c = KO_CLIPS[mem.pick] ?? KO_CLIPS[0]
-      return { key: `ko${mem.pick}`, name: c.clip, rate: 1, p: () => clamp01(f.stateT / c.dur) }
+      return { key: `ko${mem.pick}`, name: c.clip, rate: 1, p: () => clamp(f.stateT / c.dur) }
     }
-    if (f.state === 'down') return { key: 'fall', name: FALL_CLIP.clip, rate: 1, p: () => clamp01(f.stateT / FALL_CLIP.dur) }
-    if (f.state === 'idle' && mem.up !== null) return { key: 'getUp', name: GETUP_CLIP, rate: 1, p: () => clamp01((mem.up ?? mem.upLen) / mem.upLen) }
+    if (f.state === 'down') return { key: 'fall', name: FALL_CLIP.clip, rate: 1, p: () => clamp(f.stateT / FALL_CLIP.dur) }
+    if (f.state === 'idle' && mem.up !== null) return { key: 'getUp', name: GETUP_CLIP, rate: 1, p: () => clamp((mem.up ?? mem.upLen) / mem.upLen) }
   }
   if (!m) return null
   switch (f.state) {
@@ -793,15 +787,15 @@ function stateClip(f: RigInput, look: CharacterLook, mem: BoxerRig['koMem']['cur
       // Étourdi (endurance vide) : geste calé sur la durée
       if (!m.hit) return null
       const len = Math.max(0.35, f.stunFor ?? 0.5)
-      return { key: 'hit', name: m.hit.clip, rate: 1, p: () => clamp01(f.stateT / len) }
+      return { key: 'hit', name: m.hit.clip, rate: 1, p: () => clamp(f.stateT / len) }
     }
     case 'idle': {
       // Coup dévié : la paume part déjà levée, le coup vient d'arriver
       const pa = m.parry
-      if (pa && f.parryT !== undefined && f.parryT < pa.dur) return { key: 'parry', name: pa.clip, rate: 1, fade: HIT_FADE, p: () => PARRY_START + (1 - PARRY_START) * clamp01((f.parryT ?? 0) / pa.dur) }
+      if (pa && f.parryT !== undefined && f.parryT < pa.dur) return { key: 'parry', name: pa.clip, rate: 1, fade: HIT_FADE, p: () => PARRY_START + (1 - PARRY_START) * clamp((f.parryT ?? 0) / pa.dur) }
       // Blocage : le geste monte puis reste tenu (ou boucle : garde haute qui respire)
       const g = m.guard
-      if (f.guard) return { key: 'guard', name: g.clip, rate: 1, p: g.loop ? undefined : (t) => clamp01(t / g.dur) }
+      if (f.guard) return { key: 'guard', name: g.clip, rate: 1, p: g.loop ? undefined : (t) => clamp(t / g.dur) }
       if (sp > 0.25) {
         // Déplacement : clip de l'axe dominant, cadence suivant la vitesse ; la marche avant rejoue le recul à l'envers
         const side = Math.abs(vx) > Math.abs(vz) ? (vx > 0 ? m.left : m.right) : vz > 0 && m.fwd ? m.fwd : m.back
@@ -828,7 +822,7 @@ function runOn(prev: ModelClip['prev'], dt: number) {
   if (!prev) return
   runOn(prev.prev, dt)
   if (prev.p !== undefined && prev.v) {
-    prev.p = clamp01(prev.p + prev.v * dt)
+    prev.p = clamp(prev.p + prev.v * dt)
     prev.v *= Math.exp(-RUN_ON * dt)
   } else if (prev.p === undefined) prev.t += dt
 }
@@ -940,7 +934,7 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
       clip.w = Math.min(1, clip.w + dt / CLIP_FADE_IN)
     } else rig.clip.current = { name: danceClip, t: 0, w: 0, hold: look.danceHold?.from }
   } else if (capt) {
-    const p = clamp01(capt.p)
+    const p = clamp(capt.p)
     if (clip && clip.name === capt.clip && clip.p !== undefined && p >= clip.p) {
       if (p > clip.p) clip.v = (p - clip.p) / Math.max(dt, 1e-3)
       clip.p = p
@@ -1006,7 +1000,7 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
     const d = f.dash
     const p = d.p
     const env = p < 0.22 ? smooth(p / 0.22) : p < 1 ? 1 : 1 - smooth((p - 1) / DASH_TAIL)
-    const land = p > 0.85 ? Math.sin(Math.PI * clamp01((p - 0.85) / 0.75)) : 0
+    const land = p > 0.85 ? Math.sin(Math.PI * clamp((p - 0.85) / 0.75)) : 0
     const s = Math.abs(d.lat) > 0.3 ? Math.sign(d.lat) : f.seed % 2 ? 1 : -1
     const sig = dashSig(f.dummy ? 'titan' : st.dash, s, p, st, gd)
     lift += sig.lift * env - land * 0.05 - (p < 0.15 ? Math.sin((Math.PI * p) / 0.15) * 0.03 : 0)
@@ -1038,7 +1032,7 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
     switch (f.state) {
       case 'move': {
         if (!f.move) break
-        const p = clamp01(f.move.p)
+        const p = clamp(f.move.p)
         const m = evalMove(f.move.clip, p)
         // Clips écrits pour un coup du côté droit : miroir pour le gauche
         const right = f.side === 'R'
@@ -1059,13 +1053,13 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
         // Pivot des hanches, exprimé « côté qui frappe vers l'avant ». Bras / jambe arrière : pivot du clip tel quel,
         // raccordé à la garde aux extrémités. Bras / jambe avant : le clip s'ajoute au profil de la garde.
         const stance = -st.blade * mir
-        const c = right ? m.yaw + (1 - w) * short(stance - m.yaw) : stance + m.yaw * (1 - stance / 1.6)
+        const c = right ? m.yaw + (1 - w) * shortAngle(stance - m.yaw) : stance + m.yaw * (1 - stance / 1.6)
         const cur = body.rotation.y
-        bodyYaw = cur + short(c * mir - cur)
+        bodyYaw = cur + shortAngle(c * mir - cur)
         twist = right ? st.blade * 0.35 * (1 - w) + m.ty * w : st.blade * 0.35 + m.ty * mir
         headX = st.headX + m.hx
         // Tête : le regard voulu par le clip (somme de ses rotations), quel que soit le pivot réel du corps
-        headY = THREE.MathUtils.clamp(short((m.yaw + m.ty + m.cy + m.hy) * mir - (c * mir + twist + chestY)), -1.4, 1.4)
+        headY = THREE.MathUtils.clamp(shortAngle((m.yaw + m.ty + m.cy + m.hy) * mir - (c * mir + twist + chestY)), -1.4, 1.4)
 
         // Inclinaison latérale : le bassin pivote autour des hanches, pas autour du sol
         // (sinon un coup de pied buste couché emporte les hanches loin de la cible et de la jambe d'appui)
@@ -1084,8 +1078,8 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
             .sub(_v.set(bx, bounce + lift, bz).divideScalar(scale))
             .applyQuaternion(_qb)
         const arm = (a: ArmPose, side: Side) => {
-          const base = mix(a, restArm(side), clamp01(a.g ?? 0))
-          const aim = clamp01(a.aim ?? 0)
+          const base = mix(a, restArm(side), clamp(a.g ?? 0))
+          const aim = clamp(a.aim ?? 0)
           const sh = side === 'L' ? dims?.shL : dims?.shR
           if (aim <= 0 || !dims?.torso || !sh) return base
           // Épaule dans le repère du corps, sous le buste et la poitrine du clip
@@ -1099,21 +1093,21 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
           _as.applyQuaternion(_qt).add(dims.torso)
           aimPoint(a).sub(_as).applyQuaternion(_qt.invert())
           // Coude : vers le bas et l'extérieur, levé à l'horizontale par `ap`
-          const up = clamp01(a.ap ?? 0)
+          const up = clamp(a.ap ?? 0)
           _gp.set((side === 'L' ? 1 : -1) * (0.35 + up), up - 1, -0.25)
           const ik = armIK(_at, _gp, dims.upper, dims.fore, side)
           return mix(base, { ...ik, wx: base.wx, wz: base.wz }, aim)
         }
         const leg = (l: LegPose, side: Side) => {
-          const base = mixLeg(l, side === 'L' ? st.legLead : st.legRear, clamp01(l.g ?? 0))
-          const aim = clamp01(l.aim ?? 0)
+          const base = mixLeg(l, side === 'L' ? st.legLead : st.legRear, clamp(l.g ?? 0))
+          const aim = clamp(l.aim ?? 0)
           if (aim <= 0 || !dims) return base
           const ik = legIK(aimPoint(l).sub(side === 'L' ? dims.hipL : dims.hipR), dims.thigh, dims.shin)
           const out = side === 'L' ? 1 : -1
           // Angle de visée pris au tour le plus proche de la hanche réelle : pendant un coup tournant la cible
           // passe derrière le bassin, l'angle franchit ±π et changerait de signe d'une image à l'autre
           const cur = (side === 'L' ? rig.legL : rig.legR).current?.rotation.x ?? base.hx
-          const ikx = cur + short(ik.hx - cur)
+          const ikx = cur + shortAngle(ik.hx - cur)
           return { ...base, hx: base.hx + (ikx - base.hx) * aim, hz: base.hz + (ik.hz * out - base.hz) * aim, knee: base.knee + (ik.knee - base.knee) * aim }
         }
         pl = arm(right ? m.armB : m.armA, 'L')
@@ -1135,7 +1129,7 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
         break
       case 'hit': {
         // Sonné tant que dure l'étourdissement : la pose de recul s'efface sur la fin
-        const h = Math.pow(1 - clamp01(f.stateT / Math.max(0.28, f.stunFor ?? 0.28)), 0.6)
+        const h = Math.pow(1 - clamp(f.stateT / Math.max(0.28, f.stunFor ?? 0.28)), 0.6)
         pl = mix(gd.lead, HIT, h)
         pr = mix(gd.rear, HIT, h)
         lean = st.lean - 0.4 * h
@@ -1181,7 +1175,7 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
     const back = Math.sin(ph)
     const side = Math.sin(ph * 0.5 + 0.7)
     const k = f.guard ? 0.35 : 1
-    const walk = 1 + clamp01(sp / 1.5)
+    const walk = 1 + clamp(sp / 1.5)
     const dLean = -(0.14 * back + 0.14 * smooth((back - 0.5) / 0.5)) * k
     const dRoll = 0.09 * side * k * walk
     lean += dLean
@@ -1242,9 +1236,9 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
   // ramené au neutre à proportion du fondu, pour que pivot et décalage de la garde ne s'y ajoutent pas.
   const mc = rig.clip.current
   if (mc && (mc.p !== undefined || mc.full)) {
-    const pw = mc.prev && (mc.prev.p !== undefined || mc.prev.full) ? clamp01(mc.prev.w) : 0
-    const wN = clamp01(mc.w + pw * (1 - clamp01(mc.w)))
-    body.rotation.y -= short(body.rotation.y) * wN
+    const pw = mc.prev && (mc.prev.p !== undefined || mc.prev.full) ? clamp(mc.prev.w) : 0
+    const wN = clamp(mc.w + pw * (1 - clamp(mc.w)))
+    body.rotation.y -= shortAngle(body.rotation.y) * wN
     body.rotation.z *= 1 - wN
     body.position.x *= 1 - wN
     body.position.y *= 1 - wN
@@ -1280,7 +1274,7 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
     const lam = legs ? Math.max(lambda, 22) : 18
     // Plus court chemin : une jambe levée très haut (retourné, ushiro) passe au-delà de ±π, la cible saute
     // alors de 2π ; sans ce raccord la jambe ferait un tour complet en quelques images
-    follow(hip.rotation, 'x', hip.rotation.x + short(hx - hip.rotation.x), lam, dt)
+    follow(hip.rotation, 'x', hip.rotation.x + shortAngle(hx - hip.rotation.x), lam, dt)
     follow(hip.rotation, 'z', hz, lam, dt)
     // Cuisse tournée sur son axe (pied levé ramené dans l'axe), seulement quand la pose le demande
     follow(hip.rotation, 'y', g.hy, lam, dt)
@@ -1516,7 +1510,7 @@ const PROFILE: [number, number][] = [
   [0.64, 0.1],
 ]
 /** Aplatissement avant/arrière du buste. */
-export const TORSO_DEPTH = 0.7
+const TORSO_DEPTH = 0.7
 
 function torsoRadius(look: CharacterLook, y: number) {
   let r = PROFILE[PROFILE.length - 1][1]

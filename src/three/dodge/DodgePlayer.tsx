@@ -7,10 +7,11 @@ import { FACE_CAMERA } from '../../game/dodge/view'
 import type { DodgeSim, DodgePlayer as SimPlayer } from '../../game/dodge/sim'
 import type { LauncherId } from '../../game/dodge/types'
 import { useDodge } from './context'
-import { gripBall, setHand } from '../chase/doigts'
-import { clearArms, layPalm, surfaceHands } from '../chase/tenue'
+import { gripBall, setHand } from '../commun/doigts'
+import { clearArms, layPalm, surfaceHands } from '../commun/tenue'
 import { CATCH_CLIP, coverNear, PICKUP_T, pickClip, useClipPlayer, type ClipInput } from './launcherClips'
 import { palmWorld, setArm, setRot, useLauncherRig, type LauncherRig } from './launcherRig'
+import { clamp, shortAngle } from '../../game/math'
 
 const SKIN = '#c98b5e'
 const GREY = new THREE.Color('#5a5470')
@@ -269,7 +270,7 @@ export function DodgePlayer({ idx, launcher }: { idx: number; launcher: Launcher
     const ks = 1 - Math.exp(-dt * 8)
     if (dt > 0) {
       a.acc += ((fwd - a.fwdPrev) / dt - a.acc) * ks
-      a.turn += (wrap(f - a.facePrev) / dt - a.turn) * ks
+      a.turn += (shortAngle(f - a.facePrev) / dt - a.turn) * ks
     }
     a.fwdPrev = fwd
     // Élan : accélération bornée (les vitesses du jeu changent plus vite qu'un vrai corps), et ressort des chocs
@@ -361,8 +362,8 @@ export function DodgePlayer({ idx, launcher }: { idx: number; launcher: Launcher
     const turned = celeb || hide || a.coverUpT >= 0 || hurt || toBall !== null
     const face = celeb ? FACE_CAMERA : hide ? Math.atan2(hide.nx, -hide.nz) : hurt ? (a.fromBack ? Math.atan2(p.pushX, -p.pushZ) : Math.atan2(-p.pushX, p.pushZ)) : (toBall ?? f)
     if (turned) a.settle = 0.3
-    a.dispFace += wrap(face - a.dispFace) * (turned || (a.settle > 0 && p.state !== 'throw') ? 1 - Math.exp(-dt * (celeb ? 5 : hurt || toBall !== null ? 18 : 14)) : 1)
-    if (!hide && a.coverUpT > 0.3 && Math.abs(wrap(f - a.dispFace)) < 0.05 && a.coverUpT > 0.8) a.coverUpT = -1
+    a.dispFace += shortAngle(face - a.dispFace) * (turned || (a.settle > 0 && p.state !== 'throw') ? 1 - Math.exp(-dt * (celeb ? 5 : hurt || toBall !== null ? 18 : 14)) : 1)
+    if (!hide && a.coverUpT > 0.3 && Math.abs(shortAngle(f - a.dispFace)) < 0.05 && a.coverUpT > 0.8) a.coverUpT = -1
     g.position.set(p.x, 0, p.z)
     g.rotation.y = -a.dispFace
 
@@ -463,12 +464,8 @@ export function DodgePlayer({ idx, launcher }: { idx: number; launcher: Launcher
 // ───────────────────────── Outils de pose ─────────────────────────
 
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k
-const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
-const clamp01 = (k: number) => clamp(k, 0, 1)
 const smooth = (k: number) => k * k * (3 - 2 * k)
 const easeOut = (k: number) => 1 - (1 - k) * (1 - k)
-/** Écart d'angle le plus court (les épaules passent par-dessus la tête : x va jusqu'à ~5,5 rad). */
-const wrap = (d: number) => Math.atan2(Math.sin(d), Math.cos(d))
 
 /** Debout, jambes légèrement écartées, bras le long du corps. */
 const BASE: Pose = {
@@ -532,13 +529,13 @@ function mirror(p: Pose): Pose {
 function follow(cur: Pose, want: Pose, rate: number, dt: number) {
   const k = rate === Infinity ? 1 : 1 - Math.exp(-rate * dt)
   for (const key of SCALARS) {
-    if (key === 'spin') cur.spin += wrap(want.spin - cur.spin) * k
+    if (key === 'spin') cur.spin += shortAngle(want.spin - cur.spin) * k
     else cur[key] += (want[key] - cur[key]) * k
   }
   for (const side of ['L', 'R'] as const) {
     const c = cur[side]
     const w = want[side]
-    c[0] += wrap(w[0] - c[0]) * k
+    c[0] += shortAngle(w[0] - c[0]) * k
     for (let n = 1; n < 4; n++) c[n] += (w[n] - c[n]) * k
   }
 }
@@ -549,7 +546,7 @@ function evalKeys(keys: [number, Pose][], period: number, T: number): Pose {
   for (let i = 0; i < keys.length - 1; i++) {
     const [t0, p0] = keys[i]
     const [t1, p1] = keys[i + 1]
-    if (u <= t1) return mixPose(p0, p1, smooth(clamp01((u - t0) / Math.max(1e-3, t1 - t0))))
+    if (u <= t1) return mixPose(p0, p1, smooth(clamp((u - t0) / Math.max(1e-3, t1 - t0))))
   }
   return keys[keys.length - 1][1]
 }
@@ -705,9 +702,9 @@ const BACK: Gait = {
  * amplitude de hanche qui garde le pied d'appui fixe au sol (pas de patinage, pas de jambes qui moulinent).
  */
 function strides(sp: number) {
-  const s = clamp01(sp / 5.5)
-  const toJog = smooth(clamp01((s - 0.2) / 0.2))
-  const toSprint = smooth(clamp01((s - 0.8) / 0.25))
+  const s = clamp(sp / 5.5)
+  const toJog = smooth(clamp((s - 0.2) / 0.2))
+  const toSprint = smooth(clamp((s - 0.8) / 0.25))
   const stepOf = (g: Gait) => g.step[0] + g.step[1] * sp
   const amp = (g: Gait) => clamp(stepOf(g) / g.geo, 0.45, 1.25)
   return { s, toJog, toSprint, run: lerp(lerp(stepOf(WALK), stepOf(JOG), toJog), stepOf(SPRINT), toSprint), back: stepOf(BACK), amp }
@@ -803,9 +800,9 @@ function locomotion(p: SimPlayer, a: Anim, t: number): Pose {
   const fwd = p.vx * Math.sin(f) - p.vz * Math.cos(f)
   const right = p.vx * Math.cos(f) + p.vz * Math.sin(f)
   const sp = Math.hypot(p.vx, p.vz)
-  const s = clamp01(sp / 5.5)
+  const s = clamp(sp / 5.5)
   const idle = IDLE(t)
-  const moving = clamp01(sp / 1.2)
+  const moving = clamp(sp / 1.2)
   if (moving < 0.01) return idle
   // Phase du cycle (deux pas), avancée selon la distance parcourue
   const u = a.run / (Math.PI * 2)
@@ -859,7 +856,7 @@ function locomotion(p: SimPlayer, a: Anim, t: number): Pose {
 
 /** Facteur d'écrasement de la foulée (léger, à chaque appui). */
 function strideOf(p: SimPlayer) {
-  return p.state === 'move' ? clamp01(Math.hypot(p.vx, p.vz) / 5.5) : 0
+  return p.state === 'move' ? clamp(Math.hypot(p.vx, p.vz) / 5.5) : 0
 }
 
 // ───────────────────────── Esquive ─────────────────────────
@@ -1252,7 +1249,7 @@ function targetPose(sim: DodgeSim, p: SimPlayer, a: Anim, t: number, launcher: L
     const whipStart = Math.max(0, a.windup - DODGE.throwWhip)
     // Armé rapide (tir sans charge), puis fouetté jusqu'au départ de la balle
     if (a.throwT < whipStart) return { pose: runLegs(COCK(c)), rate: 45 }
-    return { pose: runLegs(whip(c, clamp01((a.throwT - whipStart) / Math.max(0.001, a.windup - whipStart)))), rate: Infinity }
+    return { pose: runLegs(whip(c, clamp((a.throwT - whipStart) / Math.max(0.001, a.windup - whipStart)))), rate: Infinity }
   }
   const charge = Math.max(sim.chargeOf(p), sim.footChargeOf(p))
   if (charge >= 0) {
@@ -1420,7 +1417,7 @@ function ModelBody({ idx, launcher, anim }: { idx: number; launcher: LauncherId;
     w.rotation.set(-clamp(lx * s - lz * c, -0.3, 0.3), 0, -clamp(lx * c + lz * s, -0.3, 0.3))
 
     // Grisé progressivement une fois au sol, flash blanc au touché
-    rig.mat.color.copy(WHITE).lerp(GREY, out ? 0.75 * clamp01((a.outT - 0.3) / 0.9) : 0)
+    rig.mat.color.copy(WHITE).lerp(GREY, out ? 0.75 * clamp((a.outT - 0.3) / 0.9) : 0)
     rig.mat.emissive.copy(WHITE).multiplyScalar(a.hitT < 0.18 ? (0.18 - a.hitT) * 4 : 0)
 
     // Balle et mains : la balle ne saute jamais, les mains vont la chercher
@@ -1445,7 +1442,7 @@ function ModelBody({ idx, launcher, anim }: { idx: number; launcher: LauncherId;
       const b = sim.balls[p.ball >= 0 ? p.ball : (o?.ball ?? -1)]
       if (b) {
         const R = b.gold ? DODGE.ballShow.gold : DODGE.ballShow.normal
-        const g = clamp01(p.stateT / 0.15)
+        const g = clamp(p.stateT / 0.15)
         palm.set(b.x, b.y - DODGE.ballRadius + R, b.z)
         // La balle suit celui qui tire : à mi-chemin des deux bustes, à portée des quatre mains
         const rival = RIGS.get(sim)?.get(p.duel)
@@ -1466,11 +1463,11 @@ function ModelBody({ idx, launcher, anim }: { idx: number; launcher: LauncherId;
         // Le gardien monte la balle au visage : ici elle ne remonte pas plus haut qu'elle n'est arrivée
         palmL.y = Math.min(palmL.y, Math.max(a.catchPos.y, 1.15))
         const span = a.low ? 0.24 : 0.14
-        const u = clamp01(T / span)
+        const u = clamp(T / span)
         const u2 = u * u
         const u3 = u2 * u
         shown.copy(a.catchPos).multiplyScalar(2 * u3 - 3 * u2 + 1).addScaledVector(a.catchVel, (u3 - 2 * u2 + u) * span * 0.6).addScaledVector(palmL, 3 * u2 - 2 * u3)
-        const k = a.low ? smooth(clamp01((T - 0.2) / 0.25)) : smooth(clamp01((T - 0.45) / 0.28))
+        const k = a.low ? smooth(clamp((T - 0.2) / 0.25)) : smooth(clamp((T - 0.45) / 0.28))
         bothHands(rig, shown, r, c, s, 1 - k)
         if (k > 0) shown.lerp(palmWorld(rig.armR, r, palm), k)
         hands[idx] = palm.copy(shown)
@@ -1478,7 +1475,7 @@ function ModelBody({ idx, launcher, anim }: { idx: number; launcher: LauncherId;
         const g = sim.clock - a.gainAt
         if (g < 0.34) {
           // La main droite descend sur la balle, puis la ramène, en passant devant les cuisses et non dedans
-          const k = smooth(clamp01(g / 0.32))
+          const k = smooth(clamp(g / 0.32))
           shown.copy(a.gainPos).lerp(palm, k)
           const arc = 1.1 * k * (1 - k)
           shown.x += s * arc
@@ -1493,7 +1490,7 @@ function ModelBody({ idx, launcher, anim }: { idx: number; launcher: LauncherId;
         palmL.x += Math.sin(p.face) * 0.2
         palmL.z -= Math.cos(p.face) * 0.2
         palmL.y = Math.max(r, palmL.y + 0.05)
-        const u = clamp01(p.stateT / (p.throwAt * 0.7 + 0.001))
+        const u = clamp(p.stateT / (p.throwAt * 0.7 + 0.001))
         palm.lerp(palmL, u * u * (3 - 2 * u))
       }
     } else {
@@ -1505,12 +1502,12 @@ function ModelBody({ idx, launcher, anim }: { idx: number; launcher: LauncherId;
           const d = Math.hypot(b.x - p.x, b.z - p.z)
           const reach = Math.min(d, 0.62)
           shown.set(p.x + ((b.x - p.x) / (d || 1)) * reach, clamp(b.y, 0.35, 1.95), p.z + ((b.z - p.z) / (d || 1)) * reach)
-          bothHands(rig, shown, 0.16, c, s, smooth(clamp01((4.5 - d) / 3)))
+          bothHands(rig, shown, 0.16, c, s, smooth(clamp((4.5 - d) / 3)))
         }
       } else if (a.pickT >= 0) {
         // Ramassage : la main va vers la balle avant de la prendre
         const b = nearestGround(sim, p)
-        if (b) oneHand(rig, shown.set(b.x, b.y - DODGE.ballRadius + r, b.z), r, smooth(clamp01(a.pickT / 0.14)))
+        if (b) oneHand(rig, shown.set(b.x, b.y - DODGE.ballRadius + r, b.z), r, smooth(clamp(a.pickT / 0.14)))
       }
     }
   }, -0.4)
@@ -1572,7 +1569,7 @@ function PlaceholderBody({ idx, accent, trim, anim, launcher }: { idx: number; a
     armR.current!.rotation.set(-P.R[0], 0, 0.15 + Math.max(0, -P.R[2] - 0.14) * 0.5)
 
     // Couleurs : grisé une fois au sol
-    const grey = out ? clamp01((a.outT - 0.3) / 0.9) : 0
+    const grey = out ? clamp((a.outT - 0.3) / 0.9) : 0
     mats.jersey.color.copy(colors.jersey).lerp(GREY, 0.8 * grey)
     mats.shorts.color.copy(colors.shorts).lerp(GREY, 0.8 * grey)
     mats.skin.color.copy(colors.skin).lerp(GREY, 0.6 * grey)

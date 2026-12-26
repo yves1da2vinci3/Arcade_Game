@@ -1,6 +1,6 @@
 /** Toiles des rings de Boxe Royale, peintes au canvas : fond usé, bordure, logo de l'arène. */
 import * as THREE from 'three'
-import { rng } from '../chase/envKit'
+import { rng } from '../commun/envKit'
 
 type G = CanvasRenderingContext2D
 const S = 2048

@@ -78,7 +78,7 @@ export interface DodgeSnapshot {
   players: DodgePlayerSnap[]
 }
 
-export interface DodgeResultEntry {
+interface DodgeResultEntry {
   slot: number
   name: string
   color: string

@@ -1,4 +1,9 @@
 .root {
+  --logo-bg: linear-gradient(145deg, #f4a6a6, #e8364f);
+  --logo-ink: #2a0d14;
+  --logo-glow: rgba(232, 54, 79, 0.45);
+  --title-size: 68px;
+  --title-glow: rgba(155, 92, 255, 0.55);
   position: fixed;
   inset: 0;
   isolation: isolate;
@@ -15,57 +20,8 @@
 }
 
 /* ───────── En-tête ───────── */
-.header {
-  position: absolute;
-  top: 44px;
-  left: 64px;
-  right: 64px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
 
 /* Pastille son + chrono, à droite de l'en-tête */
-.headerRight {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-}
-
-.logo {
-  width: 78px;
-  height: 78px;
-  border-radius: 22px;
-  display: grid;
-  place-items: center;
-  background: linear-gradient(145deg, #f4a6a6, #e8364f);
-  color: #2a0d14;
-  box-shadow: 0 0 30px rgba(232, 54, 79, 0.45);
-}
-
-.kicker {
-  font-family: var(--font-body);
-  font-weight: 800;
-  font-size: 18px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--stamina);
-}
-
-.title {
-  margin: 0;
-  font-size: 68px;
-  line-height: 1.05;
-  font-weight: 700;
-  color: #fff;
-  text-shadow: 0 0 40px rgba(155, 92, 255, 0.55);
-}
 
 .timer {
   display: flex;

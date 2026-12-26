@@ -2,7 +2,7 @@
  * Style complet de Lotus (kung-fu à paumes ouvertes, id `lotus`), écrit en PILOTE.
  *
  * Part du modèle d'avant (Lotus/lotus_before_cascadeur.glb, jamais modifié) et écrit public/models/pilot/lotus.glb,
- * où les clips gardent leurs noms du jeu. Les impacts sont calés sur CLIP_AT (src/game/kits.ts).
+ * où les clips gardent leurs noms du jeu. Les impacts sont calés sur CLIP_AT (src/game/boxe/kits.ts).
  * La victoire (`dance`), les réactions aux coups et les K.O. restent ceux du modèle d'avant. Les K.O. de Lotus servent
  * de source à tous les persos (build-knockouts.mjs) : ne pas les remplacer ici.
  *

@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react'
 import type { GameMode } from '../../net/protocol'
 
 const SCREENS: Partial<Record<GameMode, () => Promise<unknown>>> = {
-  boxe: () => import('./MobileSelect'),
+  boxe: () => import('./boxe/MobileSelect'),
   dodge: () => import('./dodge/MobileDodgeSelect'),
   chase: () => import('./chase/MobileChaseSelect'),
   relais: () => import('./relais/MobileRelaisSelect'),

@@ -3,8 +3,11 @@
  * Coins vus de la caméra : gauche (−, −), fond (+, −), droite (+, +), devant (−, +). Les côtés visibles sont
  * x = −RING.half (à gauche) et z = +RING.half (à droite).
  */
-import type { Kit } from '../chase/kit'
-import { RING } from '../ringSize'
+import type { Kit } from '../commun/kit'
+import { RING } from './ringSize'
+
+/** Orientation d'un objet posé en (x, z), tourné vers le centre du ring. */
+export const facing = (x: number, z: number) => Math.atan2(-x, -z)
 
 export const P = RING.postAt
 export const H = RING.half

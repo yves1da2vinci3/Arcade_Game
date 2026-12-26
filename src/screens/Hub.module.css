@@ -113,28 +113,3 @@
   font-size: 13px;
   color: var(--text-mute);
 }
-
-.players {
-  margin-top: 32px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  font-family: var(--font-body);
-  font-weight: 800;
-  color: var(--text-dim);
-}
-
-.players a {
-  padding: 6px 16px;
-  border-radius: 999px;
-  border: 2px solid var(--c);
-  color: var(--c);
-  text-decoration: none;
-  font-family: var(--font-display);
-  font-weight: 600;
-}
-
-.sep {
-  margin-left: 16px;
-}

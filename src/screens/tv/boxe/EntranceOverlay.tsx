@@ -9,14 +9,14 @@
  */
 import { useEffect, useState } from 'react'
 import { Bot } from 'lucide-react'
-import type { BoxingSim } from '../../game/sim'
-import type { PlayerSnapshot } from '../../net/bus'
-import { CHARACTERS } from '../../game/characters'
-import { ENTRANCE_FREEZE } from '../../three/boxer/showClips'
-import { ENTRANCE_CLOSE_END, entranceShot } from '../../three/spotlight'
-import { ENTRANCE_WALK } from '../../three/boxer/showClips'
-import { sfx } from '../../audio/sfx'
-import { speak } from '../../audio/voices'
+import type { BoxingSim } from '../../../game/boxe/sim'
+import type { PlayerSnapshot } from '../../../net/bus'
+import { CHARACTERS } from '../../../game/boxe/characters'
+import { ENTRANCE_FREEZE } from '../../../three/boxe/boxer/showClips'
+import { ENTRANCE_CLOSE_END, entranceShot } from '../../../three/boxe/spotlight'
+import { ENTRANCE_WALK } from '../../../three/boxe/boxer/showClips'
+import { sfx } from '../../../audio/sfx'
+import { speak } from '../../../audio/voices'
 import styles from './EntranceOverlay.module.css'
 
 interface View {

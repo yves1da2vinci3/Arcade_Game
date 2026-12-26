@@ -8,14 +8,14 @@ import * as THREE from 'three'
 import { R } from '../../game/relais/config'
 import { hauteur, ile, sectionDe, SECTIONS, SOLIDS } from '../../game/relais/level'
 import type { RelaisSim } from '../../game/relais/sim'
-import { canvasTex, rng } from '../chase/envKit'
-import { bambooGrove, cherry, JAPAN_MATS } from '../chase/japan'
-import { BASE_MATS } from '../chase/props'
-import { Sky } from '../chase/scenery'
-import { Static } from '../chase/Static'
+import { canvasTex, rng } from '../commun/envKit'
+import { bambooGrove, cherry, JAPAN_MATS } from '../commun/japan'
+import { BASE_MATS } from '../commun/props'
+import { Sky } from '../commun/scenery'
+import { Static } from '../commun/Static'
 import { cap, monde } from './chemin'
 import { Bassin, Chute, Vapeur } from './Eau'
-import { HABITS } from './habits'
+import { HABITS, near } from './habits'
 import { NeigeToits } from './Neige'
 import { Fixe, type Pose } from './Pieces'
 import type { RelaisFx } from './scene'
@@ -32,7 +32,6 @@ const occupes = (k: number) =>
     .sections.flatMap((s) => [s.crank, s.lever, s.gong, ...(s.boosts ?? []), ...(s.plates ?? []), ...s.posts.map((p) => p.x)].filter((x): x is number => x !== undefined))
     .concat(DE(k).solids.filter((s) => s.kind === 'porte' || s.kind === 'panneau' || s.rise).map((s) => (s.x0 + s.x1) / 2))
 const poulies = (k: number) => [...new Set(DE(k).sections.flatMap((s) => s.posts.flatMap((p) => (p.pulley ? [p.pulley[0]] : []))))]
-const near = (x: number, l: number[], d: number) => l.some((v) => Math.abs(v - x) < d)
 
 /** Pose pensée à plat, mise à sa place le long du parcours. */
 const suivre = (p: Pose): Pose => {

@@ -6,7 +6,7 @@
 import { block, deck, lowBar, mirrorObstacles, mirrorSurfaces, post, ramp, wall, type Level } from './arena'
 import type { ChaseArenaId } from './types'
 
-export interface ChaseArenaInfo extends Level {
+interface ChaseArenaInfo extends Level {
   id: ChaseArenaId
   name: string
   tagline: string

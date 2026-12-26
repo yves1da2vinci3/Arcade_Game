@@ -1,4 +1,8 @@
 .root {
+  --logo-bg: #1a0d30;
+  --logo-glow: rgba(155, 92, 255, 0.5);
+  --title-size: 68px;
+  --title-glow: rgba(155, 92, 255, 0.55);
   position: fixed;
   inset: 0;
   overflow: hidden;
@@ -28,62 +32,6 @@
 }
 
 /* ───────── En-tête ───────── */
-.header {
-  position: absolute;
-  top: 44px;
-  left: 64px;
-  right: 64px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-}
-
-.logo {
-  width: 78px;
-  height: 78px;
-  border-radius: 22px;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  background: #1a0d30;
-  box-shadow: 0 0 30px rgba(155, 92, 255, 0.5);
-}
-
-.logo img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.kicker {
-  font-family: var(--font-body);
-  font-weight: 800;
-  font-size: 18px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--stamina);
-}
-
-.title {
-  margin: 0;
-  font-size: 68px;
-  line-height: 1.05;
-  font-weight: 700;
-  color: #fff;
-  text-shadow: 0 0 40px rgba(155, 92, 255, 0.55);
-}
-
-.headerRight {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-}
 
 .net {
   display: inline-flex;

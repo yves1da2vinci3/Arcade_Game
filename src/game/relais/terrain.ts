@@ -2,7 +2,7 @@
 /**
  * `radeau` dérive sur l'eau, `baquet` coule sous le poids, `cran` tourne avec sa roue, `lame` est un pont de corde qui plie.
  */
-export type SolidKind = 'sol' | 'pilier' | 'pont' | 'planche' | 'porte' | 'panneau' | 'radeau' | 'baquet' | 'cran' | 'lame'
+type SolidKind = 'sol' | 'pilier' | 'pont' | 'planche' | 'porte' | 'panneau' | 'radeau' | 'baquet' | 'cran' | 'lame'
 
 export interface SolidDef {
   id: string
@@ -43,7 +43,7 @@ export interface Roue {
   menee?: boolean
 }
 /** Chute d'eau qui coule par vagues : zone, période, durée. */
-export interface Cascade {
+interface Cascade {
   x0: number
   x1: number
   every: number
@@ -114,7 +114,7 @@ export const crans = (id: string, roue: number, r: Roue, n = 6, w = 1.7): SolidD
   })
 
 /** Creux d'un pont de corde, sans personne dessus. */
-export const CREUX = 0.45
+const CREUX = 0.45
 /** Dessus d'une plateforme à l'abscisse x. `poids` : abscisses qui font plier un pont de corde. */
 export function dessus(q: SolidDef & { poids?: number[] }, x: number) {
   if (!q.pente && q.kind !== 'lame') return q.top

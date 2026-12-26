@@ -3,12 +3,12 @@
  * Un seul <Canvas> plein écran (derrière l'UI) dessine toutes les <View> : un seul contexte WebGL.
  */
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
-import { Canvas, useFrame } from '@react-three/fiber'
+import { useFrame } from '@react-three/fiber'
 import { PerspectiveCamera, View } from '@react-three/drei'
 import * as THREE from 'three'
-import { CHARACTERS, type CharacterId } from '../game/characters'
-import { KITS, clipP, type MoveDef } from '../game/kits'
-import type { FighterState, Side } from '../game/sim'
+import { CHARACTERS, type CharacterId } from '../../game/boxe/characters'
+import { KITS, clipP, type MoveDef } from '../../game/boxe/kits'
+import type { FighterState, Side } from '../../game/boxe/sim'
 import { BoxerModel, animateRig, createBoxerMats, updateBoxerMats, useBoxerRig } from './boxer/BoxerModel'
 import { STYLES } from './boxer/styles'
 import { evalDefeat } from './boxer/showClips'
@@ -69,10 +69,10 @@ function makeBackdrop(accent: string) {
   return t
 }
 
-export type PortraitFraming = 'bust' | 'head' | 'wide' | 'full'
+type PortraitFraming = 'bust' | 'head' | 'wide' | 'full'
 
 /** fight : garde du style et ses enchaînements ; win : danse de victoire en boucle ; defeat : tête basse, bras ballants (perdants du podium). */
-export type PortraitMood = 'fight' | 'win' | 'defeat'
+type PortraitMood = 'fight' | 'win' | 'defeat'
 
 const FRAMING: Record<PortraitFraming, { pos: [number, number, number]; look: number; fov: number }> = {
   bust: { pos: [0.25, 1.95, 3.2], look: 1.45, fov: 25 },
@@ -147,7 +147,7 @@ export function PortraitScene({
     }
     s.stateT += dt
     s.cheer = Math.max(0, s.cheer - dt)
-    // Le portrait joue les vrais combos du perso (game/kits.ts), enchaînés comme en combat :
+    // Le portrait joue les vrais combos du perso (game/boxe/kits.ts), enchaînés comme en combat :
     // le coup suivant part peu après la touche, sans attendre la fin du geste
     const last = s.move ? s.move.hits[s.move.hits.length - 1].at + 0.1 : 0
     const dur = s.move ? (s.queue.length ? Math.min(s.move.duration, last) : s.move.duration) : 0
@@ -242,16 +242,3 @@ export function Portrait({
   )
 }
 
-/** Canvas plein écran placé SOUS l'interface : les cartes laissent leur zone portrait transparente. */
-export function PortraitCanvas() {
-  return (
-    <Canvas
-      style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', pointerEvents: 'none', zIndex: 0 }}
-      dpr={[1, 2]}
-      gl={{ antialias: true, alpha: true }}
-      eventSource={document.body}
-    >
-      <View.Port />
-    </Canvas>
-  )
-}

@@ -3,11 +3,13 @@
  * Tourne hors de React : le rendu 3D lit l'état à chaque frame, le HUD le lit ~10 fois par seconde.
  * Seuls les bots (ajoutés par l'hôte) sont pilotés par l'IA ; un joueur qui ne touche à rien reste immobile.
  */
-import { BONUS_INFO, BOT_LEVELS, PLAYER_PRESETS, RULES, type BonusType, type BotLevel } from './config'
+import { BOT_LEVELS, PLAYER_PRESETS, type BotLevel } from '../config'
+import { BONUS_INFO, RULES, type BonusType } from './config'
 import { ACTION_IDS, CLIP_AT, FRAME, KITS, buttonMove, chainMove, clipP, type ActionId, type ComboDef, type MoveDef, type MoveKind, type Side } from './kits'
 import { CHARACTERS, defaultCharacters, type CharacterId, type CharacterMods } from './characters'
 import { slamVictim } from './slam'
-import type { MatchResult, TrainDiff, TrainSnapshot } from '../net/protocol'
+import type { MatchResult, TrainDiff, TrainSnapshot } from '../../net/protocol'
+import { rand } from '../math'
 
 /**
  * move : coup en cours (`Fighter.move`). hit : touché, sans défense le temps de `stunFor`.
@@ -262,9 +264,9 @@ export const MATCH_END_TIME = 4.5
 /** Durée de l'entrée d'un boxeur à 2 combattants (cinématique façon arcade : marche, réplique, signature). */
 export const ENTRANCE_TIME = 6
 /** Durée de l'entrée d'un boxeur selon le nombre de combattants : plus court quand ils sont nombreux. */
-export const entranceTimeFor = (n: number) => (n <= 2 ? ENTRANCE_TIME : n <= 4 ? 4.8 : 4)
+const entranceTimeFor = (n: number) => (n <= 2 ? ENTRANCE_TIME : n <= 4 ? 4.8 : 4)
 /** Écran « VS » (ou « Mêlée générale ») après la dernière entrée. */
-export const VERSUS_TIME = 1.6
+const VERSUS_TIME = 1.6
 
 /** Après la fin d'un coup de base : temps pour appuyer et prolonger la suite. */
 const CHAIN_WINDOW = 0.28
@@ -335,12 +337,11 @@ const TRAP_FROM = 0.6
 const TRAP_TO = 0.85
 
 /** Penché du tangage à l'horloge `t` : 1 = buste en arrière (esquive), -1 = buste en avant. */
-export const swayLean = (t: number) => Math.sin((2 * Math.PI * t) / DRUNK_PERIOD)
+const swayLean = (t: number) => Math.sin((2 * Math.PI * t) / DRUNK_PERIOD)
 
 /** Secondes en images de jeu. */
 const frames = (t: number) => Math.round(t / FRAME)
 
-const rand = (a: number, b: number) => a + Math.random() * (b - a)
 
 /** Bonus de la fenêtre de riposte : celui du perso, ou le minimum commun (garde et esquive parfaites). */
 const riposteOf = (f: Fighter) => Math.max(RULES.riposte.bonus, f.mods.counterBonus)

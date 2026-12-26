@@ -5,8 +5,8 @@
 import { Hub, type Peer } from '../server/room'
 import { Inbox, STALE } from '../src/net/inbox'
 import type { BusMsg, RoomView } from '../src/net/protocol'
-import { BoxingSim } from '../src/game/sim'
-import { ACTION_IDS, KITS, buttonMove } from '../src/game/kits'
+import { BoxingSim } from '../src/game/boxe/sim'
+import { ACTION_IDS, KITS, buttonMove } from '../src/game/boxe/kits'
 
 function assert(cond: unknown, msg: string) {
   if (!cond) throw new Error(`ÉCHEC : ${msg}`)

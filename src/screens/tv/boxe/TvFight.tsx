@@ -1,22 +1,23 @@
-import { ArenaCurtain } from './ArenaCurtain'
+import { ArenaCurtain } from '../ArenaCurtain'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Bot, Crown, Dumbbell, Footprints, Lightbulb, MapPin, Swords, Target, Timer, WifiOff, Zap } from 'lucide-react'
-import { hitBubble, type HitBubble } from '../../game/hitWords'
-import { BoxingSim, type FighterSpec } from '../../game/sim'
-import { BONUS_INFO, RULES, TRAIN_DIFFS, screenToRing, type BonusType } from '../../game/config'
-import { LinkDot } from '../LinkDot'
-import { linkAlive, listen, send, type MatchResult, type PlayerSnapshot, type RoomView, type StateSnapshot } from '../../net/bus'
-import { BOXE_ARENAS, pickBoxeArena } from '../../game/arenas'
-import { Arena } from '../../three/Arena'
-import { CHARACTERS } from '../../game/characters'
-import { ScaledStage } from '../../components/ScaledStage'
-import { SoundToggle } from '../../components/SoundToggle'
-import { music } from '../../audio/music'
-import { boxeTrack } from '../../audio/tracks'
-import { setCrowd, sfx, stopCrowd } from '../../audio/sfx'
-import { preloadVoice, speak, speakKiai, speakSweep } from '../../audio/voices'
+import { hitBubble, type HitBubble } from '../../../game/boxe/hitWords'
+import { BoxingSim, type FighterSpec } from '../../../game/boxe/sim'
+import { BONUS_INFO, RULES, TRAIN_DIFFS, screenToRing, type BonusType } from '../../../game/boxe/config'
+import { LinkDot } from '../../LinkDot'
+import { linkAlive, listen, send, type MatchResult, type PlayerSnapshot, type RoomView, type StateSnapshot } from '../../../net/bus'
+import { BOXE_ARENAS, pickBoxeArena } from '../../../game/boxe/arenas'
+import { Arena } from '../../../three/boxe/Arena'
+import { CHARACTERS } from '../../../game/boxe/characters'
+import { ScaledStage } from '../../../components/ScaledStage'
+import { SoundToggle } from '../../../components/SoundToggle'
+import { music } from '../../../audio/music'
+import { boxeTrack } from '../../../audio/tracks'
+import { setCrowd, sfx, stopCrowd } from '../../../audio/sfx'
+import { preloadVoice, speak, speakKiai, speakSweep } from '../../../audio/voices'
 import { EntranceOverlay } from './EntranceOverlay'
 import styles from './TvFight.module.css'
+import { mmss } from '../commun/chrono'
 
 interface Toast {
   id: number
@@ -39,10 +40,6 @@ interface Emote {
   x: number
 }
 
-const fmt = (s: number) => {
-  const v = Math.ceil(s)
-  return `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`
-}
 
 /** Affiche une onomatopée sur la carte d'un joueur (remplace la précédente, relance l'animation). */
 function playBubble(el: HTMLDivElement | null | undefined, b: HitBubble) {
@@ -448,7 +445,7 @@ export function TvFight({ room, roster, entrance, onOver, training = false }: Pr
           ) : (
             <div className={`${styles.timer} ${urgent ? styles.urgent : ''}`}>
               <span className={styles.timerLabel}>{duel ? 'Duel' : 'Mêlée générale'}</span>
-              <span className={styles.timerValue}>{fmt(snap.time)}</span>
+              <span className={styles.timerValue}>{mmss(snap.time)}</span>
               <span className={styles.timerRound}>
                 Manche {snap.round}/{RULES.maxRounds}
               </span>

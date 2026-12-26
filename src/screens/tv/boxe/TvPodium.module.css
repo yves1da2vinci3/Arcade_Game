@@ -1,4 +1,9 @@
 .root {
+  --logo-bg: linear-gradient(145deg, #ffe08a, #e0a526);
+  --logo-ink: #2a1a00;
+  --logo-glow: rgba(247, 197, 72, 0.55);
+  --title-glow: rgba(247, 197, 72, 0.45);
+  --kicker: var(--gold);
   position: fixed;
   inset: 0;
   isolation: isolate;
@@ -15,52 +20,7 @@
   z-index: 1;
 }
 
-.header {
-  position: absolute;
-  top: 44px;
-  left: 64px;
-  right: 64px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-}
-
-.logo {
-  width: 78px;
-  height: 78px;
-  border-radius: 22px;
-  display: grid;
-  place-items: center;
-  background: linear-gradient(145deg, #ffe08a, #e0a526);
-  color: #2a1a00;
-  box-shadow: 0 0 34px rgba(247, 197, 72, 0.55);
-}
-
-.kicker {
-  font-family: var(--font-body);
-  font-weight: 800;
-  font-size: 18px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--gold);
-}
-
-.title {
-  margin: 0;
-  font-size: 62px;
-  line-height: 1.05;
-  font-weight: 700;
-  color: #fff;
-  text-shadow: 0 0 40px rgba(247, 197, 72, 0.45);
-}
-
-.main {
+.podMain {
   position: absolute;
   top: 180px;
   left: 64px;
@@ -222,7 +182,7 @@
 }
 
 /* ───────── Colonne droite ───────── */
-.side {
+.podSide {
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -235,7 +195,7 @@
   gap: 14px;
 }
 
-.title_ {
+.titleRow {
   display: grid;
   grid-template-columns: auto 1fr;
   grid-template-rows: auto auto;
@@ -248,12 +208,12 @@
   animation: rise 0.6s 0.9s both;
 }
 
-.title_ svg {
+.titleRow svg {
   grid-row: span 2;
   color: var(--c);
 }
 
-.title_ span {
+.titleRow span {
   font-family: var(--font-body);
   font-weight: 800;
   font-size: 15px;
@@ -262,7 +222,7 @@
   color: var(--text-dim);
 }
 
-.title_ strong {
+.titleRow strong {
   font-size: 28px;
   color: #fff;
   white-space: nowrap;

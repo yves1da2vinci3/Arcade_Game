@@ -9,7 +9,7 @@
  * à la verticale ; `inw` négatif écarte le bras sur le côté (double biceps : sx -1.57, inw -1.3),
  * `inw` positif le ramène devant le corps (bras croisés). `hy` positif tourne la tête vers sa gauche.
  */
-import { CHARACTERS, type CharacterId } from '../../game/characters'
+import { CHARACTERS, type CharacterId } from '../../../game/boxe/characters'
 import { ARM_GUARD, evalClip, flattenClip, pose, type ArmPose, type Key, type LegPose, type MovePose } from './moves'
 
 type P = Parameters<typeof pose>[0]
@@ -305,7 +305,7 @@ function au(t0: number, dur: number, from: number, to: number, bx0: number, trav
  * Capoeira : ginga sur 4 temps, roue d'un côté, ginga, roue de l'autre, et salut bras ouverts.
  * En réserve pour un futur perso (c'était la danse de Ken avant son passage au karaté).
  */
-export function capoeiraDance(): { period: number; keys: Key[] } {
+function capoeiraDance(): { period: number; keys: Key[] } {
   const period = 6.2
   const side = 0.7
   const TAU = Math.PI * 2
@@ -567,7 +567,7 @@ const KNIFE_CROSS: ArmPose = { sx: -1.45, inw: 0.85, ex: -1.1, wx: 0.6 }
  * Entrée capoeira : ginga (bras bas pendant le gros plan, pour laisser voir le visage), croissant haut,
  * puis esquive basse tenue, une main vers le sol. Repli de l'entrée capturée de Zumbi (ancienne entrée de Ken).
  */
-export const CAPOEIRA_ENTRANCE: Key[] = [
+const CAPOEIRA_ENTRANCE: Key[] = [
   k(0, GUARD),
   k(0.1, GINGA.rightBack()),
   k(0.2, GINGA.parallel()),

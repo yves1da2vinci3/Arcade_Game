@@ -1,0 +1,195 @@
+/* Choix du perso sur la TV : cartes des joueurs (Dodgeball, Chat & Souris, Relais). */
+
+.cards {
+  position: absolute;
+  top: 178px;
+  left: 64px;
+  right: 64px;
+  bottom: 56px;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 30px;
+  justify-content: center;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 30px;
+  border: 4px solid var(--c);
+  background: linear-gradient(180deg, #24123c, #1a0d2c);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45), 0 0 30px color-mix(in srgb, var(--c) 25%, transparent);
+  transition: box-shadow 0.3s, transform 0.3s;
+}
+
+.cardLocked {
+  transform: translateY(-6px);
+  box-shadow: 0 26px 60px rgba(0, 0, 0, 0.5), 0 0 50px color-mix(in srgb, var(--c) 55%, transparent);
+}
+
+.portraitWrap {
+  position: relative;
+  flex: 0 0 47%;
+}
+
+.portrait {
+  position: absolute;
+  inset: 0;
+  animation: pop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.92);
+    opacity: 0.4;
+  }
+}
+
+.portraitMask {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 60%, #24123c);
+  pointer-events: none;
+}
+
+.chip {
+  position: absolute;
+  top: 18px;
+  left: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: var(--c);
+  color: #170b28;
+  font-weight: 700;
+  font-size: 20px;
+}
+
+/* En haut à droite, face à la puce du joueur : le personnage 3D occupe le centre et le bas. */
+.dots {
+  position: absolute;
+  top: 26px;
+  right: 18px;
+  display: flex;
+  gap: 8px;
+}
+
+.dots i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.dots .dotOn {
+  width: 30px;
+  border-radius: 999px;
+  background: var(--a);
+  box-shadow: 0 0 10px var(--a);
+}
+
+.lockFlash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.7), transparent 70%);
+  animation: flash 0.6s ease-out forwards;
+  pointer-events: none;
+}
+
+@keyframes flash {
+  to {
+    opacity: 0;
+  }
+}
+
+.body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 30px 26px;
+}
+
+.name {
+  margin: 0;
+  font-size: 46px;
+  font-weight: 700;
+  color: #fff;
+  animation: pop 0.3s ease-out;
+}
+
+.tagline {
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 20px;
+  color: var(--text-dim);
+}
+
+.perk {
+  align-self: flex-start;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 2px solid color-mix(in srgb, var(--a) 70%, transparent);
+  color: color-mix(in srgb, var(--a) 70%, #fff);
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 16px;
+}
+
+.bars {
+  display: grid;
+  gap: 12px;
+  margin-top: auto;
+}
+
+.barHead {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 18px;
+  color: var(--text-dim);
+}
+
+.barHead b {
+  font-family: var(--font-display);
+  font-size: 26px;
+  color: #fff;
+}
+
+.barTrack {
+  height: 12px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: rgba(61, 42, 92, 0.7);
+  overflow: hidden;
+}
+
+.barTrack i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s;
+}
+
+.status {
+  margin-top: 14px;
+  padding: 10px 0;
+  border-radius: 999px;
+  background: rgba(120, 84, 30, 0.55);
+  color: #ffd27a;
+  text-align: center;
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 17px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.statusOn {
+  background: rgba(31, 110, 71, 0.75);
+  color: #9ff5c8;
+}

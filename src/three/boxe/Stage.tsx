@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { SpotLight } from '@react-three/drei'
 import * as THREE from 'three'
-import { useSim } from '../game/SimContext'
+import { useSim } from '../../game/boxe/SimContext'
 import { segmentMatrix } from './Ring'
 import { fontsReady, makeNeonSign, makeScreenTexture } from './textures'
 

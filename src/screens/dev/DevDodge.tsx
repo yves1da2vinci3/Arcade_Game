@@ -1,11 +1,10 @@
 import { useMemo } from 'react'
-import type { RoomView } from '../../net/bus'
-import { DEFAULT_QUIZ_SETTINGS } from '../../game/quiz/types'
 import { PLAYER_PRESETS } from '../../game/config'
 import { BALL_IDS, DODGE_ARENA_PICKS, LAUNCHER_IDS, type BallId, type DodgeArenaPick } from '../../game/dodge/types'
 import { DODGE_DEV } from '../../game/dodge/sim'
 import { TvDodge } from '../tv/dodge/TvDodge'
 import { TvDodgeSelect } from '../tv/dodge/TvDodgeSelect'
+import { salleFictive } from './salle'
 
 /**
  * Outil de développement : une manche de Dodgeball entre 4 bots, sans salle ni téléphone (/dev/dodge).
@@ -23,32 +22,12 @@ export function DevDodge() {
     () => PLAYER_PRESETS.slice(0, n).map((p, i) => ({ slot: i, name: p.name, color: p.color, launcher: LAUNCHER_IDS[i % 4], bot: 'normal' as const })),
     [n],
   )
-  const room: RoomView = {
-    code: '0000',
-    joinUrl: 'http://localhost:5173/play?room=0000',
-    stage: 'combat',
+  const room = salleFictive({
     mode: 'dodge',
-    boxe: { arena: 'random' },
-    quiz: DEFAULT_QUIZ_SETTINGS,
     dodge: { ball, arena },
-    chase: { arena: 'random' },
-    slots: Array(6).fill(null),
     bots: { count: n, level: 'normal' },
     roster,
-    quick: false,
-    game: 1,
-    training: false,
-    consoleOnline: true,
-    arenaPick: false,
-    result: null,
-    quizResult: null,
-    dodgeResult: null,
-    chaseResult: null,
-    relais: { niveau: 5, map: 'crepuscule', jouee: 'crepuscule' },
-    relaisResult: null,
-    quizGenerating: false,
-    quizGenError: null,
-  }
+  })
   if (q.get('screen') === 'select') return <TvDodgeSelect roster={roster} ball={ball} onDone={(l) => console.log('[dodge] choix', l)} />
   return <TvDodge room={room} roster={roster} onOver={(r) => console.log('[dodge] fin', r)} />
 }

@@ -12,7 +12,7 @@ import * as THREE from 'three'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { CHASE_CHARS } from '../../game/chase/chars'
 import type { ChaseCharId } from '../../game/chase/types'
-import { holderOf, type Holder } from './tenue'
+import { holderOf, type Holder } from '../commun/tenue'
 
 for (const c of Object.values(CHASE_CHARS)) {
   useGLTF.preload(c.model)

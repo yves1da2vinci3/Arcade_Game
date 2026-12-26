@@ -1,5 +1,5 @@
 /**
- * Modèles 3D des bonus (gant en or, canette, bottes éclair), construits par scripts/build-bonus.mjs.
+ * Modèles 3D des bonus (gant en or, canette, bottes éclair).
  *
  * Utilisés sur le ring (PowerUp) et en icônes dans l'interface TV (BonusIcon). Chaque fichier
  * est normalisé : plus grande dimension = 1, centré en x / z, posé sur y = 0.
@@ -7,9 +7,9 @@
 import { useMemo } from 'react'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
-import type { BonusType } from '../game/config'
+import type { BonusType } from '../../game/boxe/config'
 
-export const BONUS_MODEL_URL: Record<BonusType, string> = {
+const BONUS_MODEL_URL: Record<BonusType, string> = {
   gold: `${import.meta.env.BASE_URL}models/bonus_gold.glb`,
   drink: `${import.meta.env.BASE_URL}models/bonus_drink.glb`,
   boots: `${import.meta.env.BASE_URL}models/bonus_boots.glb`,

@@ -7,6 +7,7 @@ import type { ChaseAct, ChaseCtx, ChaseSnapshot } from '../../../game/chase/type
 import { vibrate, type PadPlayer } from '../useController'
 import { RotateHint } from '../RotateHint'
 import { FloatingStick } from '../dodge/MobileDodgePad'
+import base from '../commun/Manette.module.css'
 import d from '../dodge/MobileDodge.module.css'
 import { ChaseSpectator } from './ChaseSpectator'
 import styles from './MobileChase.module.css'
@@ -164,7 +165,7 @@ export function MobileChasePad({ player }: { player: PadPlayer }) {
           {overlay.skip && player.host && (
             <button
               type="button"
-              className={d.skipBtn}
+              className={base.skipBtn}
               onClick={() => {
                 vibrate(20)
                 send({ t: 'skip', p: idx })

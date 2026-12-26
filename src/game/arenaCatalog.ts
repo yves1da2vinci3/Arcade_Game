@@ -3,7 +3,7 @@
  * Dodgeball Royale, Chat & Souris). L'écran de choix du téléphone et celui de la TV n'en connaissent pas d'autre.
  * Un nouveau jeu à arènes : `arenas: true` dans games.ts, une entrée ici, et son message de réglages.
  */
-import { BOXE_ARENAS, BOXE_ARENA_IDS } from './arenas'
+import { BOXE_ARENAS, BOXE_ARENA_IDS } from './boxe/arenas'
 import { DODGE_ARENAS } from './dodge/arenas'
 import { CHASE_ARENAS } from './chase/arenas'
 import { DODGE_ARENA_IDS } from './dodge/types'
@@ -11,7 +11,7 @@ import { CHASE_ARENA_IDS } from './chase/types'
 import type { BusMsg, GameMode, RoomView } from '../net/protocol'
 
 /** Une carte du choix : une arène, ou « Aléatoire » (pick = 'random', image = null). */
-export interface ArenaChoice {
+interface ArenaChoice {
   pick: string
   name: string
   tagline: string
@@ -31,7 +31,7 @@ const SOURCES: Partial<Record<GameMode, ArenaSource>> = {
   chase: { random: 'Une arène différente à chaque duel', list: CHASE_ARENA_IDS.map((id) => CHASE_ARENAS[id]) },
 }
 
-export const RANDOM_ACCENT = '#c9a7ff'
+const RANDOM_ACCENT = '#c9a7ff'
 
 /** Cartes du choix pour un jeu, « Aléatoire » en premier. Vide si le jeu n'a pas d'arène. */
 export function arenaChoices(mode: GameMode): ArenaChoice[] {

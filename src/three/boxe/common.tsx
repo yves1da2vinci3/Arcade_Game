@@ -2,9 +2,9 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { useSim } from '../../game/SimContext'
-import { canvasTex } from '../chase/envKit'
-import { RING } from '../ringSize'
+import { useSim } from '../../game/boxe/SimContext'
+import { canvasTex } from '../commun/envKit'
+import { RING } from './ringSize'
 import type { ArenaFx } from './theme'
 
 /** Niveau du sol de la salle (le tapis du ring est à 0). */

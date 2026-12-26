@@ -26,9 +26,9 @@ export const SPAWNS: [number, number][] = [
 /** Marche ou pente qu'on monte en courant, sans geste. */
 export const STEP = 0.45
 /** Hauteur d'un coureur : place nécessaire pour passer sous une plateforme. */
-export const BODY_H = 1.8
+const BODY_H = 1.8
 
-export type SurfaceSkin =
+type SurfaceSkin =
   | 'mat'
   | 'concrete'
   | 'tower'
@@ -69,10 +69,10 @@ export interface Surface {
   tint?: string
 }
 
-export type ObstacleKind = 'vault' | 'lowBar' | 'wallRun' | 'post'
+type ObstacleKind = 'vault' | 'lowBar' | 'wallRun' | 'post'
 
 /** Habillage d'un obstacle (purement visuel, choisi par arène). */
-export type ObstacleSkin =
+type ObstacleSkin =
   | 'box'
   | 'crate'
   | 'plinth'
@@ -110,8 +110,8 @@ export interface Swing {
   kind: 'rope' | 'bar'
 }
 
-export const VAULT_H = 1.1
-export const LOW_BAR_H = 0.85
+const VAULT_H = 1.1
+const LOW_BAR_H = 0.85
 export const WALL_H = 2.2
 /** Prise de la corde et des barres de fer au-dessus du sol. */
 export const SWING_H = 2.3

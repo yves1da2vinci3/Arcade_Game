@@ -10,8 +10,8 @@
  *     (le bassin ne quitte pas la position de la simulation) ; slamEnd : la suite, à genou puis relevé, recalée
  *     sur le pivot (la simulation tourne le lanceur à l'impact, de `RULES.grab.turn`) ;
  *   held : la victime qui se débat, faite main ; pendant le vol, elle joue la chute `fall` (build-knockouts.mjs)
- *     et sa racine suit les mains du lanceur (`SLAM_PATH`, src/game/slam.ts, imprimé par ce script).
- * La lecture est dans `stateClip` (src/three/boxer/BoxerModel.tsx).
+ *     et sa racine suit les mains du lanceur (`SLAM_PATH`, src/game/boxe/slam.ts, imprimé par ce script).
+ * La lecture est dans `stateClip` (src/three/boxe/boxer/BoxerModel.tsx).
  *
  * Les deux FBX sont cuits sur Blaze (maillage temporaire, jeté), comme dans build-dodge-anims.mjs, puis tout est
  * transposé sur chaque perso (`transferClips`). Le script peut être relancé.

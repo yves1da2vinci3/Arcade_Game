@@ -1,5 +1,5 @@
 /**
- * Modèle glTF riggé d'un lanceur (construit par scripts/build-launchers.mjs) et pose de ses os.
+ * Modèle glTF riggé d'un lanceur et pose de ses os.
  *
  * Le squelette reprend les articulations des boxeurs : body, torso, chest, head, sh / el / hand L-R,
  * leg / knee / foot L-R. Les os n'ont pas de rotation de repos ; le modèle est en pose en A.
@@ -17,8 +17,8 @@ import { useMemo } from 'react'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js'
-import { ballInPalm, type HandRig } from '../chase/doigts'
-import { holderOf, type Holder } from '../chase/tenue'
+import { ballInPalm, type HandRig } from '../commun/doigts'
+import { holderOf, type Holder } from '../commun/tenue'
 import { LAUNCHERS } from '../../game/dodge/launchers'
 import type { LauncherId } from '../../game/dodge/types'
 
@@ -29,7 +29,7 @@ const DOWN = new THREE.Vector3(0, -1, 0)
 const e = new THREE.Euler()
 const q = new THREE.Quaternion()
 
-export interface LauncherArm {
+interface LauncherArm {
   sh: THREE.Bone
   el: THREE.Bone
   hand: THREE.Bone

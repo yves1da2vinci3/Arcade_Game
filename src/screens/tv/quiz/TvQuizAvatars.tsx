@@ -4,7 +4,7 @@ import { listen, send, type RosterEntry } from '../../../net/bus'
 import { AVATARS, avatarOf } from '../../../game/quiz/catalog'
 import { AVATAR_IDS, type AvatarId, type QuizAvatarPick, type QuizBed } from '../../../game/quiz/types'
 import { ScaledStage } from '../../../components/ScaledStage'
-import { SoundToggle } from '../../../components/SoundToggle'
+import { TvHeader } from '../commun/TvHeader'
 import { music } from '../../../audio/music'
 import { sfx } from '../../../audio/sfx'
 import styles from './TvQuiz.module.css'
@@ -128,26 +128,14 @@ export function TvQuizAvatars({ roster, initial, bed, onDone }: Props) {
     <div className={styles.root}>
       <div className={styles.bgDots} />
       <ScaledStage>
-        <header className={styles.header}>
-          <div className={styles.brand}>
-            <div className={styles.logo}>
-              <Smile size={34} />
-            </div>
-            <div>
-              <div className={styles.kicker}>Quiz Éclair • Préparation</div>
-              <h1 className={styles.title}>Choisissez votre mascotte</h1>
-            </div>
+        <TvHeader icon={<Smile size={34} />} kicker="Quiz Éclair • Préparation" title="Choisissez votre mascotte">
+          <div className={`${styles.timer} ${timeLeft <= 5 ? styles.timerHot : ''}`}>
+            <span>
+              {lockedCount} / {n}
+            </span>
+            <b key={timeLeft}>{String(timeLeft).padStart(2, '0')}</b>
           </div>
-          <div className={styles.headerRight}>
-            <SoundToggle inline />
-            <div className={`${styles.timer} ${timeLeft <= 5 ? styles.timerHot : ''}`}>
-              <span>
-                {lockedCount} / {n}
-              </span>
-              <b key={timeLeft}>{String(timeLeft).padStart(2, '0')}</b>
-            </div>
-          </div>
-        </header>
+        </TvHeader>
 
         <section className={styles.avatarGrid}>
           {AVATARS.map((a) => {

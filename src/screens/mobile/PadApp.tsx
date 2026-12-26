@@ -4,16 +4,16 @@ import { Tv, WifiOff } from 'lucide-react'
 import { clearError, connectPad, useRoom } from '../../net/bus'
 import { MobileCode, MobileJoin } from './MobileJoin'
 import { MobileLobby } from './MobileLobby'
-import { MobilePodium } from './MobilePodium'
-import { MobileTutorial } from './MobileTutorial'
-import { MobileController } from './MobileController'
+import { MobilePodium } from './boxe/MobilePodium'
+import { MobileTutorial } from './boxe/MobileTutorial'
+import { MobileController } from './boxe/MobileController'
 import type { PadPlayer } from './useController'
 import { PadMessage } from './PadMessage'
 import { useAutoFullscreen } from './fullscreen'
 import styles from './Pad.module.css'
 
 // Le choix du boxeur affiche des portraits 3D : Three.js chargé à la demande
-const MobileSelect = lazy(() => import('./MobileSelect').then((m) => ({ default: m.MobileSelect })))
+const MobileSelect = lazy(() => import('./boxe/MobileSelect').then((m) => ({ default: m.MobileSelect })))
 // Quiz Éclair
 const MobileQuizAvatar = lazy(() => import('./quiz/MobileQuizAvatar').then((m) => ({ default: m.MobileQuizAvatar })))
 const MobileQuizPad = lazy(() => import('./quiz/MobileQuizPad').then((m) => ({ default: m.MobileQuizPad })))

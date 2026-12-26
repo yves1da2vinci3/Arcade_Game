@@ -7,17 +7,17 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Environment, Lightformer } from '@react-three/drei'
 import * as THREE from 'three'
-import { RING_ROT } from '../../../game/config'
-import { rng } from '../../chase/envKit'
-import { leafPaint, rock, JAPAN_MATS } from '../../chase/japan'
-import type { Kit } from '../../chase/kit'
-import { boards, flagstones, masonry, metal, speck, type Paint } from '../../chase/paint'
-import { Fans, KeyLight, frondPaint, palm, type Fan } from '../../chase/scenery'
-import { Static, type MatDef } from '../../chase/Static'
+import { RING_ROT } from '../../../game/boxe/config'
+import { rng } from '../../commun/envKit'
+import { leafPaint, rock, JAPAN_MATS } from '../../commun/japan'
+import type { Kit } from '../../commun/kit'
+import { boards, flagstones, masonry, metal, speck, type Paint } from '../../commun/paint'
+import { Fans, KeyLight, frondPaint, palm, type Fan } from '../../commun/scenery'
+import { Static, type MatDef } from '../../commun/Static'
 import { drawStand, standFans, type Stand } from '../../dodge/envs/stands'
 import { Backdrop, Dim, FLOOR_Y, Glows, Lift, Puffs, useHype } from '../common'
 import { cascadesMat } from '../mats'
-import { BACK, F, H, LEFT, P, RIGHT, brassLamp, eachSide, pad, steps, stool, tiedPost } from '../ringKit'
+import { BACK, F, H, LEFT, P, RIGHT, brassLamp, eachSide, facing, pad, steps, stool, tiedPost } from '../ringKit'
 import type { ArenaFx, ArenaScene } from '../theme'
 
 const GOLD = '#c8963a'
@@ -438,7 +438,6 @@ function pennant(k: Kit, mat: string, x: number, y: number, z: number, ry: numbe
   })
 }
 
-const facing = (x: number, z: number) => Math.atan2(-x, -z)
 const STANDS: Stand[] = [
   { x: -14.2, z: -4.6, ry: facing(-14.2, -4.6), w: 9, rows: 5, aisles: [0.5], y0: 0.2 },
   { x: -14.4, z: 4.2, ry: facing(-14.4, 4.2) - 0.1, w: 6, rows: 4, y0: -0.3 },

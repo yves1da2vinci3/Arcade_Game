@@ -3,7 +3,7 @@
  * images de référence (docs/ref/dodge-arena-*.jpg) : la manche 1 reprend l'esprit de l'image, les suivantes tirent
  * un autre layout au sort, sans répétition dans la partie.
  *
- * Règles des layouts (contrôlées par un script de vérification, cf. README) :
+ * Règles des layouts (contrôlées par un script de vérification, cf. docs/dodgeball.md) :
  * - 8 à 11 abris, des gros qui coupent le terrain et des petits pour une seule personne ;
  * - disposition symétrique par demi-tour : (x, z) a son jumeau en (−x, −z), les deux camps ont la même chance ;
  * - camps de départ libres (|x| > 9,2), balles du centre dégagées (x = 0, z = 0, ±2,2, ±4,2) ;
@@ -13,7 +13,7 @@
 import type { Cover, CoverKind, DodgeLayout } from './config'
 import type { DodgeArenaId } from './types'
 
-export interface DodgeArenaInfo {
+interface DodgeArenaInfo {
   id: DodgeArenaId
   name: string
   tagline: string

@@ -10,6 +10,7 @@ import { R } from './config'
 import { ESSAI, dessus, ile, NIVEAUX, sectionDe, SECTIONS, SOLIDS, type Post, type Section, type SolidDef } from './level'
 import { consigne } from './guide'
 import { TRAPS, type PadInput, type RelaisAct, type RelaisEvent, type RelaisJump, type RelaisMap, type RelaisPhase, type RelaisResult, type RelaisSnapshot, type RelaisSpec, type RelaisState, type Role, type Team, type TrapId } from './types'
+import { smooth } from '../math'
 
 export interface Solid extends SolidDef {
   /** Collision active. */
@@ -79,7 +80,7 @@ export interface Runner extends RelaisSpec {
 }
 
 /** Geste demandé avec Action et la place où il se fait. */
-export interface Va {
+interface Va {
   but: 'manivelle' | 'levier' | 'echelle' | 'gong' | 'hisser' | 'treuil' | 'planter'
   x: number
   post: Post | null
@@ -106,10 +107,6 @@ export interface Lock {
 
 const IDLE: PadInput = { x: 0, y: 0, jump: false, act: false }
 const approach = (v: number, to: number, d: number) => (v < to ? Math.min(to, v + d) : Math.max(to, v - d))
-const smooth = (u: number) => {
-  const k = Math.min(1, Math.max(0, u))
-  return k * k * (3 - 2 * k)
-}
 
 /** Montée dans les mains du partenaire pendant la courte échelle (même loi dans scripts/relais/gestes.mjs). */
 export const BOOST_TIME = R.boostStep + R.boostDip + R.boostPush
@@ -117,7 +114,7 @@ const boostLift = (t: number) => R.boostLift * smooth((t - R.boostStep - R.boost
 /** Vitesse d'une traction, de moyenne 1 : effort, puis les mains changent de place ; la corde ne s'arrête jamais tout à fait. */
 const traction = (u: number) => 0.4 + (u < 0.7 ? (0.6 * (1 - Math.cos((u / 0.7) * Math.PI * 2))) / 0.7 : 0)
 
-export interface TurnResult {
+interface TurnResult {
   section: number
   team: Team
   raw: number

@@ -7,6 +7,7 @@ import { TRAPS, type RelaisAct, type RelaisJump, type RelaisSnapshot } from '../
 import { vibrate, type PadPlayer } from '../useController'
 import { RotateHint } from '../RotateHint'
 import { FloatingStick } from '../dodge/MobileDodgePad'
+import base from '../commun/Manette.module.css'
 import d from '../dodge/MobileDodge.module.css'
 import c from '../chase/MobileChase.module.css'
 import styles from './MobileRelais.module.css'
@@ -157,7 +158,7 @@ export function MobileRelaisPad({ player }: { player: PadPlayer }) {
   const passer = player.host && (
     <button
       type="button"
-      className={d.skipBtn}
+      className={base.skipBtn}
       onClick={() => {
         vibrate(20)
         send({ t: 'skip', p: idx })

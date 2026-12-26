@@ -49,7 +49,7 @@ export interface CharacterLook {
 }
 
 /** Clip du modèle : nom de l'animation glTF et durée (secondes). `speed` : vitesse de marche naturelle (m/s). */
-export interface MocapClip {
+interface MocapClip {
   clip: string
   dur: number
   speed?: number
@@ -64,7 +64,7 @@ export interface MocapClip {
   from?: number
 }
 
-export interface MocapLook {
+interface MocapLook {
   /** Garde au repos (boucle). */
   idle: string
   /**
@@ -137,17 +137,17 @@ export interface CharacterMods {
   lowGuard: boolean
 }
 
-export interface Character {
+interface Character {
   id: CharacterId
   name: string
   /** Nom complet, s'il diffère du nom court des cartes (fiche du perso). */
   fullName?: string
-  /** Style de combat (garde et animations : three/boxer/styles.ts ; coups : game/kits.ts). */
+  /** Style de combat (garde et animations : three/boxe/boxer/styles.ts ; coups : game/boxe/kits.ts). */
   className: string
   tagline: string
   /** Réplique de l'entrée sur le ring (sous-titre). */
   quote: string
-  /** Nom de la spéciale (bouton à recharge longue : game/kits.ts). */
+  /** Nom de la spéciale (bouton à recharge longue : game/boxe/kits.ts). */
   special: string
   accent: string
   stats: { force: number; vitesse: number }
@@ -536,7 +536,7 @@ export const CHARACTERS: Record<CharacterId, Character> = {
 
 /**
  * Patin d'entraînement : mannequin de frappe en cuir noir capitonné, cibles blanches et numéros, liserés
- * rouges et fauves (modèle glTF construit par scripts/build-pantin.mjs). Il reprend le kit, la garde et
+ * rouges et fauves (modèle glTF). Il reprend le kit, la garde et
  * l'esquive de Titan. Les couleurs ci-dessous servent au modèle procédural affiché pendant le chargement.
  */
 export const PATIN_LOOK: CharacterLook = {

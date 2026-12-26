@@ -1,7 +1,7 @@
 /** Charge le squelette et les animations d'un modèle de boxeur sans navigateur (ni maillage ni textures), pour les contrôles. */
 import * as THREE from 'three'
-import { CHARACTERS, type CharacterId } from '../src/game/characters'
-import { poseModel } from '../src/three/boxer/modelPose'
+import { CHARACTERS, type CharacterId } from '../src/game/boxe/characters'
+import { poseModel } from '../src/three/boxe/boxer/modelPose'
 import { NodeIO, type Node } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { MeshoptDecoder } from 'meshoptimizer'

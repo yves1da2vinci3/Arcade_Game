@@ -5,10 +5,10 @@
  */
 import * as THREE from 'three'
 import type { Cover, CoverKind } from '../../game/dodge/config'
-import type { Kit } from '../chase/kit'
-import { metal } from '../chase/paint'
-import { BASE_MATS, crateBox, frustum, palletStack, tire } from '../chase/props'
-import type { MatDef } from '../chase/Static'
+import type { Kit } from '../commun/kit'
+import { metal } from '../commun/paint'
+import { BASE_MATS, crateBox, frustum, palletStack, tire } from '../commun/props'
+import type { MatDef } from '../commun/Static'
 
 /** Toile plastifiée : presque unie, plis légers. */
 export function fabric(g: CanvasRenderingContext2D, s: number) {
@@ -132,7 +132,7 @@ export function surfboard(k: Kit, x: number, y: number, z: number, h: number, co
 }
 
 /** Râtelier en bois et ses planches de surf. */
-export function surfRack(k: Kit, half: number, colors: [string, string][]) {
+function surfRack(k: Kit, half: number, colors: [string, string][]) {
   const c = '#8a5f3a'
   for (const s of [-1, 1]) {
     k.slab('wood', s * (half - 0.05), 0, 0, 0.09, 0.95, 0.09, { color: c, bevel: 0.01, ao: 0.3 })
@@ -191,7 +191,7 @@ export function plinth(k: Kit, x: number, y: number, z: number, w: number, d: nu
 }
 
 /** Pile de tapis bleus, dessus légèrement froissé. */
-export function matPile(k: Kit, x: number, y: number, z: number, w: number, d: number, n: number, t = 0.22) {
+function matPile(k: Kit, x: number, y: number, z: number, w: number, d: number, n: number, t = 0.22) {
   for (let i = 0; i < n; i++) {
     const j = Math.sin(i * 5.3 + x) * 0.025
     k.slab('vinyl', x + j, y + i * t, z - j, w, t - 0.012, d, { color: i % 2 ? '#2c5698' : '#3263ab', bevel: 0.04, ao: i ? 0 : 0.35 })
@@ -213,7 +213,7 @@ export function benchStack(k: Kit, x: number, y: number, z: number, L: number, n
 }
 
 /** Malle de transport : panneaux bleu-gris, cornières et coins d'aluminium. */
-export function flightCase(k: Kit, x: number, y: number, z: number, w: number, h: number, d: number) {
+function flightCase(k: Kit, x: number, y: number, z: number, w: number, h: number, d: number) {
   k.slab('vinyl', x, y + 0.08, z, w - 0.03, h - 0.08, d - 0.03, { color: '#3d5c86', ao: 0.3 })
   const a = '#aab2bc'
   const t = 0.045

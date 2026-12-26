@@ -5,11 +5,12 @@ import { CHASE_CHARS } from '../../../game/chase/chars'
 import { CHASE_CHAR_IDS, type ChaseCharId } from '../../../game/chase/types'
 import { TEAM_COLOR, TEAM_NAME } from '../../../game/relais/textes'
 import type { RelaisPick } from '../../../game/relais/types'
-import { ChasePortrait3D, ChasePortraitCanvas } from '../../../three/chase/ChasePortrait3D'
+import { ChasePortrait3D } from '../../../three/chase/ChasePortrait3D'
 import { sfx } from '../../../audio/sfx'
 import { vibrate, type PadPlayer } from '../useController'
-import d from '../dodge/MobileDodge.module.css'
+import d from '../commun/Manette.module.css'
 import styles from './MobileRelais.module.css'
+import { PortraitCanvas } from '../../../three/commun/PortraitCanvas'
 
 /** Un geste local s'affiche tout de suite, le temps que la TV réponde (ms). */
 const TRUST = 700
@@ -65,7 +66,7 @@ export function MobileRelaisSelect({ player }: { player: PadPlayer }) {
 
   return (
     <div className={d.selRoot} style={{ ['--c' as string]: player.color, ['--a' as string]: c.accent, ['--t' as string]: me ? TEAM_COLOR[me.team] : player.color }}>
-      <ChasePortraitCanvas />
+      <PortraitCanvas front />
       <header className={d.selHead}>
         <span className={d.who}>
           J{player.slot + 1} • {player.name}

@@ -13,7 +13,7 @@ import { MAP_INFO } from '../../game/relais/textes'
 import { relaisBots } from '../../game/relais/types'
 import { themeOf } from '../../game/quiz/catalog'
 import { ScaledStage } from '../../components/ScaledStage'
-import { SoundToggle } from '../../components/SoundToggle'
+import { TvHeader } from './commun/TvHeader'
 import { music } from '../../audio/music'
 import { sfx } from '../../audio/sfx'
 import styles from './TvLobby.module.css'
@@ -25,7 +25,7 @@ const arenaLabel = (view: RoomView) => {
 }
 
 /** Places occupées par les bots dans le salon : les premières couleurs libres. */
-export function lobbyBotSlots(view: RoomView) {
+function lobbyBotSlots(view: RoomView) {
   const ready = view.slots.filter((s) => s?.ready && s.connected).length
   return view.slots.flatMap((s, i) => (s ? [] : [i])).slice(0, view.mode === 'relais' ? relaisBots(Math.max(1, ready)) : view.bots.count)
 }
@@ -95,25 +95,18 @@ export function TvLobby({ view, status }: { view: RoomView; status: NetStatus })
     <div className={styles.root}>
       <div className={styles.bgGrid} />
       <ScaledStage>
-        <header className={styles.header}>
-          <div className={styles.brand}>
-            <div className={styles.logo}>
-              <img src="/logo.jpg" alt="" width={38} height={38} />
-            </div>
-            <div>
-              <div className={styles.kicker}>Arcade Party • Salon</div>
-              <h1 className={styles.title}>{game.name}</h1>
-            </div>
-          </div>
-          <div className={styles.headerRight}>
-            {status !== 'online' && (
+        <TvHeader
+          icon={<img src="/logo.jpg" alt="" width={38} height={38} />}
+          kicker="Arcade Party • Salon"
+          title={game.name}
+          before={
+            status !== 'online' && (
               <span className={styles.net}>
                 <WifiOff size={20} /> Reconnexion au serveur…
               </span>
-            )}
-            <SoundToggle inline />
-          </div>
-        </header>
+            )
+          }
+        />
 
         <main className={styles.main} style={view.arenaPick ? { visibility: 'hidden' } : undefined}>
           <section className={styles.join}>

@@ -5,10 +5,10 @@
 import { CHARACTERS } from './characters'
 import type { BoxingSim, SimEvent } from './sim'
 
-export const JAB_WORDS = ['BAM !', 'PAF !', 'POW !', 'BIM !', 'TCHAK !']
-export const STRONG_WORDS = ['K-POW !', 'BOUM !', 'CRAC !', 'WHAM !']
+const JAB_WORDS = ['BAM !', 'PAF !', 'POW !', 'BIM !', 'TCHAK !']
+const STRONG_WORDS = ['K-POW !', 'BOUM !', 'CRAC !', 'WHAM !']
 
-export type HitBubbleKind = 'jab' | 'strong' | 'block' | 'perfect' | 'ko'
+type HitBubbleKind = 'jab' | 'strong' | 'block' | 'perfect' | 'ko'
 
 export interface HitBubble {
   /** Index du joueur dont la carte affiche la bulle. */

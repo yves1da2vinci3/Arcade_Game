@@ -16,6 +16,7 @@ import { BALL_RULES, ballCount, DODGE, DODGE_BOTS, type Cover, type DodgeLayout 
 import { clearShot, hideSpot, pushOut, segCover, steer } from './covers'
 import { launcherOf, type LauncherMods } from './launchers'
 import { DODGE_ARENA_IDS, type BallId, type DodgeArenaId, type DodgeArenaPick, type DodgePhase, type DodgePlayerState, type DodgeResult, type DodgeSnapshot, type GhostAct, type LauncherId } from './types'
+import { clamp, rand } from '../math'
 
 export interface DodgeSpec {
   slot: number
@@ -106,7 +107,7 @@ export interface DodgePlayer extends DodgeSpec {
 }
 
 /** Lutte pour une balle : voleur contre porteur, efforts (0–100), durée écoulée. */
-export interface Struggle {
+interface Struggle {
   thief: number
   carrier: number
   t: number
@@ -115,7 +116,7 @@ export interface Struggle {
 }
 
 /** `gone` : balle normale retirée par la chasse finale (elle s'enfonce, puis reste cachée ; son index ne change pas). */
-export type BallState = 'ground' | 'held' | 'flying' | 'gone'
+type BallState = 'ground' | 'held' | 'flying' | 'gone'
 
 export interface Ball {
   idx: number
@@ -142,13 +143,13 @@ export interface Ball {
   curve: number
 }
 
-export interface DodgeBonus {
+interface DodgeBonus {
   x: number
   z: number
   t: number
 }
 
-export type DodgeEvent =
+type DodgeEvent =
   | { type: 'phase'; phase: DodgePhase; round: number; winner?: number; reason?: 'last' | 'time' | 'draw' }
   | { type: 'throw'; who: number; super: boolean; foot: 0 | 1 | 2 }
   | { type: 'hit'; attacker: number; target: number; x: number; z: number; super: boolean; gold: boolean }
@@ -177,11 +178,10 @@ export type DodgeEvent =
   | { type: 'struggleEnd'; thief: number; carrier: number; winner: number }
   | { type: 'over' }
 
-const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
-/** Hachage FNV-1a d'une chaîne (tirage du layout d'une manche). */
 /** Outil de développement (/dev/dodge?layout=N) : index du layout imposé à chaque manche, −1 sinon. */
 export const DODGE_DEV = { layout: -1 }
 
+/** Hachage FNV-1a d'une chaîne (tirage du layout d'une manche). */
 function hash(s: string) {
   let h = 2166136261
   for (let i = 0; i < s.length; i++) {
@@ -190,7 +190,6 @@ function hash(s: string) {
   }
   return h >>> 0
 }
-const rand = (a: number, b: number) => a + Math.random() * (b - a)
 
 export class DodgeSim {
   players: DodgePlayer[]

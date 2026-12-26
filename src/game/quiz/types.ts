@@ -36,7 +36,7 @@ export interface QuizSettings {
 
 export const DEFAULT_QUIZ_SETTINGS: QuizSettings = { theme: 'mix', customTheme: '', count: 10, duration: 15, specials: true, bed: 'studio' }
 
-export type Difficulty = 'easy' | 'normal' | 'hard'
+type Difficulty = 'easy' | 'normal' | 'hard'
 
 export interface QuizQuestion {
   id: string

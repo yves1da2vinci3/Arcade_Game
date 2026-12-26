@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { CheckCircle2, ChevronLeft, ChevronRight, Lock, Zap } from 'lucide-react'
-import { KITS, kitNames, seqLabel } from '../../game/kits'
-import { CHARACTERS, CHARACTER_IDS } from '../../game/characters'
-import { listen, send } from '../../net/bus'
-import { Portrait, PortraitCanvas } from '../../three/Portrait'
-import { sfx } from '../../audio/sfx'
-import { RotateHint } from './RotateHint'
-import { vibrate, type PadPlayer } from './useController'
+import { KITS, kitNames, seqLabel } from '../../../game/boxe/kits'
+import { CHARACTERS, CHARACTER_IDS } from '../../../game/boxe/characters'
+import { listen, send } from '../../../net/bus'
+import { Portrait } from '../../../three/boxe/Portrait'
+import { sfx } from '../../../audio/sfx'
+import { RotateHint } from '../RotateHint'
+import { vibrate, type PadPlayer } from '../useController'
 import styles from './MobileSelect.module.css'
+import { PortraitCanvas } from '../../../three/commun/PortraitCanvas'
 
 /** Vignettes : grille presque carrée (9 boxeurs : 3 × 3), toutes visibles sans défilement. */
 const THUMB_COLS = Math.ceil(Math.sqrt(CHARACTER_IDS.length))

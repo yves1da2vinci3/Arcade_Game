@@ -1,5 +1,5 @@
 /**
- * Outils communs aux scripts de construction des modèles (build-nova, build-launchers, build-bonus, build-balls, models/rigged.mjs).
+ * Outils communs aux scripts de construction des modèles (models/rigged.mjs et les build-*.mjs).
  *
  * Conventions : figure de 1,9 de haut (avant look.scale), pieds à y = 0, face vers +z,
  * gauche du personnage = +x. Le squelette reprend les articulations du rig procédural
@@ -49,11 +49,6 @@ export function normalize(pos, height) {
   /** Même transformation pour un point isolé (ex. articulation du fichier source). */
   const apply = (p) => [(p[0] - cx) * scale, (p[1] - box.min[1]) * scale, (p[2] - cz) * scale]
   return { src: box, scale, apply }
-}
-
-export const smooth = (e0, e1, x) => {
-  const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)))
-  return t * t * (3 - 2 * t)
 }
 
 /** Moyenne (x, z) des sommets d'une tranche horizontale filtrée. */
@@ -169,147 +164,6 @@ export function simplifyPbr(prim, { headFrac, headTris, totalTris, extra = {}, k
 }
 
 /**
- * Tête symétrique : au-dessus de `fromY`, le côté `keep` (+1 = x > 0, gauche du personnage ; -1 = droite)
- * est gardé et recopié en miroir de l'autre côté, à la place de l'original (coiffure qui part d'un seul côté).
- * S'applique à la primitive source (POSITION, NORMAL, TEXCOORD_0), avant simplification.
- *
- * Les triangles sont découpés le long des plans y = fromY et x = 0, sans recouvrement :
- * - partout, la partie sous fromY est gardée telle quelle ;
- * - au-dessus, la partie du côté gardé est conservée puis recopiée (x, normale x opposés, mêmes UV,
- *   sens des triangles inversé) ;
- * - les sommets créés sur une arête découpée sont partagés par les deux triangles voisins (pas de fente) ;
- * - sur le plan x = 0, original et copie partagent les mêmes sommets, normale ramenée dans le plan
- *   (pas d'arête vive au milieu du visage) ;
- * - au bord y = fromY du côté remplacé, les sommets de coupe sont aimantés (`weld`) sur ceux de la copie :
- *   le cou étant symétrique à quelques millimètres près, la jonction se referme.
- * Pas d'attribut TANGENT : three calcule le repère de la normal map avec les dérivées, la copie reste juste.
- */
-export function mirrorHead(prim, { fromY, keep = 1, weld = 0.006, log }) {
-  const P0 = prim.getAttribute('POSITION').getArray()
-  const N0 = prim.getAttribute('NORMAL').getArray()
-  const T0 = prim.getAttribute('TEXCOORD_0').getArray()
-  const I0 = prim.getIndices().getArray()
-  const p = Array.from(P0), n = Array.from(N0), t = Array.from(T0)
-  const nv0 = P0.length / 3
-
-  // Sommet interpolé sur l'arête (a, b), partagé par les triangles voisins (une entrée par plan et par arête)
-  const cache = new Map()
-  const cut = (plane, a, b, fa, fb) => {
-    const key = `${plane}:${Math.min(a, b)}:${Math.max(a, b)}`
-    let v = cache.get(key)
-    if (v !== undefined) return v
-    const u = fa / (fa - fb)
-    const lerp = (arr, size) => {
-      for (let c = 0; c < size; c++) arr.push(arr[size * a + c] + (arr[size * b + c] - arr[size * a + c]) * u)
-    }
-    lerp(p, 3)
-    lerp(n, 3)
-    lerp(t, 2)
-    v = p.length / 3 - 1
-    const l = Math.hypot(n[3 * v], n[3 * v + 1], n[3 * v + 2]) || 1
-    for (let c = 0; c < 3; c++) n[3 * v + c] /= l
-    if (plane === 'y') p[3 * v + 1] = fromY
-    else p[3 * v] = 0
-    cache.set(key, v)
-    return v
-  }
-  // Polygone (liste de sommets) découpé à f(v) >= 0 (Sutherland-Hodgman)
-  const clip = (poly, plane, f) => {
-    const out = []
-    for (let i = 0; i < poly.length; i++) {
-      const a = poly[i], b = poly[(i + 1) % poly.length]
-      const fa = f(a), fb = f(b)
-      if (fa >= 0) out.push(a)
-      if ((fa >= 0) !== (fb >= 0) && fa !== 0 && fb !== 0) out.push(cut(plane, a, b, fa, fb))
-    }
-    return out
-  }
-  const below = (v) => fromY - p[3 * v + 1]
-  const above = (v) => p[3 * v + 1] - fromY
-  const side = (v) => keep * p[3 * v]
-  const fan = (poly, list) => {
-    for (let i = 1; i + 1 < poly.length; i++) list.push(poly[0], poly[i], poly[i + 1])
-  }
-
-  const out = [], half = []
-  let removed = 0
-  for (let k = 0; k < I0.length; k += 3) {
-    const tri = [I0[k], I0[k + 1], I0[k + 2]]
-    if (tri.every((v) => below(v) >= 0)) {
-      out.push(...tri)
-      continue
-    }
-    fan(clip(tri, 'y', below), out)
-    const top = clip(clip(tri, 'y', above), 'x', side)
-    fan(top, half)
-    if (!top.length) removed++
-  }
-
-  // Copie en miroir du côté gardé
-  const mirror = new Map()
-  let seam = 0
-  const mirrored = (v) => {
-    let m = mirror.get(v)
-    if (m !== undefined) return m
-    if (Math.abs(p[3 * v]) < 1e-6) {
-      // Sur le plan de symétrie : sommet partagé, normale ramenée dans le plan
-      n[3 * v] = 0
-      const l = Math.hypot(n[3 * v + 1], n[3 * v + 2]) || 1
-      n[3 * v + 1] /= l
-      n[3 * v + 2] /= l
-      m = v
-      seam++
-    } else {
-      p.push(-p[3 * v], p[3 * v + 1], p[3 * v + 2])
-      n.push(-n[3 * v], n[3 * v + 1], n[3 * v + 2])
-      t.push(t[2 * v], t[2 * v + 1])
-      m = p.length / 3 - 1
-    }
-    mirror.set(v, m)
-    return m
-  }
-  const copy = []
-  for (let k = 0; k < half.length; k += 3) copy.push(mirrored(half[k]), mirrored(half[k + 2]), mirrored(half[k + 1]))
-
-  // Jonction du cou côté remplacé : sommets de coupe aimantés sur ceux de la copie
-  const rim = [...new Set(copy)].filter((v) => p[3 * v + 1] === fromY && side(v) < 0)
-  const cell = weld
-  const grid = new Map()
-  for (const v of rim) {
-    const key = `${Math.round(p[3 * v] / cell)},${Math.round(p[3 * v + 2] / cell)}`
-    ;(grid.get(key) ?? grid.set(key, []).get(key)).push(v)
-  }
-  let welded = 0
-  for (const v of new Set(out)) {
-    if (v < nv0 || p[3 * v + 1] !== fromY || side(v) >= 0) continue
-    const gx = Math.round(p[3 * v] / cell), gz = Math.round(p[3 * v + 2] / cell)
-    let best = -1, bd = weld
-    for (let a = -1; a <= 1; a++)
-      for (let b = -1; b <= 1; b++)
-        for (const w of grid.get(`${gx + a},${gz + b}`) ?? []) {
-          const d = Math.hypot(p[3 * w] - p[3 * v], p[3 * w + 2] - p[3 * v + 2])
-          if (d < bd) (bd = d), (best = w)
-        }
-    if (best >= 0) {
-      p[3 * v] = p[3 * best]
-      p[3 * v + 2] = p[3 * best + 2]
-      welded++
-    }
-  }
-
-  const idx = [...out, ...half, ...copy]
-  prim.getAttribute('POSITION').setArray(Float32Array.from(p))
-  prim.getAttribute('NORMAL').setArray(Float32Array.from(n))
-  prim.getAttribute('TEXCOORD_0').setArray(Float32Array.from(t))
-  prim.getIndices().setArray(Uint32Array.from(idx))
-  log(
-    `tête symétrique au-dessus de ${fromY} (côté ${keep > 0 ? 'gauche, x > 0' : 'droit, x < 0'} gardé) :`,
-    `${I0.length / 3} → ${idx.length / 3} triangles (${half.length / 3} gardés + copie, ${removed} retirés),`,
-    `${seam} sommets sur l'axe, ${welded} / ${rim.length} sommets du cou aimantés`,
-  )
-}
-
-/**
  * Textures PBR réduites en JPEG : couleur 2048², normales 1024², métal / rugosité 512² par défaut
  * (`size` : autres côtés, ex. couleur 1024² pour limiter la mémoire vidéo).
  */
@@ -405,98 +259,6 @@ export function addSpineAndFeet(bones, B, Y, anklePos, chestZ) {
   bones[B.shL].parent = B.chest
   bones[B.shR].parent = B.chest
   for (const [side, s] of [['L', 1], ['R', -1]]) B['foot' + side] = bones.push({ name: 'foot' + side, parent: B['knee' + side], p: anklePos(side, s) }) - 1
-}
-
-/**
- * Part « bras » de chaque sommet, pour un modèle dont les bras ne touchent pas le corps sous l'aisselle :
- * - sous `armTop`, chaque bras est une composante connexe du maillage coupé à cette hauteur
- *   (part 1 ou 0, quel que soit l'écart entre gant et short) ;
- * - au-dessus, seuil en |x| fondu : de (lo0, hi0) à l'aisselle vers (lo1, hi1) 10 cm plus haut,
- *   puis effacé entre fade[0] et fade[1] (haut de l'épaule).
- * `ids` : identifiant canonique par position (positionIds), pour franchir les coutures d'UV.
- */
-export function componentArms(pos, idx, ids, idCount, { armTop, inner: [lo0, hi0, lo1, hi1], fade, log }) {
-  const nv = pos.length / 3
-  const inArm = new Uint8Array(nv)
-  const { find, union } = unionFind(idCount)
-  for (let t = 0; t < idx.length; t += 3)
-    for (let k = 0; k < 3; k++) {
-      const a = idx[t + k], b = idx[t + ((k + 1) % 3)]
-      if (pos[3 * a + 1] < armTop && pos[3 * b + 1] < armTop) union(ids[a], ids[b])
-    }
-  const comps = new Map()
-  for (let i = 0; i < nv; i++) {
-    if (pos[3 * i + 1] >= armTop) continue
-    const r = find(ids[i])
-    const c = comps.get(r) ?? { n: 0, sx: 0, minY: Infinity }
-    c.n++
-    c.sx += Math.abs(pos[3 * i])
-    c.minY = Math.min(c.minY, pos[3 * i + 1])
-    comps.set(r, c)
-  }
-  const arms = new Set([...comps].filter(([, c]) => c.sx / c.n > 0.2 && c.minY > 0.5 && c.n > 200).map(([r]) => r))
-  log('composantes sous l\'aisselle :', [...comps.values()].sort((a, b) => b.n - a.n).slice(0, 6).map((c) => `${c.n}${c.sx / c.n > 0.2 && c.minY > 0.5 ? ' (bras)' : ''}`).join(', '))
-  if (arms.size !== 2) throw new Error(`2 bras attendus sous l'aisselle, ${arms.size} trouvés`)
-  for (let i = 0; i < nv; i++) if (pos[3 * i + 1] < armTop && arms.has(find(ids[i]))) inArm[i] = 1
-
-  return (i) => {
-    const x = Math.abs(pos[3 * i]), y = pos[3 * i + 1]
-    if (y < armTop) return inArm[i]
-    const t = smooth(armTop, armTop + 0.1, y)
-    const lo = lo0 + (lo1 - lo0) * t
-    const hi = hi0 + (hi1 - hi0) * t
-    return smooth(lo, hi, x) * (1 - smooth(fade[0], fade[1], y))
-  }
-}
-
-/**
- * Poids d'un sommet : bras (épaule / coude), tête, torse, bassin, jambes, avec fondus aux
- * articulations. `arm` (0 à 1) est la part « bras » du sommet, calculée par le script du perso.
- */
-export function weightsOf(B, Y, x, y, arm) {
-  const side = x >= 0 ? 'L' : 'R'
-  const fore = smooth(Y.elbow + 0.06, Y.elbow - 0.06, y)
-  const head = smooth(Y.neck - 0.04, Y.neck + 0.05, y)
-  const torso = smooth(Y.waist - 0.09, Y.waist + 0.04, y)
-  // Jambe : fondu juste au-dessus de l'entrejambe (la cuisse entière suit la hanche). Au centre de
-  // l'entrejambe, le poids reste au bassin : le short ne se déchire pas entre les deux jambes.
-  let leg = smooth(Y.hip + 0.04, Y.hip - 0.07, y)
-  if (Y.crotch !== undefined && y > Y.crotch - 0.03) leg *= smooth(0.0, 0.07, Math.abs(x))
-  // Gant : suit le poignet (fondu de 6 cm) ; poitrine : moitié haute du buste ; pied : sous la cheville
-  const hand = B['hand' + side] !== undefined && B.chest !== undefined ? smooth(Y.wrist + 0.03, Y.wrist - 0.03, y) : 0
-  const chest = B.chest !== undefined ? smooth(Y.chest - 0.1, Y.chest + 0.1, y) : 0
-  const foot = B['foot' + side] !== undefined ? smooth(Y.ankle + 0.035, Y.ankle - 0.03, y) : 0
-  const w = new Map()
-  const add = (b, v) => v > 1e-4 && w.set(b, (w.get(b) ?? 0) + v)
-  add(B['sh' + side], arm * (1 - fore))
-  add(B['el' + side], arm * fore * (1 - hand))
-  if (hand) add(B['hand' + side], arm * fore * hand)
-  const rest = 1 - arm
-  add(B.head, rest * head)
-  add(B.torso, rest * (1 - head) * torso * (1 - chest))
-  if (chest) add(B.chest, rest * (1 - head) * torso * chest)
-  // Cuisse / tibia : fondu de 10 cm autour du genou
-  const shin = smooth(Y.knee + 0.05, Y.knee - 0.05, y)
-  add(B['leg' + side], rest * (1 - torso) * leg * (1 - shin))
-  add(B['knee' + side], rest * (1 - torso) * leg * shin * (1 - foot))
-  if (foot) add(B['foot' + side], rest * (1 - torso) * leg * shin * foot)
-  add(B.body, rest * (1 - torso) * (1 - leg))
-  const top = [...w].sort((a, b) => b[1] - a[1]).slice(0, 4)
-  const sum = top.reduce((a, [, v]) => a + v, 0)
-  return top.map(([b, v]) => [b, v / sum])
-}
-
-/** JOINTS_0 / WEIGHTS_0 de tous les sommets, d'après `weightsOf`, plus `skinInfo`. */
-export function skinVertices(P, bones, B, Y, armOfVertex, gloveBelow = Y.wrist) {
-  const nv = P.length / 3
-  const JOINTS = new Uint8Array(nv * 4)
-  const WEIGHTS = new Float32Array(nv * 4)
-  for (let i = 0; i < nv; i++)
-    weightsOf(B, Y, P[3 * i], P[3 * i + 1], armOfVertex(i)).forEach(([b, v], k) => {
-      JOINTS[4 * i + k] = b
-      WEIGHTS[4 * i + k] = v
-    })
-  return { JOINTS, WEIGHTS, ...skinInfo(P, bones, JOINTS, WEIGHTS, gloveBelow) }
 }
 
 /**

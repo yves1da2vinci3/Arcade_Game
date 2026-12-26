@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { useSim } from '../game/SimContext'
-import { CHARACTERS } from '../game/characters'
+import { useSim } from '../../game/boxe/SimContext'
+import { CHARACTERS } from '../../game/boxe/characters'
 
 const MAX_SPARKS = 320
 /** Ondes de choc des coups spéciaux (pool fixe). */
@@ -27,7 +27,7 @@ interface Spark {
 /**
  * Gerbes d'étincelles à chaque impact, à la hauteur du coup, et onde de choc colorée (anneau face caméra
  * + anneau au sol) pour les coups lourds, les spéciales et les combos. Les onomatopées (« BAM ! »…) s'affichent sur les cartes
- * des joueurs du HUD (TvFight, src/game/hitWords.ts), pas sur le ring.
+ * des joueurs du HUD (TvFight, src/game/boxe/hitWords.ts), pas sur le ring.
  */
 export function HitFx() {
   const sim = useSim()

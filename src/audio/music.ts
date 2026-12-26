@@ -11,8 +11,8 @@ import { audio, midi, noise, tone, type Out } from './engine'
 import type { QuizBed } from '../game/quiz/types'
 import { ONE_SHOT, trackUrl, type ArenaTrack, type FileTrack } from './tracks'
 
-export type TrackName = 'select' | 'fight' | 'victory'
-export type QuizMood = 'salon' | 'question' | 'rush' | 'reveal' | 'podium'
+type TrackName = 'select' | 'fight' | 'victory'
+type QuizMood = 'salon' | 'question' | 'rush' | 'reveal' | 'podium'
 
 type PlayName = TrackName | `quiz_${QuizBed}`
 

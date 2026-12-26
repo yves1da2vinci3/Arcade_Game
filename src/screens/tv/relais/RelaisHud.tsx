@@ -13,7 +13,7 @@ import { TRAPS, type Consigne, type Role, type Team, type TrapId } from '../../.
 import styles from './RelaisHud.module.css'
 
 export const TRAP_ICON: Record<TrapId, LucideIcon> = { vent: Wind, bloc: Blocks, panneau: DoorClosed }
-export const ROLE_ICON: Record<Role, LucideIcon> = { sauteur: ChevronsUp, ancre: Anchor }
+const ROLE_ICON: Record<Role, LucideIcon> = { sauteur: ChevronsUp, ancre: Anchor }
 export const s1 = (v: number) => v.toFixed(1).replace('.', ',')
 
 /** Chrono lu dans la simulation à chaque image. */

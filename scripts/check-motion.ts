@@ -21,11 +21,11 @@
  * MOTION_TRACE=ken:ushiro ou MOTION_TRACE=nova:#2 pour la trace image par image d'un coup ou d'un combo)
  */
 import * as THREE from 'three'
-import { CHARACTER_IDS, type CharacterId } from '../src/game/characters'
-import { KITS, clipP, type ActionId, type MoveDef } from '../src/game/kits'
-import { BoxingSim } from '../src/game/sim'
-import { animateRig, type BoxerRig } from '../src/three/boxer/BoxerModel'
-import { applyPose, type PosedModel } from '../src/three/boxer/modelPose'
+import { CHARACTER_IDS, type CharacterId } from '../src/game/boxe/characters'
+import { KITS, clipP, type ActionId, type MoveDef } from '../src/game/boxe/kits'
+import { BoxingSim } from '../src/game/boxe/sim'
+import { animateRig, type BoxerRig } from '../src/three/boxe/boxer/BoxerModel'
+import { applyPose, type PosedModel } from '../src/three/boxe/boxer/modelPose'
 import { loadModel } from './load-model'
 
 const DT = 1 / 60

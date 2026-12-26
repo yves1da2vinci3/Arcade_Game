@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
-import { defaultCharacters, type CharacterId } from '../../game/characters'
+import { defaultCharacters, type CharacterId } from '../../game/boxe/characters'
 import { connectConsole, send, useRoom } from '../../net/bus'
 import type { AvatarId } from '../../game/quiz/types'
 import { LAUNCHER_IDS, type LauncherId } from '../../game/dodge/types'
@@ -12,10 +12,10 @@ import { TvBoot } from './TvBoot'
 import styles from './TvLobby.module.css'
 
 // Les écrans 3D embarquent Three.js : chargés à la demande
-const TvSelect = lazy(() => import('./TvSelect').then((m) => ({ default: m.TvSelect })))
-const TvFight = lazy(() => import('./TvFight').then((m) => ({ default: m.TvFight })))
-const TvTutorial = lazy(() => import('./TvTutorial').then((m) => ({ default: m.TvTutorial })))
-const TvPodium = lazy(() => import('./TvPodium').then((m) => ({ default: m.TvPodium })))
+const TvSelect = lazy(() => import('./boxe/TvSelect').then((m) => ({ default: m.TvSelect })))
+const TvFight = lazy(() => import('./boxe/TvFight').then((m) => ({ default: m.TvFight })))
+const TvTutorial = lazy(() => import('./boxe/TvTutorial').then((m) => ({ default: m.TvTutorial })))
+const TvPodium = lazy(() => import('./boxe/TvPodium').then((m) => ({ default: m.TvPodium })))
 // Quiz Éclair : écrans 2D, sans Three.js
 const TvQuizAvatars = lazy(() => import('./quiz/TvQuizAvatars').then((m) => ({ default: m.TvQuizAvatars })))
 const TvQuiz = lazy(() => import('./quiz/TvQuiz').then((m) => ({ default: m.TvQuiz })))

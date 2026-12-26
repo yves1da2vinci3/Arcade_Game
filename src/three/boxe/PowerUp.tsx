@@ -1,9 +1,9 @@
 import { Suspense, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { useSim } from '../game/SimContext'
-import type { BonusType } from '../game/config'
-import { BonusMesh } from './bonusModels'
+import { useSim } from '../../game/boxe/SimContext'
+import type { BonusType } from '../../game/boxe/config'
+import { BonusMesh } from '../commun/bonusModels'
 import { makeGlowTexture } from './textures'
 
 const COLORS: Record<BonusType, string> = { gold: '#ffc233', drink: '#3dff9a', boots: '#3fd0ff' }

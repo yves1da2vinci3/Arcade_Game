@@ -5,7 +5,7 @@
  * Garde « orthodoxe » : pied et bras gauches devant. Le bassin se met de profil (`blade`),
  * le buste se redresse en partie et la tête reste face à l'adversaire.
  */
-import type { CharacterId } from '../../game/characters'
+import type { CharacterId } from '../../../game/boxe/characters'
 import type { LegPose } from './moves'
 
 /**
@@ -24,7 +24,7 @@ export interface GloveTarget {
   wx?: number
 }
 
-export interface FightStyle {
+interface FightStyle {
   /** Gant avant (gauche) et arrière (droit) en garde. */
   lead: GloveTarget
   rear: GloveTarget

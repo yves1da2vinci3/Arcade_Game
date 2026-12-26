@@ -2,13 +2,13 @@
 import { BALL_RULES } from './config'
 import type { BallId } from './types'
 
-export interface BallInfo {
+interface BallInfo {
   id: BallId
   name: string
   tagline: string
   /** Effet de jeu, en clair (salon). */
   effect: string
-  /** Modèle glTF (scripts/build-balls.mjs), diamètre 1. */
+  /** Modèle glTF, diamètre 1. */
   model: string
   /** Couleur de la traînée en vol (Super-Tir : `superTrail`). */
   trail: string

@@ -4,7 +4,7 @@
  * l'interface, dessine toutes les <View> (un seul contexte WebGL) ; le fond dégradé reste en CSS dans la carte.
  */
 import { Suspense, useEffect, useRef, type CSSProperties } from 'react'
-import { Canvas, useFrame } from '@react-three/fiber'
+import { useFrame } from '@react-three/fiber'
 import { PerspectiveCamera, View } from '@react-three/drei'
 import * as THREE from 'three'
 import { chaseCharOf } from '../../game/chase/chars'
@@ -12,7 +12,7 @@ import type { ChaseCharId } from '../../game/chase/types'
 import { useChaseRig, type ChaseClip } from './chaseRig'
 
 /** rest : souffle sur place ; win : célébration en boucle (vainqueur). */
-export type ChaseMood = 'rest' | 'win'
+type ChaseMood = 'rest' | 'win'
 
 function PortraitScene({ id, seed, celebrate, mood }: { id: ChaseCharId; seed: number; celebrate: number; mood: ChaseMood }) {
   const rig = useChaseRig(id)
@@ -110,16 +110,3 @@ export function ChasePortrait3D({
   )
 }
 
-/** Canvas plein écran, transparent, AU-DESSUS de l'interface : il ne dessine que les persos. */
-export function ChasePortraitCanvas() {
-  return (
-    <Canvas
-      style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', pointerEvents: 'none', zIndex: 30 }}
-      dpr={[1, 2]}
-      gl={{ antialias: true, alpha: true }}
-      eventSource={document.body}
-    >
-      <View.Port />
-    </Canvas>
-  )
-}

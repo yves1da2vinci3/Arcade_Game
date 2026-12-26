@@ -70,7 +70,7 @@ export type RelaisEvent =
 // ───────────── Salon, choix, téléphones ─────────────
 
 /** Nombre de sections : toujours impair. */
-export type RelaisNiveau = 5 | 7 | 9
+type RelaisNiveau = 5 | 7 | 9
 export const RELAIS_NIVEAUX: RelaisNiveau[] = [5, 7, 9]
 export type RelaisMap = 'crepuscule' | 'neige' | 'bains' | 'canyon'
 export const RELAIS_MAPS: RelaisMap[] = ['crepuscule', 'neige', 'bains', 'canyon']
@@ -118,7 +118,7 @@ export interface Consigne {
   roue?: [number, number, number, number]
 }
 
-export interface RelaisPlayerSnap {
+interface RelaisPlayerSnap {
   slot: number
   name: string
   char: ChaseCharId
@@ -146,7 +146,7 @@ export interface RelaisSnapshot {
   players: RelaisPlayerSnap[]
 }
 
-export interface RelaisResultEntry {
+interface RelaisResultEntry {
   slot: number
   name: string
   color: string

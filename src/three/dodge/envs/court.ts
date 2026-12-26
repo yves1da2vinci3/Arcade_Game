@@ -1,6 +1,6 @@
 /** Tracés communs aux sols peints du dodgeball : lignes de basket sur le terrain de 24 × 12,4 m. */
 import { DODGE } from '../../../game/dodge/config'
-import type { FloorPen } from '../../chase/scenery'
+import type { FloorPen } from '../../commun/scenery'
 
 export const W = DODGE.halfW
 export const D = DODGE.halfD

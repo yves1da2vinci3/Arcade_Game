@@ -1,7 +1,7 @@
 import { Footprints, Hand, Move, Shield, Smartphone } from 'lucide-react'
-import { useCountdown } from '../../components/ScaledStage'
-import type { PadPlayer } from './useController'
-import { RotateHint } from './RotateHint'
+import { useCountdown } from '../../../components/ScaledStage'
+import type { PadPlayer } from '../useController'
+import { RotateHint } from '../RotateHint'
 import styles from './MobileTutorial.module.css'
 
 const ROWS = [

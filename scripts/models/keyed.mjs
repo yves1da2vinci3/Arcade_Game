@@ -1,6 +1,6 @@
 /**
  * Clips faits main et enchaînements, sur le squelette de jeu (16 os, cf. rigged.mjs) d'un boxeur déjà construit.
- * Sert aux gestes qui n'existent pas en capture (gorgée, chute de l'ivrogne de Jin-Soo : build-jinsoo.mjs).
+ * Sert aux gestes qui n'existent pas en capture (gorgée, chute de l'ivrogne de Jin-Soo).
  *
  * Repère du perso : x à sa gauche, y en haut, z devant. Les os de jeu n'ont pas de rotation de repos : un
  * décalage en degrés [x, y, z] est une rotation autour des axes du parent (x : vers l'avant pour le tronc,

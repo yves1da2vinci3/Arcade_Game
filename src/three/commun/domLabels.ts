@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react'
 import { useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 
-export interface DomLabel {
+interface DomLabel {
   /** Conteneur positionné chaque frame (ne pas styliser). */
   wrap: HTMLDivElement
   /** Élément visuel (classe CSS, texte, animations). */

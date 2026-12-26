@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { RULES } from '../../game/config'
+import { RULES } from '../../game/boxe/config'
 import { listen, send, useRoom, type BusMsg, type ForcedState, type PlayerSnapshot } from '../../net/bus'
 import type { TrainSnapshot } from '../../net/protocol'
 
 /** Puce brève affichée sur la manette (riposte, esquive réussie, saisie à casser, astuce). */
-export interface PadCue {
+interface PadCue {
   id: number
   text: string
   tone: 'riposte' | 'dodged' | 'grabbed' | 'tip'

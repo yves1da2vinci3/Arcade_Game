@@ -2,11 +2,12 @@
  * Messages échangés entre la console (TV), le serveur de salle et les manettes.
  * Indépendants du transport : aujourd'hui Socket.io (événement unique « msg »), demain des WebSocket bruts si besoin.
  */
-import type { BoxeSettings } from '../game/arenas'
-import type { BonusType, BotLevel } from '../game/config'
-import type { ActionId } from '../game/kits'
-import type { FighterState, Phase } from '../game/sim'
-import type { CharacterId } from '../game/characters'
+import type { BoxeSettings } from '../game/boxe/arenas'
+import type { BotLevel } from '../game/config'
+import type { BonusType } from '../game/boxe/config'
+import type { ActionId } from '../game/boxe/kits'
+import type { FighterState, Phase } from '../game/boxe/sim'
+import type { CharacterId } from '../game/boxe/characters'
 import type { AvatarId, QuizAvatarPick, QuizQuestion, QuizResult, QuizSettings, QuizStateMsg } from '../game/quiz/types'
 import type { DodgePick, DodgeResult, DodgeSettings, DodgeSnapshot, GhostAct, LauncherId } from '../game/dodge/types'
 import type { ChaseAct, ChaseCharId, ChasePick, ChaseResult, ChaseSettings, ChaseSnapshot } from '../game/chase/types'

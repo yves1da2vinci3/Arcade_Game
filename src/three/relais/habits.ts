@@ -6,10 +6,10 @@ import { SECTIONS } from '../../game/relais/level'
 import { dessus, type SolidDef } from '../../game/relais/terrain'
 import { cap } from './chemin'
 import type { RelaisMap } from '../../game/relais/types'
-import { rng } from '../chase/envKit'
+import { rng } from '../commun/envKit'
 import type { Pose } from './Pieces'
 
-export interface Lieu {
+interface Lieu {
   k: number
   solids: SolidDef[]
   sols: SolidDef[]
@@ -17,7 +17,7 @@ export interface Lieu {
   busy: number[]
   voids: number[]
 }
-export interface Habit {
+interface Habit {
   /** Suit le parcours, avec ombres. */
   pres: Pose[]
   /** Suit le parcours, sans ombre. */
@@ -26,7 +26,8 @@ export interface Habit {
   chutes?: [number, number, number, number, number][]
   bambous?: [number, number, number][]
 }
-const near = (x: number, l: number[], d: number) => l.some((v) => Math.abs(v - x) < d)
+/** Vrai si `x` est à moins de `d` d'un des points. */
+export const near = (x: number, l: number[], d: number) => l.some((v) => Math.abs(v - x) < d)
 const pick = <T,>(l: readonly T[], u: number) => l[Math.floor(u * l.length) % l.length]
 
 /** Modules de `pas` mètres posés bout à bout sur un sol, inclinés avec lui. */

@@ -33,6 +33,7 @@ import {
   type ChaseSnapshot,
   type ChaseState,
 } from './types'
+import { smooth } from '../math'
 
 export interface ChaseSpec {
   slot: number
@@ -126,7 +127,7 @@ export interface ChaseRunner extends ChaseSpec {
   plan: LinkKind | null
 }
 
-export type ChaseEvent =
+type ChaseEvent =
   | { type: 'phase'; phase: ChasePhase; round: number; duel: number }
   | { type: 'count'; n: number }
   | { type: 'capture'; cat: number; mouse: number; time: number }
@@ -159,10 +160,6 @@ const angleDiff = (a: number, b: number) => {
   while (d < -Math.PI) d += Math.PI * 2
   return d
 }
-const smooth = (t: number) => {
-  const u = Math.min(1, Math.max(0, t))
-  return u * u * (3 - 2 * u)
-}
 
 /** De 0 à 1 sans arrêt : pentes de départ `a` et d'arrivée `b` (1 = vitesse moyenne). Même loi dans scripts/chase/parkour.mjs. */
 export const elan = (u: number, a: number, b: number) => (u ** 3 - 2 * u * u + u) * a + (3 * u * u - 2 * u ** 3) + (u ** 3 - u * u) * b
@@ -189,7 +186,7 @@ interface Held {
 /**
  * Ordre des duels : toutes les paires, en évitant qu'un joueur enchaîne deux duels quand c'est possible.
  */
-export function schedule(n: number): [number, number][] {
+function schedule(n: number): [number, number][] {
   const left: [number, number][] = []
   for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) left.push([a, b])
   const out: [number, number][] = []
@@ -214,7 +211,7 @@ export function schedule(n: number): [number, number][] {
   return out
 }
 
-export interface ChaseOptions {
+interface ChaseOptions {
   /** Arène choisie par l'hôte, ou « Aléatoire » (une arène par duel). */
   arena?: ChaseArenaPick
   /** Graine du tirage des arènes (code de salle + numéro de partie). */
