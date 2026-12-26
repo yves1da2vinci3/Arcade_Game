@@ -32,7 +32,7 @@ Chaque boxeur a son propre kit de coups (`src/game/boxe/kits.ts`), selon son art
 | --- | --- | --- | --- | --- | --- |
 | Titan | Jab | Direct | Crochet au corps (vide l'endurance) | Uppercut | Le Marteau G G D · Un-Deux-Trois G D G · Démolisseur D G D |
 | Nova | Jab | Direct | Latéral (repousse loin) | Coup de pied volant (élan de 1,6 m, brise la garde, fait tomber) | Éventail G G D (fin : circulaire) · La Toupie G D D (fin : coup de pied sauté) · Expulsion D G D (fin : double coup de pied, deux touches, repousse loin) |
-| Flash | Jab | Low kick (ralentit) | Crochet | Superman punch | Un-Deux-Low G G D · La Feinte G D G · Coup de Foudre D G D |
+| Flash | Jab | Low kick (ralentit) | Crochet | Superman punch | Un-Deux-Low G G D (direct et crochet au foie, puis low kick lourd) · La Feinte G D G (corps, corps, crochet à la tête) · Coup de Foudre D G D (uppercut et droite par-dessus, puis high kick) |
 | Kobra | Coude montant | Coude horizontal (repousse) | Clinch du Cobra (genou, brise-garde, vide l'endurance) | Grand coup de pied du Cobra (course d'élan, repousse loin) | La Morsure Rapide G G D (teep, puis pied retourné) · Tempête de Coudes G D G (coude plongeant, puis genou volant) · Brise-Côtes D G D (genou montant, puis middle kick) |
 | Ken | Seiken-zuki (jab au corps) | Gyaku-zuki | Kakato-otoshi (talon en hache : brise-garde) | Ushiro-mawashi-geri (tournant à la tête, repousse loin) | Sanbon G D D (fin : ushiro-geri, coup de pied arrière, repousse loin) · Kumite D G D (fin : crochet plongeant) · Osu G G D (kagi-zuki, puis mae-geri : pied poussé, vide l'endurance) |
 | Koffi (`mantis`) | Pique rapide | Crochet poignet | Balayage tournant (jambe tendue au ras du sol : fait tomber) | Crochet descendant (bond, puis poing marteau) | Piques G G D (fin : uppercut) · Jambes G D G (fin : coup de pied latéral) · Ciseaux D G D (fin : coude croisé, repousse) |
@@ -114,6 +114,8 @@ Ils se mettent en garde quand un coup part à portée. Touchés, ils tiennent la
 
 `CLIP_AT` (`kits.ts`) donne l'instant d'impact de chaque clip : la simulation compte la touche à cet instant.
 
+Chaque touche peut avoir ses propres réglages (`fx`, type `HitTune` dans `kits.ts`) : hauteur, côté, famille du coup, réaction de la cible, arrêt sur image et secousse de la caméra. Seul Flash s'en sert : arrêt et secousse montent jusqu'au coup final. Sans `fx`, les règles communes s'appliquent.
+
 Plusieurs joueurs peuvent prendre le même boxeur : l'anneau au sol et l'étiquette gardent la couleur du joueur.
 Les modèles 3D (`src/three/boxe/boxer/`) servent à la fois au ring et aux portraits des écrans de sélection.
 
@@ -184,7 +186,7 @@ Au salon, en mode Boxe, l'hôte a un bouton **Entraînement**. Il ouvre une part
 | --- | --- |
 | Titan | Une capture par direction (`look.mocap.dash.dirs`) : plongée sous le coup vers l'avant, saut en arrière, pas de côté tête rentrée ; pendant le chargement et pour le patin : pas chassé lourd |
 | Nova | Saut pivoté |
-| Flash | Slip arrière-latéral |
+| Flash | Une capture par direction, comme Titan ; pendant le chargement : slip arrière-latéral |
 | Kobra | Esquive muay, jambe chargée |
 | Ken | Plongeon sur place, face à l'adversaire (Dodge duck right, `look.mocap.dash` avec `facing`) ; pendant le chargement : irimi en diagonale |
 | Mantis | Plongée basse, crochets levés |

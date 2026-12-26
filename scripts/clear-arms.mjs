@@ -25,6 +25,12 @@ const TUNE = {
     turnL: { loop: true },
     turnR: { loop: true },
   },
+  flash: {
+    // Boucles sur place
+    walk: { loop: true },
+    turnL: { loop: true },
+    turnR: { loop: true },
+  },
   lotus: {
     entrance: { margin: 0.026, from: 0.4 },
     // Garde : la main arrière tient au sternum ; même écart dans tous les clips qui en partent ou y reviennent

@@ -306,7 +306,7 @@ function Scene({ fx, def }: { fx: ArenaFx; def: ArenaScene }) {
       sim.on((e) => {
         if (e.type === 'hit') {
           const chained = e.combo >= 2
-          fx.shake = Math.max(fx.shake, e.blocked ? 0.15 : e.strong ? 0.75 : chained ? 0.42 : 0.28)
+          fx.shake = Math.max(fx.shake, e.blocked ? 0.15 : e.shake !== undefined ? e.shake : e.strong ? 0.75 : chained ? 0.42 : 0.28)
           if (e.perfect) fx.shake = Math.max(fx.shake, 0.3)
           if ((e.strong || chained) && !e.blocked) {
             fx.aberr = e.strong ? 0.0035 : 0.0025

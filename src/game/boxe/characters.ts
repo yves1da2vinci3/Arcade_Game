@@ -275,6 +275,20 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       boots: '#15121c',
       model: `${import.meta.env.BASE_URL}models/flash.glb`,
       danceClip: 'dance',
+      // Captures Mixamo de son propre modèle (New_Flash/, New_Titan/), assemblées par Flash/cascadeur/outils
+      moveClips: ['flashJab', 'flashLow', 'flashOneTwo', 'flashLowHeavy', 'flashFeint', 'flashThunder', 'flashHigh', 'flashHook', 'flashSuperman', 'flashFlurry'],
+      mocap: {
+        idle: 'idle',
+        fwd: { clip: 'walk', dur: 0.933, speed: 0.98 },
+        back: { clip: 'back', dur: 0.833, speed: 0.83 },
+        left: { clip: 'left', dur: 0.8, speed: 0.65 },
+        right: { clip: 'right', dur: 0.833, speed: 0.83 },
+        turn: { left: { clip: 'turnL', dur: 0.6, speed: 1.95 }, right: { clip: 'turnR', dur: 0.6, speed: 2.73 } },
+        guard: { clip: 'guard', dur: 2.97, loop: true },
+        hit: { clip: 'stun', dur: 1.55 },
+        dash: { clip: 'dashF', dur: 0.5, facing: true, dirs: { fwd: 'dashF', back: 'dashB', left: 'dashL', right: 'dashR' } },
+        entrance: { clip: 'entrance', dur: 4.27 },
+      },
     },
   },
   kobra: {

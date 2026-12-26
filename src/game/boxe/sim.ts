@@ -206,6 +206,8 @@ export type SimEvent =
       strong: boolean
       blocked: boolean
       dmg: number
+      /** Secousse de la caméra réglée pour cette touche (0 à 1). */
+      shake?: number
       char: CharacterId
       kind: MoveKind
       color: string
@@ -1703,6 +1705,7 @@ export class BoxingSim {
    */
   private resolveHit(att: Fighter, m: MoveDef, i: number): boolean {
     const h = m.hits[i]
+    const height = h.fx?.h ?? m.height
     const last = i === m.hits.length - 1
     const fx = Math.sin(att.facing)
     const fz = Math.cos(att.facing)
@@ -1735,14 +1738,14 @@ export class BoxingSim {
 
     const t = target
     // Ivresse : penché en arrière, au repos et sans garde, le coup haut passe au-dessus (riposte ouverte)
-    if (t.mods.sway && t.state === 'idle' && !t.guard && m.height >= SWAY_HIGH && !m.sweep && !m.special && swayLean(t.swayT) > SWAY_DODGE) {
+    if (t.mods.sway && t.state === 'idle' && !t.guard && height >= SWAY_HIGH && !m.sweep && !m.special && swayLean(t.swayT) > SWAY_DODGE) {
       t.counterT = 0.5
       if (this.training && att.dummy) this.trainStats.dodges += 1
       this.emit({ type: 'dodged', who: t.idx })
       return true
     }
     // Esquiva (Zumbi) : en garde, accroupi au ras du sol (une fois descendu), le coup haut passe au-dessus
-    if (t.mods.lowGuard && t.state === 'idle' && t.guard && t.guardHeld >= LOW_GUARD_DOWN && m.height >= SWAY_HIGH && !m.sweep && !m.special) {
+    if (t.mods.lowGuard && t.state === 'idle' && t.guard && t.guardHeld >= LOW_GUARD_DOWN && height >= SWAY_HIGH && !m.sweep && !m.special) {
       t.counterT = 0.5
       if (this.training && att.dummy) this.trainStats.dodges += 1
       this.emit({ type: 'dodged', who: t.idx })
@@ -1834,8 +1837,8 @@ export class BoxingSim {
       t.vx += nx * kb
       t.vz += nz * kb
       t.ropeT = -1
-      t.hitZone = finisher || (m.heavy && last) ? 'lourd' : m.height >= SWAY_HIGH ? 'tete' : m.height >= 0.7 ? 'corps' : 'jambe'
-      t.hitSide = m.side
+      t.hitZone = h.fx?.zone ?? (finisher || (m.heavy && last) ? 'lourd' : height >= SWAY_HIGH ? 'tete' : height >= 0.7 ? 'corps' : 'jambe')
+      t.hitSide = h.fx?.side ?? m.side
       t.hitSeq += 1
       const ends = finisher || (last && att.comboMoves >= MAX_COMBO_MOVES) || att.combo >= MAX_COMBO_HITS
       if (m.sweep || h.down) {
@@ -1886,15 +1889,16 @@ export class BoxingSim {
     this.emit({
       type: 'hit',
       x: att.x + nx * bestD * 0.55,
-      y: m.height,
+      y: height,
       z: att.z + nz * bestD * 0.55,
       attacker: att.idx,
       target: t.idx,
       strong,
       blocked,
       dmg,
+      shake: h.fx?.shake,
       char: att.char,
-      kind: m.kind,
+      kind: h.fx?.kind ?? m.kind,
       color: m.special ? CHARACTERS[att.char].accent : m.color,
       special: !!m.special,
       combo,
@@ -1906,7 +1910,7 @@ export class BoxingSim {
     if (comboName || (last && !blocked && (t.invuln > 0 || m.sweep || h.down))) att.combo = att.comboMoves = 0
     // Arrêt à l'impact, pour l'attaquant et sa cible seulement : plus le coup est gros, plus il dure
     const z = RULES.freeze
-    const stop = blocked ? z.block : comboName || (m.special && last) ? z.big : strong ? z.heavy : !m.special && (timing || dmg >= 11) ? z.mid : z.light
+    const stop = blocked ? z.block : h.fx?.stop ? h.fx.stop : comboName || (m.special && last) ? z.big : strong ? z.heavy : !m.special && (timing || dmg >= 11) ? z.mid : z.light
     att.freeze = Math.max(att.freeze, stop)
     // Cible mise à jour après l'attaquant : elle consomme déjà ce pas d'arrêt, on le lui rend (même avance pour les deux joueurs)
     t.freeze = Math.max(t.freeze, stop + (t.idx > att.idx ? this.stepDt : 0))

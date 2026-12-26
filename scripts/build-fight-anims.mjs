@@ -36,8 +36,9 @@ const bad = ONLY.filter((w) => !ALL.includes(w))
 if (bad.length) throw new Error(`perso inconnu : ${bad.join(', ')} (${ALL.join(', ')})`)
 const TARGETS = ONLY.length ? ONLY : ALL
 const TMP = `${os.tmpdir()}/fight-anims.glb`
-/** Réactions propres à un perso, déjà dans son modèle : ce script ne les remplace pas (Titan : build-titan-cascadeur.mjs). */
-const OWN = { titan: ['hitHead', 'hitHeadM', 'hitBody', 'hitBodyM'] }
+/** Réactions propres à un perso, déjà dans son modèle : ce script ne les remplace pas (Titan, Flash : build-<perso>-cascadeur.mjs). */
+const REACTIONS = ['hitHead', 'hitHeadM', 'hitBody', 'hitBodyM']
+const OWN = { titan: REACTIONS, flash: REACTIONS }
 const log = (...a) => console.log('[fight-anims]', ...a)
 
 await MeshoptDecoder.ready

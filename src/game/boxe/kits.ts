@@ -10,6 +10,7 @@
  * la durée choisie pour le coup.
  */
 import type { CharacterId } from './characters'
+import type { HitZone } from './sim'
 
 export type Side = 'L' | 'R'
 /** Boutons d'attaque de la manette. */
@@ -34,10 +35,17 @@ export const CLIP_AT = {
   titanBody: [0.4643],
   titanUppercut: [0.3684],
   titanThunder: [0.4286],
-  // Kickboxing
-  lowKick: [0.45],
-  superman: [0.55],
-  flurry: [0.13, 0.27, 0.41, 0.55, 0.76],
+  // Flash (kickboxing) : captures Mixamo de son modèle (look.moveClips), 1 image de clip = 1 image de jeu ; impacts : Flash/cascadeur/outils/coups.py
+  flashJab: [0.3846],
+  flashLow: [0.4167],
+  flashOneTwo: [0.2581, 0.5806],
+  flashLowHeavy: [0.4375],
+  flashFeint: [0.2308, 0.4231, 0.6923],
+  flashThunder: [0.2778, 0.5833],
+  flashHigh: [0.4762],
+  flashHook: [0.3913],
+  flashSuperman: [0.4348],
+  flashFlurry: [0.1039, 0.2208, 0.3377, 0.4545, 0.6364],
   // Taekwondo — fraction d'impact ~0,55 : l'armé se lit avant le claquement
   snapKick: [0.55],
   roundKick: [0.55],
@@ -202,6 +210,21 @@ export const CLIP_AT = {
 
 export type ClipId = keyof typeof CLIP_AT
 
+/** Réglage facultatif d'une touche ; absent, elle suit le coup (hauteur, côté, famille) et les règles communes. */
+export interface HitTune {
+  /** Hauteur de l'impact (m). */
+  h?: number
+  /** Membre qui frappe. */
+  side?: Side
+  kind?: MoveKind
+  /** Réaction de la cible. */
+  zone?: HitZone
+  /** Arrêt sur image (s), hors garde. */
+  stop?: number
+  /** Secousse de la caméra (0 à 1), hors garde. */
+  shake?: number
+}
+
 interface MoveHit {
   /** Instant de la touche (secondes depuis le début du coup). */
   at: number
@@ -209,6 +232,7 @@ interface MoveHit {
   knockback: number
   /** Cette touche fait tomber la cible, comme un balayage (projection finale d'une spéciale), sans passer la garde. */
   down?: boolean
+  fx?: HitTune
 }
 
 export interface MoveDef {
@@ -336,6 +360,8 @@ interface Opts {
   slow?: number
   /** La dernière touche fait tomber (projection). */
   downLast?: boolean
+  /** Réglage par touche (Flash). */
+  fx?: HitTune[]
   counter?: [number, number]
   track?: boolean
   close?: number
@@ -344,11 +370,12 @@ interface Opts {
 
 /** Clips des coups circulaires (crochets, coups tournants, balayages). Les autres sont droits. */
 const CIRCULAR = new Set<ClipId>([
-  ...(['hook', 'bodyHook', 'lowKick', 'roundKick', 'highKick', 'axeKick', 'tornado', 'novaRound', 'novaHurricane'] as const),
+  ...(['hook', 'bodyHook', 'roundKick', 'highKick', 'axeKick', 'tornado', 'novaRound', 'novaHurricane'] as const),
   ...(['elbow', 'spinElbow', 'midKick', 'ashiBarai', 'ushiroMawashi', 'mantisCrochet', 'mantisCoude', 'mantisFauche', 'mantisCiseaux'] as const),
   ...(['lotusCrescent', 'lotusSweep', 'dragonWhirl', 'zumbiMartelo', 'zumbiRasteira', 'zumbiCompasso', 'zumbiRoda', 'zumbiArmada'] as const),
   ...(['zumbiMartelo3', 'zumbiChao', 'zumbiRasteira2', 'jinsooKick', 'jinsooCoupe', 'jinsooHook', 'jinsooSweep', 'jinsooCartwheel', 'gvKick', 'gvStrike1'] as const),
   ...(['jinsooClub', 'jinsooImmortals', 'meiaLua', 'martelo', 'queixada', 'armada', 'rasteira', 'compasso'] as const),
+  ...(['flashLow', 'flashOneTwo', 'flashLowHeavy', 'flashFeint', 'flashThunder', 'flashHigh', 'flashHook', 'flashFlurry'] as const),
   ...(['kenHook', 'kenMma', 'kenAxe', 'kobraElbow', 'kobraSpin', 'kobraMiddle'] as const),
 ])
 
@@ -359,6 +386,9 @@ const CIRCULAR = new Set<ClipId>([
  */
 const CLIP_GAP: Partial<Record<ClipId, number>> = {
   kenHook: 1.4,
+  // La cible, courbée par la touche précédente, revient vers Flash qui plonge
+  flashFeint: 1.13,
+  flashFlurry: 1.13,
   jinsooKnee: 1.26,
   jinsooDrop: 1.21,
   jinsooImmortals: 1.22,
@@ -401,7 +431,7 @@ function move(id: string, name: string, clip: ClipId, side: Side, kind: MoveKind
     onHit: onHit * FRAME,
     onBlock: onBlock * FRAME,
     range: o.range,
-    hits: dmg.map((d, i) => ({ at: at(i), dmg: d, knockback: kb[i] ?? kb[kb.length - 1], ...(o.downLast && i === dmg.length - 1 ? { down: true } : {}) })),
+    hits: dmg.map((d, i) => ({ at: at(i), dmg: d, knockback: kb[i] ?? kb[kb.length - 1], ...(o.downLast && i === dmg.length - 1 ? { down: true } : {}), ...(o.fx?.[i] ? { fx: o.fx[i] } : {}) })),
     lunge: o.lunge ?? 0,
     stamina: o.sta,
     cooldown: o.cd ?? 0.3,
@@ -558,17 +588,64 @@ export const KITS: Record<CharacterId, Kit> = {
     },
   ),
 
-  // Kickboxing : poings et jambes mêlés, coups rapides et légers, il gagne au volume.
+  // Kickboxing : poings et jambes mêlés, il gagne au volume. Un appui peut lancer plusieurs coups ; chacun a son
+  // arrêt et sa secousse (`fx`), de plus en plus forts jusqu'au coup final. Le geste d'un coup part de celui qui le
+  // précède dans ses combos : l'ordre des combos et les images `f` suivent Flash/cascadeur/outils/coups.py.
   flash: kit(
     [
-      move('jab', 'Jab', 'jab', 'L', 'punch', { f: [5, 8, 2, -1], dmg: 6, range: 1.5, kb: 0.9, lunge: 0.1, sta: 2.5, cd: 0.22 }),
-      move('low', 'Low kick', 'lowKick', 'R', 'kick', { f: [10, 14, 3, -5], dmg: 8, range: 1.75, kb: 1.2, lunge: 0.15, sta: 5, cd: 0.36, h: 0.45, slow: 1.2, label: ['LOW', 'KICK'] }),
-      move('direct', 'Direct', 'cross', 'R', 'punch', { f: [8, 11, 3, -3], dmg: 9, range: 1.6, kb: 1.5, lunge: 0.2, sta: 4, cd: 0.3 }),
-      move('crochet', 'Crochet', 'hook', 'L', 'punch', { f: [9, 14, 5, -3], dmg: 14, range: 1.5, kb: 2.6, lunge: 0.2, sta: 9, cd: 2.2, word: 'CROCHET !', color: T1 }),
-      move('high', 'High kick', 'highKick', 'R', 'kick', { f: [20, 22, 4, -8], dmg: 14, range: 2.05, kb: 3.5, lunge: 0.25, sta: 8, cd: 0.45, h: 1.7 }),
-      move('superman', 'Superman punch', 'superman', 'R', 'punch', { f: [20, 26, 4, -13], dmg: 20, range: 2.2, kb: 6, lunge: 1.5, sta: 18, cd: 4, heavy: true, h: 1.55, word: 'SUPER !', color: T2, label: ['SUPER', 'MAN'] }),
-      move('rafale', 'Rafale Éclair', 'flurry', 'R', 'punch', {
-        f: [8, 28, 6, -18], span: 34,
+      move('jab', 'Jab', 'flashJab', 'L', 'punch', { f: [5, 8, 2, -1], dmg: 6, range: 1.5, kb: 0.9, lunge: 0.1, sta: 2.5, cd: 0.22, fx: [{ stop: 0.05, shake: 0.28 }] }),
+      move('low', 'Low kick', 'flashLow', 'R', 'kick', { f: [10, 14, 3, -5], dmg: 8, range: 1.75, kb: 1.2, lunge: 0.15, sta: 5, cd: 0.36, h: 0.6, slow: 1.2, label: ['LOW', 'KICK'], fx: [{ stop: 0.08, shake: 0.4 }] }),
+      move('undeux', 'Direct, crochet au foie', 'flashOneTwo', 'R', 'punch', {
+        f: [8, 13, 4, -3], span: 10,
+        dmg: [5, 4],
+        range: 1.6,
+        kb: [0.4, 0.8],
+        lunge: 0.2,
+        sta: 5,
+        cd: 0.32,
+        fx: [{ stop: 0.06, shake: 0.4 }, { stop: 0.1, shake: 0.6, h: 1.05, side: 'L' }],
+      }),
+      move('lowLourd', 'Low kick lourd', 'flashLowHeavy', 'R', 'kick', {
+        f: [14, 18, 4, -6],
+        dmg: 8,
+        range: 1.8,
+        kb: 2,
+        lunge: 0.3,
+        sta: 6,
+        cd: 0.42,
+        h: 0.6,
+        slow: 1.6,
+        label: ['LOW', 'LOURD'],
+        fx: [{ stop: 0.16, shake: 0.9, zone: 'jambe' }],
+      }),
+      move('feinte', 'Corps, corps, tête', 'flashFeint', 'L', 'punch', {
+        f: [12, 16, 4, -6], span: 24,
+        dmg: [3, 3, 10],
+        range: 1.65,
+        kb: [0.3, 0.3, 3.2],
+        lunge: 0.3,
+        sta: 8,
+        cd: 0.45,
+        h: 1.5,
+        fx: [{ stop: 0.07, shake: 0.45, h: 1.05 }, { stop: 0.09, shake: 0.55, h: 1.05, side: 'R' }, { stop: 0.17, shake: 0.95 }],
+      }),
+      move('foudre', 'Uppercut, droite par-dessus', 'flashThunder', 'R', 'punch', {
+        f: [10, 15, 4, -5], span: 11,
+        dmg: [4, 6],
+        range: 1.6,
+        kb: [0.3, 1],
+        lunge: 0.25,
+        sta: 6,
+        cd: 0.38,
+        h: 1.5,
+        fx: [{ stop: 0.09, shake: 0.55, side: 'L' }, { stop: 0.12, shake: 0.7 }],
+      }),
+      move('high', 'High kick', 'flashHigh', 'R', 'kick', { f: [20, 22, 4, -8], dmg: 14, range: 2.05, kb: 3.5, lunge: 0.25, sta: 8, cd: 0.45, h: 1.7, fx: [{ stop: 0.18, shake: 1 }] }),
+      move('crochet', 'Crochet', 'flashHook', 'L', 'punch', { f: [9, 14, 5, -3], dmg: 14, range: 1.5, kb: 2.6, lunge: 0.2, sta: 9, cd: 2.2, word: 'CROCHET !', color: T1, fx: [{ stop: 0.12, shake: 0.7 }] }),
+      move('superman', 'Superman punch', 'flashSuperman', 'R', 'punch', { f: [20, 26, 4, -13], dmg: 20, range: 2.2, kb: 6, lunge: 1.5, sta: 18, cd: 4, heavy: true, h: 1.55, word: 'SUPER !', color: T2, label: ['SUPER', 'MAN'], fx: [{ stop: 0.16, shake: 0.95 }] }),
+      // Quatre grands crochets en marchant, puis le genou gauche au corps, hanche jetée en avant
+      move('rafale', 'Rafale Éclair', 'flashFlurry', 'L', 'punch', {
+        f: [8, 28, 6, -18], span: 41,
         dmg: [3, 3, 3, 3, 11],
         range: 1.75,
         kb: [0.3, 0.3, 0.3, 0.3, 7],
@@ -579,6 +656,13 @@ export const KITS: Record<CharacterId, Kit> = {
         word: 'ÉCLAIR !',
         special: true,
         label: ['RAFALE', 'ÉCLAIR'],
+        fx: [
+          { stop: 0.05, shake: 0.4 },
+          { stop: 0.06, shake: 0.5, side: 'R' },
+          { stop: 0.07, shake: 0.6 },
+          { stop: 0.09, shake: 0.7, side: 'R' },
+          { stop: 0.2, shake: 1, h: 1.1, kind: 'knee' },
+        ],
       }),
     ],
     {
@@ -587,9 +671,9 @@ export const KITS: Record<CharacterId, Kit> = {
       tech: ['crochet', 'superman'],
       special: 'rafale',
       combos: [
-        { name: 'Un-Deux-Low', seq: ['L', 'L', 'R'], moves: ['jab', 'direct', 'low'] },
-        { name: 'La Feinte', seq: ['L', 'R', 'L'], moves: ['jab', 'low', 'crochet'] },
-        { name: 'Coup de Foudre', seq: ['R', 'L', 'R'], moves: ['low', 'direct', 'high'] },
+        { name: 'Un-Deux-Low', seq: ['L', 'L', 'R'], moves: ['jab', 'undeux', 'lowLourd'] },
+        { name: 'La Feinte', seq: ['L', 'R', 'L'], moves: ['jab', 'low', 'feinte'] },
+        { name: 'Coup de Foudre', seq: ['R', 'L', 'R'], moves: ['low', 'foudre', 'high'] },
       ],
     },
   ),
