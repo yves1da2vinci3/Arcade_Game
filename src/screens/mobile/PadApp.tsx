@@ -129,7 +129,7 @@ export function PadApp() {
     else if (view.stage === 'podium') screen = <MobileRelaisPodium view={view} player={player} />
     else screen = <MobileRelaisPad key={view.game} player={player} />
   } else if (view.mode === 'cartes') {
-    if (view.stage === 'choix') screen = <MobileCartesChoix key={view.game} player={player} />
+    if (view.stage === 'choix') screen = <MobileCartesChoix key={view.game} view={view} player={player} />
     else if (view.stage === 'podium') screen = <MobileCartesPodium view={view} player={player} />
     else if (view.cartes.jeu === 'kems') screen = <MobileKems key={view.game} view={view} player={player} />
     else screen = <MobileDefausse key={view.game} view={view} player={player} />

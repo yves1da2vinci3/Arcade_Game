@@ -1,0 +1,277 @@
+/* Popup des règles : une carte à la couleur du jeu (--a), dont le personnage dépasse en haut. */
+
+.bouton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.13);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.bouton:active {
+  transform: scale(0.98);
+}
+
+.popup {
+  width: min(400px, calc(100vw - 32px));
+  max-width: none;
+  max-height: none;
+  /* Place du personnage au-dessus de la carte */
+  padding: 64px 0 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  font-family: var(--font-display);
+  overflow: visible;
+  user-select: none;
+}
+
+.popup::backdrop {
+  background: rgba(6, 2, 12, 0.78);
+  animation: voile 0.2s;
+}
+
+.carte {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 64px - 28px);
+  padding: 0 18px 18px;
+  border-radius: 28px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--a) 42%, #1a0f2a), #1a0f2a 190px);
+  box-shadow:
+    inset 0 0 0 2px color-mix(in srgb, var(--a) 60%, transparent),
+    0 24px 60px rgba(0, 0, 0, 0.5);
+  animation: surgit 0.36s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+
+/* Le personnage sort par le haut, coupé net au bas de l'en-tête */
+.tete {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  height: 88px;
+  padding: 0 0 12px 132px;
+}
+
+.tete img {
+  position: absolute;
+  left: -4px;
+  bottom: 0;
+  width: 132px;
+  height: 148px;
+  object-fit: cover;
+  object-position: 50% 0;
+  mask-image: linear-gradient(180deg, #000 78%, transparent);
+  pointer-events: none;
+  animation: monte 0.45s 0.06s cubic-bezier(0.2, 1.2, 0.4, 1) backwards;
+}
+
+.tete h2 {
+  margin: 0;
+  font-size: 27px;
+  font-weight: 700;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+
+.corps {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.but {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.28;
+  text-wrap: pretty;
+  color: color-mix(in srgb, var(--a) 28%, #fff);
+}
+
+.corps ul {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0 2px;
+  padding: 0;
+  list-style: none;
+}
+
+.corps li {
+  display: flex;
+  gap: 12px;
+}
+
+.corps li > i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--a) 24%, transparent);
+  color: color-mix(in srgb, var(--a) 55%, #fff);
+}
+
+.corps b {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.corps span {
+  display: block;
+  margin-top: 1px;
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.3;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.compris {
+  flex: none;
+  min-height: 52px;
+  margin-top: 16px;
+  border: 0;
+  border-radius: 18px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--a) 72%, #fff), var(--a));
+  color: #170b28;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.compris:active {
+  transform: scale(0.98);
+}
+
+.compris:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+@keyframes voile {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes surgit {
+  from {
+    opacity: 0;
+    transform: translateY(26px) scale(0.92);
+  }
+}
+
+@keyframes monte {
+  from {
+    opacity: 0;
+    transform: translateY(34px);
+  }
+}
+
+/* Petit écran : tout tient sans défiler */
+@media (orientation: portrait) and (max-height: 700px) {
+  .corps ul {
+    gap: 9px;
+    margin-top: 12px;
+  }
+
+  .but {
+    font-size: 16px;
+  }
+
+  .compris {
+    min-height: 48px;
+    margin-top: 12px;
+  }
+
+  .popup {
+    padding-top: 54px;
+  }
+
+  .carte {
+    max-height: calc(100dvh - 54px - 20px);
+    padding-bottom: 14px;
+  }
+
+  .tete {
+    height: 78px;
+  }
+
+  .tete img {
+    height: 130px;
+  }
+}
+
+/* Paysage : plus large, règles sur deux colonnes */
+@media (orientation: landscape) and (max-height: 560px) {
+  .popup {
+    width: min(720px, calc(100vw - 48px));
+    padding-top: 34px;
+  }
+
+  .carte {
+    max-height: calc(100dvh - 34px - 16px);
+    padding-bottom: 14px;
+  }
+
+  .tete {
+    height: 58px;
+    padding: 0 0 10px 112px;
+  }
+
+  .tete img {
+    width: 104px;
+    height: 90px;
+  }
+
+  .corps ul {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 18px;
+    margin-top: 12px;
+  }
+
+  .but {
+    font-size: 16px;
+  }
+
+  /* Bouton dans l'en-tête : la hauteur va aux règles */
+  .carte {
+    position: relative;
+  }
+
+  .compris {
+    position: absolute;
+    top: 8px;
+    right: 14px;
+    min-height: 44px;
+    margin: 0;
+    padding: 0 20px;
+    font-size: 17px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popup::backdrop,
+  .carte,
+  .tete img {
+    animation: none;
+  }
+}

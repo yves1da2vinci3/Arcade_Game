@@ -1,5 +1,7 @@
 import { GAMES, hasArenas } from '../../game/games'
 import { DEFAULT_BOXE_SETTINGS } from '../../game/boxe/arenas'
+import { JEU_INFO } from '../../game/cartes/textes'
+import { DEFAULT_CARTES_SETTINGS } from '../../game/cartes/types'
 import { DEFAULT_DODGE_SETTINGS } from '../../game/dodge/types'
 import { DEFAULT_CHASE_SETTINGS } from '../../game/chase/types'
 import { PLAYER_PRESETS } from '../../game/config'
@@ -12,7 +14,7 @@ import { salleFictive } from './salle'
  * Outil de développement : salon et choix de l'arène sans salle ni téléphone (/dev/arena).
  * ?screen=tv|phone : choix de l'arène, sur la TV ou le téléphone de l'hôte ; ?screen=salon|invite|tvsalon : salon du
  * téléphone de l'hôte, d'un autre joueur, ou de la TV.
- * ?game=boxe|quiz|dodge|chase|relais : jeu ; ?pick=<id d'arène>|random : arène en cours.
+ * ?game=boxe|quiz|dodge|chase|relais|cartes : jeu ; ?pick=<id d'arène>|random : arène en cours, ou jeu de cartes (rush|huit|kems).
  */
 export function DevArena() {
   const q = new URLSearchParams(location.search)
@@ -27,6 +29,7 @@ export function DevArena() {
     boxe: { ...DEFAULT_BOXE_SETTINGS, ...(mode === 'boxe' ? { arena: pick as never } : {}) },
     dodge: { ...DEFAULT_DODGE_SETTINGS, ...(mode === 'dodge' ? { arena: pick as never } : {}) },
     chase: { ...DEFAULT_CHASE_SETTINGS, ...(mode === 'chase' ? { arena: pick as never } : {}) },
+    cartes: { ...DEFAULT_CARTES_SETTINGS, ...(mode === 'cartes' && pick in JEU_INFO ? { jeu: pick as never } : {}) },
     slots: [slot(0, true), slot(1), null, null, null, null],
     game: 0,
     arenaPick: hasArenas(mode) && (screen === 'tv' || screen === 'phone'),

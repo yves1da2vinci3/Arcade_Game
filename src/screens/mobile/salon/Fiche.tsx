@@ -50,7 +50,7 @@ function lignesDe(view: RoomView, bots: number): Ligne[] {
     const kems = c.jeu === 'kems'
     const oui = REGLES[c.jeu].filter((r) => r.on(c)).length
     l.push({ id: 'jeu', nom: 'Jeu', valeur: JEU_INFO[c.jeu].nom, image: JEU_INFO[c.jeu].image })
-    l.push({ id: 'regles', nom: 'Règles', valeur: oui ? `${pluriel(oui, 'option')} sur ${REGLES[c.jeu].length}` : 'Sans option', icone: <ListChecks size={26} /> })
+    l.push({ id: 'regles', nom: 'Options', valeur: oui ? `${oui} sur ${REGLES[c.jeu].length}` : 'Aucune', icone: <ListChecks size={26} /> })
     l.push({ id: 'partie', nom: 'Partie', valeur: `${finDe(c)} · ${kems ? (c.kemsRythme ? `${c.kemsRythme}\u00a0s` : 'rythme libre') : `${c.tour}\u00a0s`}`, court: finDe(c), icone: <Timer size={26} /> })
     if (c.jeu !== 'rush') l.push({ id: 'paquet', nom: 'Paquet', valeur: PAQUET_INFO[c.paquet].nom, image: `/cartes/jeux/${c.paquet}.webp` })
     // Kem's : les bots complètent les équipes tout seuls

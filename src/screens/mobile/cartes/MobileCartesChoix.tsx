@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeftRight, CheckCircle2, FastForward, Lock, Shuffle } from 'lucide-react'
-import { listen, send } from '../../../net/bus'
+import { listen, send, type RoomView } from '../../../net/bus'
 import { AVATARS, avatarOf } from '../../../game/quiz/catalog'
 import type { AvatarId } from '../../../game/quiz/types'
 import { EQUIPE_INFO } from '../../../game/cartes/textes'
 import type { CartesPick } from '../../../game/cartes/types'
 import { sfx } from '../../../audio/sfx'
+import { BoutonRegles } from '../salon/ReglesPopup'
 import { vibrate, type PadPlayer } from '../useController'
 import quiz from '../quiz/MobileQuiz.module.css'
 import styles from './MobileCartes.module.css'
@@ -14,7 +15,7 @@ import styles from './MobileCartes.module.css'
 const CONFIANCE = 700
 
 /** Choix de la mascotte, et de l'équipe au Kem's. La TV décide : l'écran suit ce qu'elle renvoie. */
-export function MobileCartesChoix({ player }: { player: PadPlayer }) {
+export function MobileCartesChoix({ view, player }: { view: RoomView; player: PadPlayer }) {
   const [picks, setPicks] = useState<CartesPick[]>([])
   const [kems, setKems] = useState(false)
   const [temps, setTemps] = useState<number | null>(null)
@@ -57,6 +58,7 @@ export function MobileCartesChoix({ player }: { player: PadPlayer }) {
         <span className={quiz.chip}>
           J{player.slot + 1} • {player.name}
         </span>
+        <BoutonRegles view={view} court />
         <span className={quiz.headRight}>{temps !== null ? `${String(temps).padStart(2, '0')} s` : ''}</span>
       </header>
 

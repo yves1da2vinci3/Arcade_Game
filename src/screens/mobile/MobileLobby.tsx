@@ -11,6 +11,7 @@ import { send, type RoomView } from '../../net/bus'
 import { Carrousel, Points } from './salon/Carrousel'
 import { Feuille, type FeuilleId } from './salon/Feuille'
 import { Lignes, resumeDe, type ReglageId } from './salon/Fiche'
+import { BoutonRegles } from './salon/ReglesPopup'
 import { Vitrine, type VitrineId } from './salon/Vitrine'
 import { usePadPreload } from './usePadPreload'
 import { vibrate, type PadPlayer } from './useController'
@@ -168,6 +169,7 @@ export function MobileLobby({ view, player, onEdit }: { view: RoomView; player: 
                 <p>
                   {jeu.players.replace(' J', ' joueurs')} · {jeu.tagline}
                 </p>
+                <BoutonRegles view={v} />
               </div>
               <Lignes
                 view={v}
@@ -194,11 +196,14 @@ export function MobileLobby({ view, player, onEdit }: { view: RoomView; player: 
                   <span key={r}>{r}</span>
                 ))}
               </p>
-              {hote && (
-                <button type="button" className={styles.regler} onClick={() => basculer(true)}>
-                  <SlidersHorizontal size={18} /> Régler
-                </button>
-              )}
+              <div className={styles.boutons}>
+                <BoutonRegles view={v} />
+                {hote && (
+                  <button type="button" className={styles.regler} onClick={() => basculer(true)}>
+                    <SlidersHorizontal size={18} /> Régler
+                  </button>
+                )}
+              </div>
             </>
           )}
         </section>

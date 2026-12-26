@@ -162,7 +162,7 @@
   text-wrap: balance;
 }
 
-.titre p {
+.titre > p {
   margin: 6px 0 0;
   font-family: var(--font-body);
   font-weight: 700;
@@ -195,6 +195,17 @@
   content: '·';
   margin: 0 7px;
   opacity: 0.55;
+}
+
+.boutons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.titre > button {
+  margin-top: 10px;
 }
 
 .regler {
@@ -789,6 +800,11 @@
     gap: 8px 14px;
   }
 
+  /* La phrase du jeu laisse sa place aux réglages : le bouton des règles en dit plus */
+  .page[data-fiche] .titre > p {
+    display: none;
+  }
+
   .ligne {
     min-height: 64px;
   }
@@ -860,9 +876,17 @@
 
   .page[data-fiche] .titre {
     align-self: stretch;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
   }
 
-  .page[data-fiche] .titre p {
+  .titre > button {
+    margin: -6px 0;
+  }
+
+  .page[data-fiche] .titre > p {
     display: none;
   }
 

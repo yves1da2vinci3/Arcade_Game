@@ -6,7 +6,7 @@ interface Regle {
   mettre: (on: boolean) => Partial<CartesSettings>
 }
 
-/** Interrupteurs de la feuille « Règles », ceux du jeu choisi seulement. */
+/** Interrupteurs de la feuille « Options », ceux du jeu choisi seulement. */
 export const REGLES: Record<JeuCartes, Regle[]> = {
   rush: [
     { nom: 'Renvoyer les +2 et les +4', on: (s) => s.rushCumul, mettre: (rushCumul) => ({ rushCumul }) },

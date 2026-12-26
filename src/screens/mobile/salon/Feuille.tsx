@@ -12,7 +12,7 @@ import styles from './Salon.module.css'
 /** Réglages courts : une feuille qui monte du bas, quelques grosses touches. */
 export type FeuilleId = 'bots' | 'format' | 'ambiance' | 'longueur' | 'regles' | 'partie'
 
-const TITRES: Record<FeuilleId, string> = { bots: 'Bots', format: 'Questions', ambiance: 'Ambiance', longueur: 'Longueur', regles: 'Règles', partie: 'Partie' }
+const TITRES: Record<FeuilleId, string> = { bots: 'Bots', format: 'Questions', ambiance: 'Ambiance', longueur: 'Longueur', regles: 'Options', partie: 'Partie' }
 const NIVEAUX = Object.keys(BOT_LEVELS) as BotLevel[]
 const LONGUEURS: Record<number, string> = { 5: 'Courte', 7: 'Moyenne', 9: 'Longue' }
 
