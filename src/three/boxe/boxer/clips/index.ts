@@ -1,7 +1,7 @@
 /** Registre des clips de coups : un clip par `ClipId` de `game/boxe/kits.ts`. */
 import type { ClipId } from '../../../../game/boxe/kits'
 import { evalClip, flattenClip, type FlatKey, type Key, type MovePose } from '../moves'
-import { BOXE } from './boxe'
+import { BOXE, TITAN } from './boxe'
 import { CAPOEIRA } from './capoeira'
 import { DRUNKEN } from './drunken'
 import { JINSOO } from './jinsoo'
@@ -17,7 +17,7 @@ import { ZUMBI } from './zumbi'
 import { TAEKWONDO } from './taekwondo'
 import { WINGCHUN } from './wingchun'
 
-const CLIPS: Record<ClipId, Key[]> = { ...BOXE, ...KICKBOXING, ...TAEKWONDO, ...MUAY, ...KARATE, ...CAPOEIRA, ...MANTIS, ...WINGCHUN, ...DRUNKEN, ...NOVA, ...LOTUS, ...ZUMBI, ...JINSOO, ...KEN, ...KOBRA }
+const CLIPS: Record<ClipId, Key[]> = { ...BOXE, ...TITAN, ...KICKBOXING, ...TAEKWONDO, ...MUAY, ...KARATE, ...CAPOEIRA, ...MANTIS, ...WINGCHUN, ...DRUNKEN, ...NOVA, ...LOTUS, ...ZUMBI, ...JINSOO, ...KEN, ...KOBRA }
 
 const FLAT = Object.fromEntries(Object.entries(CLIPS).map(([id, keys]) => [id, flattenClip(keys)])) as Record<ClipId, FlatKey[]>
 

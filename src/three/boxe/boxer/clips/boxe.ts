@@ -99,3 +99,13 @@ export const BOXE: Record<'jab' | 'cross' | 'hook' | 'bodyHook' | 'uppercut' | '
     END,
   ],
 }
+
+/** Repli de Titan (chargement du modèle, patin d'entraînement) : ses coups sont des captures (look.moveClips). */
+export const TITAN: Record<'titanJab' | 'titanCross' | 'titanHook' | 'titanBody' | 'titanUppercut' | 'titanThunder', Key[]> = {
+  titanJab: BOXE.jab,
+  titanCross: BOXE.cross,
+  titanHook: BOXE.hook,
+  titanBody: BOXE.bodyHook,
+  titanUppercut: BOXE.uppercut,
+  titanThunder: BOXE.overhand,
+}

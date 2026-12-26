@@ -100,7 +100,12 @@ interface MocapLook {
    * Esquive capturée (Jin-Soo : roulade), jouée une fois sur `dur` secondes depuis le début du dash (plus long
    * que le dash lui-même : la réception), le boxeur tourné vers sa direction d'esquive. Absent : esquive procédurale.
    */
-  dash?: MocapClip
+  dash?: MocapClip & {
+    /** Un geste par direction d'esquive, dans le repère du boxeur (Titan) : remplace `clip`. */
+    dirs?: { fwd: string; back: string; left: string; right: string }
+  }
+  /** Pivot sur place vers sa gauche ou sa droite, en boucle, quand il tourne à l'arrêt ; `speed` : vitesse naturelle (rad/s). */
+  turn?: { left: MocapClip; right: MocapClip }
 }
 
 export interface CharacterMods {
@@ -189,6 +194,20 @@ export const CHARACTERS: Record<CharacterId, Character> = {
       belt: '#e0b23a',
       model: `${import.meta.env.BASE_URL}models/titan.glb`,
       danceClip: 'dance',
+      // Captures Mixamo de son propre modèle (New_Titan/), assemblées par Titan/cascadeur/outils
+      moveClips: ['titanJab', 'titanCross', 'titanHook', 'titanBody', 'titanUppercut', 'titanThunder'],
+      mocap: {
+        idle: 'idle',
+        fwd: { clip: 'walk', dur: 0.933, speed: 0.98 },
+        back: { clip: 'back', dur: 0.833, speed: 0.83 },
+        left: { clip: 'left', dur: 0.8, speed: 0.65 },
+        right: { clip: 'right', dur: 0.833, speed: 0.83 },
+        turn: { left: { clip: 'turnL', dur: 0.6, speed: 1.95 }, right: { clip: 'turnR', dur: 0.6, speed: 2.73 } },
+        guard: { clip: 'guard', dur: 2.2, loop: true },
+        hit: { clip: 'stun', dur: 1.55 },
+        dash: { clip: 'dashF', dur: 0.5, facing: true, dirs: { fwd: 'dashF', back: 'dashB', left: 'dashL', right: 'dashR' } },
+        entrance: { clip: 'entrance', dur: 4.32 },
+      },
     },
   },
   nova: {

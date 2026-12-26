@@ -182,7 +182,7 @@ Au salon, en mode Boxe, l'hôte a un bouton **Entraînement**. Il ouvre une part
 
 | Boxeur | Signature d'esquive |
 | --- | --- |
-| Titan | Pas chassé lourd |
+| Titan | Une capture par direction (`look.mocap.dash.dirs`) : plongée sous le coup vers l'avant, saut en arrière, pas de côté tête rentrée ; pendant le chargement et pour le patin : pas chassé lourd |
 | Nova | Saut pivoté |
 | Flash | Slip arrière-latéral |
 | Kobra | Esquive muay, jambe chargée |

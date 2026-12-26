@@ -91,6 +91,8 @@ export function Boxer({ idx }: { idx: number }) {
     pz: f0.z,
     vx: 0,
     vz: 0,
+    /** Vitesse de rotation lissée (rad/s). */
+    turn: 0,
     /** Esquive : temps écoulé depuis son départ, direction dans le repère du boxeur, en cours ou non. */
     dashT: 99,
     dashLat: 0,
@@ -163,9 +165,11 @@ export function Boxer({ idx }: { idx: number }) {
       r.parent.worldToLocal(camLocal.copy(state.camera.position))
       yawTarget = Math.atan2(camLocal.x - f.x, camLocal.z - f.z)
     }
+    const yaw0 = a.yaw
     // Saisie : orientation tenue à l'image près (le lanceur pivote d'un coup à l'impact, comme son animation)
     if (f.state === 'grab' || f.state === 'held') a.yaw = yawTarget
     else a.yaw += shortAngle(yawTarget - a.yaw) * (1 - Math.exp(-(shown ? 6 : 30) * dt))
+    a.turn += (shortAngle(a.yaw - yaw0) / Math.max(dt, 1e-3) - a.turn) * (1 - Math.exp(-8 * dt))
     r.rotation.y = a.yaw
     // Modèle glTF : chute K.O. et chute du balayage capturées (animateRig), la racine reste debout ;
     // modèle procédural : la racine bascule
@@ -231,6 +235,7 @@ export function Boxer({ idx }: { idx: number }) {
         show,
         vel: walking ? undefined : { x: a.vx, z: a.vz },
         dash: dashing && !show ? { lat: a.dashLat, fwd: a.dashFwd, p: f.state === 'dash' ? Math.min(dashP, 1) : dashP } : null,
+        turn: shown ? 0 : a.turn,
         dummy: f0.dummy,
         sway: f.mods.sway ? f.swayT : undefined,
       },

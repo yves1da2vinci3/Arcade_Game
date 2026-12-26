@@ -121,7 +121,7 @@ function anchorClips(clips: ReturnType<typeof modelClips>, bones: Record<string,
     const f = d > 1e-4 ? (softDrift(d) / d) * k : 1
     return [x * f, z * f]
   }
-  const once = [...(look.moveClips ?? []), look.mocap?.guard.clip, look.mocap?.dash?.clip]
+  const once = [...(look.moveClips ?? []), look.mocap?.guard.clip, look.mocap?.dash?.clip, ...Object.values(look.mocap?.dash?.dirs ?? {})]
   for (const name of new Set(once)) {
     if (!name) continue
     const held = name === look.mocap?.guard.clip

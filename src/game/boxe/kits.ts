@@ -27,6 +27,13 @@ export const CLIP_AT = {
   bodyHook: [0.46],
   uppercut: [0.42],
   overhand: [0.5],
+  // Titan : captures Mixamo de son modèle (look.moveClips), 1 image de clip = 1 image de jeu ; impacts : Titan/cascadeur/outils/coups.py
+  titanJab: [0.4118],
+  titanCross: [0.4167],
+  titanHook: [0.4583],
+  titanBody: [0.4643],
+  titanUppercut: [0.3684],
+  titanThunder: [0.4286],
   // Kickboxing
   lowKick: [0.45],
   superman: [0.55],
@@ -447,10 +454,10 @@ export const KITS: Record<CharacterId, Kit> = {
   // Boxe anglaise : que des poings, courte portée, gros dégâts. Le corps à corps est son terrain.
   titan: kit(
     [
-      move('jab', 'Jab', 'jab', 'L', 'punch', { f: [7, 10, 5, -2], dmg: 7, range: 1.55, kb: 1, lunge: 0.1, sta: 3, cd: 0.28 }),
-      move('direct', 'Direct', 'cross', 'R', 'punch', { f: [10, 14, 6, -4], dmg: 10, range: 1.65, kb: 1.8, lunge: 0.2, sta: 5, cd: 0.4 }),
-      move('crochet', 'Crochet', 'hook', 'L', 'punch', { f: [11, 14, 6, -5], dmg: 12, range: 1.5, kb: 2.4, lunge: 0.15, sta: 6, cd: 0.4 }),
-      move('corps', 'Crochet au corps', 'bodyHook', 'R', 'punch', {
+      move('jab', 'Jab', 'titanJab', 'L', 'punch', { f: [7, 10, 5, -2], dmg: 7, range: 1.55, kb: 1, lunge: 0.1, sta: 3, cd: 0.28 }),
+      move('direct', 'Direct', 'titanCross', 'R', 'punch', { f: [10, 14, 6, -4], dmg: 10, range: 1.65, kb: 1.8, lunge: 0.2, sta: 5, cd: 0.4 }),
+      move('crochet', 'Crochet', 'titanHook', 'L', 'punch', { f: [11, 14, 6, -5], dmg: 12, range: 1.5, kb: 2.4, lunge: 0.15, sta: 6, cd: 0.4 }),
+      move('corps', 'Crochet au corps', 'titanBody', 'R', 'punch', {
         f: [13, 15, 8, -4],
         dmg: 16,
         range: 1.45,
@@ -464,8 +471,8 @@ export const KITS: Record<CharacterId, Kit> = {
         color: T1,
         label: ['CROCHET', 'AU CORPS'],
       }),
-      move('uppercut', 'Uppercut', 'uppercut', 'R', 'punch', { f: [14, 24, 8, -10], dmg: 20, range: 1.5, kb: 5.5, lunge: 0.2, sta: 16, cd: 3.5, heavy: true, h: 1.55, word: 'UPPERCUT !', color: T2 }),
-      move('tonnerre', 'Coup de Tonnerre', 'overhand', 'R', 'punch', {
+      move('uppercut', 'Uppercut', 'titanUppercut', 'R', 'punch', { f: [14, 24, 8, -10], dmg: 20, range: 1.5, kb: 5.5, lunge: 0.2, sta: 16, cd: 3.5, heavy: true, h: 1.55, word: 'UPPERCUT !', color: T2 }),
+      move('tonnerre', 'Coup de Tonnerre', 'titanThunder', 'R', 'punch', {
         f: [24, 32, 10, -18],
         dmg: 30,
         range: 2,

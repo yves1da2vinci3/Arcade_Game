@@ -2,9 +2,10 @@
 
 Les neuf boxeurs et les trois bonus utilisent des modèles 3D (`public/models/*.glb`, dans le dépôt), générés par des scripts.
 
-Les fichiers sources (`Nova/`, `Kobra/`, `Ken_character/`, `Kick/`, `Mantis/`, `Lotus/`, `Jinsoo/`, `Zumbi_character/`) ne sont pas dans le dépôt (`.gitignore`). Pour reconstruire un modèle, son dossier source doit être à la racine du projet :
+Les fichiers sources (`Titan/`, `Nova/`, `Kobra/`, `Ken_character/`, `Kick/`, `Mantis/`, `Lotus/`, `Jinsoo/`, `Zumbi_character/`) ne sont pas dans le dépôt (`.gitignore`). Pour reconstruire un modèle, son dossier source doit être à la racine du projet :
 
 ```bash
+npm run build:titan
 npm run build:nova
 npm run build:kobra
 npm run build:ken
@@ -16,9 +17,9 @@ npm run build:knockouts  # K.O. communs, recopiés de lotus.glb dans chaque mod�
 npm run build:fight-anims  # coups encaissés, saisie et projection, communs à tous les modèles
 ```
 
-Titan, Flash, le patin, les lanceurs, les balles et les bonus n'ont plus de source ni de script : leurs `.glb` dans `public/models/` font foi.
+Flash, le patin, les lanceurs, les balles et les bonus n'ont plus de source ni de script : leurs `.glb` dans `public/models/` font foi.
 
-Chaque script de boxeur (`npm run build:nova`…) enchaîne `build:knockouts`, puisqu'il réécrit son glb. Pour la trace d'un build, lancer le script directement (`node scripts/build-nova.mjs --trace`).
+Chaque script de boxeur (`npm run build:nova`…) enchaîne `build:knockouts`, puisqu'il réécrit son glb (`build:titan` les limite à Titan : les autres modèles ne changent pas). Pour la trace d'un build, lancer le script directement (`node scripts/build-nova.mjs --trace`).
 
 **K.O. communs** (`scripts/build-knockouts.mjs`). Quatre animations Mixamo téléchargées sur le rig de Lotus (`Lotus/animations/`) sont cuites dans `lotus.glb` :
 - `koA` (Knocked Out), `koB` (Knocked Out (1)), `koC` (Standing Death Left 02) : chutes K.O., titubation puis chute, avec 40 % du recul gardé (`inPlace.keep`) pour ne pas traverser les cordes ;
@@ -40,7 +41,14 @@ Le body slam : `grab` (1,25 s) enchaîne la prise (1,25 → 1,85 s du clip sourc
 
 `stateClip` choisit la réaction selon `Fighter.hitZone` et `hitSide`, et la relance à chaque touche. Pendant une saisie, la simulation place les deux corps et les deux clips suivent l'horloge du lanceur. Pour les contrôler : `/dev/model?c=titan&react=tete` (ou `corps`, `jambe`, `lourd`, `grab`, `held`).
 
-**Titan** (`titan.glb`, ~1,2 Mo). Sa danse de victoire est un saut de 3,7 s : accroupi, détente, réception mains au sol, puis il se relève. Il retombe à sa place, donc la boucle se referme. Ses mains montent à plus de 3 m au sommet du saut.
+**Titan** (`scripts/build-titan-cascadeur.mjs`, `npm run build:titan`). Part de `Titan/titan_before_cascadeur.glb` (modèle d'avant, jamais modifié), y remplace garde, pas, pivots, blocage, esquives, coups, entrée, étourdissement et coups reçus (tête, corps) par les clips de `Titan/cascadeur/`, écrit `public/models/pilot/titan.glb`, sort les bras du corps, puis l'installe. Sources : les captures Mixamo de `New_Titan/` (à côté du projet), et le haymaker de Kobra pour le Coup de Tonnerre.
+- Coups (`Titan/cascadeur/outils/coups.py`) : une image de clip = une image de jeu, impact compris. Chaque coup d'un combo commence là où le jeu coupe le précédent (jab, direct, crochet, uppercut). Si les images (`f`), la fente (`lunge`) ou `CLIP_AT` d'un coup changent, relancer `coups.py`.
+- La fente vient de la simulation : le clip la retire de ses pieds, qui restent donc posés au sol.
+- Cascadeur : raccords du jab et du crochet (intercalage ; celui de l'uppercut ajoutait des à-coups, il est écarté), poids du bassin des six coups. Les esquives n'en gardent rien : 1,4 m en 0,18 s, sa physique y voit une chute.
+- `hitHead` et `hitBody` (et leurs miroirs) sont à lui : `build-fight-anims.mjs` ne les remplace pas (`OWN`).
+- Le patin prend la garde et le kit de Titan, pas ses captures (`PATIN_LOOK` dans `animateRig`).
+
+Sa danse de victoire est un saut de 3,7 s : accroupi, détente, réception mains au sol, puis il se relève. Il retombe à sa place, donc la boucle se referme. Ses mains montent à plus de 3 m au sommet du saut.
 
 **Nova** (`scripts/build-nova.mjs`). Source : le dossier `Nova/`, riggé sur Mixamo (65 os `mixamorig*`, en FBX) :
 - `Nova_Fighting_Idle.fbx` : le personnage (500 k triangles, UV, poids) et sa garde ;
@@ -175,7 +183,7 @@ Le squelette compte aussi une poitrine (`chest`), des chevilles (`footL` / `foot
 Chaque perso a une entrée sur le ring et une danse de victoire (clips dans `src/three/boxe/boxer/showClips.ts`) :
 
 - l'entrée se joue en 3 plans coupés net (`src/three/boxe/Arena.tsx`) : arrivée en contre-plongée, gros plan avec la réplique sous-titrée, geste signature avec arrêt sur image. Pendant l'entrée, la caméra suit le corps quand il s'écarte de plus de 25 cm de sa place (macaco de Zumbi) et ne descend pas de plus de 75 cm avec la tête. `look.mocap.entrance.from` retarde le geste capturé (première image tenue avant) pour qu'une acrobatie ou un bras devant le visage tombe dans le plan large. L'habillage (bandes cinéma, sous-titre, nom, écran VS) est dans `src/screens/tv/boxe/EntranceOverlay.tsx`. L'hôte peut passer les entrées depuis sa manette ;
-- entrées en poses faites main (Titan, Nova, Flash) : les bras sont réglés pour chacun (`POUND`, `ROAR`, `NOVA_ARM`, `NOVA_SIDE`, `FLASH_ARM` dans `showClips.ts`) et pas avec la garde commune `ARM_GUARD`, qui croise leurs avant-bras dans la poitrine et cache le visage pendant la réplique. Titan rugit en double biceps (bras tirés en arrière, le buste s'étirait) ; le salut de Nova reste léger, pour que son visage se voie ; elle se redresse ensuite, recule le pied droit d'un pas et passe dans sa garde capturée (`look.mocap.entranceIdle` : moment où le clip `idle` se fond par-dessus la pose), qu'elle garde jusqu'au combat. `LegPose.hy` tourne la cuisse d'une jambe levée sur son axe (pied ouvert au repos qui se met de travers). `/dev/model?show=entrance&chars=titan,nova&p=0.6&view=side` les montre de près ;
+- entrées en poses faites main (Nova, Flash, et Titan pendant le chargement) : les bras sont réglés pour chacun (`POUND`, `ROAR`, `NOVA_ARM`, `NOVA_SIDE`, `FLASH_ARM` dans `showClips.ts`) et pas avec la garde commune `ARM_GUARD`, qui croise leurs avant-bras dans la poitrine et cache le visage pendant la réplique. Titan rugit en double biceps (bras tirés en arrière, le buste s'étirait) ; le salut de Nova reste léger, pour que son visage se voie ; elle se redresse ensuite, recule le pied droit d'un pas et passe dans sa garde capturée (`look.mocap.entranceIdle` : moment où le clip `idle` se fond par-dessus la pose), qu'elle garde jusqu'au combat. `LegPose.hy` tourne la cuisse d'une jambe levée sur son axe (pied ouvert au repos qui se met de travers). `/dev/model?show=entrance&chars=titan,nova&p=0.6&view=side` les montre de près ;
 - chaque perso danse l'animation de son modèle (`look.danceClip`) : Titan saute, Flash fait un shuffle en garde, Kobra danse, Mantis fait un flare de breakdance, Nova twerke et Ken salue (main au front). Ce ne sont pas des clips de poses. `animateRig` les déclenche par `rig.clip`, avec un fondu, et `GltfBoxer` les applique sur les os du modèle. Pendant ce temps, le rig reste dans une pose neutre (`evalDance`) ;
 - les danses procédurales de `showClips.ts` restent en repli : running man (Titan), Ali shuffle et dab (Flash), pas du cheval (Kobra), floss (Nova), kata (Ken : mae-geri sauté, salut « Osu »).
 

@@ -5,7 +5,7 @@
 import { Suspense, useMemo, useRef, type RefObject } from 'react'
 import { RoundedBox } from '@react-three/drei'
 import * as THREE from 'three'
-import { CHARACTERS, type CharacterId, type CharacterLook } from '../../../game/boxe/characters'
+import { CHARACTERS, PATIN_LOOK, type CharacterId, type CharacterLook } from '../../../game/boxe/characters'
 import type { ClipId } from '../../../game/boxe/kits'
 import { RULES } from '../../../game/boxe/config'
 import { slamProgress } from '../../../game/boxe/slam'
@@ -173,7 +173,7 @@ export interface BoxerRig {
    * K.O., temps écoulé depuis le début du relevé (null : pas de relevé) et sa durée. `from` : état précédent
    * (une projection arrive au sol déjà couchée, sans rejouer la chute).
    */
-  koMem: { current: { state: FighterState | null; from: FighterState | null; pick: number; up: number | null; upLen: number; roll: number | null } }
+  koMem: { current: { state: FighterState | null; from: FighterState | null; pick: number; up: number | null; upLen: number; roll: number | null; rollClip?: string; turning?: -1 | 0 | 1 } }
   /**
    * Tangage de l'ivresse (Jin-Soo) à ajouter au buste par-dessus une animation capturée (GltfBoxer) : penché
    * arrière (`lean`, rad, négatif en arrière) et roulis (`roll`). Nuls hors de l'ivresse.
@@ -487,6 +487,8 @@ interface RigInput {
    * avancement `p` (0 au départ, 1 à la fin du dash, poursuivi un instant pour la réception).
    */
   dash?: { lat: number; fwd: number; p: number } | null
+  /** Vitesse de rotation sur lui-même (rad/s, > 0 vers sa gauche) : pivot capturé (`look.mocap.turn`). */
+  turn?: number
   /** Patin d'entraînement : marche raide de mannequin, esquive de Titan. */
   dummy?: boolean
   /** Ivresse (Jin-Soo, `mods.sway`) : horloge du tangage de la simulation (Fighter.swayT), pour un buste synchrone. */
@@ -750,7 +752,7 @@ function stateClip(f: RigInput, look: CharacterLook, mem: BoxerRig['koMem']['cur
   // Esquive capturée (roulade de Jin-Soo) : jouée une fois depuis le début du dash, réception comprise
   if (m?.dash && mem.roll !== null && !f.show) {
     const d = m.dash
-    return { key: 'dash', name: d.clip, rate: 1, p: () => clamp((mem.roll ?? d.dur) / d.dur) }
+    return { key: 'dash', name: mem.rollClip ?? d.clip, rate: 1, p: () => clamp((mem.roll ?? d.dur) / d.dur) }
   }
   if (f.show || f.dash) return null
   if (look.model) {
@@ -809,6 +811,15 @@ function stateClip(f: RigInput, look: CharacterLook, mem: BoxerRig['koMem']['cur
         const rate = Math.min(2.2, Math.max(0.6, sp / (c.speed ?? sp)))
         const loop = (t: number) => (t / c.dur) % 1
         return { key, name: c.clip, rate, p: key === 'fwd' || key === 'walkBack' ? (t) => 1 - loop(t) : loop }
+      }
+      // Il tourne sur place : petits pas de pivot (seuil plus bas pour en sortir que pour y entrer)
+      if (m.turn) {
+        const w = f.turn ?? 0
+        mem.turning = Math.abs(w) > (mem.turning ? 0.45 : 0.9) ? (w > 0 ? 1 : -1) : 0
+        if (mem.turning) {
+          const c = mem.turning > 0 ? m.turn.left : m.turn.right
+          return { key: c.clip, name: c.clip, rate: Math.min(2.2, Math.max(0.6, Math.abs(w) / (c.speed ?? 2))), p: (t) => (t / c.dur) % 1 }
+        }
       }
       return { key: 'idle', name: m.idle, rate: 1 }
     }
@@ -902,7 +913,8 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
   let show = !ko && f.show ? f.show : null
   if (!show && !ko && f.winner) show = evalDance(char, t)
   // Danse de victoire portée par le modèle glTF (flare de Mantis) : fondu d'entrée, puis de sortie
-  const look = CHARACTERS[char].look
+  // Le patin prend la garde de Titan, pas son modèle ni ses captures
+  const look = f.dummy ? PATIN_LOOK : CHARACTERS[char].look
   const danceClip = look.danceClip
   // Coup joué par la mocap du modèle (Jin-Soo, Nova) : calé sur l'avancement du coup, joué une fois
   const capt = !ko && f.state === 'move' && f.move && look.moveClips?.includes(f.move.clip) ? f.move : null
@@ -923,8 +935,12 @@ export function animateRig(rig: BoxerRig, f: RigInput, t: number, dt: number) {
   // Roulade capturée (`look.mocap.dash`) : lancée avec le dash, poursuivie pendant la réception, interrompue
   // par un coup, un coup reçu ou la garde
   const rollClip = look.mocap?.dash
-  if (rollClip && f.state === 'dash' && (mem.roll === null || mem.roll >= rollClip.dur)) mem.roll = 0
-  else if (mem.roll !== null) {
+  if (rollClip && f.state === 'dash' && (mem.roll === null || mem.roll >= rollClip.dur)) {
+    mem.roll = 0
+    const { lat, fwd } = f.dash ?? { lat: 0, fwd: 1 }
+    const dirs = rollClip.dirs
+    mem.rollClip = !dirs ? undefined : Math.abs(lat) > Math.abs(fwd) ? (lat > 0 ? dirs.left : dirs.right) : fwd > 0 ? dirs.fwd : dirs.back
+  } else if (mem.roll !== null) {
     mem.roll += dt
     if (!rollClip || mem.roll >= rollClip.dur || (f.state !== 'dash' && f.state !== 'idle') || f.guard) mem.roll = null
   }

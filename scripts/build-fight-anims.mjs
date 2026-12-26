@@ -36,6 +36,8 @@ const bad = ONLY.filter((w) => !ALL.includes(w))
 if (bad.length) throw new Error(`perso inconnu : ${bad.join(', ')} (${ALL.join(', ')})`)
 const TARGETS = ONLY.length ? ONLY : ALL
 const TMP = `${os.tmpdir()}/fight-anims.glb`
+/** Réactions propres à un perso, déjà dans son modèle : ce script ne les remplace pas (Titan : build-titan-cascadeur.mjs). */
+const OWN = { titan: ['hitHead', 'hitHeadM', 'hitBody', 'hitBodyM'] }
 const log = (...a) => console.log('[fight-anims]', ...a)
 
 await MeshoptDecoder.ready
@@ -224,7 +226,8 @@ for (const who of TARGETS) {
   const file = `public/models/${who}.glb`
   const doc = await io.read(file)
   const before = fs.statSync(file).size
-  const r = transferClips(src, CLIPS, doc, { label: 'Blaze' })
+  const clips = CLIPS.filter((n) => !OWN[who]?.includes(n))
+  const r = transferClips(src, clips, doc, { label: 'Blaze' })
   await io.write(file, doc)
-  log(`${who} : ${CLIPS.length} clips ; hanche ×${r.scale.toFixed(2)}, épaule ${r.shoulder.toFixed(0)}° ; ${(before / 1024).toFixed(0)} → ${(fs.statSync(file).size / 1024).toFixed(0)} Ko`)
+  log(`${who} : ${clips.length} clips ; hanche ×${r.scale.toFixed(2)}, épaule ${r.shoulder.toFixed(0)}° ; ${(before / 1024).toFixed(0)} → ${(fs.statSync(file).size / 1024).toFixed(0)} Ko`)
 }
