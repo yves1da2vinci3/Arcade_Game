@@ -54,11 +54,14 @@ Chaque onglet `/play` est un joueur différent.
 
 Le serveur de salle tourne dans le même process que Vite (`server/plugin.ts`, Socket.io sur `/socket.io`). La logique de salle est dans `server/room.ts` : places, hôte, étapes, reconnexion en 30 s, relais. Elle ne dépend pas du transport. Le protocole est dans `src/net/protocol.ts`, le client dans `src/net/bus.ts`. La simulation du combat (`src/game/boxe/sim.ts`) tourne sur la console.
 
-**Compteur de salles** (`server/stats.ts`) : l'accueil affiche le nombre de salles créées depuis le début et le nombre de salles en ligne, relus toutes les 10 s sur `GET /api/stats` (`{ total, online }`, ni code de salle ni pseudo).
-- Créées : une de plus à chaque nouvelle salle. Recharger la TV reprend la même salle et ne compte pas.
-- En ligne : salles dont la TV est connectée à cet instant.
-- Le total est gardé dans `salles.json`, dans le dossier `DATA_DIR` (`data/` par défaut, ignoré par git). Un fichier abîmé est mis de côté et le total repart de zéro.
-- **Coolify, à faire une fois** : dans l'application, ajouter un stockage permanent (« Persistent Storage ») monté sur `/app/data`, ajouter la variable d'environnement `DATA_DIR=/app/data`, puis redéployer. Sans ce stockage, le total repart de zéro à chaque mise à jour.
+**Historique des salles** (`server/db.ts`, SQLite) : chaque salle (création, fin, nombre maximum de téléphones) et chaque partie (jeu, début, fin, joueurs, bots, finie ou abandonnée, gagnée par un joueur ou un bot). Aucun pseudo, code de salle ni thème libre.
+
+- Fichier `arcade.db`, dans le dossier `DATA_DIR` (`data/` par défaut, ignoré par git).
+- L'accueil affiche le nombre de salles créées et en ligne, relus toutes les 10 s sur `GET /api/stats` (`{ total, online }`).
+- **Page `/admin`** : totaux, jeux, salles par jour, 200 dernières salles. Définir la variable `ADMIN_KEY` (mot de passe long ; nom d'utilisateur libre). Sans elle, la page n'existe pas.
+- **Ancien total** : `npm run db:import` reprend `DATA_DIR/salles.json` dans la base. Elle peut être relancée sans rien doubler et ne touche pas au fichier.
+- Node 22.13 ou plus (`node:sqlite`).
+- **Coolify, à faire une fois** : ajouter un stockage permanent (« Persistent Storage ») monté sur `/app/data`, les variables `DATA_DIR=/app/data` et `ADMIN_KEY`, redéployer, puis lancer `npm run db:import` dans le terminal de l'application. Sans ce stockage, l'historique repart de zéro à chaque mise à jour.
 
 **Liaison directe téléphone → console** (`src/net/direct.ts`, WebRTC) : le serveur de salle met les deux appareils en relation, puis les ordres passent de l'un à l'autre sans Internet quand ils sont sur le même Wi-Fi.
 - Chaque ordre part par **les deux chemins** (direct et serveur), avec un numéro. La console joue le premier arrivé et ignore l'autre (`inbox.ts`) : si un chemin tombe, il n'y a rien à basculer, et aucun appui n'est perdu ni doublé. Un coup resté bloqué plus de 0,4 s dans le réseau n'est plus joué.
@@ -92,7 +95,7 @@ Les commandes `npm run build:<nom>` refont les modèles et les animations : [`do
 
 Un dossier par jeu (`boxe/`, `quiz/`, `dodge/`, `chase/`, `relais/`, `cartes/`), et `commun/` pour ce que plusieurs jeux partagent.
 
-- `server/` : serveur de salle. Logique (`room.ts`), branchement Socket.io dans Vite (`plugin.ts`), compteur de salles (`stats.ts`), thème libre du quiz (`quiz-gen.ts`) et questions déjà posées (`asked.ts`).
+- `server/` : serveur de salle. Logique (`room.ts`), branchement Socket.io dans Vite (`plugin.ts`), historique des salles (`db.ts`), page admin (`admin.ts`), thème libre du quiz (`quiz-gen.ts`) et questions déjà posées (`asked.ts`).
 - `src/net/` : protocole (`protocol.ts`), client réseau (`bus.ts`), liaison directe (`direct.ts`), tri des ordres reçus (`inbox.ts`).
 - `src/game/<jeu>/` : règles et simulation, sans affichage. À la racine, ce qui est commun : liste des jeux (`games.ts`), joueurs et bots (`config.ts`), choix d'arène (`arenaCatalog.ts`), petits calculs (`math.ts`).
 - `src/three/<jeu>/` : scènes 3D. `boxe/boxer/` anime les boxeurs ; `commun/` a les outils de décor (`kit.ts`, `paint.ts`, `scenery.tsx`, `japan.ts`), les mains (`doigts.ts`, `tenue.ts`) et le rideau de chargement (`WarmUp.tsx`).

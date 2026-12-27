@@ -2,6 +2,11 @@
  * Test de fumée du serveur de salle (server/room.ts) : pairing, hôte, étapes, relais, reconnexion, mode solo.
  * Lancer : npm run check:room
  */
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { Db } from '../server/db'
+import { adminPage } from '../server/admin'
 import { Hub, type Peer } from '../server/room'
 import { Inbox, STALE } from '../src/net/inbox'
 import type { BusMsg, RoomView } from '../src/net/protocol'
@@ -13,8 +18,10 @@ function assert(cond: unknown, msg: string) {
 }
 
 let clock = 0
-let created = 0
-const hub = new Hub({ baseUrl: () => 'http://192.168.1.20:5173', now: () => clock * 1000, onRoom: () => created++ })
+const dossier = mkdtempSync(path.join(tmpdir(), 'arcade-db-'))
+process.on('exit', () => rmSync(dossier, { recursive: true, force: true }))
+const db = new Db(dossier)
+const hub = new Hub({ baseUrl: () => 'http://192.168.1.20:5173', now: () => clock * 1000, db })
 
 class FakePeer implements Peer {
   inbox: BusMsg[] = []
@@ -393,15 +400,71 @@ assert(tv2.last('welcome')!.code === code && tv2.view().stage === 'salon' && tv2
 
 // ── Compteur de l'accueil : salles créées et salles en ligne ──
 {
-  const [made, live] = [created, hub.online()]
+  const [made, live] = [db.total(), hub.online()]
   const one = new FakePeer('compte-1')
   one.say({ t: 'hello-console' })
-  assert(created === made + 1 && hub.online() === live + 1, 'nouvelle salle comptée')
+  assert(db.total() === made + 1 && hub.online() === live + 1, 'nouvelle salle comptée')
   hub.disconnect(one)
   assert(hub.online() === live, 'TV coupée : plus en ligne')
   const again = new FakePeer('compte-2')
   again.say({ t: 'hello-console', token: one.last('welcome')!.token })
-  assert(created === made + 1 && hub.online() === live + 1, 'TV rechargée : même salle, pas recomptée')
+  assert(db.total() === made + 1 && hub.online() === live + 1, 'TV rechargée : même salle, pas recomptée')
+}
+
+// ── Historique : parties finies, abandonnées, redémarrage, total repris ──
+{
+  const tele = new FakePeer('histo-tv')
+  tele.say({ t: 'hello-console' })
+  const room = tele.last('welcome')!.code
+  const tel = new FakePeer('histo-tel')
+  tel.say({ t: 'hello-pad', room })
+  tel.say({ t: 'join', name: 'SecretPseudo', slot: 0 })
+  tel.say({ t: 'ready', ready: true })
+  const derniere = () => db.stats().parties.at(-1)!
+  const nombre = () => db.stats().parties.length
+
+  clock += 1
+  let avant = nombre()
+  tel.say({ t: 'host', cmd: 'lancer' })
+  assert(nombre() === avant + 1 && derniere().jeu === 'boxe' && derniere().joueurs === 1 && derniere().bots === 1 && derniere().issue === null, 'partie notée au lancement')
+  tele.say({ t: 'advance', from: 'choix' })
+  clock += 40
+  const debut = derniere().debut
+  tele.say({ t: 'result', r: { winner: 0, ranking: [], titles: [] } })
+  assert(derniere().issue === 'finie' && derniere().gagnant === 'joueur' && derniere().fin! - debut === 40, 'partie finie, gagnant et durée')
+  clock += 5
+  tele.say({ t: 'result', r: { winner: 1, ranking: [], titles: [] } })
+  assert(derniere().gagnant === 'joueur' && derniere().fin! - debut === 40, 'résultat reçu deux fois : compté une fois')
+
+  tel.say({ t: 'host', cmd: 'salon' })
+  avant = nombre()
+  tel.say({ t: 'host', cmd: 'lancer' })
+  tel.say({ t: 'host', cmd: 'salon' })
+  assert(nombre() === avant + 1 && derniere().issue === 'abandonnee', 'retour au salon : partie abandonnée')
+
+  tel.say({ t: 'host', cmd: 'lancer' })
+  assert(derniere().issue === null, 'partie ouverte')
+  db.reprise()
+  assert(derniere().issue === 'abandonnee' && db.stats().salles[0].fin !== null, 'redémarrage : lignes ouvertes fermées')
+
+  const total = db.total()
+  db.importe(12)
+  db.importe(12)
+  assert(db.total() === total + 12, 'import lancé deux fois : compté une fois')
+
+  const tables = JSON.stringify(db.stats())
+  assert(!tables.includes('SecretPseudo') && !tables.includes(room + '"'), 'ni pseudo ni code de salle')
+  assert(adminPage(db, 1).includes('Boxe Royale'), 'page admin')
+
+  // Salle abandonnée : fermée à la coupure de la TV, pas à sa suppression
+  const seule = new FakePeer('histo-seule')
+  seule.say({ t: 'hello-console' })
+  clock += 100
+  hub.disconnect(seule)
+  clock += 700
+  hub.tick()
+  const s = db.stats().salles[0]
+  assert(s.fin! - s.creee === 100, 'durée de la salle')
 }
 
 console.log('check-room : tous les scénarios passent ✔')

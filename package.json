@@ -3,11 +3,15 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "start": "vite build && vite preview --host --port ${PORT:-5173}",
     "preview": "vite preview --host --port ${PORT:-5173}",
+    "db:import": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/db-import.ts",
     "check:room": "node scripts/check.mjs room",
     "check:quiz": "node scripts/check.mjs quiz",
     "check:kits": "node scripts/check.mjs kits",

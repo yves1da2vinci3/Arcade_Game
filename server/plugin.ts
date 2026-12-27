@@ -13,7 +13,8 @@ import type { Connect, Plugin } from 'vite'
 import { Server } from 'socket.io'
 import type { BusMsg } from '../src/net/protocol.ts'
 import { Hub } from './room.ts'
-import { RoomCount } from './stats.ts'
+import { Db } from './db.ts'
+import { admin } from './admin.ts'
 import { AskedQuestions } from './asked.ts'
 
 /** IPv4 du PC sur le réseau local, pour que le QR code ne pointe pas vers localhost. */
@@ -43,13 +44,15 @@ function attach(httpServer: HttpServer | null | undefined, middlewares: Connect.
   }
   // STUN_URL (facultatif, séparé par des virgules) : liaison directe entre réseaux différents. Vide : aucun service tiers.
   const ice = (process.env.STUN_URL ?? '').split(',').map((s) => s.trim()).filter(Boolean)
-  const count = new RoomCount()
-  const hub = new Hub({ baseUrl, ice, onRoom: () => count.add(), asked: new AskedQuestions() })
+  const db = new Db()
+  db.reprise()
+  const hub = new Hub({ baseUrl, ice, db, asked: new AskedQuestions() })
+  middlewares.use('/admin', admin(db, () => hub.online()))
   // Accueil : deux nombres, aucun code de salle ni pseudo
   middlewares.use('/api/stats', (_, res) => {
     res.setHeader('content-type', 'application/json')
     res.setHeader('cache-control', 'no-store')
-    res.end(JSON.stringify({ total: count.total, online: hub.online() }))
+    res.end(JSON.stringify({ total: db.total(), online: hub.online() }))
   })
   // Ping serré : un téléphone perdu est vu en 10 s au plus, au lieu de 45 s par défaut
   const io = new Server(httpServer, { path: '/socket.io', serveClient: false, cors: { origin: true }, pingInterval: 5000, pingTimeout: 5000 })
@@ -65,6 +68,7 @@ function attach(httpServer: HttpServer | null | undefined, middlewares: Connect.
   httpServer.once('close', () => {
     clearInterval(timer)
     void io.close()
+    db.close()
   })
   httpServer.once('listening', () => console.log(`\n  Arcade Party : console sur ${baseUrl()}/tv\n`))
 }

@@ -34,6 +34,7 @@ import {
   type Stage,
 } from '../src/net/protocol.ts'
 import { hasArenas } from '../src/game/games.ts'
+import type { Db } from './db.ts'
 import { generateQuiz } from './quiz-gen.ts'
 import type { AskedQuestions } from './asked.ts'
 
@@ -92,6 +93,8 @@ interface Room {
   result: MatchResult | null
   /** Compteur d'arrivées des téléphones. */
   seq: number
+  /** Historique : numéro de la salle, de la partie en cours (0 : aucune), dernier signe de vie noté. */
+  histo: { salle: number; partie: number; vue: number }
 }
 
 /** Une salle sans console depuis ce délai est fermée. */
@@ -111,8 +114,8 @@ export class Hub {
       now?: () => number
       /** Serveurs STUN proposés pour la liaison directe. */
       ice?: string[]
-      /** Une salle vient d'être créée. */
-      onRoom?: () => void
+      /** Historique des salles et des parties (server/db.ts). */
+      db?: Db
       /** Questions déjà écrites par thème libre, à ne pas reposer. */
       asked?: AskedQuestions
     },
@@ -151,6 +154,7 @@ export class Hub {
       if (room.console?.id !== peer.id) return
       room.console = null
       room.consoleLostAt = this.now()
+      this.opts.db?.vue(room.histo.salle, this.now())
     } else {
       room.pads.delete(peer.id)
       const s = this.slotOf(room, peer)
@@ -174,7 +178,13 @@ export class Hub {
         room.slots[i] = null
         if (room.stage !== 'salon' && room.roster.some((r) => r.slot === i && !r.bot)) room.console?.send({ t: 'gone', p: i })
       })
+      if (room.console && now - room.histo.vue >= 60) {
+        room.histo.vue = now
+        this.opts.db?.vue(room.histo.salle, now)
+      }
       if (!room.console && room.consoleLostAt !== null && now - room.consoleLostAt > ROOM_TTL) {
+        this.opts.db?.abandon(room.histo.partie, room.consoleLostAt)
+        this.opts.db?.ferme(room.histo.salle, room.consoleLostAt)
         this.rooms.delete(room.code)
         for (const { peer } of room.pads.values()) this.peers.delete(peer.id)
         continue
@@ -241,9 +251,9 @@ export class Hub {
       arenaPick: null,
       result: null,
       seq: 0,
+      histo: { salle: this.opts.db?.salle(this.now()) ?? 0, partie: 0, vue: this.now() },
     }
     this.rooms.set(code, room)
-    this.opts.onRoom?.()
     return room
   }
 
@@ -254,21 +264,27 @@ export class Hub {
       room.slots[(msg as { p: number }).p]?.peer?.send(msg)
     } else if (msg.t === 'result') {
       room.result = msg.r
+      this.fin(room, [msg.r.winner])
       this.broadcastRoom(room)
     } else if (msg.t === 'quiz:result') {
       room.quizResult = msg.r
+      this.fin(room, msg.r.ranking.filter((e) => e.rank === 1).map((e) => e.slot))
       this.broadcastRoom(room)
     } else if (msg.t === 'dodge:result') {
       room.dodgeResult = msg.r
+      this.fin(room, [msg.r.winner])
       this.broadcastRoom(room)
     } else if (msg.t === 'chase:result') {
       room.chaseResult = msg.r
+      this.fin(room, [msg.r.winner])
       this.broadcastRoom(room)
     } else if (msg.t === 'relais:result') {
       room.relaisResult = msg.r
+      this.fin(room, msg.r.players.filter((e) => e.team === msg.r.winner).map((e) => e.slot))
       this.broadcastRoom(room)
     } else if (msg.t === 'cartes:result') {
       room.cartesResult = msg.r
+      this.fin(room, msg.r.ranking.filter((e) => e.rank === 1).map((e) => e.slot))
       this.broadcastRoom(room)
     } else if (msg.t === 'advance') {
       if (room.stage !== msg.from) return
@@ -442,6 +458,7 @@ export class Hub {
       room.slots[slot] = { token: pad.token, name, peer, ready: false, order: room.seq++, lostAt: null }
     }
     peer.send({ t: 'welcome', token: pad.token, code: room.code, slot, ice: this.opts.ice })
+    this.opts.db?.telephones(room.histo.salle, room.slots.filter(Boolean).length)
     this.autoBots(room)
     this.broadcastRoom(room)
   }
@@ -506,6 +523,7 @@ export class Hub {
       room.game += 1
       room.quizGenerating = false
       room.quizGenError = null
+      this.debut(room)
       this.broadcastRoom(room)
     }
 
@@ -546,7 +564,25 @@ export class Hub {
     start()
   }
 
+  /** Partie lancée : une précédente restée sans résultat est notée abandonnée. */
+  private debut(room: Room) {
+    const db = this.opts.db
+    if (!db) return
+    db.abandon(room.histo.partie, this.now())
+    const bots = room.roster.filter((r) => r.bot).length
+    const jeu = room.mode === 'cartes' ? room.cartes.jeu : room.mode
+    room.histo.partie = db.debut(room.histo.salle, { jeu, entrainement: room.training, joueurs: room.roster.length - bots, bots }, this.now())
+  }
+
+  /** Résultat reçu de la TV. `gagnants` : les places classées premières. */
+  private fin(room: Room, gagnants: number[]) {
+    const first = room.roster.filter((r) => gagnants.includes(r.slot))
+    this.opts.db?.fin(room.histo.partie, first.length ? (first.some((r) => !r.bot) ? 'joueur' : 'bot') : null, this.now())
+  }
+
   private toSalon(room: Room) {
+    this.opts.db?.abandon(room.histo.partie, this.now())
+    room.histo.partie = 0
     room.stage = 'salon'
     room.roster = []
     room.result = null

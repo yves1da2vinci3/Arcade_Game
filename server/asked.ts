@@ -1,5 +1,5 @@
 /**
- * Questions déjà écrites pour chaque thème libre, gardées dans `questions.json` (dossier `DATA_DIR`, comme stats.ts).
+ * Questions déjà écrites pour chaque thème libre, gardées dans `questions.json` (dossier `DATA_DIR`, comme db.ts).
  * Elles sont données au modèle à éviter.
  */
 import fs from 'node:fs'
